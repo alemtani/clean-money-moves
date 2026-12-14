@@ -170,7 +170,9 @@ function EdgeLabel({ edge, curve, text }: { edge: GraphEdge; curve: Curve; text:
   const step = edge.step === undefined ? 0 : 20;
   const w = Math.max(0, ...lines.map((l) => l.length * SMALL_CHAR)) + 12 + step;
   const h = lines.length === 0 ? 18 : 15 * lines.length + 6;
-  const left = x - w / 2;
+  // Kept between the edge's ends when it fits there, clear of the boxes it joins.
+  const [lo, hi] = [Math.min(curve[0][0], curve[3][0]), Math.max(curve[0][0], curve[3][0])];
+  const left = hi - lo >= w + 8 ? Math.min(Math.max(x - w / 2, lo + 4), hi - 4 - w) : x - w / 2;
   return (
     <g className={`edge-label edge-${edge.tone}`} aria-hidden="true">
       {lines.length > 0 && <rect x={left} y={y - h / 2} width={w} height={h} rx={3} />}

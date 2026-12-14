@@ -59,6 +59,8 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - Tools, not answers. The player gets an analyst's tools for organizing visible data: per-client counterparty graph with a day window, grouping, a first-appearance marker, money-in and money-out charts, filters. Never tools that rank or score clients (alerts, risk scores). All are built only from transactions already shown.
 - Grouping, not truncation; nothing is dropped. A client's day shows one row per counterparty (repeats collapsed with count and total), overflow collapses into an expandable "+N more" row, and the raw feed with every column is always available. **Default:** 10 rows per client per day before "+N more"; tune in playtests.
 - Highlighting marks a counterparty's first appearance and mutes counterparties not active today. No strict day-over-day diff: weekday-only payments would flash as new and gone. Day 1 gets no special treatment.
+- On a phone the counterparty graph drops its edge labels and cuts long names; tapping a box or an edge shows its details in a card under the graph (desktop has the labels and the card too).
+- Transfers between one client's own accounts aren't drawn in its counterparty graph; the table shows them.
 - **Default.** Each client's chart shows daily money in and out (USD, all formats) plus "net flow" since day 1, never "balance": the data has no opening balances and AMLworld doesn't conserve amounts. No per-account balance (replaces PRD §3.3's "current balance").
 - **Default.** The pass-through lesson doesn't claim money leaves "in similar amounts", which doesn't hold in AMLworld. Teach timing and one-off counterparties.
 

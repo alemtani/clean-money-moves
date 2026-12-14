@@ -17,7 +17,8 @@ import {
 import { ClientCard } from "./ClientCard";
 import { ClientTabs } from "./ClientTabs";
 import { SarBanner } from "./SarBanner";
-import { clientTransactions } from "./clients";
+import { ClientGraph } from "./ClientGraph";
+import { clientTransactions, lastDay } from "./clients";
 
 /** The case header, the day, the actions, the morning banner, the client tabs. `sarAction` gives
  * the open client's File SAR, if it can get one. `open` is the open tab; none, or one the view
@@ -64,6 +65,7 @@ export function DayView({
               cleared={view.cleared.includes(client.id)}
               actions={sarAction(client)}
             />
+            <ClientGraph key={client.id} view={view} client={client} day={lastDay(view)} />
             <TxnTable view={view} transactions={clientTransactions(view, client)} />
           </div>
         </>

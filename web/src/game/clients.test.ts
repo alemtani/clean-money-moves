@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { GameView } from "../api/generated/GameView";
-import { clientTransactions, staleNotice } from "./clients";
+import { clientTransactions, lastDay, staleNotice } from "./clients";
 
 // Fixture accounts and transactions (v1.json), only the fields clientTransactions reads.
 const account = (id: string) => ({ id, number: id, bank_name: "Fixture Bank" });
@@ -89,5 +89,16 @@ describe("staleNotice", () => {
       `${moved} Your SAR on Test Street Bakery wasn't applied.`,
     );
     expect(staleNotice(named, { type: "give_up" })).toBe(`${moved} Your Give up wasn't applied.`);
+  });
+});
+
+describe("lastDay", () => {
+  it("is the last day in the view's facts: the current day, or a day window's last day", () => {
+    const through = (days: number[]) =>
+      ({
+        facts: { days: days.map((day) => ({ day, weekday: "thursday" })) },
+      }) as unknown as GameView;
+    expect(lastDay(through([1, 2, 3]))).toBe(3);
+    expect(lastDay(through([1]))).toBe(1);
   });
 });

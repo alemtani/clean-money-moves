@@ -10,6 +10,11 @@ export function clientTransactions(view: GameView, client: ClientView): TxnView[
   return view.transactions.filter((t) => accounts.has(t.from) || accounts.has(t.to));
 }
 
+/** The view's latest day: the current day, or the day window's last day. */
+export function lastDay(view: GameView): number {
+  return view.facts.days.at(-1)?.day ?? 1;
+}
+
 /** A client's name from the view, by ID. */
 export function clientName(view: GameView, id: ClientId): string {
   return view.clients.find((c) => c.id === id)?.name ?? id;

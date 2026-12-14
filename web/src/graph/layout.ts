@@ -150,17 +150,18 @@ export const FULL: Metrics = {
   nodeWidth: 210,
   nodeHeight: 44,
   rowGap: 16,
-  columnGap: 170,
+  columnGap: 190,
   belowGap: 80,
   pad: 8,
   labels: true,
 };
-/** Phone: narrow boxes and no edge labels; a tap shows them in a card instead. */
+/** Phone: narrow boxes and no edge labels; a tap shows them in a card instead. Three columns
+ * fit a 412px-wide phone. */
 export const COMPACT: Metrics = {
-  nodeWidth: 124,
+  nodeWidth: 96,
   nodeHeight: 40,
   rowGap: 12,
-  columnGap: 44,
+  columnGap: 22,
   belowGap: 60,
   pad: 8,
   labels: false,
