@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { CaseLine } from "./CaseLine";
 import type { ClientId } from "../api/generated/ClientId";
 import type { ClientView } from "../api/generated/ClientView";
@@ -17,7 +17,10 @@ import {
 import { ClientCard } from "./ClientCard";
 import { ClientTabs } from "./ClientTabs";
 import { SarBanner } from "./SarBanner";
-import { clientTransactions } from "./clients";
+import { clientDaily, clientTransactions } from "./clients";
+import { DayWindowControl } from "./DayWindowControl";
+import { MoneyChart } from "./MoneyChart";
+import { type DayWindow, through, windowView } from "./window";
 
 /** The case header, the day, the actions, the morning banner, the client tabs. `sarAction` gives
  * the open client's File SAR, if it can get one. `open` is the open tab; none, or one the view
@@ -37,6 +40,12 @@ export function DayView({
 }) {
   const { status } = view;
   const client = view.clients.find((c) => c.id === open) ?? view.clients[0];
+  // The day window is view state: it moves the panel's graph, chart and table, not the game.
+  const [win, setWin] = useState<DayWindow | null>(null);
+  const today = view.facts.days.length;
+  const n = through(win, today);
+  const shown = windowView(view, n);
+  const moveTo = (day: number) => setWin({ through: day, setOn: today });
   return (
     <main>
       <CaseLine header={view.case} day={status.state === "playing" ? status.day : null} />
@@ -64,7 +73,11 @@ export function DayView({
               cleared={view.cleared.includes(client.id)}
               actions={sarAction(client)}
             />
-            <TxnTable view={view} transactions={clientTransactions(view, client)} />
+            <DayWindowControl days={view.facts.days} through={n} today={today} onChange={moveTo} />
+            <div className="chart-table">
+              <MoneyChart days={clientDaily(shown, client.id)} selected={n} onPick={moveTo} />
+              <TxnTable view={shown} transactions={clientTransactions(shown, client)} />
+            </div>
           </div>
         </>
       )}
