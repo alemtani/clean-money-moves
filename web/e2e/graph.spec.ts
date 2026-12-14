@@ -95,3 +95,19 @@ test("tapping a box or an edge shows its details under the graph", async ({ page
   await expect(label).toHaveCount(info.project.name === "phone" ? 0 : 1);
   await shot(page, "day3", info.project.name);
 });
+
+test("the day window moves the graph back, with day N's marks", async ({ page }) => {
+  await openC(page);
+  await endDay(page, "Day 2 · Friday");
+  await endDay(page, "Day 3 · Saturday");
+  await expect(box(page, "Rhein Fahrzeuge Test GmbH, @ Rhine Test Bank, NEW")).toBeVisible();
+
+  // Through day 2: no t27, so no recipient; Okonkwo-Hale and Marchetti are new again (t18, t19).
+  await page.getByRole("slider", { name: "Through day" }).fill("2");
+  await expect(graph(page)).toHaveAccessibleName(
+    "Counterparty graph of Fixture School of Motoring through day 2",
+  );
+  await expect(box(page, "Rhein Fahrzeuge Test GmbH")).toHaveCount(0);
+  await expect(box(page, "B. Okonkwo-Hale, @ Northgate Test Bank, NEW")).toBeVisible();
+  await expect(graph(page).getByRole("button")).toHaveCount(4 + 1 + 4);
+});

@@ -49,3 +49,8 @@ export function ownAccountNote(view: GameView, txn: TxnView): string | null {
   if (owner === undefined || !owner.accounts.some((a) => a.id === txn.to)) return null;
   return txn.from === txn.to ? "(same account)" : "(their other account)";
 }
+
+/** A word with its first letter in capitals, as a weekday is shown. */
+export function capitalise(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
