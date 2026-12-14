@@ -1,0 +1,167 @@
+// Layout for a layered graph of boxes and money edges (DECISIONS.md: plain SVG, own layout).
+export type NodeTone = "normal" | "muted" | "hidden" | "client" | "launderer";
+export type EdgeTone = "normal" | "muted" | "hidden" | "laundering" | "cashout";
+export type BadgeTone = "accent" | "red" | "amber";
+
+export type GraphNode = {
+  id: string;
+  name: string;
+  sub?: string;
+  tone: NodeTone;
+  badge?: { text: string; tone: BadgeTone };
+};
+export type GraphEdge = {
+  id: string;
+  from: string;
+  to: string;
+  label: string[];
+  width: number;
+  tone: EdgeTone;
+  labelAt?: number;
+  step?: number;
+};
+export type GraphGroup = { label: string; ids: string[] };
+export type GraphInput = {
+  columns: GraphNode[][];
+  below?: GraphNode[];
+  edges: GraphEdge[];
+  group?: GraphGroup;
+};
+export type Metrics = {
+  nodeWidth: number;
+  nodeHeight: number;
+  rowGap: number;
+  columnGap: number;
+  belowGap: number;
+  pad: number;
+  labels: boolean;
+};
+export type Point = [number, number];
+export type Curve = [Point, Point, Point, Point];
+export type Box = { x: number; y: number; w: number; h: number };
+export type Layout = {
+  width: number;
+  height: number;
+  nodes: Map<string, Box>;
+  group?: Box;
+  edges: Map<string, Curve>;
+};
+
+// The client's box: room for its title above its nodes, and a margin round them.
+const GROUP_HEAD = 28;
+const GROUP_PAD = 10;
+
+/** Positions at the graph's natural size: fixed node sizes and gaps, columns left to right, each
+ * centred on one line, and the row underneath under the middle column. It never squeezes to fit;
+ * its panel scrolls instead. */
+export function layoutGraph(input: GraphInput, m: Metrics): Layout {
+  const { columns, group } = input;
+  const below = input.below ?? [];
+  const inGroup = new Set(group?.ids ?? []);
+  const stack = (count: number) =>
+    count === 0 ? 0 : count * m.nodeHeight + (count - 1) * m.rowGap;
+  const extent = (col: GraphNode[]) =>
+    stack(col.length) + (col.some((n) => inGroup.has(n.id)) ? GROUP_HEAD + GROUP_PAD : 0);
+  const mainHeight = Math.max(0, ...columns.map(extent));
+  const centre = m.pad + mainHeight / 2;
+  const nodes = new Map<string, Box>();
+  let groupBox: Box | undefined;
+  columns.forEach((col, i) => {
+    const x = m.pad + i * (m.nodeWidth + m.columnGap);
+    let y = centre - extent(col) / 2;
+    if (col.some((n) => inGroup.has(n.id))) {
+      groupBox = { x: x - GROUP_PAD, y, w: m.nodeWidth + 2 * GROUP_PAD, h: extent(col) };
+      y += GROUP_HEAD;
+    }
+    col.forEach((n, r) =>
+      nodes.set(n.id, { x, y: y + r * (m.nodeHeight + m.rowGap), w: m.nodeWidth, h: m.nodeHeight }),
+    );
+  });
+  const columnsWidth =
+    2 * m.pad + columns.length * m.nodeWidth + (columns.length - 1) * m.columnGap;
+  const rowWidth = below.length * m.nodeWidth + Math.max(0, below.length - 1) * m.rowGap;
+  const middle =
+    m.pad + Math.floor(columns.length / 2) * (m.nodeWidth + m.columnGap) + m.nodeWidth / 2;
+  const rowX = Math.max(m.pad, middle - rowWidth / 2);
+  const rowY = m.pad + mainHeight + m.belowGap;
+  below.forEach((n, i) =>
+    nodes.set(n.id, {
+      x: rowX + i * (m.nodeWidth + m.rowGap),
+      y: rowY,
+      w: m.nodeWidth,
+      h: m.nodeHeight,
+    }),
+  );
+  const height = m.pad + mainHeight + (below.length > 0 ? m.belowGap + m.nodeHeight : 0) + m.pad;
+  const width = Math.max(columnsWidth, rowX + rowWidth + m.pad);
+  const belowIds = new Set(below.map((n) => n.id));
+  const bottom = (id: string, box: Box) =>
+    groupBox && inGroup.has(id) ? groupBox.y + groupBox.h : box.y + box.h;
+  const edges = new Map<string, Curve>();
+  for (const e of input.edges) {
+    const from = nodes.get(e.from);
+    const to = nodes.get(e.to);
+    if (!from || !to) continue;
+    if (belowIds.has(e.from)) {
+      const x = from.x + from.w / 4;
+      edges.set(e.id, vertical([x, from.y], [x, bottom(e.to, to)]));
+    } else if (belowIds.has(e.to)) {
+      const x = to.x + (3 * to.w) / 4;
+      edges.set(e.id, vertical([x, bottom(e.from, from)], [x, to.y]));
+    } else {
+      edges.set(e.id, sideways(from, to));
+    }
+  }
+  return { width, height, nodes, group: groupBox, edges };
+}
+
+/** From one box's side to the facing side of the other, level at both ends. */
+function sideways(from: Box, to: Box): Curve {
+  const right = from.x < to.x;
+  const p0: Point = [right ? from.x + from.w : from.x, from.y + from.h / 2];
+  const p3: Point = [right ? to.x : to.x + to.w, to.y + to.h / 2];
+  const dx = (p3[0] - p0[0]) / 2;
+  return [p0, [p0[0] + dx, p0[1]], [p3[0] - dx, p3[1]], p3];
+}
+
+function vertical(p0: Point, p3: Point): Curve {
+  const dy = (p3[1] - p0[1]) / 3;
+  return [p0, [p0[0], p0[1] + dy], [p3[0], p3[1] - dy], p3];
+}
+
+export function pointAt(c: Curve, t: number): Point {
+  const k = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t ** 3];
+  const sum = (i: 0 | 1) => c.reduce((acc, p, j) => acc + (k[j] ?? 0) * p[i], 0);
+  return [sum(0), sum(1)];
+}
+
+/** Stroke width from a USD amount: 1 at $10 and under, then 1.1 more per power of ten. */
+export function edgeWidth(usd: number): number {
+  return 1 + 1.1 * Math.log10(Math.max(usd, 10) / 10);
+}
+
+/** The text cut to `chars` characters, the last one an ellipsis when it doesn't fit. */
+export function clip(text: string, chars: number): string {
+  return text.length <= chars ? text : `${text.slice(0, chars - 1)}…`;
+}
+
+/** Desktop: room for labels on the edges. */
+export const FULL: Metrics = {
+  nodeWidth: 210,
+  nodeHeight: 44,
+  rowGap: 16,
+  columnGap: 170,
+  belowGap: 80,
+  pad: 8,
+  labels: true,
+};
+/** Phone: narrow boxes and no edge labels; a tap shows them in a card instead. */
+export const COMPACT: Metrics = {
+  nodeWidth: 124,
+  nodeHeight: 40,
+  rowGap: 12,
+  columnGap: 44,
+  belowGap: 60,
+  pad: 8,
+  labels: false,
+};

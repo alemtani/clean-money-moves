@@ -522,3 +522,204 @@ details.typology summary {
 .menu button[aria-current="page"] {
   font-weight: 600;
 }
+
+/* The counterparty graph (and the debrief's flow graph): plain SVG at its natural size, scrolling
+ * sideways inside its own panel rather than squeezing. */
+.graph-panel {
+  margin-top: 14px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.graph-panel h4 {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.graph-panel h4::before {
+  content: "// " / "";
+  color: var(--accent);
+}
+.graph-legend {
+  margin: 6px 0 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.graph-scroll {
+  overflow-x: auto;
+}
+.layered-graph {
+  display: block;
+  font-family: var(--mono);
+}
+.layered-graph [role="button"] {
+  cursor: pointer;
+  outline: none;
+}
+.node rect {
+  fill: var(--raised);
+  stroke: var(--line);
+}
+.node-name {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--bright);
+}
+.node-sub {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.node-client rect {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.node-launderer rect {
+  stroke: var(--red);
+  stroke-width: 1.5;
+}
+.node-hidden rect {
+  fill: none;
+  stroke: var(--muted);
+  stroke-dasharray: 4 4;
+}
+.node-hidden .node-name {
+  fill: var(--muted);
+}
+.node-muted,
+.edge-muted {
+  opacity: 0.38;
+}
+.badge rect {
+  fill: var(--bg);
+  stroke: var(--accent);
+}
+.badge text {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  fill: var(--accent);
+}
+.badge-red rect {
+  stroke: var(--red);
+}
+.badge-red text {
+  fill: var(--red);
+}
+.badge-amber rect {
+  stroke: var(--amber);
+}
+.badge-amber text {
+  fill: var(--amber);
+}
+.graph-group rect {
+  fill: rgba(46, 230, 197, 0.06);
+  stroke: var(--accent);
+  stroke-opacity: 0.45;
+}
+.graph-group text {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  fill: var(--accent);
+}
+.edge path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-linecap: round;
+}
+.edge path.edge-hit {
+  stroke: transparent;
+  stroke-width: 14;
+}
+.edge-hidden path {
+  stroke-dasharray: 5 5;
+}
+.edge-muted path,
+.edge-hidden path {
+  stroke: var(--muted);
+}
+.edge-laundering path {
+  stroke: var(--red);
+}
+.edge-cashout path {
+  stroke: var(--amber);
+}
+.arrow-normal path {
+  fill: var(--ink);
+}
+.arrow-muted path,
+.arrow-hidden path {
+  fill: var(--muted);
+}
+.arrow-laundering path {
+  fill: var(--red);
+}
+.arrow-cashout path {
+  fill: var(--amber);
+}
+.edge-label {
+  pointer-events: none;
+  font-size: 11px;
+}
+.edge-label rect {
+  fill: var(--bg);
+  stroke: var(--line);
+}
+.edge-label text {
+  fill: var(--muted);
+}
+.edge-label text.first {
+  font-weight: 700;
+  fill: var(--bright);
+}
+.step circle {
+  fill: var(--red);
+}
+.edge-hidden .step circle {
+  fill: var(--muted);
+}
+.edge-cashout .step circle {
+  fill: var(--amber);
+}
+.layered-graph .step text {
+  font-size: 10px;
+  font-weight: 700;
+  fill: var(--bg);
+}
+/* Selected, or focused from the keyboard: the accent colour. */
+.node.selected rect,
+.node:focus-visible rect {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.edge.selected path:not(.edge-hit),
+.edge:focus-visible path:not(.edge-hit) {
+  stroke: var(--accent);
+}
+.graph-card {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.graph-card.selected {
+  border-color: var(--accent);
+}
+.graph-card h5 {
+  margin: 0 0 4px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.graph-card p {
+  margin: 0;
+}
+.graph-card strong {
+  color: var(--bright);
+}
