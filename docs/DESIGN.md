@@ -382,7 +382,7 @@ Real scenario files live in the private admin repository (§6.9), not here.
 
 ### 6.9 Scenario files
 
-Scenario files are the answer key, so they live in a separate private repository, an admin repository (e.g. `find-the-money-launderer-admin`):
+Scenario files are the answer key, so they live in a separate private repository, an admin repository (e.g. `clean-money-moves-admin`):
 
 - **What it holds:** the scenario files, each scenario's extractor config (dataset picks and the disguise seed, §5.3), the authored drafts, and the scenario-drafting tooling (agents, notebooks) as it grows. Changes are reviewed in pull requests. Its CI runs scenario lint and the heuristic baselines with this repository's crates, pinned to a commit.
 - **How it reaches the server:** the server loads every file in the directory named by `SCENARIOS_DIR` at startup and records each version in SQLite (§6.6). At deploy, that directory is filled from a checkout of the admin repository, using a read-only deploy key kept as a deployment secret. At a few hundred KB, a scenario file is too big for an environment variable or a managed secret, so the variable points at the files.
