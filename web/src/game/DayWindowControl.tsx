@@ -1,4 +1,5 @@
 import type { DayInfo } from "../api/generated/DayInfo";
+import { capitalise } from "../format";
 
 /** The day window: "Through day N", a slider from day 1 to today, and the way back to today.
  * View only: nothing here acts on the game. */
@@ -20,7 +21,7 @@ export function DayWindowControl({
         <span className="label">Day window</span>
         <strong>
           Through day {through}
-          {weekday && ` · ${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}`}
+          {weekday && ` · ${capitalise(weekday)}`}
         </strong>
         {through === today ? (
           <span className="today">Today</span>
@@ -45,7 +46,9 @@ export function DayWindowControl({
           </span>
         ))}
       </div>
-      <p className="note">View only: what is below stops at day {through}. The game stays on today.</p>
+      <p className="note">
+        View only: what is below stops at day {through}. The game stays on today.
+      </p>
     </section>
   );
 }

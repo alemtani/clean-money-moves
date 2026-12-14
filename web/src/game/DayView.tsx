@@ -8,6 +8,7 @@ import type { TxnView } from "../api/generated/TxnView";
 import type { Currency } from "../api/generated/Currency";
 import {
   accountName,
+  capitalise,
   formatAmount,
   formatPayment,
   formatTime,
@@ -168,8 +169,4 @@ function Amount({ amount, currency, usd }: { amount: number; currency: Currency;
       {equivalent !== null && <span className="sub">{equivalent}</span>}
     </td>
   );
-}
-
-function capitalise(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1);
 }
