@@ -31,13 +31,19 @@ jobs:
     environment: production
     env:
       FLY_APP: ${{ vars.FLY_APP }}
+      ADMIN_REPO: ${{ vars.ADMIN_REPO }}
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
-      - name: The app is named
+      # An empty `repository` would make the admin checkout fall back to this repository.
+      - name: The app and the admin repository are named
         run: |
           if [ -z "$FLY_APP" ]; then
             echo "::error::Set the FLY_APP variable on the production environment."
+            exit 1
+          fi
+          if [ -z "$ADMIN_REPO" ]; then
+            echo "::error::Set the ADMIN_REPO variable (owner/name) on the production environment."
             exit 1
           fi
           echo "IMAGE=registry.fly.io/$FLY_APP:$SHA" >> "$GITHUB_ENV"
@@ -53,7 +59,7 @@ jobs:
       - name: Check out the admin repository
         uses: actions/checkout@v4
         with:
-          repository: alemtani/find-the-money-launderer-admin
+          repository: ${{ env.ADMIN_REPO }}
           ref: main
           ssh-key: ${{ secrets.ADMIN_REPO_DEPLOY_KEY }}
           path: admin
