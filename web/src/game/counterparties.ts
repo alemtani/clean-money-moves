@@ -6,11 +6,11 @@ import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
 import { accountName, formatAmount, formatPayment, formatTime } from "../format";
+import type { Detail } from "../graph/GraphCard";
 import { edgeWidth, type GraphEdge, type GraphInput, type GraphNode } from "../graph/layout";
 import { clientTransactions } from "./clients";
 
 export type CounterpartyMark = "new" | "active" | "muted";
-export type Detail = { heading: string; title: string; lines: string[] };
 export type ClientGraphModel = { input: GraphInput; details: Map<string, Detail> };
 
 /** One payment as the client sees it: which of its accounts, the other side, which way. */

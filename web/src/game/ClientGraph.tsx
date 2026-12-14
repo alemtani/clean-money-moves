@@ -1,11 +1,10 @@
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import type { ClientView } from "../api/generated/ClientView";
 import type { GameView } from "../api/generated/GameView";
+import { GraphCard, PHONE, useMedia } from "../graph/GraphCard";
 import { COMPACT, FULL } from "../graph/layout";
 import { type GraphSelection, LayeredGraph } from "../graph/LayeredGraph";
 import { clientGraph } from "./counterparties";
-
-const PHONE = "(max-width: 640px)";
 
 /** The client's counterparty graph through day `day`, and a card with the details of the box or
  * edge tapped. On a phone the edges carry no labels: the card is where they're read. */
@@ -36,32 +35,7 @@ export function ClientGraph({
         selected={selected}
         onSelect={setSelected}
       />
-      <section className={`graph-card${detail ? " selected" : ""}`} aria-label="Details">
-        {detail ? (
-          <>
-            <h5>{detail.heading}</h5>
-            <p>
-              <strong>{detail.title}</strong>
-            </p>
-            {detail.lines.map((line, i) => (
-              <p key={i}>{line}</p>
-            ))}
-          </>
-        ) : (
-          <p>Tap a box or a line for its details.</p>
-        )}
-      </section>
+      <GraphCard detail={detail} />
     </section>
-  );
-}
-
-function useMedia(query: string): boolean {
-  return useSyncExternalStore(
-    (changed) => {
-      const list = window.matchMedia(query);
-      list.addEventListener("change", changed);
-      return () => list.removeEventListener("change", changed);
-    },
-    () => window.matchMedia(query).matches,
   );
 }
