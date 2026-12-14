@@ -55,12 +55,14 @@ export function counterpartyMarks(
 export function clientGraph(view: GameView, client: ClientView, day: number): ClientGraphModel {
   const marks = counterpartyMarks(view, client, day);
   const all = payments(view, client, day);
-  const ways = (id: AccountId) => new Set(all.filter((p) => p.other === id).map((p) => p.into));
+  const ways = new Map<AccountId, Set<boolean>>();
+  for (const p of all) ways.set(p.other, (ways.get(p.other) ?? new Set()).add(p.into));
+  // Senders only pay in, recipients are only paid; "both" is everyone who does both.
   const side = (into: boolean | "both") =>
     [...marks.keys()]
       .filter((id) => {
-        const w = ways(id);
-        return into === "both" ? w.size === 2 : w.size === 1 && w.has(into);
+        const w = ways.get(id);
+        return into === "both" ? w?.size === 2 : w?.size === 1 && w.has(into);
       })
       .map((id) => counterpartyNode(view, id, marks.get(id)));
   const accounts: GraphNode[] = client.accounts.map((a) => ({
@@ -108,22 +110,11 @@ function moneyEdge(
   home: Currency,
 ): GraphEdge {
   const first = group[0]!;
-  const amount = (p: Payment) =>
-    p.into
-      ? { value: p.txn.amount_received, currency: p.txn.currency_received, usd: p.txn.usd_received }
-      : { value: p.txn.amount_paid, currency: p.txn.currency_paid, usd: p.txn.usd_paid };
-  const usd = group.reduce((sum, p) => sum + amount(p).usd, 0);
-  const one = amount(first);
+  const usd = group.reduce((sum, p) => sum + amountOf(p).usd, 0);
   const label =
     group.length === 1
-      ? [
-          `${formatAmount(one.value, one.currency)} · ${formatPayment(first.txn.format)}`,
-          `d${first.txn.day} ${formatTime(first.txn.minute)}` +
-            (one.currency === "USD" || one.currency === home
-              ? ""
-              : ` · ${formatAmount(one.usd, "USD")}`),
-        ]
-      : [`${group.length}× · ${total(group.map(amount), usd)}`, repeatLine(group)];
+      ? oneLabel(first, home)
+      : [`${group.length}× · ${total(group.map(amountOf), usd)}`, repeatLine(group)];
   return {
     id,
     from: first.into ? first.other : first.own,
@@ -133,6 +124,22 @@ function moneyEdge(
     tone: marks.get(first.other) === "muted" ? "muted" : "normal",
     labelAt: below.has(first.other) ? 0.5 : first.into ? 0.3 : 0.7,
   };
+}
+
+/** What moved on the client's side: received when paid in, paid when paid out. */
+function amountOf(p: Payment): { value: number; currency: Currency; usd: number } {
+  return p.into
+    ? { value: p.txn.amount_received, currency: p.txn.currency_received, usd: p.txn.usd_received }
+    : { value: p.txn.amount_paid, currency: p.txn.currency_paid, usd: p.txn.usd_paid };
+}
+
+function oneLabel(p: Payment, home: Currency): string[] {
+  const { value, currency, usd } = amountOf(p);
+  const foreign = currency !== "USD" && currency !== home;
+  return [
+    `${formatAmount(value, currency)} · ${formatPayment(p.txn.format)}`,
+    `d${p.txn.day} ${formatTime(p.txn.minute)}${foreign ? ` · ${formatAmount(usd, "USD")}` : ""}`,
+  ];
 }
 
 /** The total in the payments' currency, or in USD when they differ. */
