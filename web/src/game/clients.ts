@@ -1,6 +1,7 @@
 import type { Action } from "../api/generated/Action";
 import type { ClientId } from "../api/generated/ClientId";
 import type { ClientView } from "../api/generated/ClientView";
+import type { DailyTotals } from "../api/generated/DailyTotals";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
 
@@ -24,4 +25,9 @@ export function staleNotice(view: GameView, action: Action): string {
         ? "End day"
         : "Give up";
   return `This game moved on in another tab. Your ${what} wasn't applied.`;
+}
+
+/** A client's daily totals from the view's facts, day 1 first. */
+export function clientDaily(view: GameView, id: ClientId): DailyTotals[] {
+  return view.facts.daily.find((c) => c.client === id)?.days ?? [];
 }

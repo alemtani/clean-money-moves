@@ -522,3 +522,132 @@ details.typology summary {
 .menu button[aria-current="page"] {
   font-weight: 600;
 }
+/* The day window: a slider from day 1 to today. View only. */
+.day-window {
+  margin-top: 14px;
+  padding: 12px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.day-window .label,
+.money-chart h4 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.day-window .today {
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-radius: 999px;
+}
+.day-window input[type="range"] {
+  width: 100%;
+  margin: 12px 0 4px;
+  accent-color: var(--accent);
+}
+.day-window .ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+}
+.day-window .ticks .selected {
+  color: var(--bright);
+  font-weight: 700;
+}
+.day-window .note,
+.money-chart .note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+/* Under the graph: the chart beside the table on a wide screen, one above the other on a phone. */
+@media (min-width: 900px) {
+  .chart-table {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 14px;
+    align-items: start;
+  }
+}
+/* The money chart keeps its natural width (fixed day columns) and scrolls sideways. */
+.money-chart {
+  margin-top: 14px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.money-chart p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.chart-scroll {
+  overflow-x: auto;
+}
+.money-chart svg {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.money-chart text {
+  fill: var(--muted);
+}
+.money-chart .tick line {
+  stroke: var(--line);
+}
+.money-chart .zero line {
+  stroke: var(--muted);
+}
+.money-chart .day {
+  cursor: pointer;
+}
+.money-chart .hit {
+  fill: transparent;
+}
+.money-chart .day.selected .hit {
+  fill: var(--raised);
+  stroke: rgba(46, 230, 197, 0.35);
+}
+.money-chart .day.selected text {
+  fill: var(--bright);
+  font-weight: 700;
+}
+.money-chart rect.in {
+  fill: var(--green);
+}
+.money-chart rect.out {
+  fill: var(--red);
+}
+.money-chart polyline.net {
+  fill: none;
+  stroke: var(--ref);
+  stroke-width: 1.5;
+}
+.money-chart circle.net {
+  fill: var(--ref);
+}
+.money-chart .legend span::before {
+  content: "■ ";
+}
+.money-chart .legend .in::before {
+  color: var(--green);
+}
+.money-chart .legend .out::before {
+  color: var(--red);
+}
+.money-chart .legend .net::before {
+  content: "— ";
+  color: var(--ref);
+}
+.money-chart strong.net {
+  color: var(--ref);
+}
