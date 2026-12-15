@@ -152,6 +152,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - Test layers: unit; integration over real HTTP with a temporary SQLite and the fixture; the leak test, which plays every outcome and scans every response before the debrief for hidden information; Playwright E2E at phone viewport, at least one per reachable outcome.
 - A frontend change carries phone and desktop screenshots from the passing Playwright run, pushed to the orphan `pr-evidence` branch (one folder per working branch) and embedded in the PR. There's no pixel-diff regression while the UI is changing.
 - Exempt from TDD: `spike/`, docs-only changes, and authored content (checked by review and lint).
+- An issue closes only once its change is live. PRs say `Part of #<n>`, never a closing keyword. After the merge's deploy succeeds, phone and desktop screenshots of the deployed app showing the change go to the reviewer, and the issue is closed with a comment naming the deployed commit. Those screenshots show real scenarios, so they never go into this public repository: not in issues, PRs or `pr-evidence`.
 
 ## Contract (M0)
 

@@ -11,7 +11,7 @@ Before building a feature, read its section of `docs/DESIGN.md`: §2 player jour
    Start from `spike/FINDINGS.md` and `docs/DECISIONS.md`. Picks (ruled): fan-in 183, fan-out 211, gather-scatter 28. Drafts: `drafts/` in the private admin repository (`alemtani/clean-money-moves-admin`), data export: `spike/scenario_drafts.py`. **Scenario 28 goes first**: review, freeze, then design and build it end to end. 183 and 211 are reviewed later. 28's profiles are agreed; its debrief text is reviewed before freeze (DECISIONS.md).
 3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** Done: `docs/DESIGN.md` (designed around scenario 28).
 4. Implementation: one scenario end to end, then the other two. ← **CURRENT STEP**. Plan in DECISIONS.md, "Implementation plan (step 4)": M0 contract (scenario types, fixture, `ts-rs` view types, private admin repo) → M1 core flow end to end on the fixture (tracks: data, Rust core, web, deploy) → M2 features in parallel → M3 content, freeze 28, then 183 and 211.
-   **M1 is done. M2 (features) is in progress: its work is the open issues in the "M2: features" milestone.** Each PR runs in a fresh session: take the issue you're given, branch from `main`, do its scope and open the PR with `Closes #<n>`.
+   **M1 is done. M2 (features) is in progress: its work is the open issues in the "M2: features" milestone.** Each PR runs in a fresh session: take the issue you're given, branch from `main`, do its scope and open the PR with `Part of #<n>`.
 5. Testing: unit tests, scenario lint, heuristic baselines, AI agent eval, and phone playtests.
 
 Phase 2 (multiplayer) is context only. Don't build it.
@@ -28,7 +28,7 @@ Phase 2 (multiplayer) is context only. Don't build it.
 ## Working style
 
 - Stop for review at each checkpoint above. Don't run ahead into the next step.
-- Status lives on GitHub, not in files. Work items, open questions, bugs, playtest findings and a PR's follow-ups are issues, grouped by milestone. A PR closes its issue with `Closes #<n>` and files an issue for any follow-up it leaves (link it under "Not verified"). Files hold only what stays true: requirements, design, rulings, how to run things, and code comments that describe the code, not the issue that asked for it. No file says what's done or next, except the step marker above and the README status line, which change only when a step or milestone finishes. A file that most PRs edit holds status; move that text to issues.
+- Status lives on GitHub, not in files. Work items, open questions, bugs, playtest findings and a PR's follow-ups are issues, grouped by milestone. A PR names its issue with `Part of #<n>`, never a closing keyword: the issue closes once the change is live (DECISIONS.md, Verification). A PR files an issue for any follow-up it leaves (link it under "Not verified"). Files hold only what stays true: requirements, design, rulings, how to run things, and code comments that describe the code, not the issue that asked for it. No file says what's done or next, except the step marker above and the README status line, which change only when a step or milestone finishes. A file that most PRs edit holds status; move that text to issues.
 - Before writing a phase's tests, post its public signatures and the call site of the phase that uses them, for a quick review.
 - Small PRs: at most about 400 changed lines of non-test code and about 800 of diff in all (generated files and test data excluded). Prefer an established crate to hand-rolled code, and build nothing for a later PR ahead of time. Over budget: split, or say why in the PR (DECISIONS.md, Verification).
 - Review depth follows risk: track B and track C's API client (C1) are reviewed closely; track A merges on green CI after a skim of its new rulings, except A3 (disguise). Open every PR with a short review guide: what's worth reading, with file and line, and what can be skipped.
@@ -42,6 +42,7 @@ Rules in `docs/DECISIONS.md`, "Verification". In short:
 - Unit, integration (real HTTP, temp SQLite, fixture), the leak test and Playwright E2E as each applies. All CI checks green, including `cargo-mutants --in-diff` (no missed mutants) and coverage floors (`crates/game` ≥ 90%).
 - Frontend changes: phone and desktop screenshots from the Playwright run, pushed to the orphan `pr-evidence` branch (folder named after the working branch) and embedded in the PR.
 - Finish with a PR filled in from `.github/pull_request_template.md`: red run, green run, mutants, evidence, what wasn't verified. Never merge.
+- After the merge: once its deploy succeeds, phone and desktop screenshots of the live app show the change to the reviewer, then the issue is closed with the deployed commit.
 
 ## Run / test / lint
 
