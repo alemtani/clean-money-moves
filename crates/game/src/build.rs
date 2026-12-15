@@ -94,13 +94,17 @@ fn due_out(scenario: &Scenario, outcome: Outcome, ended_on: Day) -> Option<Minut
     if outcome != Outcome::Caught || ended_on != last_day(scenario) {
         return None;
     }
+    Some(cash_out_minute(scenario))
+}
+
+/// The cash-out transaction's time. Lint guarantees it's in the scenario.
+pub(crate) fn cash_out_minute(scenario: &Scenario) -> Minute {
     let answer = &scenario.answer;
-    // Lint guarantees the cash-out transaction is in the scenario.
     scenario
         .transactions
         .iter()
         .find(|t| t.id == answer.cash_out_txn)
-        .map(|t| t.minute)
+        .map_or(0, |t| t.minute)
 }
 
 /// The verdict line for `outcome`.
