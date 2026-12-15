@@ -4,4 +4,4 @@ import type { Outcome } from "./Outcome";
 import type { VerdictLine } from "./VerdictLine";
 import type { Weekday } from "./Weekday";
 
-export type Status = { "state": "playing", day: number, weekday: Weekday, sars_left: number, sar_candidates: Array<ClientId>, } | { "state": "ended", outcome: Outcome, last_day: number, verdict: VerdictLine, };
+export type Status = { "state": "playing", day: number, weekday: Weekday, sars_left: number, sar_candidates: Array<ClientId>, } | { "state": "ended", outcome: Outcome, last_day: number, verdict: VerdictLine, due_out: number | null, };

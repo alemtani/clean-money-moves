@@ -59,10 +59,13 @@ pub enum Status {
         sars_left: u8,
         sar_candidates: Vec<ClientId>,
     },
+    /// `due_out` is the near miss (DESIGN.md §2.1): on a catch on the last day of play, the
+    /// time the launderer's last payment was due out the next morning. `None` otherwise.
     Ended {
         outcome: Outcome,
         last_day: Day,
         verdict: VerdictLine,
+        due_out: Option<Minute>,
     },
 }
 

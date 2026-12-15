@@ -83,6 +83,7 @@ fn status(game: &Game, scenario: &Scenario, facts: &Facts) -> Status {
             outcome: *outcome,
             last_day: *last_day,
             verdict: verdict(scenario, *outcome).clone(),
+            due_out: None,
         },
     }
 }
