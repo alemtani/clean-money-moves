@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 // M2 visualizations (#57): the per-client counterparty graph and its details card. Every expected
 // value is worked out by hand from fixtures/scenarios/fixture/v1.json and EXPECTED.md, on
@@ -23,6 +23,22 @@ async function openC(page: Page) {
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.getByRole("button", { name: "Start day 1" }).click();
   await page.getByRole("tab", { name: "Fixture School of Motoring", exact: true }).click();
+}
+
+/** On a phone the graph opens with `box` centred in its scrolling panel, which can still scroll
+ * both ways. */
+async function expectCentred(page: Page, box: Locator) {
+  const scroller = page.locator(".graph-scroll");
+  await expect(box).toBeVisible();
+  const panel = (await scroller.boundingBox())!;
+  const at = (await box.boundingBox())!;
+  expect(Math.abs(at.x + at.width / 2 - (panel.x + panel.width / 2))).toBeLessThan(3);
+  const { left, max } = await scroller.evaluate((el) => ({
+    left: el.scrollLeft,
+    max: el.scrollWidth - el.clientWidth,
+  }));
+  expect(left).toBeGreaterThan(0);
+  expect(left).toBeLessThan(max);
 }
 
 async function endDay(page: Page, nextDay: string) {
@@ -150,4 +166,17 @@ test("the graph scrolls sideways in its panel, and an edge takes a tap beside it
   );
   if (phone) expect(await scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   await shot(page, "edge-tapped", info.project.name);
+});
+
+test("on a phone the graph opens centred on the client, and again on another day", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "phone", "a desktop shows the whole graph");
+  await openC(page);
+  await expectCentred(page, box(page, "···0003, Fixture Bank"));
+  // Scrolled away, then the next day: centred again.
+  await page.locator(".graph-scroll").evaluate((el) => el.scrollTo({ left: 0 }));
+  await endDay(page, "Day 2 · Friday");
+  await expectCentred(page, box(page, "···0003, Fixture Bank"));
+  await shot(page, "day2-centred", info.project.name);
 });
