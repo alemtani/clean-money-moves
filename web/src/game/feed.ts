@@ -3,6 +3,7 @@
 import type { AccountId } from "../api/generated/AccountId";
 import type { ClientView } from "../api/generated/ClientView";
 import type { Currency } from "../api/generated/Currency";
+import type { DailyTotals } from "../api/generated/DailyTotals";
 import type { GameView } from "../api/generated/GameView";
 import type { PaymentFormat } from "../api/generated/PaymentFormat";
 import type { TxnView } from "../api/generated/TxnView";
@@ -107,18 +108,21 @@ export function groupFeed(
       groups.set(key, [...(groups.get(key) ?? []), t]);
     }
     const rows = [...groups].map(([key, group]) => feedRow(client, key, group, firstDay));
-    const total = totals.find((d) => d.day === day);
-    const sum = (direction: Direction) =>
-      rows.filter((r) => r.direction === direction).reduce((usd, r) => usd + r.usd, 0);
-    return {
-      day,
-      weekday,
-      inUsd: filtered ? sum("in") : (total?.money_in_usd ?? 0),
-      outUsd: filtered ? sum("out") : (total?.money_out_usd ?? 0),
-      rows,
-    };
+    const server = totals.find((d) => d.day === day);
+    return { day, weekday, ...(filtered ? rowTotals(rows) : serverTotals(server)), rows };
   });
   return filtered ? days.filter((d) => d.rows.length > 0) : days;
+}
+
+function serverTotals(day: DailyTotals | undefined): { inUsd: number; outUsd: number } {
+  return { inUsd: day?.money_in_usd ?? 0, outUsd: day?.money_out_usd ?? 0 };
+}
+
+/** Money in and out of the rows shown; moves between own accounts count as neither. */
+function rowTotals(rows: FeedRow[]): { inUsd: number; outUsd: number } {
+  const sum = (direction: Direction) =>
+    rows.filter((r) => r.direction === direction).reduce((usd, r) => usd + r.usd, 0);
+  return { inUsd: sum("in"), outUsd: sum("out") };
 }
 
 function feedRow(
