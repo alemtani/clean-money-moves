@@ -990,36 +990,68 @@ details.typology summary {
 .grouped tr.more td {
   text-align: center;
 }
-/* On a phone a grouped row is a two-line card: who and the total, then way, count, format, time. */
+/* Names and format lists wrap, so the table fits its panel rather than scrolling sideways. */
+.grouped td.who,
+.grouped td.format {
+  white-space: normal;
+}
+/* On a phone the table is a stack of cards as wide as the panel: who (and their bank) with the
+ * total at the top right, then way, count, format and time. */
 @media (max-width: 640px) {
+  .grouped,
+  .grouped caption,
+  .grouped tbody,
+  .grouped tr.day-head,
+  .grouped tr.day-head th,
+  .grouped tr.more,
+  .grouped tr.more td {
+    display: block;
+  }
   .grouped thead {
     display: none;
   }
+  .grouped tr.day-head th {
+    white-space: normal;
+  }
   .grouped tr.group {
-    display: grid;
-    grid-template-columns: repeat(4, auto) 1fr;
-    justify-content: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
     column-gap: 10px;
     padding: 10px 14px;
     border-bottom: 1px solid #1a2130;
   }
-  .grouped tr.group td {
-    padding: 0;
-    border: 0;
+  /* Ends the first line: who and the total. */
+  .grouped tr.group::after {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
   }
   .grouped tr.group td {
-    grid-row: 2;
+    order: 2;
+    min-width: 0;
+    margin-top: 4px;
+    padding: 0;
+    border: 0;
     text-align: left;
   }
   .grouped tr.group td.who {
-    grid-row: 1;
-    grid-column: 1 / 5;
-    white-space: normal;
+    order: 0;
+    flex: 1 1 0;
+    margin-top: 0;
+    overflow-wrap: anywhere;
   }
   .grouped tr.group td.amount {
-    grid-column: 5;
-    grid-row: 1 / 3;
+    order: 0;
+    margin-top: 0;
     text-align: right;
+  }
+  /* A tapped card is highlighted whole, not cell by cell. */
+  .grouped tr.group:hover {
+    background: #172030;
+  }
+  .grouped tr.group:hover td {
+    background: none;
   }
   .grouped tr.group td.count::after {
     content: "×";
