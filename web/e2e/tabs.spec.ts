@@ -25,6 +25,8 @@ async function playDay1(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start" }).click();
   await page.getByRole("button", { name: "Start day 1" }).click();
+  // The raw feed: one row per transaction.
+  await page.getByRole("button", { name: "Raw feed" }).click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 1 · Thursday");
 }
 

@@ -43,6 +43,8 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
   await startTheCase(page);
   await shot(page, "briefing", project);
   await page.getByRole("button", { name: "Start day 1" }).click();
+  // The raw feed: one row per transaction.
+  await page.getByRole("button", { name: "Raw feed" }).click();
 
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 1 · Thursday");
   await expect(page.getByText("2 SARs left")).toBeVisible();
@@ -90,9 +92,12 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
 test("resumes the game after a reload", async ({ page }, testInfo) => {
   await startTheCase(page);
   await page.getByRole("button", { name: "Start day 1" }).click();
+  // The raw feed: one row per transaction.
+  await page.getByRole("button", { name: "Raw feed" }).click();
   await endDay(page, "Day 2 · Friday");
 
   await page.reload();
+  await page.getByRole("button", { name: "Raw feed" }).click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
   await expect(rows(page)).toHaveCount(4);
 
@@ -106,6 +111,8 @@ test("resumes the game after a reload", async ({ page }, testInfo) => {
 test("Try again resubmits the same End day after the connection drops", async ({ page }) => {
   await startTheCase(page);
   await page.getByRole("button", { name: "Start day 1" }).click();
+  // The raw feed: one row per transaction.
+  await page.getByRole("button", { name: "Raw feed" }).click();
   await expect(rows(page)).toHaveCount(2);
 
   // Every attempt fails in the network (the client's own retries included) until we let one

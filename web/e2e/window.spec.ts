@@ -17,6 +17,8 @@ async function playTo(page: Page, days: string[]) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start" }).click();
   await page.getByRole("button", { name: "Start day 1" }).click();
+  // The raw feed: one row per transaction.
+  await page.getByRole("button", { name: "Raw feed" }).click();
   for (const day of days) {
     await page.getByRole("button", { name: "End day" }).click();
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(day);

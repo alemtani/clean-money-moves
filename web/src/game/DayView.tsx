@@ -8,10 +8,10 @@ import { ClientCard } from "./ClientCard";
 import { ClientTabs } from "./ClientTabs";
 import { SarBanner } from "./SarBanner";
 import { ClientGraph } from "./ClientGraph";
-import { clientDaily, clientTransactions, lastDay } from "./clients";
+import { clientDaily, lastDay } from "./clients";
 import { DayWindowControl } from "./DayWindowControl";
 import { MoneyChart } from "./MoneyChart";
-import { TxnTable } from "./TxnTable";
+import { ClientFeed, type FeedMode } from "./ClientFeed";
 import { type DayWindow, through, windowView } from "./window";
 
 /** The case header, the day, the actions, the morning banner, the client tabs. `sarAction` gives
@@ -38,6 +38,8 @@ export function DayView({
   const n = through(win, today);
   const shown = windowView(view, n);
   const moveTo = (day: number) => setWin({ through: day, setOn: today });
+  // Grouped or raw stays as chosen across tabs and days.
+  const [feed, setFeed] = useState<FeedMode>("grouped");
   return (
     <main>
       <CaseLine header={view.case} day={status.state === "playing" ? status.day : null} />
@@ -69,7 +71,13 @@ export function DayView({
             <ClientGraph key={client.id} view={shown} client={client} day={lastDay(shown)} />
             <div className="chart-table">
               <MoneyChart days={clientDaily(shown, client.id)} selected={n} onPick={moveTo} />
-              <TxnTable view={shown} transactions={clientTransactions(shown, client)} />
+              <ClientFeed
+                key={client.id}
+                view={shown}
+                client={client}
+                mode={feed}
+                onMode={setFeed}
+              />
             </div>
           </div>
         </>
