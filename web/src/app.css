@@ -661,6 +661,7 @@ details.typology summary {
   border: 1px solid var(--line);
   border-radius: 4px;
 }
+.graph-panel h3,
 .graph-panel h4 {
   margin: 0;
   font-size: 11px;
@@ -668,6 +669,7 @@ details.typology summary {
   text-transform: uppercase;
   color: var(--muted);
 }
+.graph-panel h3::before,
 .graph-panel h4::before {
   content: "// " / "";
   color: var(--accent);
@@ -676,6 +678,17 @@ details.typology summary {
   margin: 6px 0 10px;
   font-size: 12px;
   color: var(--muted);
+}
+.legend-laundering {
+  color: var(--red);
+}
+.legend-cashout {
+  color: var(--amber);
+}
+/* The debrief's step-through of the hops, under its graph. */
+.flow-steps {
+  margin-top: 10px;
+  font-size: 12px;
 }
 .graph-scroll {
   overflow-x: auto;

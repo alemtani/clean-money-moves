@@ -5,6 +5,7 @@ import type { GameId } from "../api/generated/GameId";
 import type { GameView } from "../api/generated/GameView";
 import type { Outcome } from "../api/generated/Outcome";
 import type { Typology } from "../api/generated/Typology";
+import { DebriefFlow } from "../game/DebriefFlow";
 import { TxnTable } from "../game/DayView";
 import { SarList } from "../game/SarList";
 import { clientName } from "../game/clients";
@@ -60,6 +61,7 @@ export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }
         <summary>The pattern: {TYPOLOGIES[debrief.typology]}</summary>
         <p>{debrief.typology_text}</p>
       </details>
+      <DebriefFlow view={names} debrief={debrief} />
       <LaundererStory name={launderer} debrief={debrief} />
       <Walkthrough debrief={debrief} />
       <SarList view={game} sars={debrief.sars} />
