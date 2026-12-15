@@ -45,6 +45,7 @@ export function ClientFeed({
   const [filter, setFilter] = useState<FeedFilter>(NO_FILTER);
   const all = clientTransactions(view, client);
   const txns = filterFeed(client, all, filter);
+  const filtered = Object.values(filter).some((v) => v !== null);
   return (
     <section className="feed" aria-label="Transaction feed">
       <div className="feed-bar">
@@ -61,11 +62,7 @@ export function ClientFeed({
       {mode === "raw" ? (
         <TxnTable view={view} transactions={txns} />
       ) : (
-        <GroupedTable
-          view={view}
-          days={groupFeed(view, client, txns)}
-          filtered={Object.values(filter).some((v) => v !== null)}
-        />
+        <GroupedTable view={view} days={groupFeed(view, client, txns, filtered)} />
       )}
     </section>
   );
@@ -124,16 +121,8 @@ function Filters({
 }
 
 /** A header per day, latest first, then a row per counterparty and direction, folding past
- * ten rows into "+N more". */
-function GroupedTable({
-  view,
-  days,
-  filtered,
-}: {
-  view: GameView;
-  days: FeedDay[];
-  filtered: boolean;
-}) {
+ * ten rows into "+N more". A filter that matches nothing leaves no day, so one line says so. */
+function GroupedTable({ view, days }: { view: GameView; days: FeedDay[] }) {
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   return (
     <div className="table-scroll">
@@ -158,9 +147,7 @@ function GroupedTable({
                   Day {d.day} · {capitalise(d.weekday)}
                   <span>
                     {d.rows.length === 0
-                      ? filtered
-                        ? "no matching transactions"
-                        : "no transactions"
+                      ? "no transactions"
                       : `in ${formatAmount(d.inUsd, "USD")} · out ${formatAmount(d.outUsd, "USD")}`}
                   </span>
                 </th>
@@ -183,6 +170,13 @@ function GroupedTable({
             </tbody>
           );
         })}
+        {days.length === 0 && (
+          <tbody>
+            <tr className="more">
+              <td colSpan={6}>No matching transactions</td>
+            </tr>
+          </tbody>
+        )}
       </table>
     </div>
   );

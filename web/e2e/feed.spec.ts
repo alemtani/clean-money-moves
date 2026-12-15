@@ -75,16 +75,27 @@ test("filters narrow both feeds, and the raw feed keeps every column", async ({ 
   await filter(page, "Direction").selectOption({ label: "Out" });
   await expect(groups(page)).toHaveCount(1);
   await expect(groups(page)).toContainText("Rhein Fahrzeuge Test GmbH");
-  // The day totals stay the server's, whatever the filter.
-  await expect(days(page)).toHaveText([
-    "Day 3 · Saturdayin US$62.50 · out US$2,200.00",
-    "Day 2 · Fridayno matching transactions",
-    "Day 1 · Thursdayno matching transactions",
-  ]);
+  // Filtered, a day's totals are its rows' (t27 €2,000 = $2,200; t30 no longer counts), and days
+  // with nothing matching are hidden.
+  await expect(days(page)).toHaveText(["Day 3 · Saturdayin US$0.00 · out US$2,200.00"]);
+  await shot(page, "filtered-out", info.project.name);
+
+  // A filter that matches nothing leaves no day, and says so.
+  await filter(page, "Direction").selectOption({ label: "Own accounts" });
+  await filter(page, "Format").selectOption({ label: "Credit card" });
+  await expect(days(page)).toHaveCount(0);
+  await expect(table(page)).toContainText("No matching transactions");
+  await filter(page, "Format").selectOption({ label: "All" });
 
   await filter(page, "Direction").selectOption({ label: "All" });
   await filter(page, "Counterparty").selectOption({ label: "LessonBook Test Ltd" });
   await expect(groups(page)).toHaveCount(3); // t30, t17, t05
+  // £50 = $62.50 in each day, nothing out.
+  await expect(days(page)).toHaveText([
+    "Day 3 · Saturdayin US$62.50 · out US$0.00",
+    "Day 2 · Fridayin US$62.50 · out US$0.00",
+    "Day 1 · Thursdayin US$62.50 · out US$0.00",
+  ]);
   await shot(page, "filtered", info.project.name);
 
   await feed(page, "Raw feed").click();

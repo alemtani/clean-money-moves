@@ -3,6 +3,7 @@
 import type { AccountId } from "../api/generated/AccountId";
 import type { ClientView } from "../api/generated/ClientView";
 import type { Currency } from "../api/generated/Currency";
+import type { DailyTotals } from "../api/generated/DailyTotals";
 import type { GameView } from "../api/generated/GameView";
 import type { PaymentFormat } from "../api/generated/PaymentFormat";
 import type { TxnView } from "../api/generated/TxnView";
@@ -54,7 +55,8 @@ export type FeedRow = {
 export type FeedDay = {
   day: number;
   weekday: Weekday;
-  /** The day's totals from the server's `facts.daily`, whatever the filter. */
+  /** The day's totals in USD: the server's `facts.daily` unfiltered, else the sums of the day's
+   * rows, in and out; moves between own accounts count as neither. */
   inUsd: number;
   outUsd: number;
   rows: FeedRow[];
@@ -86,29 +88,41 @@ export function filterFeed(client: ClientView, txns: TxnView[], filter: FeedFilt
 }
 
 /** Every day of the view, latest first, each with one row per counterparty and direction, in
- * order of the row's first payment. `txns` come in the server's (day, minute, ID) order. */
-export function groupFeed(view: GameView, client: ClientView, txns: TxnView[]): FeedDay[] {
+ * order of the row's first payment. `txns` come in the server's (day, minute, ID) order. When
+ * `filtered`, a day's totals are its rows' and a day with no rows is left out. */
+export function groupFeed(
+  view: GameView,
+  client: ClientView,
+  txns: TxnView[],
+  filtered: boolean = false,
+): FeedDay[] {
   const totals = view.facts.daily.find((d) => d.client === client.id)?.days ?? [];
   const firstDay = new Map(
     view.facts.first_seen.filter((f) => f.client === client.id).map((f) => [f.counterparty, f.day]),
   );
-  return [...view.facts.days].reverse().map(({ day, weekday }) => {
+  const days = [...view.facts.days].reverse().map(({ day, weekday }) => {
     const groups = new Map<string, TxnView[]>();
     for (const t of txns.filter((t) => t.day === day)) {
       const direction = directionOf(client, t);
       const key = `${day}:${direction}:${counterpartyOf(direction, t)}`;
       groups.set(key, [...(groups.get(key) ?? []), t]);
     }
-    const total = totals.find((d) => d.day === day);
     const rows = [...groups].map(([key, group]) => feedRow(client, key, group, firstDay));
-    return {
-      day,
-      weekday,
-      inUsd: total?.money_in_usd ?? 0,
-      outUsd: total?.money_out_usd ?? 0,
-      rows,
-    };
+    const server = totals.find((d) => d.day === day);
+    return { day, weekday, ...(filtered ? rowTotals(rows) : serverTotals(server)), rows };
   });
+  return filtered ? days.filter((d) => d.rows.length > 0) : days;
+}
+
+function serverTotals(day: DailyTotals | undefined): { inUsd: number; outUsd: number } {
+  return { inUsd: day?.money_in_usd ?? 0, outUsd: day?.money_out_usd ?? 0 };
+}
+
+/** Money in and out of the rows shown; moves between own accounts count as neither. */
+function rowTotals(rows: FeedRow[]): { inUsd: number; outUsd: number } {
+  const sum = (direction: Direction) =>
+    rows.filter((r) => r.direction === direction).reduce((usd, r) => usd + r.usd, 0);
+  return { inUsd: sum("in"), outUsd: sum("out") };
 }
 
 function feedRow(
