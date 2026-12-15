@@ -72,6 +72,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 - v1: fan-in 183 (Germany Bank #18), fan-out 211 (Japan Bank #8), gather-scatter 28 (UK Bank #29). 28 was chosen over 15 (only 2 inflows before paying out, *k* = 5). 211's set uses `800A60A40` in place of `800A5D9E0`, so no baseline picks its launderer. Every scenario must pass all five baselines (A5) on every SAR day. Drafts are in the admin repository.
 - 28 goes first: reviewed, frozen and built end to end before 183 and 211 are reviewed.
+- A scenario doesn't ship every dataset transaction. The extractor thins each client's background activity to what a player can read in one day's graph and table, keeping its shape (regular counterparties, formats, rhythm), and keeps every laundering transaction. Lint and the baselines run on what ships. The amount kept is set per scenario at freeze and tuned in playtests. "Nothing is dropped" above is about the display, not extraction.
 
 ## Game flow (design step 3)
 
