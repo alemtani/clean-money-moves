@@ -865,3 +865,151 @@ details.typology summary {
 .graph-card strong {
   color: var(--bright);
 }
+
+/* The transaction feed: filters and the Grouped / Raw feed switch above its table. */
+.feed {
+  margin-top: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.feed .table-scroll {
+  margin-top: 0;
+  border: 0;
+}
+.feed-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px 0;
+}
+.feed-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.feed-filters label {
+  display: flex;
+  flex-direction: column;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.feed-filters select {
+  max-width: 180px;
+  min-height: 32px;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.feed-switch {
+  display: flex;
+  padding: 3px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.feed-switch button {
+  min-height: 36px;
+  padding: 6px 12px;
+  color: var(--muted);
+  background: none;
+  box-shadow: none;
+}
+.feed-switch button[aria-pressed="true"] {
+  color: var(--bright);
+  background: var(--raised);
+}
+/* The grouped table: a header per day, then a row per counterparty. */
+.grouped th,
+.grouped td {
+  padding: 8px 10px;
+}
+.grouped .day-head th {
+  padding-top: 10px;
+  color: var(--ink);
+  font-weight: 700;
+  background: var(--raised);
+}
+.grouped .day-head span {
+  margin-left: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--muted);
+}
+.grouped td.way {
+  color: var(--muted);
+}
+.grouped tr.in td.way {
+  color: var(--green);
+}
+.grouped tr.out td.way {
+  color: var(--red);
+}
+.grouped td.who {
+  color: var(--bright);
+}
+.grouped td.count {
+  text-align: right;
+}
+.grouped td.format,
+.grouped td.time {
+  color: var(--ink);
+}
+.grouped .new {
+  margin-left: 8px;
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+.grouped tr.more td {
+  text-align: center;
+}
+/* On a phone a grouped row is a two-line card: who and the total, then way, count, format, time. */
+@media (max-width: 640px) {
+  .grouped thead {
+    display: none;
+  }
+  .grouped tr.group {
+    display: grid;
+    grid-template-columns: repeat(4, auto) 1fr;
+    justify-content: start;
+    column-gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid #1a2130;
+  }
+  .grouped tr.group td {
+    padding: 0;
+    border: 0;
+  }
+  .grouped tr.group td {
+    grid-row: 2;
+    text-align: left;
+  }
+  .grouped tr.group td.who {
+    grid-row: 1;
+    grid-column: 1 / 5;
+    white-space: normal;
+  }
+  .grouped tr.group td.amount {
+    grid-column: 5;
+    grid-row: 1 / 3;
+    text-align: right;
+  }
+  .grouped tr.group td.count::after {
+    content: "×";
+  }
+}

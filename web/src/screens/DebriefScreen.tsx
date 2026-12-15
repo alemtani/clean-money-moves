@@ -6,7 +6,7 @@ import type { GameView } from "../api/generated/GameView";
 import type { Outcome } from "../api/generated/Outcome";
 import type { Typology } from "../api/generated/Typology";
 import { DebriefFlow } from "../game/DebriefFlow";
-import { TxnTable } from "../game/DayView";
+import { TxnTable } from "../game/TxnTable";
 import { SarList } from "../game/SarList";
 import { clientName } from "../game/clients";
 import { formatTime } from "../format";

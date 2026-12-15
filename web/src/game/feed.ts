@@ -1,0 +1,177 @@
+// The transaction feed of one client, grouped by counterparty within each day (DECISIONS.md:
+// grouping, not truncation). Built only from the view; nothing here decides a game rule.
+import type { AccountId } from "../api/generated/AccountId";
+import type { ClientView } from "../api/generated/ClientView";
+import type { Currency } from "../api/generated/Currency";
+import type { GameView } from "../api/generated/GameView";
+import type { PaymentFormat } from "../api/generated/PaymentFormat";
+import type { TxnView } from "../api/generated/TxnView";
+import type { Weekday } from "../api/generated/Weekday";
+import { accountName } from "../format";
+
+/** Rows per client per day before the rest collapse into "+N more" (DECISIONS.md default). */
+export const ROWS_PER_DAY = 10;
+
+/** Paid into the client, paid out by it, or moved between its own accounts. */
+export type Direction = "in" | "out" | "own";
+
+export type FeedFilter = {
+  direction: Direction | null;
+  format: PaymentFormat | null;
+  /** Matches the currency paid or the currency received. */
+  currency: Currency | null;
+  counterparty: AccountId | null;
+};
+
+export const NO_FILTER: FeedFilter = {
+  direction: null,
+  format: null,
+  currency: null,
+  counterparty: null,
+};
+
+/** One counterparty's payments one way on one day of a client. */
+export type FeedRow = {
+  key: string;
+  day: number;
+  direction: Direction;
+  /** The other side; for "own", the receiving account. */
+  counterparty: AccountId;
+  /** In time order. */
+  txns: TxnView[];
+  /** On the client's side (received in, paid out); in USD when the currencies differ. */
+  total: { value: number; currency: Currency };
+  usd: number;
+  /** Distinct, in order of first use. */
+  formats: PaymentFormat[];
+  /** Minutes of the first and the last payment. */
+  first: number;
+  last: number;
+  /** The counterparty's first appearance for this client is this row's day (`facts.first_seen`). */
+  firstSeen: boolean;
+};
+
+export type FeedDay = {
+  day: number;
+  weekday: Weekday;
+  /** The day's totals from the server's `facts.daily`, whatever the filter. */
+  inUsd: number;
+  outUsd: number;
+  rows: FeedRow[];
+};
+
+export function directionOf(client: ClientView, txn: TxnView): Direction {
+  const mine = (id: AccountId) => client.accounts.some((a) => a.id === id);
+  return mine(txn.from) ? (mine(txn.to) ? "own" : "out") : "in";
+}
+
+/** The other side of a transaction; for a move between own accounts, the receiving account. */
+function counterpartyOf(direction: Direction, txn: TxnView): AccountId {
+  return direction === "in" ? txn.from : txn.to;
+}
+
+/** The transactions the filter lets through, in their order. */
+export function filterFeed(client: ClientView, txns: TxnView[], filter: FeedFilter): TxnView[] {
+  return txns.filter((t) => {
+    const direction = directionOf(client, t);
+    return (
+      (filter.direction === null || filter.direction === direction) &&
+      (filter.format === null || filter.format === t.format) &&
+      (filter.currency === null ||
+        filter.currency === t.currency_paid ||
+        filter.currency === t.currency_received) &&
+      (filter.counterparty === null || filter.counterparty === counterpartyOf(direction, t))
+    );
+  });
+}
+
+/** Every day of the view, latest first, each with one row per counterparty and direction, in
+ * order of the row's first payment. `txns` come in the server's (day, minute, ID) order. */
+export function groupFeed(view: GameView, client: ClientView, txns: TxnView[]): FeedDay[] {
+  const totals = view.facts.daily.find((d) => d.client === client.id)?.days ?? [];
+  const firstDay = new Map(
+    view.facts.first_seen.filter((f) => f.client === client.id).map((f) => [f.counterparty, f.day]),
+  );
+  return [...view.facts.days].reverse().map(({ day, weekday }) => {
+    const groups = new Map<string, TxnView[]>();
+    for (const t of txns.filter((t) => t.day === day)) {
+      const direction = directionOf(client, t);
+      const key = `${day}:${direction}:${counterpartyOf(direction, t)}`;
+      groups.set(key, [...(groups.get(key) ?? []), t]);
+    }
+    const total = totals.find((d) => d.day === day);
+    const rows = [...groups].map(([key, group]) => feedRow(client, key, group, firstDay));
+    return {
+      day,
+      weekday,
+      inUsd: total?.money_in_usd ?? 0,
+      outUsd: total?.money_out_usd ?? 0,
+      rows,
+    };
+  });
+}
+
+function feedRow(
+  client: ClientView,
+  key: string,
+  txns: TxnView[],
+  firstDay: Map<AccountId, number>,
+): FeedRow {
+  const first = txns[0]!;
+  const direction = directionOf(client, first);
+  const counterparty = counterpartyOf(direction, first);
+  const sides = txns.map((t) =>
+    direction === "in"
+      ? { value: t.amount_received, currency: t.currency_received, usd: t.usd_received }
+      : { value: t.amount_paid, currency: t.currency_paid, usd: t.usd_paid },
+  );
+  const usd = sides.reduce((sum, s) => sum + s.usd, 0);
+  const one = sides.every((s) => s.currency === sides[0]!.currency);
+  return {
+    key,
+    day: first.day,
+    direction,
+    counterparty,
+    txns,
+    total: one
+      ? { value: sides.reduce((sum, s) => sum + s.value, 0), currency: sides[0]!.currency }
+      : { value: usd, currency: "USD" },
+    usd,
+    formats: [...new Set(txns.map((t) => t.format))],
+    first: first.minute,
+    last: txns[txns.length - 1]!.minute,
+    firstSeen: direction !== "own" && firstDay.get(counterparty) === first.day,
+  };
+}
+
+/** The rows a day shows: all of them once expanded, else the first `limit`, and how many more. */
+export function visibleRows(
+  rows: FeedRow[],
+  expanded: boolean,
+  limit: number = ROWS_PER_DAY,
+): { shown: FeedRow[]; more: number } {
+  if (expanded || rows.length <= limit) return { shown: rows, more: 0 };
+  return { shown: rows.slice(0, limit), more: rows.length - limit };
+}
+
+/** What the filter menus offer: the formats, currencies and counterparties in the client's
+ * transactions, in order of first use. Moves between its own accounts name no counterparty. */
+export function filterOptions(
+  view: GameView,
+  client: ClientView,
+  txns: TxnView[],
+): {
+  formats: PaymentFormat[];
+  currencies: Currency[];
+  counterparties: { id: AccountId; name: string }[];
+} {
+  const others = txns
+    .map((t) => [directionOf(client, t), t] as const)
+    .filter(([direction]) => direction !== "own")
+    .map(([direction, t]) => counterpartyOf(direction, t));
+  return {
+    formats: [...new Set(txns.map((t) => t.format))],
+    currencies: [...new Set(txns.flatMap((t) => [t.currency_paid, t.currency_received]))],
+    counterparties: [...new Set(others)].map((id) => ({ id, name: accountName(view, id) })),
+  };
+}
