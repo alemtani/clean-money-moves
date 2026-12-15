@@ -248,6 +248,7 @@ fn an_ended_status_carries_the_outcome_and_verdict() {
             text: "Über alle Berge.".into(),
             gloss: Some("Too late.".into()),
         },
+        due_out: None,
     };
     assert_eq!(
         to_value(&status),
@@ -255,7 +256,8 @@ fn an_ended_status_carries_the_outcome_and_verdict() {
             "state": "ended",
             "outcome": "money_gone",
             "last_day": 3,
-            "verdict": { "text": "Über alle Berge.", "gloss": "Too late." }
+            "verdict": { "text": "Über alle Berge.", "gloss": "Too late." },
+            "due_out": null
         })
     );
 }

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use scenario::{AccountId, ClientId, Holder, Scenario};
 
-use crate::build::{sar_views, verdict};
+use crate::build::{cash_out_minute, sar_views, verdict};
 use crate::view::{
     CashOut, CounterpartyView, DebriefSar, DebriefView, DecoyNote, FlowEdge, FlowGraph, FlowNode,
     FlowRole, TxnView,
@@ -39,7 +39,11 @@ pub fn build_debrief(prepared: &Prepared, game_id: &GameId, game: &Game) -> Opti
         last_day: *last_day,
         verdict: verdict(scenario, *outcome).clone(),
         launderer: answer.launderer.clone(),
-        cash_out: cash_out(scenario, &transactions),
+        cash_out: CashOut {
+            day: answer.cash_out_day,
+            minute: cash_out_minute(scenario),
+            txn: answer.cash_out_txn.clone(),
+        },
         typology: answer.typology,
         typology_text: answer.typology_text.clone(),
         launderer_text: answer.launderer_text.clone(),
@@ -104,20 +108,6 @@ fn decoy_note(scenario: &Scenario, client: &ClientId) -> Option<DecoyNote> {
         misconception: decoy.misconception.clone(),
         explanation: decoy.explanation.clone(),
     })
-}
-
-/// Lint guarantees the cash-out transaction is on day *k*, so it's in `transactions`.
-fn cash_out(scenario: &Scenario, transactions: &[TxnView]) -> CashOut {
-    let answer = &scenario.answer;
-    let minute = transactions
-        .iter()
-        .find(|t| t.id == answer.cash_out_txn)
-        .map_or(0, |t| t.minute);
-    CashOut {
-        day: answer.cash_out_day,
-        minute,
-        txn: answer.cash_out_txn.clone(),
-    }
 }
 
 /// The laundering transactions that move money between two accounts (a conversion inside one

@@ -61,6 +61,8 @@ test("caught: a SAR on the launderer at the end of day 2", async ({ page }, info
   await expect(sars(page).first()).toContainText("Day 2 · Fixture School of Motoring · Right");
   await expect(page.getByRole("button", { name: "End day" })).toHaveCount(0);
   await expect(page.getByRole("table")).toHaveCount(0);
+  // Not the last day of play: no near miss.
+  await expect(page.getByText("close of business")).toHaveCount(0);
   await shot(page, "verdict-caught", info.project.name);
 
   await page.getByRole("link", { name: "See the debrief" }).click();
@@ -76,6 +78,22 @@ test("caught: a SAR on the launderer at the end of day 2", async ({ page }, info
   await page.reload();
   await expect(page.getByText("Caught · ended on day 2")).toBeVisible();
   await expect(sars(page)).toHaveCount(1);
+});
+
+test("caught on the last day (k - 1 = 3): the near miss", async ({ page }, info) => {
+  await playDay1(page);
+  await endDay(page, "Day 2 · Friday");
+  await endDay(page, "Day 3 · Saturday");
+  await fileSarOn(page, "Fixture School of Motoring", null);
+
+  await expect(heading(page)).toHaveText("Nicked. [leak:verdict-caught]");
+  // The cash-out t36 is at 00:40 on day 4.
+  await expect(
+    page.getByText(
+      "Your SAR went in at close of business on day 3. The last payment was due out at 00:40.",
+    ),
+  ).toBeVisible();
+  await shot(page, "verdict-near-miss", info.project.name);
 });
 
 test("out_of_sars: two wrong SARs, with the banner and the cleared client", async ({ page }, info) => {

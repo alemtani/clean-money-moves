@@ -5,10 +5,10 @@ import type { VerdictLine } from "../api/generated/VerdictLine";
 import { routeHash } from "../route";
 import { SarList } from "./SarList";
 import { clientName } from "./clients";
-import { endingSar } from "./verdict";
+import { endingSar, nearMiss } from "./verdict";
 
 /** The verdict screen of an ended game: what the SAR that ended it found, if one did, the verdict
- * line, the SARs, then the way to the debrief. `notice` says why this tab landed here, if its last
+ * line, the near miss on a last-day catch, the SARs, then the way to the debrief. `notice` says why this tab landed here, if its last
  * action wasn't applied. */
 export function Verdict({
   view,
@@ -20,6 +20,7 @@ export function Verdict({
   notice?: ReactNode;
 }) {
   const sar = endingSar(view);
+  const close = nearMiss(view);
   return (
     <main>
       <CaseLine header={view.case} />
@@ -32,6 +33,7 @@ export function Verdict({
       )}
       <h2>{verdict.text}</h2>
       {verdict.gloss !== null && <p>{verdict.gloss}</p>}
+      {close !== null && <p>{close}</p>}
       <SarList view={view} sars={view.sars} />
       <p>
         <a href={routeHash({ screen: "debrief", gameId: view.game_id })}>See the debrief</a>

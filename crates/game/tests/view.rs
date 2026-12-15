@@ -55,6 +55,20 @@ fn ended(outcome: Outcome, last_day: Day, verdict: &str) -> Status {
             text: verdict.into(),
             gloss: None,
         },
+        due_out: None,
+    }
+}
+
+/// Caught on day 3, the last day of play: the cash-out `t36` was due out at 00:40 on day 4.
+fn caught_just_in_time() -> Status {
+    Status::Ended {
+        outcome: Outcome::Caught,
+        last_day: 3,
+        verdict: VerdictLine {
+            text: CAUGHT.into(),
+            gloss: None,
+        },
+        due_out: Some(40),
     }
 }
 
@@ -231,7 +245,7 @@ fn a_sar_on_c_at_the_end_of_day_2_catches_them() {
 #[test]
 fn a_sar_on_c_at_the_end_of_day_3_catches_them() {
     let v = view(&[end_day(), end_day(), sar("C")]);
-    assert_eq!(v.status, ended(Outcome::Caught, 3, CAUGHT));
+    assert_eq!(v.status, caught_just_in_time());
     assert_eq!(v.sars, vec![sar_view(1, 3, "C", SarResult::Launderer)]);
     assert_eq!(v.cleared, vec![]);
     assert_released_through(&v, 34);
@@ -295,7 +309,7 @@ fn then_a_sar_on_a_runs_out_of_sars() {
 #[test]
 fn then_a_sar_on_c_catches_them() {
     let v = view(&then(sar("C")));
-    assert_eq!(v.status, ended(Outcome::Caught, 3, CAUGHT));
+    assert_eq!(v.status, caught_just_in_time());
     assert_eq!(
         v.sars,
         vec![

@@ -113,7 +113,7 @@ pub fn replay(scenario: &Scenario, actions: &[Action]) -> Result<Game, Rejected>
 }
 
 /// The last day of play: the day before the cash-out (*k* − 1).
-fn last_day(scenario: &Scenario) -> Day {
+pub(crate) fn last_day(scenario: &Scenario) -> Day {
     scenario.answer.cash_out_day - 1
 }
 

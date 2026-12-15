@@ -486,7 +486,14 @@ fn ended(outcome: &str, last_day: u8) -> Value {
         _ => unreachable!("{outcome}"),
     };
     json!({ "state": "ended", "outcome": outcome, "last_day": last_day,
-            "verdict": { "text": text, "gloss": null } })
+            "verdict": { "text": text, "gloss": null }, "due_out": null })
+}
+
+/// Caught on day 3, the last day of play: the cash-out `t36` was due out at 00:40 on day 4.
+fn caught_just_in_time() -> Value {
+    let mut status = ended("caught", 3);
+    status["due_out"] = json!(40);
+    status
 }
 
 fn sar(index: u8, day: u8, client: &str, result: &str, reason: Option<&str>) -> Value {
@@ -535,7 +542,7 @@ async fn a_sar_on_c_at_the_end_of_day_3_is_caught() {
     let (token, id) = player_with_game(&s).await;
     let steps = [end_day(), end_day(), file_sar("C", None)];
     let view = ok_view(play(&s, &token, &id, &steps).await, 3).await;
-    assert_eq!(view["status"], ended("caught", 3));
+    assert_eq!(view["status"], caught_just_in_time());
     assert_eq!(view["sars"], json!([sar(1, 3, "C", "launderer", None)]));
     assert_eq!(txn_ids(&view), txns_through(34));
 }
@@ -585,7 +592,7 @@ async fn a_sar_on_c_after_a_wrong_one_is_caught() {
     let (token, id) = player_with_game(&s).await;
     let steps = [end_day(), file_sar("D", None), file_sar("C", None)];
     let view = ok_view(play(&s, &token, &id, &steps).await, 3).await;
-    assert_eq!(view["status"], ended("caught", 3));
+    assert_eq!(view["status"], caught_just_in_time());
     let sars = json!([
         sar(1, 2, "D", "innocent", None),
         sar(2, 3, "C", "launderer", None)
@@ -652,7 +659,7 @@ async fn a_sar_on_a_cleared_client_is_422_and_stores_nothing() {
     assert_illegal(refused, "client D was cleared by an earlier SAR").await;
     assert_eq!(action_count(&s), 2);
     let response = act(&s, &token, &id, "\"v2\"", &key(3), &file_sar("C", None)).await;
-    assert_eq!(ok_view(response, 3).await["status"], ended("caught", 3));
+    assert_eq!(ok_view(response, 3).await["status"], caught_just_in_time());
 }
 
 #[tokio::test]

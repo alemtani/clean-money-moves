@@ -4,8 +4,9 @@
 //! [`Prepared::new`]. Each request does only what depends on the game: one [`visible`] call for
 //! the day, and the status, SARs, banner and cleared clients from the state.
 
-use scenario::{BankId, ClientId, Day, Holder, Scenario, VerdictLine};
+use scenario::{BankId, ClientId, Day, Holder, Minute, Scenario, VerdictLine};
 
+use crate::state::last_day;
 use crate::view::{
     AccountView, CaseHeader, ClientView, Facts, GameView, SarBanner, SarView, Status,
 };
@@ -83,8 +84,27 @@ fn status(game: &Game, scenario: &Scenario, facts: &Facts) -> Status {
             outcome: *outcome,
             last_day: *last_day,
             verdict: verdict(scenario, *outcome).clone(),
+            due_out: due_out(scenario, *outcome, *last_day),
         },
     }
+}
+
+/// The cash-out's time, when the game was caught on the last day of play (DESIGN.md §2.1).
+fn due_out(scenario: &Scenario, outcome: Outcome, ended_on: Day) -> Option<Minute> {
+    if outcome != Outcome::Caught || ended_on != last_day(scenario) {
+        return None;
+    }
+    Some(cash_out_minute(scenario))
+}
+
+/// The cash-out transaction's time. Lint guarantees it's in the scenario.
+pub(crate) fn cash_out_minute(scenario: &Scenario) -> Minute {
+    let answer = &scenario.answer;
+    scenario
+        .transactions
+        .iter()
+        .find(|t| t.id == answer.cash_out_txn)
+        .map_or(0, |t| t.minute)
 }
 
 /// The verdict line for `outcome`.
