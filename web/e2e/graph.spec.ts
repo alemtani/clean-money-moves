@@ -83,7 +83,7 @@ test("selecting an edge shows its details under the graph", async ({ page }, inf
   await expect(card(page).getByRole("paragraph")).toHaveText([
     "A. Pennyworth → ···0003",
     "£900.00 · ACH",
-    "d1 14:00",
+    "d1 14:00 · ≈ US$1,125.00",
     "@ Kestrel Test Bank",
     "First seen day 1",
   ]);
@@ -97,25 +97,25 @@ test("selecting an edge shows its details under the graph", async ({ page }, inf
   await expect(card(page).getByRole("paragraph")).toHaveText([
     "LessonBook Test Ltd → ···0003",
     "2× · £100.00",
-    "Credit card · d1–2",
+    "Credit card · d1–2 · ≈ US$125.00",
     "@ Northgate Test Bank",
     "First seen day 1",
   ]);
 
-  // Day 3: €2,000 out to a new recipient, with its USD equivalent; t26 adds no edge.
+  // Day 3: €2,000 out to a new recipient, tagged FX (not GBP), with its USD; t26 adds no edge.
   await endDay(page, "Day 3 · Saturday");
   await expect(graph(page).getByRole("button")).toHaveCount(5);
   await graph(page).getByRole("button", { name: "···0003 to Rhein Fahrzeuge Test GmbH" }).focus();
   await page.keyboard.press("Enter");
   await expect(card(page).getByRole("paragraph")).toHaveText([
     "···0003 → Rhein Fahrzeuge Test GmbH",
-    "€2,000.00 · ACH",
-    "d3 09:05 · US$2,200.00",
+    "€2,000.00 FX · ACH",
+    "d3 09:05 · ≈ US$2,200.00",
     "@ Rhine Test Bank",
     "First seen today",
   ]);
   // Labels sit on the edges on a desktop; on a phone they're only in the card.
-  const label = graph(page).locator(".edge-label text", { hasText: "€2,000.00 · ACH" });
+  const label = graph(page).locator(".edge-label text", { hasText: "€2,000.00 FX · ACH" });
   await expect(label).toHaveCount(info.project.name === "phone" ? 0 : 1);
   await shot(page, "day3", info.project.name);
 });

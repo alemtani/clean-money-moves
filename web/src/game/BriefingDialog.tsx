@@ -16,7 +16,8 @@ export function BriefingDialog({ header, day }: { header: CaseHeader; day: numbe
     <Dialog open={overlay === "briefing"} label="Briefing" onClose={onClose}>
       <h1>{header.title}</h1>
       <p>
-        Your bank: {header.bank_name} ({header.country})
+        Your bank: {header.bank_name} ({header.country}). Its home currency is{" "}
+        {header.home_currency}: an amount in any other is tagged FX.
       </p>
       <p>{header.briefing}</p>
       <Fold title="How to play" open={localStorage.getItem(PRIMER_SEEN_KEY) === null}>

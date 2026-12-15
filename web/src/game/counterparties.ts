@@ -5,7 +5,15 @@ import type { ClientView } from "../api/generated/ClientView";
 import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
-import { accountName, formatAmount, formatPayment, formatTime } from "../format";
+import {
+  accountName,
+  formatAmount,
+  formatPayment,
+  formatTime,
+  fxTag,
+  usdEquivalent,
+  withTag,
+} from "../format";
 import type { Detail } from "../graph/GraphCard";
 import { edgeWidth, type GraphEdge, type GraphInput, type GraphNode } from "../graph/layout";
 import { clientTransactions } from "./clients";
@@ -100,8 +108,8 @@ function counterpartyNode(
 }
 
 /** One edge for a counterparty's payments to or from one account, labelled with the amount,
- * format, day and time of one payment (and its USD equivalent if it's in a foreign currency), or
- * the count, total, formats and days of repeats. */
+ * format, day and time of one payment, or the count, total, formats and days of repeats. The
+ * amount is tagged FX when foreign, with its USD equivalent when not in USD. */
 function moneyEdge(
   id: string,
   group: Payment[],
@@ -110,11 +118,21 @@ function moneyEdge(
   home: Currency,
 ): GraphEdge {
   const first = group[0]!;
-  const usd = group.reduce((sum, p) => sum + amountOf(p).usd, 0);
+  const amounts = group.map(amountOf);
+  const usd = amounts.reduce((sum, a) => sum + a.usd, 0);
+  const shown = total(amounts, usd);
+  const amount = withTag(
+    formatAmount(shown.value, shown.currency),
+    fxTag(
+      home,
+      amounts.map((a) => a.currency),
+    ),
+  );
+  const equivalent = usdEquivalent(usd, shown.currency);
   const label =
     group.length === 1
-      ? oneLabel(first, home)
-      : [`${group.length}× · ${total(group.map(amountOf), usd)}`, repeatLine(group)];
+      ? [`${amount} · ${formatPayment(first.txn.format)}`, after(when(first.txn), equivalent)]
+      : [`${group.length}× · ${amount}`, after(repeatLine(group), equivalent)];
   return {
     id,
     from: first.into ? first.other : first.own,
@@ -133,24 +151,24 @@ function amountOf(p: Payment): { value: number; currency: Currency; usd: number 
     : { value: p.txn.amount_paid, currency: p.txn.currency_paid, usd: p.txn.usd_paid };
 }
 
-function oneLabel(p: Payment, home: Currency): string[] {
-  const { value, currency, usd } = amountOf(p);
-  const foreign = currency !== "USD" && currency !== home;
-  return [
-    `${formatAmount(value, currency)} · ${formatPayment(p.txn.format)}`,
-    `d${p.txn.day} ${formatTime(p.txn.minute)}${foreign ? ` · ${formatAmount(usd, "USD")}` : ""}`,
-  ];
-}
-
 /** The total in the payments' currency, or in USD when they differ. */
-function total(amounts: { value: number; currency: Currency }[], usd: number): string {
+function total(
+  amounts: { value: number; currency: Currency }[],
+  usd: number,
+): { value: number; currency: Currency } {
   const currency = amounts[0]!.currency;
   return amounts.every((a) => a.currency === currency)
-    ? formatAmount(
-        amounts.reduce((sum, a) => sum + a.value, 0),
-        currency,
-      )
-    : formatAmount(usd, "USD");
+    ? { value: amounts.reduce((sum, a) => sum + a.value, 0), currency }
+    : { value: usd, currency: "USD" };
+}
+
+function when(t: TxnView): string {
+  return `d${t.day} ${formatTime(t.minute)}`;
+}
+
+/** A label line, with the USD equivalent after it if there is one. */
+function after(line: string, equivalent: string | null): string {
+  return equivalent === null ? line : `${line} · ${equivalent}`;
 }
 
 function repeatLine(group: Payment[]): string {

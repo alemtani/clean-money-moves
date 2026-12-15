@@ -39,6 +39,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 ## Currency
 
 - **Default.** USD equivalents use a fixed rate table built from the dataset's own cross-currency transactions, checked against 2022 rates, frozen into each scenario file.
+- USD is the one reading currency, for a newcomer rather than for an analyst's realism: every amount not in USD shows its USD equivalent, and the home currency, named once in the case header, decides only the "FX" tag on amounts not in it.
 
 ## Typologies
 

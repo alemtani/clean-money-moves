@@ -43,6 +43,8 @@ export type FeedRow = {
   /** On the client's side (received in, paid out); in USD when the currencies differ. */
   total: { value: number; currency: Currency };
   usd: number;
+  /** The currencies behind the total, distinct, in order of first use. */
+  currencies: Currency[];
   /** Distinct, in order of first use. */
   formats: PaymentFormat[];
   /** Minutes of the first and the last payment. */
@@ -151,6 +153,7 @@ function feedRow(
       ? { value: sides.reduce((sum, s) => sum + s.value, 0), currency: sides[0]!.currency }
       : { value: usd, currency: "USD" },
     usd,
+    currencies: [...new Set(sides.map((s) => s.currency))],
     formats: [...new Set(txns.map((t) => t.format))],
     first: first.minute,
     last: txns[txns.length - 1]!.minute,

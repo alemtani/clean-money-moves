@@ -6,6 +6,7 @@ import {
   formatAmount,
   formatPayment,
   formatTime,
+  fxTag,
   ownAccountNote,
   usdEquivalent,
 } from "./format";
@@ -86,6 +87,24 @@ describe("usdEquivalent", () => {
 
   it("is nothing for an amount already in USD", () => {
     expect(usdEquivalent(1500, "USD")).toBeNull(); // t36
+  });
+});
+
+describe("fxTag", () => {
+  // The fixture's home currency is GBP (v1.json, case.home_currency).
+  it("tags an amount in any currency but the home one, US dollars included", () => {
+    expect(fxTag("GBP", ["EUR"])).toBe("FX"); // t27's €2,000
+    expect(fxTag("GBP", ["AUD"])).toBe("FX"); // t03's A$1,000
+    expect(fxTag("GBP", ["USD"])).toBe("FX"); // t36's $1,500
+  });
+
+  it("leaves an amount in the home currency untagged", () => {
+    expect(fxTag("GBP", ["GBP"])).toBeNull(); // t01's £1,000
+    expect(fxTag("GBP", ["GBP", "GBP"])).toBeNull(); // t05 and t17, £50 each
+  });
+
+  it("tags a total when any amount in it is foreign", () => {
+    expect(fxTag("GBP", ["GBP", "EUR"])).toBe("FX");
   });
 });
 

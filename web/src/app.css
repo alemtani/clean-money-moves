@@ -351,6 +351,17 @@ td .sub {
   color: var(--muted);
 }
 
+/* An amount not in the bank's home currency. */
+.fx {
+  margin-left: 6px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+}
+
 /* A wrong SAR's result, the next morning. */
 .banner {
   padding: 10px 14px;

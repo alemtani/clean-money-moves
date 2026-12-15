@@ -8,6 +8,7 @@ import {
   formatAmount,
   formatPayment,
   formatTime,
+  fxTag,
   ownAccountNote,
   usdEquivalent,
 } from "../format";
@@ -23,7 +24,7 @@ import {
   NO_FILTER,
   visibleRows,
 } from "./feed";
-import { TxnTable } from "./TxnTable";
+import { AmountText, TxnTable } from "./TxnTable";
 
 export type FeedMode = "grouped" | "raw";
 
@@ -183,7 +184,6 @@ function GroupedTable({ view, days }: { view: GameView; days: FeedDay[] }) {
 }
 
 function GroupRow({ view, row }: { view: GameView; row: FeedRow }) {
-  const equivalent = usdEquivalent(row.usd, row.total.currency);
   const note = row.direction === "own" ? ownAccountNote(view, row.txns[0]!) : null;
   const time =
     row.first === row.last
@@ -199,8 +199,11 @@ function GroupRow({ view, row }: { view: GameView; row: FeedRow }) {
       </td>
       <td className="count">{row.txns.length}</td>
       <td className="amount">
-        {formatAmount(row.total.value, row.total.currency)}
-        {equivalent !== null && <span className="sub">{equivalent}</span>}
+        <AmountText
+          text={formatAmount(row.total.value, row.total.currency)}
+          tag={fxTag(view.case.home_currency, row.currencies)}
+          equivalent={usdEquivalent(row.usd, row.total.currency)}
+        />
       </td>
       <td className="format">{row.formats.map(formatPayment).join(" / ")}</td>
       <td className="time">{time}</td>

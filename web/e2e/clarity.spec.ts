@@ -61,7 +61,7 @@ test("P1.3: transactions that stay with the client are noted", async ({ page }, 
   // t26: C converts £1,800 ($2,250) into €2,000 ($2,200) within its one account.
   await expect(rows(page).filter({ hasText: "FX CONVERSION" })).toHaveText(
     "309:00Fixture School of MotoringFixture School of Motoring(same account)" +
-      "£1,800.00≈ US$2,250.00€2,000.00≈ US$2,200.00ACHFX CONVERSION",
+      "£1,800.00≈ US$2,250.00€2,000.00FX≈ US$2,200.00ACHFX CONVERSION",
   );
   await shot(page, "p1-3-same-account", info.project.name);
 

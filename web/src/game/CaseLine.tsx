@@ -11,7 +11,7 @@ export function CaseLine({ header, day = null }: { header: CaseHeader; day?: num
       <p className="inline-row">
         <a href="#/">Your cases</a>
         <span>
-          {header.title} · {header.bank_name}
+          {header.title} · {header.bank_name} · home currency {header.home_currency}
         </span>
         <button className="link" onClick={() => open("briefing")}>
           Briefing

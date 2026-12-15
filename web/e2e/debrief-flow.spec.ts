@@ -110,7 +110,7 @@ test("the replay steps through the hops in time order and back to all of them", 
   await expect(card(page).getByRole("paragraph")).toHaveText([
     "A. Pennyworth → Fixture School of Motoring",
     "£900.00 · ACH",
-    "d1 14:00",
+    "d1 14:00 · ≈ US$1,125.00",
   ]);
 
   await next(page).click();
@@ -128,7 +128,7 @@ test("the replay steps through the hops in time order and back to all of them", 
   await expect(next(page)).toBeDisabled();
   await expect(card(page).getByRole("paragraph")).toHaveText([
     "Fixture School of Motoring → Liberty Instructor Academy Test",
-    "US$1,500.00 · ACH",
+    "US$1,500.00 FX · ACH",
     "d4 00:40",
     "The cash-out: the last payment",
   ]);

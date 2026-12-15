@@ -47,7 +47,7 @@ test("the feed is grouped by day, latest first, one row per counterparty", async
     "⇄ ownFixture School of Motoring(same account)1£1,800.00≈ US$2,250.00ACH09:00",
   );
   await expect(groups(page).nth(1)).toHaveText(
-    "out →Rhein Fahrzeuge Test GmbHNew@ Rhine Test Bank1€2,000.00≈ US$2,200.00ACH09:05",
+    "out →Rhein Fahrzeuge Test GmbHNew@ Rhine Test Bank1€2,000.00FX≈ US$2,200.00ACH09:05",
   );
   await expect(groups(page).nth(2)).toHaveText(
     "← inLessonBook Test Ltd@ Northgate Test Bank1£50.00≈ US$62.50Credit card12:00",
