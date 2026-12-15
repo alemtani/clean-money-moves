@@ -1,0 +1,208 @@
+// The per-client counterparty graph and its marks, built only from the view (DECISIONS.md:
+// the browser displays; first appearances come from the server's facts).
+import type { AccountId } from "../api/generated/AccountId";
+import type { ClientView } from "../api/generated/ClientView";
+import type { Currency } from "../api/generated/Currency";
+import type { GameView } from "../api/generated/GameView";
+import type { TxnView } from "../api/generated/TxnView";
+import { accountName, formatAmount, formatPayment, formatTime } from "../format";
+import { edgeWidth, type GraphEdge, type GraphInput, type GraphNode } from "../graph/layout";
+import { clientTransactions } from "./clients";
+
+export type CounterpartyMark = "new" | "active" | "muted";
+export type Detail = { heading: string; title: string; lines: string[] };
+export type ClientGraphModel = { input: GraphInput; details: Map<string, Detail> };
+
+/** One payment as the client sees it: which of its accounts, the other side, which way. */
+type Payment = { txn: TxnView; own: AccountId; other: AccountId; into: boolean };
+
+/** The client's payments through `day` with someone else. A transfer between its own accounts
+ * is neither in nor out, so it's left out. */
+function payments(view: GameView, client: ClientView, day: number): Payment[] {
+  const mine = new Set(client.accounts.map((a) => a.id));
+  return clientTransactions(view, client)
+    .filter((t) => t.day <= day && !(mine.has(t.from) && mine.has(t.to)))
+    .map((txn) => {
+      const into = mine.has(txn.to);
+      return { txn, into, own: into ? txn.to : txn.from, other: into ? txn.from : txn.to };
+    });
+}
+
+/** Each of the client's counterparties through `day`, in order of first appearance: "new" on
+ * its first day, "active" on a later day with a payment that day, else "muted". */
+export function counterpartyMarks(
+  view: GameView,
+  client: ClientView,
+  day: number,
+): Map<AccountId, CounterpartyMark> {
+  const today = new Set(
+    payments(view, client, day)
+      .filter((p) => p.txn.day === day)
+      .map((p) => p.other),
+  );
+  const marks = new Map<AccountId, CounterpartyMark>();
+  for (const seen of view.facts.first_seen) {
+    if (seen.client !== client.id || seen.day > day) continue;
+    const mark = seen.day === day ? "new" : today.has(seen.counterparty) ? "active" : "muted";
+    marks.set(seen.counterparty, mark);
+  }
+  return marks;
+}
+
+/** The client's counterparty graph through `day`: senders left, its accounts in a box in the
+ * middle, recipients right, counterparties both ways underneath. One edge per counterparty,
+ * account and direction. Every box and edge has details for the card under the graph. */
+export function clientGraph(view: GameView, client: ClientView, day: number): ClientGraphModel {
+  const marks = counterpartyMarks(view, client, day);
+  const all = payments(view, client, day);
+  const ways = new Map<AccountId, Set<boolean>>();
+  for (const p of all) ways.set(p.other, (ways.get(p.other) ?? new Set()).add(p.into));
+  // Senders only pay in, recipients are only paid; "both" is everyone who does both.
+  const side = (into: boolean | "both") =>
+    [...marks.keys()]
+      .filter((id) => {
+        const w = ways.get(id);
+        return into === "both" ? w?.size === 2 : w?.size === 1 && w.has(into);
+      })
+      .map((id) => counterpartyNode(view, id, marks.get(id)));
+  const accounts: GraphNode[] = client.accounts.map((a) => ({
+    id: a.id,
+    name: `···${a.number.slice(-4)}`,
+    sub: a.bank_name,
+    tone: "client",
+  }));
+  const below = side("both");
+  const belowIds = new Set(below.map((n) => n.id));
+  const edges = groupBy(all, (p) => (p.into ? `${p.other}>${p.own}` : `${p.own}>${p.other}`)).map(
+    ([id, group]) => moneyEdge(id, group, marks, belowIds, view.case.home_currency),
+  );
+  const input = {
+    columns: [side(true), accounts, side(false)],
+    below,
+    edges,
+    group: { label: client.name, ids: client.accounts.map((a) => a.id) },
+  };
+  return { input, details: details(view, client, day, input, marks) };
+}
+
+function counterpartyNode(
+  view: GameView,
+  id: AccountId,
+  mark: CounterpartyMark | undefined,
+): GraphNode {
+  const node: GraphNode = {
+    id,
+    name: accountName(view, id),
+    sub: `@ ${account(view, id).bank}`,
+    tone: mark === "muted" ? "muted" : "normal",
+  };
+  return mark === "new" ? { ...node, badge: { text: "NEW", tone: "accent" } } : node;
+}
+
+/** One edge for a counterparty's payments to or from one account, labelled with the amount,
+ * format, day and time of one payment (and its USD equivalent if it's in a foreign currency), or
+ * the count, total, formats and days of repeats. */
+function moneyEdge(
+  id: string,
+  group: Payment[],
+  marks: Map<AccountId, CounterpartyMark>,
+  below: Set<AccountId>,
+  home: Currency,
+): GraphEdge {
+  const first = group[0]!;
+  const usd = group.reduce((sum, p) => sum + amountOf(p).usd, 0);
+  const label =
+    group.length === 1
+      ? oneLabel(first, home)
+      : [`${group.length}× · ${total(group.map(amountOf), usd)}`, repeatLine(group)];
+  return {
+    id,
+    from: first.into ? first.other : first.own,
+    to: first.into ? first.own : first.other,
+    label,
+    width: edgeWidth(usd),
+    tone: marks.get(first.other) === "muted" ? "muted" : "normal",
+    labelAt: below.has(first.other) ? 0.5 : first.into ? 0.3 : 0.7,
+  };
+}
+
+/** What moved on the client's side: received when paid in, paid when paid out. */
+function amountOf(p: Payment): { value: number; currency: Currency; usd: number } {
+  return p.into
+    ? { value: p.txn.amount_received, currency: p.txn.currency_received, usd: p.txn.usd_received }
+    : { value: p.txn.amount_paid, currency: p.txn.currency_paid, usd: p.txn.usd_paid };
+}
+
+function oneLabel(p: Payment, home: Currency): string[] {
+  const { value, currency, usd } = amountOf(p);
+  const foreign = currency !== "USD" && currency !== home;
+  return [
+    `${formatAmount(value, currency)} · ${formatPayment(p.txn.format)}`,
+    `d${p.txn.day} ${formatTime(p.txn.minute)}${foreign ? ` · ${formatAmount(usd, "USD")}` : ""}`,
+  ];
+}
+
+/** The total in the payments' currency, or in USD when they differ. */
+function total(amounts: { value: number; currency: Currency }[], usd: number): string {
+  const currency = amounts[0]!.currency;
+  return amounts.every((a) => a.currency === currency)
+    ? formatAmount(
+        amounts.reduce((sum, a) => sum + a.value, 0),
+        currency,
+      )
+    : formatAmount(usd, "USD");
+}
+
+function repeatLine(group: Payment[]): string {
+  const formats = [...new Set(group.map((p) => formatPayment(p.txn.format)))].join(" / ");
+  const firstDay = group[0]!.txn.day;
+  const lastDay = group[group.length - 1]!.txn.day;
+  return `${formats} · ${firstDay === lastDay ? `d${firstDay}` : `d${firstDay}–${lastDay}`}`;
+}
+
+function details(
+  view: GameView,
+  client: ClientView,
+  day: number,
+  input: GraphInput,
+  marks: Map<AccountId, CounterpartyMark>,
+): Map<string, Detail> {
+  const out = new Map<string, Detail>();
+  const nodes = [...input.columns.flat(), ...(input.below ?? [])];
+  const name = new Map(nodes.map((n) => [n.id, n.name]));
+  const firstDay = new Map(
+    view.facts.first_seen.filter((f) => f.client === client.id).map((f) => [f.counterparty, f.day]),
+  );
+  for (const n of nodes) {
+    const { bank, number } = account(view, n.id);
+    const mark = marks.get(n.id);
+    const lines = [`${bank} · ${number}`];
+    if (mark === undefined) lines.push(client.name);
+    else if (mark === "new") lines.push("First seen today");
+    else lines.push(`First seen day ${firstDay.get(n.id)}`);
+    if (mark === "muted") lines.push(`No payments on day ${day}`);
+    out.set(n.id, { heading: "Selected account", title: n.name, lines });
+  }
+  for (const e of input.edges) {
+    const other = marks.has(e.from) ? e.from : e.to;
+    const lines = [...e.label, `@ ${account(view, other).bank}`];
+    if (marks.get(other) === "new") lines.push("First seen today");
+    const title = `${name.get(e.from)} → ${name.get(e.to)}`;
+    out.set(e.id, { heading: "Selected edge", title, lines });
+  }
+  return out;
+}
+
+/** An account's bank and number, a client's or a counterparty's. */
+function account(view: GameView, id: AccountId): { bank: string; number: string } {
+  const own = view.clients.flatMap((c) => c.accounts).find((a) => a.id === id);
+  if (own) return { bank: own.bank_name, number: own.number };
+  const other = view.counterparties.find((c) => c.account === id);
+  return { bank: other?.bank_name ?? "", number: other?.number ?? "" };
+}
+
+function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][] {
+  const groups = new Map<string, T[]>();
+  for (const item of items) groups.set(key(item), [...(groups.get(key(item)) ?? []), item]);
+  return [...groups];
+}

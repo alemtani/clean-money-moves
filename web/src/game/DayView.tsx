@@ -18,7 +18,8 @@ import {
 import { ClientCard } from "./ClientCard";
 import { ClientTabs } from "./ClientTabs";
 import { SarBanner } from "./SarBanner";
-import { clientDaily, clientTransactions } from "./clients";
+import { ClientGraph } from "./ClientGraph";
+import { clientDaily, clientTransactions, lastDay } from "./clients";
 import { DayWindowControl } from "./DayWindowControl";
 import { MoneyChart } from "./MoneyChart";
 import { type DayWindow, through, windowView } from "./window";
@@ -75,6 +76,7 @@ export function DayView({
               actions={sarAction(client)}
             />
             <DayWindowControl days={view.facts.days} through={n} today={today} onChange={moveTo} />
+            <ClientGraph key={client.id} view={shown} client={client} day={lastDay(shown)} />
             <div className="chart-table">
               <MoneyChart days={clientDaily(shown, client.id)} selected={n} onPick={moveTo} />
               <TxnTable view={shown} transactions={clientTransactions(shown, client)} />
