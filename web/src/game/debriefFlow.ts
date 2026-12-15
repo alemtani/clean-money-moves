@@ -8,7 +8,7 @@ import type { FlowGraph } from "../api/generated/FlowGraph";
 import type { FlowNode } from "../api/generated/FlowNode";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
-import { formatAmount, formatPayment, formatTime, fxTag, usdEquivalent } from "../format";
+import { formatAmount, formatPayment, formatTime, fxTag, usdEquivalent, withTag } from "../format";
 import type { Detail } from "../graph/GraphCard";
 import type { GraphSelection } from "../graph/LayeredGraph";
 import { edgeWidth, type GraphEdge, type GraphInput, type GraphNode } from "../graph/layout";
@@ -137,13 +137,13 @@ function hopLabel(h: FlowEdge, txn: TxnView | undefined, home: Currency): string
   const usd = formatAmount(h.amount_usd, "USD");
   if (!h.visible) return ["hidden hop", `${when(h)} · ${usd}`];
   if (txn === undefined) return [usd, when(h)];
-  const amount = [
+  const amount = withTag(
     formatAmount(txn.amount_paid, txn.currency_paid),
     fxTag(home, [txn.currency_paid]),
-  ];
+  );
   const equivalent = usdEquivalent(h.amount_usd, txn.currency_paid);
   return [
-    `${amount.filter((p) => p !== null).join(" ")} · ${formatPayment(txn.format)}`,
+    `${amount} · ${formatPayment(txn.format)}`,
     equivalent === null ? when(h) : `${when(h)} · ${equivalent}`,
   ];
 }

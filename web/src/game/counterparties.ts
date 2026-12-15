@@ -12,6 +12,7 @@ import {
   formatTime,
   fxTag,
   usdEquivalent,
+  withTag,
 } from "../format";
 import type { Detail } from "../graph/GraphCard";
 import { edgeWidth, type GraphEdge, type GraphInput, type GraphNode } from "../graph/layout";
@@ -120,21 +121,18 @@ function moneyEdge(
   const amounts = group.map(amountOf);
   const usd = amounts.reduce((sum, a) => sum + a.usd, 0);
   const shown = total(amounts, usd);
-  const tagged = [
+  const amount = withTag(
     formatAmount(shown.value, shown.currency),
     fxTag(
       home,
       amounts.map((a) => a.currency),
     ),
-  ];
+  );
   const equivalent = usdEquivalent(usd, shown.currency);
   const label =
     group.length === 1
-      ? [
-          `${join(tagged, " ")} · ${formatPayment(first.txn.format)}`,
-          join([when(first.txn), equivalent], " · "),
-        ]
-      : [`${group.length}× · ${join(tagged, " ")}`, join([repeatLine(group), equivalent], " · ")];
+      ? [`${amount} · ${formatPayment(first.txn.format)}`, after(when(first.txn), equivalent)]
+      : [`${group.length}× · ${amount}`, after(repeatLine(group), equivalent)];
   return {
     id,
     from: first.into ? first.other : first.own,
@@ -168,9 +166,9 @@ function when(t: TxnView): string {
   return `d${t.day} ${formatTime(t.minute)}`;
 }
 
-/** The parts present, joined. */
-function join(parts: (string | null)[], by: string): string {
-  return parts.filter((p) => p !== null).join(by);
+/** A label line, with the USD equivalent after it if there is one. */
+function after(line: string, equivalent: string | null): string {
+  return equivalent === null ? line : `${line} · ${equivalent}`;
 }
 
 function repeatLine(group: Payment[]): string {

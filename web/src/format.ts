@@ -48,6 +48,11 @@ export function fxTag(home: Currency, currencies: readonly Currency[]): "FX" | n
   return currencies.some((c) => c !== home) ? "FX" : null;
 }
 
+/** An amount as a graph label writes it: the amount, then its FX tag if it has one. */
+export function withTag(amount: string, tag: string | null): string {
+  return tag === null ? amount : `${amount} ${tag}`;
+}
+
 /** A note for a transaction that never leaves the client: the same account, or another of its
  * own. Nothing for any other transaction. Currencies on the row show a conversion. */
 export function ownAccountNote(view: GameView, txn: TxnView): string | null {
