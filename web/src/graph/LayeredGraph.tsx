@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId } from "react";
+import { type KeyboardEvent, useId, useLayoutEffect, useRef } from "react";
 import {
   type Box,
   clip,
@@ -21,22 +21,33 @@ const TONES = ["normal", "muted", "hidden", "laundering", "cashout"] as const;
 
 /** A layered graph in plain SVG at its natural size; its panel scrolls sideways. Each edge is a
  * button: selecting it (click, tap, Enter or Space) calls `onSelect`, and selecting it again clears
- * the selection. The boxes are pictures with names, not buttons. */
+ * the selection. The boxes are pictures with names, not buttons. The panel opens scrolled to centre
+ * the box `centre` (on a phone, where the graph is wider than the screen), and again whenever the
+ * title changes, as it does with the client or the day; otherwise the scroll is the player's. */
 export function LayeredGraph({
   input,
   metrics,
   title,
   selected = null,
   onSelect,
+  centre,
 }: {
   input: GraphInput;
   metrics: Metrics;
   title: string;
+  centre?: string;
   selected?: GraphSelection;
   onSelect?: (selection: GraphSelection) => void;
 }) {
   const marker = useId();
   const layout = layoutGraph(input, metrics);
+  const scroller = useRef<HTMLDivElement>(null);
+  const middle = centre === undefined ? undefined : layout.nodes.get(centre);
+  const centreX = middle && middle.x + middle.w / 2;
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && centreX !== undefined) el.scrollLeft = centreX - el.clientWidth / 2;
+  }, [title, centreX]);
   const nodes = [...input.columns.flat(), ...(input.below ?? [])];
   const names = new Map(nodes.map((n) => [n.id, n.name]));
   const toggle = (id: string) => onSelect?.(selected === id ? null : id);
@@ -56,7 +67,7 @@ export function LayeredGraph({
     return curve ? [{ e, curve }] : [];
   });
   return (
-    <div className="graph-scroll">
+    <div className="graph-scroll" ref={scroller}>
       <svg
         className="layered-graph"
         width={layout.width}

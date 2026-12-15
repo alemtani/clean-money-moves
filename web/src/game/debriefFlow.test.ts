@@ -230,7 +230,8 @@ describe("debriefFlow", () => {
     });
     expect(model.details.get("hop-1")?.lines).toEqual(["£900.00 · ACH", "d1 14:00"]);
     // Only hops are selectable: the boxes have no details.
-    expect([...model.details.keys()]).toEqual(["hop-1", "hop-2", "hop-3", "hop-4", "hop-5", "hop-6"]);
+    const hops = ["hop-1", "hop-2", "hop-3", "hop-4", "hop-5", "hop-6"];
+    expect([...model.details.keys()]).toEqual(hops);
   });
 });
 

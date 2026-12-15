@@ -33,6 +33,7 @@ export function DebriefFlow({ view, debrief }: { view: GameView; debrief: Debrie
         title="How the money moved"
         selected={selected}
         onSelect={setSelected}
+        centre={debrief.flow.nodes.find((n) => n.role === "launderer")?.account}
       />
       <div className="inline-row flow-steps" role="group" aria-label="Replay">
         <button className="secondary" disabled={at === 0} onClick={() => step(at - 1)}>

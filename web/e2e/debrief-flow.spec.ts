@@ -148,5 +148,6 @@ test("the replay steps through the hops in time order and back to all of them", 
 test("on a phone the flow graph opens centred on the launderer", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "a desktop shows the whole graph");
   await catchCOnDay2(page);
-  await expectCentred(page, box(page, "Fixture School of Motoring, ···0003 · your client, LAUNDERER"));
+  const launderer = box(page, "Fixture School of Motoring, ···0003 · your client, LAUNDERER");
+  await expectCentred(page, launderer);
 });

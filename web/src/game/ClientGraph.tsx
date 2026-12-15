@@ -7,7 +7,8 @@ import { type GraphSelection, LayeredGraph } from "../graph/LayeredGraph";
 import { clientGraph } from "./counterparties";
 
 /** The client's counterparty graph through day `day`, and a card with the details of the edge
- * tapped. On a phone the edges carry no labels: the card is where they're read. */
+ * tapped. On a phone the edges carry no labels: the card is where they're read, and the graph
+ * opens centred on the client. */
 export function ClientGraph({
   view,
   client,
@@ -34,6 +35,7 @@ export function ClientGraph({
         title={`Counterparty graph of ${client.name} through day ${day}`}
         selected={selected}
         onSelect={setSelected}
+        centre={client.accounts[0]?.id}
       />
       <GraphCard detail={detail} />
     </section>
