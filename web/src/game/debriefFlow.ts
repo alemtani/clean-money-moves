@@ -12,6 +12,7 @@ import { formatAmount, formatPayment, formatTime } from "../format";
 import type { Detail } from "../graph/GraphCard";
 import type { GraphSelection } from "../graph/LayeredGraph";
 import { edgeWidth, type GraphEdge, type GraphInput, type GraphNode } from "../graph/layout";
+import { account } from "./counterparties";
 
 export type FlowModel = {
   input: GraphInput;
@@ -94,13 +95,17 @@ export function debriefFlow(view: GameView, debrief: DebriefView): FlowModel {
   const cashTo = hops[cashOut]?.to;
   const node = (a: AccountId) => flowNode(view, flow.nodes.find((n) => n.account === a)!, cashTo);
   const input = { columns: columns.map((col) => col.map(node)), below: below.map(node), edges };
-  const when = (h: FlowEdge) => `d${h.day} ${formatTime(h.minute)}`;
   return {
     input,
     details: details(view, flow.nodes, edges),
     hops: hops.map((h, i) => ({ id: `hop-${i + 1}`, when: when(h) })),
     span: `d${hops[0]?.day} → d${hops[hops.length - 1]?.day}`,
   };
+}
+
+/** "d1 14:00". */
+function when(h: FlowEdge): string {
+  return `d${h.day} ${formatTime(h.minute)}`;
 }
 
 /** A seen hop's transaction: the launderer's transaction with the same ends, day and minute. */
@@ -128,14 +133,13 @@ function spread(hops: FlowEdge[], at: (h: FlowEdge) => number): number[] {
 /** Amount paid and format, then day and time (and USD for a foreign currency). A hidden hop, or
  * a seen one whose transaction isn't in the debrief, has only the server's USD amount. */
 function hopLabel(h: FlowEdge, txn: TxnView | undefined, home: Currency): string[] {
-  const when = `d${h.day} ${formatTime(h.minute)}`;
   const usd = formatAmount(h.amount_usd, "USD");
-  if (!h.visible) return ["hidden hop", `${when} · ${usd}`];
-  if (txn === undefined) return [usd, when];
+  if (!h.visible) return ["hidden hop", `${when(h)} · ${usd}`];
+  if (txn === undefined) return [usd, when(h)];
   const foreign = txn.currency_paid !== "USD" && txn.currency_paid !== home;
   return [
     `${formatAmount(txn.amount_paid, txn.currency_paid)} · ${formatPayment(txn.format)}`,
-    foreign ? `${when} · ${usd}` : when,
+    foreign ? `${when(h)} · ${usd}` : when(h),
   ];
 }
 
@@ -181,14 +185,6 @@ function details(view: GameView, nodes: FlowNode[], edges: GraphEdge[]): Map<str
     });
   }
   return out;
-}
-
-/** An account's bank and number, a client's or a counterparty's. */
-function account(view: GameView, id: AccountId): { bank: string; number: string } {
-  const own = view.clients.flatMap((c) => c.accounts).find((a) => a.id === id);
-  if (own) return { bank: own.bank_name, number: own.number };
-  const other = view.counterparties.find((c) => c.account === id);
-  return { bank: other?.bank_name ?? "", number: other?.number ?? "" };
 }
 
 /** The graph at step `at`: 0 shows every hop; k (1 to n) shows hops 1 to k, with hop k selected

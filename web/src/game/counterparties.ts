@@ -194,7 +194,7 @@ function details(
 }
 
 /** An account's bank and number, a client's or a counterparty's. */
-function account(view: GameView, id: AccountId): { bank: string; number: string } {
+export function account(view: GameView, id: AccountId): { bank: string; number: string } {
   const own = view.clients.flatMap((c) => c.accounts).find((a) => a.id === id);
   if (own) return { bank: own.bank_name, number: own.number };
   const other = view.counterparties.find((c) => c.account === id);
