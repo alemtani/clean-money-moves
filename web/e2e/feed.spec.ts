@@ -115,3 +115,44 @@ test("filters narrow both feeds, and the raw feed keeps every column", async ({ 
   await expect(filter(page, "Counterparty")).toHaveValue("");
   await expect(raw).toHaveCount(7);
 });
+
+// Every grouped row's total, with its USD and FX tag, is in view without scrolling sideways
+// (#88). Test Travel's day-1 wire to Outback Tours gets two more payments, in other formats,
+// added to the view the server returns, for a row with a long format list.
+test("every grouped row's total is in view, without scrolling sideways", async ({ page }, info) => {
+  await page.route(/\/api\/v1\/games\/[^/]+(\/actions)?$/, async (route) => {
+    const response = await route.fetch();
+    const view = await response.json();
+    const t03 = view.transactions?.find((t: { id: string }) => t.id === "t03");
+    if (t03) {
+      view.transactions.push(
+        { ...t03, id: "t03b", minute: t03.minute + 1, format: "reinvestment" },
+        { ...t03, id: "t03c", minute: t03.minute + 2, format: "credit_card" },
+      );
+    }
+    await route.fulfill({ response, json: view });
+  });
+  await playToDay3(page);
+  const scroller = page.locator(".feed .table-scroll");
+  const clients = page.getByRole("tablist", { name: "Clients" }).getByRole("tab");
+  const names = await clients.allTextContents();
+  for (const name of names) {
+    await tab(page, name).click();
+    const box = (await scroller.boundingBox())!;
+    const width = await scroller.evaluate((e) => e.scrollWidth - e.clientWidth);
+    expect(width, `${name}: the table scrolls sideways`).toBe(0);
+    for (const amount of await groups(page).locator("td.amount").all()) {
+      const cell = (await amount.boundingBox())!;
+      const text = await amount.textContent();
+      expect(cell.x, `${name}, ${text}`).toBeGreaterThanOrEqual(box.x);
+      expect(cell.x + cell.width, `${name}, ${text}`).toBeLessThanOrEqual(box.x + box.width);
+    }
+  }
+  await tab(page, "Test Travel").click();
+  const outback = groups(page).filter({ hasText: "Outback Tours Test Pty" }).last(); // day 1
+  await expect(outback.locator("td.format")).toHaveText("Wire / Reinvestment / Credit card");
+  await page.locator(".feed").screenshot({
+    path: `test-results/screenshots/feed-fit-${info.project.name}.png`,
+    animations: "disabled",
+  });
+});
