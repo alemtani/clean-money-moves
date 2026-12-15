@@ -39,15 +39,16 @@ export function LayeredGraph({
   const layout = layoutGraph(input, metrics);
   const nodes = [...input.columns.flat(), ...(input.below ?? [])];
   const names = new Map(nodes.map((n) => [n.id, n.name]));
+  const toggle = (id: string) => onSelect?.(selected === id ? null : id);
   const select = (id: string) => ({
     role: "button",
     tabIndex: 0,
     "aria-pressed": selected === id,
-    onClick: () => onSelect?.(selected === id ? null : id),
+    onClick: () => toggle(id),
     onKeyDown: (e: KeyboardEvent) => {
       if (e.key !== "Enter" && e.key !== " ") return;
       e.preventDefault();
-      onSelect?.(selected === id ? null : id);
+      toggle(id);
     },
   });
   const drawn = input.edges.flatMap((e) => {
