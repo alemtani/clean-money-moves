@@ -115,7 +115,12 @@ const view = {
 } as unknown as GameView;
 const client = (id: string) => view.clients.find((c) => c.id === id)!;
 const feedOf = (id: string, filter: FeedFilter = NO_FILTER) =>
-  groupFeed(view, client(id), filterFeed(client(id), clientTransactions(view, client(id)), filter));
+  groupFeed(
+    view,
+    client(id),
+    filterFeed(client(id), clientTransactions(view, client(id)), filter),
+    filter !== NO_FILTER,
+  );
 const ids = (txns: TxnView[]) => txns.map((t) => t.id);
 const summary = (r: FeedRow) => [r.direction, r.counterparty, ids(r.txns), r.firstSeen];
 const allTxnIds = (days: FeedDay[]) => days.flatMap((d) => d.rows.flatMap((r) => ids(r.txns)));
@@ -172,6 +177,31 @@ describe("groupFeed on the fixture", () => {
         ["in", "acc_x_b4", ["t16"], true],
       ],
       [],
+    ]);
+  });
+
+  it("sums the rows to the server's day totals when every transaction is shown", () => {
+    // EXPECTED.md, "Daily totals (USD)": the rows' sums agree with facts.daily. A's day 3 counts
+    // t29 from client B as money in; C's t26 and D's t31 count as neither; D's day 1 is empty.
+    const summed = (id: string) =>
+      groupFeed(view, client(id), clientTransactions(view, client(id)), true).map((d) => [
+        d.day,
+        d.inUsd,
+        d.outUsd,
+      ]);
+    expect(summed("A")).toEqual([
+      [3, 150, 1250],
+      [2, 125, 1250],
+      [1, 125, 1250],
+    ]);
+    expect(summed("C")).toEqual([
+      [3, 62.5, 2200],
+      [2, 2437.5, 0],
+      [1, 1187.5, 0],
+    ]);
+    expect(summed("D")).toEqual([
+      [3, 0, 0],
+      [2, 2500, 0],
     ]);
   });
 
@@ -314,13 +344,20 @@ describe("filterFeed", () => {
     ).toEqual(["t18"]);
   });
 
-  it("keeps the day headers when a filter empties a day", () => {
-    const days = feedOf("C", { ...NO_FILTER, direction: "out" });
-    expect(days.map((d) => [d.day, d.inUsd, d.rows.length])).toEqual([
-      [3, 62.5, 1],
-      [2, 2437.5, 0],
-      [1, 1187.5, 0],
+  it("totals a filtered day from its rows and hides the days nothing matches", () => {
+    const totals = (days: FeedDay[]) => days.map((d) => [d.day, d.inUsd, d.outUsd]);
+    // Out: only t27 (€2,000 = $2,200) on day 3; the in-payment t30 that day no longer counts.
+    expect(totals(feedOf("C", { ...NO_FILTER, direction: "out" }))).toEqual([[3, 0, 2200]]);
+    // LessonBook: t30, t17, t05 at £50 = $62.50 each, one a day.
+    expect(totals(feedOf("C", { ...NO_FILTER, counterparty: "acc_x_booking" }))).toEqual([
+      [3, 62.5, 0],
+      [2, 62.5, 0],
+      [1, 62.5, 0],
     ]);
+    // Own accounts: t26 is a row but counts as neither in nor out, as in facts.daily.
+    expect(totals(feedOf("C", { ...NO_FILTER, direction: "own" }))).toEqual([[3, 0, 0]]);
+    // Nothing matches at all: no day is left.
+    expect(feedOf("D", { ...NO_FILTER, direction: "out" })).toEqual([]);
   });
 });
 
