@@ -48,7 +48,7 @@ export function ClientFeed({
   return (
     <section className="feed" aria-label="Transaction feed">
       <div className="feed-bar">
-        <Filters view={view} client={client} filter={filter} onChange={setFilter} />
+        <Filters options={filterOptions(view, client, all)} filter={filter} onChange={setFilter} />
         <div role="group" aria-label="Feed" className="feed-switch">
           <button aria-pressed={mode === "grouped"} onClick={() => onMode("grouped")}>
             Grouped
@@ -73,17 +73,14 @@ export function ClientFeed({
 
 /** One menu per filter, each offering only what the client's transactions have. */
 function Filters({
-  view,
-  client,
+  options,
   filter,
   onChange,
 }: {
-  view: GameView;
-  client: ClientView;
+  options: ReturnType<typeof filterOptions>;
   filter: FeedFilter;
   onChange: (filter: FeedFilter) => void;
 }) {
-  const options = filterOptions(view, client, clientTransactions(view, client));
   const menu = (key: keyof FeedFilter, label: string, choices: [string, string][]) => (
     <label>
       {label}
