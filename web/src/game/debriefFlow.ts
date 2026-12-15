@@ -68,7 +68,7 @@ function distances(start: AccountId[], links: [AccountId, AccountId][]): Map<Acc
 }
 
 /** The debrief's flow graph: every hop numbered in time order, laundering hops solid, hidden
- * ones dashed, the cash-out marked; every box and hop with details for the card. */
+ * ones dashed, the cash-out marked; every hop with details for the card. */
 export function debriefFlow(view: GameView, debrief: DebriefView): FlowModel {
   const flow = debrief.flow;
   const hops = [...flow.edges].sort((a, b) => a.day - b.day || a.minute - b.minute);
@@ -97,7 +97,7 @@ export function debriefFlow(view: GameView, debrief: DebriefView): FlowModel {
   const input = { columns: columns.map((col) => col.map(node)), below: below.map(node), edges };
   return {
     input,
-    details: details(view, flow.nodes, edges),
+    details: details(flow.nodes, edges),
     hops: hops.map((h, i) => ({ id: `hop-${i + 1}`, when: when(h) })),
     span: `d${hops[0]?.day} → d${hops[hops.length - 1]?.day}`,
   };
@@ -159,20 +159,9 @@ function flowNode(view: GameView, n: FlowNode, cashTo: AccountId | undefined): G
   return n.account === cashTo ? { ...node, badge: { text: "CASH-OUT", tone: "amber" } } : node;
 }
 
-function details(view: GameView, nodes: FlowNode[], edges: GraphEdge[]): Map<string, Detail> {
+function details(nodes: FlowNode[], edges: GraphEdge[]): Map<string, Detail> {
   const out = new Map<string, Detail>();
   const name = new Map(nodes.map((n) => [n.account, n.label]));
-  for (const n of nodes) {
-    const { bank, number } = account(view, n.account);
-    const lines =
-      n.role === "hidden"
-        ? ["At another bank: hidden from you during play"]
-        : [
-            `${bank} · ${number}`,
-            ...(n.role === "launderer" ? ["Your client: the launderer"] : []),
-          ];
-    out.set(n.account, { heading: "Selected account", title: n.label, lines });
-  }
   for (const e of edges) {
     const note = {
       hidden: ["Between other banks: hidden from you"],
@@ -199,7 +188,7 @@ export function flowAt(
     return { input: model.input, selected: null, status: `all ${n} hops · ${model.span}` };
   return {
     input: { ...model.input, edges: model.input.edges.filter((e) => (e.step ?? 0) <= at) },
-    selected: { kind: "edge", id: hop.id },
+    selected: hop.id,
     status: `hop ${at} of ${n} · ${hop.when}`,
   };
 }

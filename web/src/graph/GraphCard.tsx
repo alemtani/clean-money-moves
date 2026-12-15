@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 
-/** What the card under a graph says about the box or edge selected. */
+/** What the card under a graph says about the edge selected. */
 export type Detail = { heading: string; title: string; lines: string[] };
 
-/** Below this width a graph is drawn compact, without edge labels: the card carries them. */
+/** Below this width a graph is drawn for touch, without edge labels: the card carries them. */
 export const PHONE = "(max-width: 640px)";
 
 export function useMedia(query: string): boolean {
@@ -17,7 +17,7 @@ export function useMedia(query: string): boolean {
   );
 }
 
-/** The details of the selected box or edge, or a hint to tap one. */
+/** The details of the selected edge, or a hint to tap one. */
 export function GraphCard({ detail }: { detail: Detail | null | undefined }) {
   return (
     <section className={`graph-card${detail ? " selected" : ""}`} aria-label="Details">
@@ -32,7 +32,7 @@ export function GraphCard({ detail }: { detail: Detail | null | undefined }) {
           ))}
         </>
       ) : (
-        <p>Tap a box or a line for its details.</p>
+        <p>Tap a line for its details.</p>
       )}
     </section>
   );

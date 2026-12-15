@@ -11,16 +11,17 @@ import {
   pointAt,
 } from "./layout";
 
-export type GraphSelection = { kind: "node" | "edge"; id: string } | null;
+/** The id of the edge selected, if any: only edges are selectable. */
+export type GraphSelection = string | null;
 
 // Character widths of JetBrains Mono at the sizes drawn: 12px names, 11px subtitles and labels.
 const NAME_CHAR = 7.25;
 const SMALL_CHAR = 6.65;
 const TONES = ["normal", "muted", "hidden", "laundering", "cashout"] as const;
 
-/** A layered graph in plain SVG at its natural size; its panel scrolls sideways. Each box and
- * each edge is a button: selecting it (click, tap, Enter or Space) calls `onSelect`, and selecting
- * it again clears the selection. */
+/** A layered graph in plain SVG at its natural size; its panel scrolls sideways. Each edge is a
+ * button: selecting it (click, tap, Enter or Space) calls `onSelect`, and selecting it again clears
+ * the selection. The boxes are pictures with names, not buttons. */
 export function LayeredGraph({
   input,
   metrics,
@@ -38,17 +39,15 @@ export function LayeredGraph({
   const layout = layoutGraph(input, metrics);
   const nodes = [...input.columns.flat(), ...(input.below ?? [])];
   const names = new Map(nodes.map((n) => [n.id, n.name]));
-  const isSelected = (kind: "node" | "edge", id: string) =>
-    selected?.kind === kind && selected.id === id;
-  const select = (kind: "node" | "edge", id: string) => ({
+  const select = (id: string) => ({
     role: "button",
     tabIndex: 0,
-    "aria-pressed": isSelected(kind, id),
-    onClick: () => onSelect?.(isSelected(kind, id) ? null : { kind, id }),
+    "aria-pressed": selected === id,
+    onClick: () => onSelect?.(selected === id ? null : id),
     onKeyDown: (e: KeyboardEvent) => {
       if (e.key !== "Enter" && e.key !== " ") return;
       e.preventDefault();
-      onSelect?.(isSelected(kind, id) ? null : { kind, id });
+      onSelect?.(selected === id ? null : id);
     },
   });
   const drawn = input.edges.flatMap((e) => {
@@ -87,9 +86,9 @@ export function LayeredGraph({
         {drawn.map(({ e, curve }) => (
           <g
             key={e.id}
-            className={`edge edge-${e.tone}${isSelected("edge", e.id) ? " selected" : ""}`}
+            className={`edge edge-${e.tone}${selected === e.id ? " selected" : ""}`}
             aria-label={edgeName(e, names)}
-            {...select("edge", e.id)}
+            {...select(e.id)}
           >
             <path d={pathOf(curve)} strokeWidth={e.width} markerEnd={`url(#${marker}-${e.tone})`} />
             <path d={pathOf(curve)} className="edge-hit" />
@@ -99,12 +98,7 @@ export function LayeredGraph({
           const box = layout.nodes.get(n.id);
           return (
             box && (
-              <g
-                key={n.id}
-                className={`node node-${n.tone}${isSelected("node", n.id) ? " selected" : ""}`}
-                aria-label={nodeName(n)}
-                {...select("node", n.id)}
-              >
+              <g key={n.id} className={`node node-${n.tone}`} role="img" aria-label={nodeName(n)}>
                 <NodeBox node={n} box={box} />
               </g>
             )
