@@ -154,13 +154,13 @@ describe("clientGraph", () => {
       id: "acc_x_booking>acc_c1",
       from: "acc_x_booking",
       to: "acc_c1",
-      label: ["3× · £150.00", "Credit card · d1–3"],
+      label: ["3× · £150.00", "Credit card · d1–3 · ≈ US$187.50"],
       width: edgeWidth(187.5),
       tone: "normal",
       labelAt: 0.3,
     });
     expect(edge("acc_x_s1>acc_c1")).toMatchObject({
-      label: ["£900.00 · ACH", "d1 14:00"],
+      label: ["£900.00 · ACH", "d1 14:00 · ≈ US$1,125.00"],
       tone: "muted",
     });
     // t27: €2,000 out at 09:05, $2,200.
@@ -168,7 +168,7 @@ describe("clientGraph", () => {
       id: "acc_c1>acc_x_r1",
       from: "acc_c1",
       to: "acc_x_r1",
-      label: ["€2,000.00 · ACH", "d3 09:05 · US$2,200.00"],
+      label: ["€2,000.00 FX · ACH", "d3 09:05 · ≈ US$2,200.00"],
       width: edgeWidth(2200),
       tone: "normal",
       labelAt: 0.7,
@@ -202,7 +202,16 @@ describe("clientGraph", () => {
     ]);
     expect(c2.input.edges.find((e) => e.id === "acc_x_booking>acc_c1")?.label).toEqual([
       "2× · £100.00",
-      "Credit card · d1–2",
+      "Credit card · d1–2 · ≈ US$125.00",
+    ]);
+  });
+
+  it("tags repeats in a foreign currency and gives their USD", () => {
+    // t03, t12, t25: E pays Outback Tours A$1,000 by wire, days 1 to 3; $700 each.
+    const e3 = clientGraph(view, client("E"), 3);
+    expect(e3.input.edges.find((e) => e.id === "acc_e1>acc_x_tours")?.label).toEqual([
+      "3× · A$3,000.00 FX",
+      "Wire · d1–3 · ≈ US$2,100.00",
     ]);
   });
 
@@ -210,13 +219,23 @@ describe("clientGraph", () => {
     expect(c3.details.get("acc_c1>acc_x_r1")).toEqual({
       heading: "Selected edge",
       title: "···0003 → Rhein Fahrzeuge Test GmbH",
-      lines: ["€2,000.00 · ACH", "d3 09:05 · US$2,200.00", "@ Rhine Test Bank", "First seen today"],
+      lines: [
+        "€2,000.00 FX · ACH",
+        "d3 09:05 · ≈ US$2,200.00",
+        "@ Rhine Test Bank",
+        "First seen today",
+      ],
     });
     // t06: Pennyworth's one payment, on day 1 (EXPECTED.md, first appearances).
     expect(c3.details.get("acc_x_s1>acc_c1")).toEqual({
       heading: "Selected edge",
       title: "A. Pennyworth → ···0003",
-      lines: ["£900.00 · ACH", "d1 14:00", "@ Kestrel Test Bank", "First seen day 1"],
+      lines: [
+        "£900.00 · ACH",
+        "d1 14:00 · ≈ US$1,125.00",
+        "@ Kestrel Test Bank",
+        "First seen day 1",
+      ],
     });
     expect(c3.details.get("acc_x_s2>acc_c1")?.lines.at(-1)).toBe("First seen day 2");
     // Another client as a counterparty: t29, Robin Testwell (client B) pays A £20 on day 3.
@@ -263,13 +282,29 @@ describe("clientGraph, both ways", () => {
     facts: { first_seen: [{ client: "X", counterparty: "acc_p", day: 1 }] },
   } as unknown as GameView;
 
+  it("totals repeats in different currencies in USD, tagged", () => {
+    // u1 $100 and u3 £100 ($125) from P: $225 in all, with a currency foreign to GBP.
+    const u3 = {
+      ...txn("u3", 2, "acc_p", "acc_x", 100),
+      currency_paid: "GBP",
+      currency_received: "GBP",
+      usd_paid: 125,
+      usd_received: 125,
+    };
+    const mixed = { ...both, transactions: [txn("u1", 1, "acc_p", "acc_x", 100), u3] };
+    expect(clientGraph(mixed as GameView, x, 2).input.edges[0]?.label).toEqual([
+      "2× · US$225.00 FX",
+      "Wire · d1–2",
+    ]);
+  });
+
   it("puts a counterparty that both pays and is paid in the row underneath, an edge each way", () => {
     const g = clientGraph(both, x, 2);
     expect(g.input.columns.map((col) => col.length)).toEqual([0, 1, 0]);
     expect(g.input.below?.map((n) => n.id)).toEqual(["acc_p"]);
     expect(g.input.edges.map((e) => [e.id, e.label, e.labelAt])).toEqual([
-      ["acc_p>acc_x", ["US$100.00 · Wire", "d1 10:00"], 0.5],
-      ["acc_x>acc_p", ["US$40.00 · Wire", "d2 10:00"], 0.5],
+      ["acc_p>acc_x", ["US$100.00 FX · Wire", "d1 10:00"], 0.5],
+      ["acc_x>acc_p", ["US$40.00 FX · Wire", "d2 10:00"], 0.5],
     ]);
   });
 });

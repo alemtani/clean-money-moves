@@ -187,19 +187,19 @@ describe("debriefFlow", () => {
       id: "hop-1",
       from: "acc_x_s1",
       to: "acc_c1",
-      label: ["£900.00 · ACH", "d1 14:00"],
+      label: ["£900.00 · ACH", "d1 14:00 · ≈ US$1,125.00"],
       width: edgeWidth(1125),
       tone: "laundering",
       labelAt: 0.3, // towards the launderer: near its sender, clear of the others
       step: 1,
     });
     expect(edge(2)?.label).toEqual(["hidden hop", "d1 23:00 · US$1,562.50"]);
-    // Foreign to the case's GBP: its USD too. Away from the launderer: near its recipient.
+    // Foreign to the case's GBP: tagged. Away from the launderer: near its recipient.
     expect(edge(5)).toMatchObject({
-      label: ["€2,000.00 · ACH", "d3 09:05 · US$2,200.00"],
+      label: ["€2,000.00 FX · ACH", "d3 09:05 · ≈ US$2,200.00"],
       labelAt: 0.7,
     });
-    expect(edge(6)?.label).toEqual(["US$1,500.00 · ACH", "d4 00:40"]);
+    expect(edge(6)?.label).toEqual(["US$1,500.00 FX · ACH", "d4 00:40"]);
   });
 
   it("sorts hops by day and minute, and labels a hop with no matching transaction in USD", () => {
@@ -226,9 +226,9 @@ describe("debriefFlow", () => {
     expect(model.details.get("hop-6")).toEqual({
       heading: "Hop 6 of 6",
       title: "Fixture School of Motoring → Liberty Instructor Academy Test",
-      lines: ["US$1,500.00 · ACH", "d4 00:40", "The cash-out: the last payment"],
+      lines: ["US$1,500.00 FX · ACH", "d4 00:40", "The cash-out: the last payment"],
     });
-    expect(model.details.get("hop-1")?.lines).toEqual(["£900.00 · ACH", "d1 14:00"]);
+    expect(model.details.get("hop-1")?.lines).toEqual(["£900.00 · ACH", "d1 14:00 · ≈ US$1,125.00"]);
     // Only hops are selectable: the boxes have no details.
     const hops = ["hop-1", "hop-2", "hop-3", "hop-4", "hop-5", "hop-6"];
     expect([...model.details.keys()]).toEqual(hops);

@@ -164,6 +164,8 @@ describe("groupFeed on the fixture", () => {
       540,
     ]);
     expect([t27!.total, t27!.usd]).toEqual([{ value: 2000, currency: "EUR" }, 2200]);
+    // t26 moves pounds out as euros in: the client's side is the pounds paid.
+    expect([t26!.currencies, t27!.currencies]).toEqual([["GBP"], ["EUR"]]);
   });
 
   it("shows a quiet day with no rows, and a move between two own accounts as an own row", () => {
@@ -288,6 +290,8 @@ describe("groupFeed with repeats", () => {
     ]);
     // £30 out, one currency: the total stays in pounds.
     expect(rows[2]!.total).toEqual({ value: 30, currency: "GBP" });
+    // The currencies behind each total, distinct, in order of first use.
+    expect([k1.currencies, rows[2]!.currencies]).toEqual([["GBP", "EUR"], ["GBP"]]);
   });
 
   it("drops no transaction when a day overflows", () => {
