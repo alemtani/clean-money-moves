@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 // The debrief's flow graph (PRD §3.6), after catching the launderer at the end of day 2.
 // Expected values are worked out by hand from fixtures/scenarios/fixture/v1.json and EXPECTED.md:
@@ -16,11 +16,27 @@ const shot = (page: Page, name: string, project: string) =>
   });
 
 const graph = (page: Page) => page.getByRole("group", { name: "How the money moved" });
-const box = (page: Page, name: string) => graph(page).getByRole("button", { name, exact: true });
+const box = (page: Page, name: string) => graph(page).getByRole("img", { name, exact: true });
 const card = (page: Page) => page.getByRole("region", { name: "Details" });
 const replay = (page: Page) => page.getByRole("group", { name: "Replay" });
 const back = (page: Page) => replay(page).getByRole("button", { name: "◀ Step" });
 const next = (page: Page) => replay(page).getByRole("button", { name: "Step ▶" });
+
+/** On a phone the graph opens with `box` centred in its scrolling panel, which can still scroll
+ * both ways. */
+async function expectCentred(page: Page, box: Locator) {
+  const scroller = page.locator(".graph-scroll");
+  await expect(box).toBeVisible();
+  const panel = (await scroller.boundingBox())!;
+  const at = (await box.boundingBox())!;
+  expect(Math.abs(at.x + at.width / 2 - (panel.x + panel.width / 2))).toBeLessThan(3);
+  const { left, max } = await scroller.evaluate((el) => ({
+    left: el.scrollLeft,
+    max: el.scrollWidth - el.clientWidth,
+  }));
+  expect(left).toBeGreaterThan(0);
+  expect(left).toBeLessThan(max);
+}
 
 async function catchCOnDay2(page: Page) {
   await page.goto("/");
@@ -48,8 +64,9 @@ test("the flow graph shows every hop, hidden ones included, numbered in time ord
   await expect(
     box(page, "Liberty Instructor Academy Test, @ Liberty Test Bank, CASH-OUT"),
   ).toBeVisible();
-  // Seven accounts and six hops: four laundering, one hidden, the cash-out.
-  await expect(graph(page).getByRole("button")).toHaveCount(7 + 6);
+  // Seven accounts and six hops: four laundering, one hidden, the cash-out. Only hops are buttons.
+  await expect(graph(page).getByRole("img")).toHaveCount(7);
+  await expect(graph(page).getByRole("button")).toHaveCount(6);
   await expect(graph(page).locator("g.edge.edge-laundering")).toHaveCount(4);
   await expect(graph(page).locator("g.edge.edge-hidden")).toHaveCount(1);
   await expect(graph(page).locator("g.edge.edge-cashout")).toHaveCount(1);
@@ -125,5 +142,12 @@ test("the replay steps through the hops in time order and back to all of them", 
   await expect(replay(page)).toContainText("all 6 hops · d1 → d4");
   await expect(graph(page).locator("g.edge")).toHaveCount(6);
   await expect(back(page)).toBeDisabled();
-  await expect(card(page)).toHaveText("Tap a box or a line for its details.");
+  await expect(card(page)).toHaveText("Tap a line for its details.");
+});
+
+test("on a phone the flow graph opens centred on the launderer", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "a desktop shows the whole graph");
+  await catchCOnDay2(page);
+  const launderer = box(page, "Fixture School of Motoring, ···0003 · your client, LAUNDERER");
+  await expectCentred(page, launderer);
 });

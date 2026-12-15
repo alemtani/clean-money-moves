@@ -217,7 +217,7 @@ describe("debriefFlow", () => {
     expect(s3.map((e) => e.labelAt)).toEqual([0.3, 0.7]);
   });
 
-  it("gives every box and hop details for the card", () => {
+  it("gives every hop details for the card, and the boxes none", () => {
     expect(model.details.get("hop-2")).toEqual({
       heading: "Hop 2 of 6",
       title: "Upstream Holder [leak:hidden-account] → B. Okonkwo-Hale",
@@ -229,21 +229,9 @@ describe("debriefFlow", () => {
       lines: ["US$1,500.00 · ACH", "d4 00:40", "The cash-out: the last payment"],
     });
     expect(model.details.get("hop-1")?.lines).toEqual(["£900.00 · ACH", "d1 14:00"]);
-    expect(model.details.get("acc_c1")).toEqual({
-      heading: "Selected account",
-      title: "Fixture School of Motoring",
-      lines: ["Fixture Bank · 10-00-01 41000003", "Your client: the launderer"],
-    });
-    expect(model.details.get("acc_x_s1")).toEqual({
-      heading: "Selected account",
-      title: "A. Pennyworth",
-      lines: ["Kestrel Test Bank · 30-22-03 63000003"],
-    });
-    expect(model.details.get("acc_h_u1")).toEqual({
-      heading: "Selected account",
-      title: "Upstream Holder [leak:hidden-account]",
-      lines: ["At another bank: hidden from you during play"],
-    });
+    // Only hops are selectable: the boxes have no details.
+    const hops = ["hop-1", "hop-2", "hop-3", "hop-4", "hop-5", "hop-6"];
+    expect([...model.details.keys()]).toEqual(hops);
   });
 });
 
@@ -260,7 +248,7 @@ describe("flowAt", () => {
     const at = flowAt(model, 2);
     expect(at.input.edges.map((e) => e.step)).toEqual([1, 2]);
     expect(at.input.columns).toEqual(model.input.columns);
-    expect(at.selected).toEqual({ kind: "edge", id: "hop-2" });
+    expect(at.selected).toBe("hop-2");
     expect(at.status).toBe("hop 2 of 6 · d1 23:00");
     expect(flowAt(model, 6).input.edges).toHaveLength(6);
   });

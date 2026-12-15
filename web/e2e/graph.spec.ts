@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 // M2 visualizations (#57): the per-client counterparty graph and its details card. Every expected
 // value is worked out by hand from fixtures/scenarios/fixture/v1.json and EXPECTED.md, on
@@ -14,7 +14,8 @@ const shot = (page: Page, name: string, project: string) =>
   });
 
 const graph = (page: Page) => page.getByRole("group", { name: /^Counterparty graph of/ });
-const box = (page: Page, name: string) => graph(page).getByRole("button", { name });
+const box = (page: Page, name: string) => graph(page).getByRole("img", { name });
+const edge = (page: Page, name: string) => graph(page).getByRole("button", { name });
 const card = (page: Page) => page.getByRole("region", { name: "Details" });
 
 async function openC(page: Page) {
@@ -22,6 +23,22 @@ async function openC(page: Page) {
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.getByRole("button", { name: "Start day 1" }).click();
   await page.getByRole("tab", { name: "Fixture School of Motoring", exact: true }).click();
+}
+
+/** On a phone the graph opens with `box` centred in its scrolling panel, which can still scroll
+ * both ways. */
+async function expectCentred(page: Page, box: Locator) {
+  const scroller = page.locator(".graph-scroll");
+  await expect(box).toBeVisible();
+  const panel = (await scroller.boundingBox())!;
+  const at = (await box.boundingBox())!;
+  expect(Math.abs(at.x + at.width / 2 - (panel.x + panel.width / 2))).toBeLessThan(3);
+  const { left, max } = await scroller.evaluate((el) => ({
+    left: el.scrollLeft,
+    max: el.scrollWidth - el.clientWidth,
+  }));
+  expect(left).toBeGreaterThan(0);
+  expect(left).toBeLessThan(max);
 }
 
 async function endDay(page: Page, nextDay: string) {
@@ -47,26 +64,32 @@ test("the graph marks first appearances and mutes counterparties not active toda
   await expect(box(page, "A. Pennyworth, @ Kestrel Test Bank, muted")).toBeVisible();
   await expect(box(page, "B. Okonkwo-Hale, @ Northgate Test Bank, NEW")).toBeVisible();
   await expect(box(page, "C. Marchetti, @ Wealdstone Test Bank, NEW")).toBeVisible();
-  // Four senders into C's one account; no recipients yet.
-  await expect(graph(page).getByRole("button")).toHaveCount(4 + 1 + 4);
+  // Four senders into C's one account; no recipients yet. Only the four edges are buttons.
+  await expect(graph(page).getByRole("button")).toHaveCount(4);
+  await expect(box(page, "A. Pennyworth, @ Kestrel Test Bank, muted")).not.toHaveAttribute(
+    "tabindex",
+  );
 });
 
-test("tapping a box or an edge shows its details under the graph", async ({ page }, info) => {
+test("selecting an edge shows its details under the graph", async ({ page }, info) => {
   await openC(page);
   await endDay(page, "Day 2 · Friday");
-  await expect(card(page)).toHaveText("Tap a box or a line for its details.");
+  await expect(card(page)).toHaveText("Tap a line for its details.");
 
-  await box(page, "A. Pennyworth, @ Kestrel Test Bank").click();
-  await expect(card(page)).toContainText("Selected account");
+  // t06: Pennyworth's one payment, on day 1, when it was first seen (EXPECTED.md).
+  await edge(page, "A. Pennyworth to ···0003").focus();
+  await page.keyboard.press("Enter");
+  await expect(card(page)).toContainText("Selected edge");
   await expect(card(page).getByRole("paragraph")).toHaveText([
-    "A. Pennyworth",
-    "Kestrel Test Bank · 30-22-03 63000003",
+    "A. Pennyworth → ···0003",
+    "£900.00 · ACH",
+    "d1 14:00",
+    "@ Kestrel Test Bank",
     "First seen day 1",
-    "No payments on day 2",
   ]);
-  // Tapping it again clears the card.
-  await box(page, "A. Pennyworth, @ Kestrel Test Bank").click();
-  await expect(card(page)).toHaveText("Tap a box or a line for its details.");
+  // Selecting it again clears the card.
+  await page.keyboard.press("Enter");
+  await expect(card(page)).toHaveText("Tap a line for its details.");
 
   // t05 and t17: £50 by card on days 1 and 2. From the keyboard, as edges overlap at their ends.
   await graph(page).getByRole("button", { name: "LessonBook Test Ltd to ···0003" }).focus();
@@ -76,11 +99,12 @@ test("tapping a box or an edge shows its details under the graph", async ({ page
     "2× · £100.00",
     "Credit card · d1–2",
     "@ Northgate Test Bank",
+    "First seen day 1",
   ]);
 
   // Day 3: €2,000 out to a new recipient, with its USD equivalent; t26 adds no edge.
   await endDay(page, "Day 3 · Saturday");
-  await expect(graph(page).getByRole("button")).toHaveCount(5 + 1 + 5);
+  await expect(graph(page).getByRole("button")).toHaveCount(5);
   await graph(page).getByRole("button", { name: "···0003 to Rhein Fahrzeuge Test GmbH" }).focus();
   await page.keyboard.press("Enter");
   await expect(card(page).getByRole("paragraph")).toHaveText([
@@ -109,5 +133,50 @@ test("the day window moves the graph back, with day N's marks", async ({ page })
   );
   await expect(box(page, "Rhein Fahrzeuge Test GmbH")).toHaveCount(0);
   await expect(box(page, "B. Okonkwo-Hale, @ Northgate Test Bank, NEW")).toBeVisible();
-  await expect(graph(page).getByRole("button")).toHaveCount(4 + 1 + 4);
+  await expect(graph(page).getByRole("button")).toHaveCount(4);
+});
+
+test("the graph scrolls sideways in its panel, and an edge takes a tap beside its line", async ({
+  page,
+}, info) => {
+  const phone = info.project.name === "phone";
+  await openC(page);
+  await endDay(page, "Day 2 · Friday");
+  await endDay(page, "Day 3 · Saturday");
+  const scroller = page.locator(".graph-scroll");
+  const overflow = () =>
+    scroller.evaluate((el) => ({
+      panel: el.scrollWidth > el.clientWidth,
+      page: document.documentElement.scrollWidth > window.innerWidth,
+    }));
+  // On a phone the graph is wider than the screen: its panel scrolls, the page doesn't.
+  expect(await overflow()).toEqual({ panel: phone, page: false });
+  await shot(page, "day3-start", info.project.name);
+
+  // t27 runs level from C's one account to its one recipient, at the far right. Scroll to it,
+  // then tap 10px under the line.
+  const line = edge(page, "···0003 to Rhein Fahrzeuge Test GmbH").locator("path").first();
+  await line.scrollIntoViewIfNeeded();
+  const at = (await line.boundingBox())!;
+  const [x, y] = [at.x + at.width / 2, at.y + at.height / 2 + 10];
+  if (phone) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+  await expect(card(page).getByRole("paragraph").first()).toHaveText(
+    "···0003 → Rhein Fahrzeuge Test GmbH",
+  );
+  if (phone) expect(await scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await shot(page, "edge-tapped", info.project.name);
+});
+
+test("on a phone the graph opens centred on the client, and again on another day", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "phone", "a desktop shows the whole graph");
+  await openC(page);
+  await expectCentred(page, box(page, "···0003, Fixture Bank"));
+  // Scrolled away, then the next day: centred again.
+  await page.locator(".graph-scroll").evaluate((el) => el.scrollTo({ left: 0 }));
+  await endDay(page, "Day 2 · Friday");
+  await expectCentred(page, box(page, "···0003, Fixture Bank"));
+  await shot(page, "day2-centred", info.project.name);
 });

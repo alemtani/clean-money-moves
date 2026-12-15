@@ -700,6 +700,7 @@ details.typology summary {
 .layered-graph [role="button"] {
   cursor: pointer;
   outline: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .node rect {
   fill: var(--raised);
@@ -772,9 +773,14 @@ details.typology summary {
   stroke: var(--ink);
   stroke-linecap: round;
 }
+/* A finger-wide tap target over each line; the boxes let taps through to it. */
 .edge path.edge-hit {
   stroke: transparent;
-  stroke-width: 14;
+  stroke-width: 24;
+  pointer-events: stroke;
+}
+.node {
+  pointer-events: none;
 }
 .edge-hidden path {
   stroke-dasharray: 5 5;
@@ -832,11 +838,6 @@ details.typology summary {
   fill: var(--bg);
 }
 /* Selected, or focused from the keyboard: the accent colour. */
-.node.selected rect,
-.node:focus-visible rect {
-  stroke: var(--accent);
-  stroke-width: 2;
-}
 .edge.selected path:not(.edge-hit),
 .edge:focus-visible path:not(.edge-hit) {
   stroke: var(--accent);

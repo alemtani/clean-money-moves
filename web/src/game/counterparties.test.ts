@@ -206,30 +206,26 @@ describe("clientGraph", () => {
     ]);
   });
 
-  it("gives every box and edge details for the card", () => {
+  it("gives every edge details for the card, with when its counterparty was first seen", () => {
     expect(c3.details.get("acc_c1>acc_x_r1")).toEqual({
       heading: "Selected edge",
       title: "···0003 → Rhein Fahrzeuge Test GmbH",
       lines: ["€2,000.00 · ACH", "d3 09:05 · US$2,200.00", "@ Rhine Test Bank", "First seen today"],
     });
-    expect(c3.details.get("acc_x_s1")).toEqual({
-      heading: "Selected account",
-      title: "A. Pennyworth",
-      lines: ["Kestrel Test Bank · 30-22-03 63000003", "First seen day 1", "No payments on day 3"],
+    // t06: Pennyworth's one payment, on day 1 (EXPECTED.md, first appearances).
+    expect(c3.details.get("acc_x_s1>acc_c1")).toEqual({
+      heading: "Selected edge",
+      title: "A. Pennyworth → ···0003",
+      lines: ["£900.00 · ACH", "d1 14:00", "@ Kestrel Test Bank", "First seen day 1"],
     });
-    expect(c3.details.get("acc_x_r1")?.lines).toEqual([
-      "Rhine Test Bank · DE00 1000 0000 0000 0001 01",
-      "First seen today",
-    ]);
-    expect(c3.details.get("acc_c1")).toEqual({
-      heading: "Selected account",
-      title: "···0003",
-      lines: ["Fixture Bank · 10-00-01 41000003", "Fixture School of Motoring"],
-    });
-    // Another client as a counterparty: its name, from the clients.
+    expect(c3.details.get("acc_x_s2>acc_c1")?.lines.at(-1)).toBe("First seen day 2");
+    // Another client as a counterparty: t29, Robin Testwell (client B) pays A £20 on day 3.
     const a3 = clientGraph(view, client("A"), 3);
-    expect(a3.details.get("acc_b1")?.title).toBe("Robin Testwell");
-    expect(a3.details.get("acc_b1")?.lines[0]).toBe("Fixture Bank · 10-00-01 41000002");
+    expect(a3.details.get("acc_b1>acc_a1")?.title).toBe("Robin Testwell → ···0001");
+  });
+
+  it("gives the boxes no details: only edges are selectable", () => {
+    expect([...c3.details.keys()]).toEqual(c3.input.edges.map((e) => e.id));
   });
 });
 

@@ -155,14 +155,15 @@ export const FULL: Metrics = {
   pad: 8,
   labels: true,
 };
-/** Phone: narrow boxes and no edge labels; a tap shows them in a card instead. Three columns
- * fit a 412px-wide phone. */
-export const COMPACT: Metrics = {
-  nodeWidth: 96,
-  nodeHeight: 40,
-  rowGap: 12,
-  columnGap: 22,
-  belowGap: 60,
+/** Phone: boxes wide enough for a 22-character name, rows and columns far enough apart for a
+ * finger to pick one edge, and no edge labels (a tap shows them in a card instead). Wider than a
+ * phone: its panel scrolls sideways. */
+export const TOUCH: Metrics = {
+  nodeWidth: 176,
+  nodeHeight: 44,
+  rowGap: 20,
+  columnGap: 120,
+  belowGap: 80,
   pad: 8,
   labels: false,
 };

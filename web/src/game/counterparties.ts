@@ -51,7 +51,7 @@ export function counterpartyMarks(
 
 /** The client's counterparty graph through `day`: senders left, its accounts in a box in the
  * middle, recipients right, counterparties both ways underneath. One edge per counterparty,
- * account and direction. Every box and edge has details for the card under the graph. */
+ * account and direction. Every edge has details for the card under the graph. */
 export function clientGraph(view: GameView, client: ClientView, day: number): ClientGraphModel {
   const marks = counterpartyMarks(view, client, day);
   const all = payments(view, client, day);
@@ -82,7 +82,7 @@ export function clientGraph(view: GameView, client: ClientView, day: number): Cl
     edges,
     group: { label: client.name, ids: client.accounts.map((a) => a.id) },
   };
-  return { input, details: details(view, client, day, input, marks) };
+  return { input, details: details(view, client, input, marks) };
 }
 
 function counterpartyNode(
@@ -160,10 +160,10 @@ function repeatLine(group: Payment[]): string {
   return `${formats} · ${firstDay === lastDay ? `d${firstDay}` : `d${firstDay}–${lastDay}`}`;
 }
 
+/** Each edge's label, its counterparty's bank and the day that counterparty was first seen. */
 function details(
   view: GameView,
   client: ClientView,
-  day: number,
   input: GraphInput,
   marks: Map<AccountId, CounterpartyMark>,
 ): Map<string, Detail> {
@@ -173,20 +173,11 @@ function details(
   const firstDay = new Map(
     view.facts.first_seen.filter((f) => f.client === client.id).map((f) => [f.counterparty, f.day]),
   );
-  for (const n of nodes) {
-    const { bank, number } = account(view, n.id);
-    const mark = marks.get(n.id);
-    const lines = [`${bank} · ${number}`];
-    if (mark === undefined) lines.push(client.name);
-    else if (mark === "new") lines.push("First seen today");
-    else lines.push(`First seen day ${firstDay.get(n.id)}`);
-    if (mark === "muted") lines.push(`No payments on day ${day}`);
-    out.set(n.id, { heading: "Selected account", title: n.name, lines });
-  }
   for (const e of input.edges) {
     const other = marks.has(e.from) ? e.from : e.to;
-    const lines = [...e.label, `@ ${account(view, other).bank}`];
-    if (marks.get(other) === "new") lines.push("First seen today");
+    const seen =
+      marks.get(other) === "new" ? "First seen today" : `First seen day ${firstDay.get(other)}`;
+    const lines = [...e.label, `@ ${account(view, other).bank}`, seen];
     const title = `${name.get(e.from)} → ${name.get(e.to)}`;
     out.set(e.id, { heading: "Selected edge", title, lines });
   }
