@@ -107,7 +107,11 @@ export const HOW_TO_PLAY: Point[] = [
 
 const READING: Point[] = [
   ["From, To.", "One side is always your client. (same account) means the money stayed put."],
-  ["Paid, Received.", "Each in its own currency, with a rough US dollar value under it."],
+  [
+    "Paid, Received.",
+    "Each in its own currency, with a rough US dollar value under any not in dollars.",
+  ],
+  ["FX.", "Not in your bank's home currency, named at the top of the case."],
   ["Format.", "How the money moved: see Learn more."],
   ["Reference.", "Typed by the payer and unchecked: what they claim, not what happened."],
 ];

@@ -8,7 +8,7 @@ import type { FlowGraph } from "../api/generated/FlowGraph";
 import type { FlowNode } from "../api/generated/FlowNode";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
-import { formatAmount, formatPayment, formatTime } from "../format";
+import { formatAmount, formatPayment, formatTime, fxTag, usdEquivalent } from "../format";
 import type { Detail } from "../graph/GraphCard";
 import type { GraphSelection } from "../graph/LayeredGraph";
 import { edgeWidth, type GraphEdge, type GraphInput, type GraphNode } from "../graph/layout";
@@ -130,16 +130,21 @@ function spread(hops: FlowEdge[], at: (h: FlowEdge) => number): number[] {
   });
 }
 
-/** Amount paid and format, then day and time (and USD for a foreign currency). A hidden hop, or
- * a seen one whose transaction isn't in the debrief, has only the server's USD amount. */
+/** Amount paid (tagged FX when foreign) and format, then day and time (and the server's USD
+ * when not in USD). A hidden hop, or a seen one whose transaction isn't in the debrief, has only
+ * the server's USD amount. */
 function hopLabel(h: FlowEdge, txn: TxnView | undefined, home: Currency): string[] {
   const usd = formatAmount(h.amount_usd, "USD");
   if (!h.visible) return ["hidden hop", `${when(h)} · ${usd}`];
   if (txn === undefined) return [usd, when(h)];
-  const foreign = txn.currency_paid !== "USD" && txn.currency_paid !== home;
+  const amount = [
+    formatAmount(txn.amount_paid, txn.currency_paid),
+    fxTag(home, [txn.currency_paid]),
+  ];
+  const equivalent = usdEquivalent(h.amount_usd, txn.currency_paid);
   return [
-    `${formatAmount(txn.amount_paid, txn.currency_paid)} · ${formatPayment(txn.format)}`,
-    foreign ? `${when(h)} · ${usd}` : when(h),
+    `${amount.filter((p) => p !== null).join(" ")} · ${formatPayment(txn.format)}`,
+    equivalent === null ? when(h) : `${when(h)} · ${equivalent}`,
   ];
 }
 

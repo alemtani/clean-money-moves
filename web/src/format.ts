@@ -42,6 +42,12 @@ export function usdEquivalent(usd: number, currency: Currency): string | null {
   return currency === "USD" ? null : `≈ ${formatAmount(usd, "USD")}`;
 }
 
+/** "FX" for a figure in foreign currency: any amount behind it in a currency other than the
+ * bank's home one (US dollars included). Nothing for the home currency. */
+export function fxTag(home: Currency, currencies: readonly Currency[]): "FX" | null {
+  return currencies.some((c) => c !== home) ? "FX" : null;
+}
+
 /** A note for a transaction that never leaves the client: the same account, or another of its
  * own. Nothing for any other transaction. Currencies on the row show a conversion. */
 export function ownAccountNote(view: GameView, txn: TxnView): string | null {

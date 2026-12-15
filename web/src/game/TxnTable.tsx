@@ -7,6 +7,7 @@ import {
   formatAmount,
   formatPayment,
   formatTime,
+  fxTag,
   ownAccountNote,
   usdEquivalent,
 } from "../format";
@@ -47,11 +48,17 @@ export function TxnTable({
               <td>{formatTime(t.minute)}</td>
               <td>{accountName(view, t.from)}</td>
               <Recipient view={view} txn={t} />
-              <Amount amount={t.amount_paid} currency={t.currency_paid} usd={t.usd_paid} />
+              <Amount
+                amount={t.amount_paid}
+                currency={t.currency_paid}
+                usd={t.usd_paid}
+                home={view.case.home_currency}
+              />
               <Amount
                 amount={t.amount_received}
                 currency={t.currency_received}
                 usd={t.usd_received}
+                home={view.case.home_currency}
               />
               <td>{formatPayment(t.format)}</td>
               <td>
@@ -77,13 +84,44 @@ function Recipient({ view, txn }: { view: GameView; txn: TxnView }) {
   );
 }
 
-/** An amount in its own currency, with its USD equivalent under it. */
-function Amount({ amount, currency, usd }: { amount: number; currency: Currency; usd: number }) {
-  const equivalent = usdEquivalent(usd, currency);
+/** An amount in its own currency, tagged FX when foreign, with its USD equivalent under it. */
+function Amount({
+  amount,
+  currency,
+  usd,
+  home,
+}: {
+  amount: number;
+  currency: Currency;
+  usd: number;
+  home: Currency;
+}) {
   return (
     <td className="amount">
-      {formatAmount(amount, currency)}
-      {equivalent !== null && <span className="sub">{equivalent}</span>}
+      <AmountText
+        text={formatAmount(amount, currency)}
+        tag={fxTag(home, [currency])}
+        equivalent={usdEquivalent(usd, currency)}
+      />
     </td>
+  );
+}
+
+/** An amount, its FX tag if any, and its USD equivalent, if any, under it. */
+export function AmountText({
+  text,
+  tag,
+  equivalent,
+}: {
+  text: string;
+  tag: string | null;
+  equivalent: string | null;
+}) {
+  return (
+    <>
+      {text}
+      {tag !== null && <span className="fx">{tag}</span>}
+      {equivalent !== null && <span className="sub">{equivalent}</span>}
+    </>
   );
 }

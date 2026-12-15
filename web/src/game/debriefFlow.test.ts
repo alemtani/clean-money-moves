@@ -228,7 +228,10 @@ describe("debriefFlow", () => {
       title: "Fixture School of Motoring → Liberty Instructor Academy Test",
       lines: ["US$1,500.00 FX · ACH", "d4 00:40", "The cash-out: the last payment"],
     });
-    expect(model.details.get("hop-1")?.lines).toEqual(["£900.00 · ACH", "d1 14:00 · ≈ US$1,125.00"]);
+    expect(model.details.get("hop-1")?.lines).toEqual([
+      "£900.00 · ACH",
+      "d1 14:00 · ≈ US$1,125.00",
+    ]);
     // Only hops are selectable: the boxes have no details.
     const hops = ["hop-1", "hop-2", "hop-3", "hop-4", "hop-5", "hop-6"];
     expect([...model.details.keys()]).toEqual(hops);
