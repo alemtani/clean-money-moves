@@ -15,6 +15,8 @@ export type GraphEdge = {
   from: string;
   to: string;
   label: string[];
+  /** A shorter label to draw on the edge, where `label` (for the card) is too wide. */
+  short?: string[];
   width: number;
   tone: EdgeTone;
   labelAt?: number;
@@ -145,14 +147,16 @@ export function clip(text: string, chars: number): string {
   return text.length <= chars ? text : `${text.slice(0, chars - 1)}…`;
 }
 
-/** Desktop: room for labels on the edges. */
+/** Desktop: room for labels on the edges. The gap fits a two-line label of up to 31 characters,
+ * plus a step number, between the columns; three columns fit a 1118px panel. The pad leaves room
+ * for a badge above a top-row box. */
 export const FULL: Metrics = {
-  nodeWidth: 210,
+  nodeWidth: 200,
   nodeHeight: 44,
   rowGap: 16,
-  columnGap: 190,
+  columnGap: 240,
   belowGap: 80,
-  pad: 8,
+  pad: 12,
   labels: true,
 };
 /** Phone: boxes wide enough for a 22-character name, rows and columns far enough apart for a
@@ -164,6 +168,6 @@ export const TOUCH: Metrics = {
   rowGap: 20,
   columnGap: 120,
   belowGap: 80,
-  pad: 8,
+  pad: 12,
   labels: false,
 };

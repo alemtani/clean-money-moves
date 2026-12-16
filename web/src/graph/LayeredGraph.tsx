@@ -135,6 +135,8 @@ function Group({ label, box }: { label: string; box: Box }) {
   );
 }
 
+/** A box with its name and subtitle; a badge sits on its top edge, mostly above it, clear of the
+ * name. */
 function NodeBox({ node, box }: { node: GraphNode; box: Box }) {
   const badge = node.badge;
   const badgeWidth = badge ? badge.text.length * 6.5 + 12 : 0;
@@ -153,12 +155,12 @@ function NodeBox({ node, box }: { node: GraphNode; box: Box }) {
         <g className={`badge badge-${badge.tone}`}>
           <rect
             x={box.x + box.w - badgeWidth - 6}
-            y={box.y - 8}
+            y={box.y - 12}
             width={badgeWidth}
             height={16}
             rx={8}
           />
-          <text x={box.x + box.w - badgeWidth / 2 - 6} y={box.y + 4} textAnchor="middle">
+          <text x={box.x + box.w - badgeWidth / 2 - 6} y={box.y} textAnchor="middle">
             {badge.text}
           </text>
         </g>
@@ -171,14 +173,19 @@ function NodeBox({ node, box }: { node: GraphNode; box: Box }) {
  * Without room for text (`text` false) only the step number is drawn. */
 function EdgeLabel({ edge, curve, text }: { edge: GraphEdge; curve: Curve; text: boolean }) {
   const [x, y] = pointAt(curve, edge.labelAt ?? 0.5);
-  const lines = text ? edge.label : [];
+  const lines = text ? (edge.short ?? edge.label) : [];
   if (lines.length === 0 && edge.step === undefined) return null;
   const step = edge.step === undefined ? 0 : 20;
   const w = Math.max(0, ...lines.map((l) => l.length * SMALL_CHAR)) + 12 + step;
   const h = lines.length === 0 ? 18 : 15 * lines.length + 6;
-  // Kept between the edge's ends when it fits there, clear of the boxes it joins.
+  // Kept between the edge's ends when it fits there, clear of the boxes it joins. On an edge to
+  // or from the row underneath, which runs straight up or down, it sits beside the line: left of
+  // one going up, right of one going down, so the two edges of a counterparty both ways don't meet.
   const [lo, hi] = [Math.min(curve[0][0], curve[3][0]), Math.max(curve[0][0], curve[3][0])];
-  const left = hi - lo >= w + 8 ? Math.min(Math.max(x - w / 2, lo + 4), hi - 4 - w) : x - w / 2;
+  const upright = curve[0][0] === curve[3][0];
+  const beside = curve[3][1] < curve[0][1] ? x - 6 - w : x + 6;
+  const between = Math.min(Math.max(x - w / 2, lo + 4), hi - 4 - w);
+  const left = upright ? beside : hi - lo >= w + 8 ? between : x - w / 2;
   return (
     <g className={`edge-label edge-${edge.tone}`} aria-hidden="true">
       {lines.length > 0 && <rect x={left} y={y - h / 2} width={w} height={h} rx={3} />}

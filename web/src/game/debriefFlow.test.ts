@@ -210,11 +210,18 @@ describe("debriefFlow", () => {
     expect(m.input.edges[5]).toMatchObject({ step: 6, tone: "cashout" });
   });
 
-  it("spreads the labels of repeated hops between the same two accounts", () => {
+  it("spreads repeated hops between two accounts and draws only their step numbers", () => {
     const again = hop("acc_x_s3", "acc_c1", 3, 0, 875);
     const m = debriefFlow(view, { ...debrief, flow: { ...FLOW, edges: [...FLOW.edges, again] } });
     const s3 = m.input.edges.filter((e) => e.from === "acc_x_s3");
-    expect(s3.map((e) => e.labelAt)).toEqual([0.3, 0.7]);
+    expect(s3.map((e) => e.labelAt)).toEqual([0.2, 0.8]);
+    // Their text stays in the card: t19 Marchetti → C £700 (d2 16:10), then the copy in USD.
+    expect(s3.map((e) => e.short)).toEqual([[], []]);
+    expect(s3.map((e) => e.label)).toEqual([
+      ["£700.00 · ACH", "d2 16:10 · ≈ US$875.00"],
+      ["US$875.00", "d3 00:00"],
+    ]);
+    expect(m.input.edges.find((e) => e.from === "acc_x_s1")?.short).toBeUndefined();
   });
 
   it("gives every hop details for the card, and the boxes none", () => {

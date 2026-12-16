@@ -147,7 +147,7 @@ describe("clientGraph", () => {
     });
   });
 
-  it("labels one payment with its amount, format, day and time, and repeats with count, total and days", () => {
+  it("labels one payment with its amount, format, day and time, and repeats with count, total and days, drawn without their formats", () => {
     const edge = (id: string) => c3.input.edges.find((e) => e.id === id);
     // t05, t17, t30: £50 card each, days 1 to 3; $62.50 each.
     expect(edge("acc_x_booking>acc_c1")).toEqual({
@@ -155,6 +155,7 @@ describe("clientGraph", () => {
       from: "acc_x_booking",
       to: "acc_c1",
       label: ["3× · £150.00", "Credit card · d1–3 · ≈ US$187.50"],
+      short: ["3× · £150.00", "d1–3 · ≈ US$187.50"],
       width: edgeWidth(187.5),
       tone: "normal",
       labelAt: 0.3,

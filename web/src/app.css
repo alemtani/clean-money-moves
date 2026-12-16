@@ -830,6 +830,13 @@ details.typology summary {
 .edge-label text {
   fill: var(--muted);
 }
+/* A muted edge's label keeps an opaque plate, so the lines it sits on don't show through. */
+.edge-label.edge-muted {
+  opacity: 1;
+}
+.edge-label.edge-muted text {
+  opacity: 0.38;
+}
 .edge-label text.first {
   font-weight: 700;
   fill: var(--bright);

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expectBadgesClear, expectLabelsClear } from "./labels";
 
 // The debrief's flow graph (PRD §3.6), after catching the launderer at the end of day 2.
 // Expected values are worked out by hand from fixtures/scenarios/fixture/v1.json and EXPECTED.md:
@@ -82,6 +83,8 @@ test("the flow graph shows every hop, hidden ones included, numbered in time ord
   const label = graph(page).locator(".edge-label text", { hasText: "hidden hop" });
   await expect(label).toHaveCount(info.project.name === "phone" ? 0 : 1);
   await expect(replay(page)).toContainText("all 6 hops · d1 → d4");
+  await expectLabelsClear(page);
+  await expectBadgesClear(page);
   await shot(page, "all", info.project.name);
 
   // Tapping a hop shows its details.
@@ -143,6 +146,32 @@ test("the replay steps through the hops in time order and back to all of them", 
   await expect(graph(page).locator("g.edge")).toHaveCount(6);
   await expect(back(page)).toBeDisabled();
   await expect(card(page)).toHaveText("Tap a line for its details.");
+});
+
+// Hops the fixture lacks, added to the debrief the server returns: three more from Okonkwo-Hale
+// to C on day 2 (four in all between the pair), and C paying Pennyworth back on day 3, a cycle.
+test("repeated hops and a cycle keep their labels apart", async ({ page }, info) => {
+  await page.route(/\/api\/v1\/games\/[^/]+\/debrief$/, async (route) => {
+    const response = await route.fetch();
+    const debrief = await response.json();
+    const hop = { from: "acc_x_s2", to: "acc_c1", day: 2, amount_usd: 1500, visible: true };
+    debrief.flow.edges.push(
+      ...[1020, 1080, 1140].map((minute) => ({ ...hop, minute })),
+      { ...hop, from: "acc_c1", to: "acc_x_s1", day: 3, minute: 720 },
+    );
+    await route.fulfill({ response, json: debrief });
+  });
+  await catchCOnDay2(page);
+  await expect(replay(page)).toContainText("all 10 hops · d1 → d4");
+  await expect(graph(page).locator(".edge-label .step text")).toHaveCount(10);
+  const pennyworth = box(page, "A. Pennyworth, @ Kestrel Test Bank");
+  const client = box(page, "Fixture School of Motoring, ···0003 · your client, LAUNDERER");
+  const [under, over] = [(await pennyworth.boundingBox())!, (await client.boundingBox())!];
+  expect(under.y).toBeGreaterThan(over.y + over.height);
+  await expectLabelsClear(page);
+  await expectBadgesClear(page);
+  await graph(page).scrollIntoViewIfNeeded();
+  await shot(page, "repeats-cycle", info.project.name);
 });
 
 test("on a phone the flow graph opens centred on the launderer", async ({ page }, info) => {
