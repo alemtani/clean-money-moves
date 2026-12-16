@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { clip, edgeWidth, type GraphInput, layoutGraph, type Metrics, pointAt } from "./layout";
+import {
+  clip,
+  type Curve,
+  edgeWidth,
+  type GraphEdge,
+  type GraphInput,
+  layoutGraph,
+  type Metrics,
+  placeLabels,
+  pointAt,
+} from "./layout";
 
 // Round numbers so every expected value below is worked out by hand.
 const m: Metrics = {
@@ -110,5 +120,60 @@ describe("clip", () => {
     expect(clip("Cardpoint Settlements", 12)).toBe("Cardpoint S…");
     expect(clip("J. Pike", 12)).toBe("J. Pike");
     expect(clip("Twelve chars", 12)).toBe("Twelve chars");
+  });
+});
+
+describe("placeLabels", () => {
+  // A level edge from (0, 100) to (300, 100): its middle is (150, 100). "£1.00 · ACH" is 11
+  // characters at 6.65px plus 12 of padding, 85.15 wide; one line is 21 high.
+  const level: Curve = [
+    [0, 100],
+    [150, 100],
+    [150, 100],
+    [300, 100],
+  ];
+  const money = (id: string, width: number, more: Partial<GraphEdge> = {}): GraphEdge => ({
+    id,
+    from: "a",
+    to: "b",
+    label: ["£1.00 · ACH"],
+    width,
+    tone: "normal",
+    ...more,
+  });
+  const on = (...ids: string[]) => new Map(ids.map((id) => [id, level]));
+
+  it("centres a label on its point, between the edge's ends", () => {
+    const plate = placeLabels([money("e1", 1)], on("e1"), true).get("e1");
+    expect(plate).toEqual({
+      x: expect.closeTo(107.425),
+      y: 89.5,
+      w: expect.closeTo(85.15),
+      h: 21,
+      lines: ["£1.00 · ACH"],
+    });
+  });
+
+  it("leaves a label that would cover one already placed to the card, the busier edge first", () => {
+    const plates = placeLabels([money("small", 1), money("big", 3)], on("small", "big"), true);
+    expect([...plates.keys()]).toEqual(["big"]);
+  });
+
+  it("places active edges before muted ones, whatever their money", () => {
+    const edges = [money("muted", 5, { tone: "muted" }), money("active", 1)];
+    expect([...placeLabels(edges, on("muted", "active"), true).keys()]).toEqual(["active"]);
+  });
+
+  it("keeps a covered hop's step number, on its own 32 by 18 plate", () => {
+    const edges = [money("h1", 3, { step: 1 }), money("h2", 1, { step: 2 })];
+    const plates = placeLabels(edges, on("h1", "h2"), true);
+    expect(plates.get("h1")?.lines).toEqual(["£1.00 · ACH"]);
+    expect(plates.get("h2")).toEqual({ x: 134, y: 91, w: 32, h: 18, lines: [], step: 2 });
+  });
+
+  it("draws only step numbers without room for text", () => {
+    const plates = placeLabels([money("e1", 1), money("h1", 1, { step: 1 })], on("e1", "h1"), false);
+    expect([...plates.keys()]).toEqual(["h1"]);
+    expect(plates.get("h1")?.lines).toEqual([]);
   });
 });
