@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnId } from "../api/generated/TxnId";
@@ -11,9 +12,24 @@ import {
   ownAccountNote,
   usdEquivalent,
 } from "../format";
+import { type FeedSort, LATEST_FIRST, type SortKey, sortTxns } from "./feed";
 
-/** The given transactions, the latest day first, in time order within a day. Rows in
- * `laundering` (the debrief's) are marked. */
+const COLUMNS: [SortKey, string][] = [
+  ["day", "Day"],
+  ["time", "Time"],
+  ["from", "From"],
+  ["to", "To"],
+  ["paid", "Paid"],
+  ["received", "Received"],
+  ["format", "Format"],
+  ["reference", "Reference"],
+];
+// A new column sorts largest or latest first for days and amounts, A to Z otherwise.
+const DESCENDING_FIRST = new Set<SortKey>(["day", "paid", "received"]);
+
+/** The given transactions, the latest day first, in time order within a day, or sorted by the
+ * column whose heading was tapped; a second tap reverses it. Rows in `laundering` (the
+ * debrief's) are marked. */
 export function TxnTable({
   view,
   transactions,
@@ -23,26 +39,37 @@ export function TxnTable({
   transactions: TxnView[];
   laundering?: ReadonlySet<TxnId>;
 }) {
-  // The server sends (day, minute, ID) order; a stable sort on day alone keeps it within a day.
-  const latestDayFirst = [...transactions].sort((a, b) => b.day - a.day);
+  const [sort, setSort] = useState<FeedSort>(LATEST_FIRST);
+  const sorted = sortTxns(view, transactions, sort);
+  const pick = (key: SortKey) =>
+    setSort(
+      key === sort.key
+        ? { key, descending: !sort.descending }
+        : { key, descending: DESCENDING_FIRST.has(key) },
+    );
   return (
     <div className="table-scroll">
       <table>
         <caption>Transactions</caption>
         <thead>
           <tr>
-            <th>Day</th>
-            <th>Time</th>
-            <th>From</th>
-            <th>To</th>
-            <th>Paid</th>
-            <th>Received</th>
-            <th>Format</th>
-            <th>Reference</th>
+            {COLUMNS.map(([key, name]) => (
+              <th
+                key={key}
+                aria-sort={
+                  key === sort.key ? (sort.descending ? "descending" : "ascending") : undefined
+                }
+              >
+                <button className="sort" onClick={() => pick(key)}>
+                  {name}
+                  {key === sort.key && <span aria-hidden="true">{arrow(sort)}</span>}
+                </button>
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {latestDayFirst.map((t) => (
+          {sorted.map((t) => (
             <tr key={t.id} className={laundering?.has(t.id) ? "laundering" : undefined}>
               <td>{t.day}</td>
               <td>{formatTime(t.minute)}</td>
@@ -71,6 +98,10 @@ export function TxnTable({
       </table>
     </div>
   );
+}
+
+function arrow(sort: FeedSort): string {
+  return sort.descending ? " ▼" : " ▲";
 }
 
 /** Who received it, noted when the money stayed with the client. */

@@ -8,7 +8,7 @@ import type { GameView } from "../api/generated/GameView";
 import type { PaymentFormat } from "../api/generated/PaymentFormat";
 import type { TxnView } from "../api/generated/TxnView";
 import type { Weekday } from "../api/generated/Weekday";
-import { accountName } from "../format";
+import { accountName, formatPayment } from "../format";
 
 /** Rows per client per day before the rest collapse into "+N more" (DECISIONS.md default). */
 export const ROWS_PER_DAY = 10;
@@ -191,4 +191,45 @@ export function filterOptions(
     currencies: [...new Set(txns.flatMap((t) => [t.currency_paid, t.currency_received]))],
     counterparties: [...new Set(others)].map((id) => ({ id, name: accountName(view, id) })),
   };
+}
+
+/** A raw feed column to sort by. */
+export type SortKey = "day" | "time" | "from" | "to" | "paid" | "received" | "format" | "reference";
+export type FeedSort = { key: SortKey; descending: boolean };
+/** The raw feed's own order: the latest day first, in time order within a day. */
+export const LATEST_FIRST: FeedSort = { key: "day", descending: true };
+
+/** The transactions sorted by one column; ties keep the latest-first order. Amounts sort by
+ * their USD value, so currencies compare; names, formats and references as shown. */
+export function sortTxns(view: GameView, txns: TxnView[], sort: FeedSort): TxnView[] {
+  // The server sends (day, minute, ID) order; a stable sort on day alone keeps it within a day.
+  const latestFirst = [...txns].sort((a, b) => b.day - a.day);
+  if (sort.key === "day" && sort.descending) return latestFirst;
+  const value = sortValue(view, sort.key);
+  const sign = sort.descending ? -1 : 1;
+  return latestFirst.sort((a, b) => {
+    const [x, y] = [value(a), value(b)];
+    return sign * (typeof x === "number" ? x - (y as number) : x.localeCompare(y as string));
+  });
+}
+
+function sortValue(view: GameView, key: SortKey): (t: TxnView) => number | string {
+  switch (key) {
+    case "day":
+      return (t) => t.day;
+    case "time":
+      return (t) => t.minute;
+    case "from":
+      return (t) => accountName(view, t.from);
+    case "to":
+      return (t) => accountName(view, t.to);
+    case "paid":
+      return (t) => t.usd_paid;
+    case "received":
+      return (t) => t.usd_received;
+    case "format":
+      return (t) => formatPayment(t.format);
+    case "reference":
+      return (t) => t.reference;
+  }
 }

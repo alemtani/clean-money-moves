@@ -156,3 +156,48 @@ test("every grouped row's total is in view, without scrolling sideways", async (
     animations: "disabled",
   });
 });
+
+// The raw feed sorts by any column (PRD §3.3); a second tap reverses it. C through day 3: t26
+// £1,800 ($2,250, FX CONVERSION), t27 €2,000 ($2,200, VEHICLE PURCHASE), t18 £1,200 ($1,500,
+// LESSONS X10), t06 £900 ($1,125, BLOCK BOOKING), t19 £700 ($875, INTENSIVE COURSE), and t30,
+// t17, t05 £50 each ($62.50, LESSONBOOK), ties in latest-first order.
+test("the raw feed sorts by a column, and back the other way", async ({ page }, info) => {
+  await playToDay3(page);
+  await tab(page, "Fixture School of Motoring").click();
+  await feed(page, "Raw feed").click();
+  const references = table(page).locator("tbody td:nth-child(8)");
+  const header = (name: string) => table(page).getByRole("columnheader", { name });
+  await expect(header("Day")).toHaveAttribute("aria-sort", "descending");
+
+  await header("Paid").getByRole("button").click();
+  await expect(header("Paid")).toHaveAttribute("aria-sort", "descending");
+  await expect(header("Day")).not.toHaveAttribute("aria-sort");
+  await expect(references).toHaveText([
+    "FX CONVERSION",
+    "VEHICLE PURCHASE",
+    "LESSONS X10",
+    "BLOCK BOOKING",
+    "INTENSIVE COURSE",
+    "LESSONBOOK",
+    "LESSONBOOK",
+    "LESSONBOOK",
+  ]);
+  await header("Paid").getByRole("button").click();
+  await expect(header("Paid")).toHaveAttribute("aria-sort", "ascending");
+  await expect(references.first()).toHaveText("LESSONBOOK");
+  await expect(references.last()).toHaveText("FX CONVERSION");
+
+  await header("Reference").getByRole("button").click();
+  await expect(header("Reference")).toHaveAttribute("aria-sort", "ascending");
+  await expect(references).toHaveText([
+    "BLOCK BOOKING",
+    "FX CONVERSION",
+    "INTENSIVE COURSE",
+    "LESSONBOOK",
+    "LESSONBOOK",
+    "LESSONBOOK",
+    "LESSONS X10",
+    "VEHICLE PURCHASE",
+  ]);
+  await shot(page, "raw-sorted", info.project.name);
+});
