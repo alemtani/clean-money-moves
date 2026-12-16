@@ -75,3 +75,17 @@ test("the debrief reveals the launderer, the pattern and what you could have see
   await expect(page.locator("tr.laundering")).toHaveCount(7);
   await shot(page, "debrief-caught", info.project.name);
 });
+
+// The debrief's table of the launderer's transactions fits its panel too: no sideways scroll,
+// and every amount shown lies inside it.
+test("the debrief's transactions fit their panel", async ({ page }) => {
+  await catchCOnDay2(page);
+  const scroller = page.locator(".raw-scroll");
+  await expect(scroller.locator("tbody tr").first()).toBeVisible();
+  expect(await scroller.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  const box = (await scroller.boundingBox())!;
+  for (const cell of await scroller.locator("td.amount:visible").all()) {
+    const at = (await cell.boundingBox())!;
+    expect(at.x + at.width, (await cell.textContent()) ?? "").toBeLessThanOrEqual(box.x + box.width);
+  }
+});

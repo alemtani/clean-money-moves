@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expectBadgesClear, expectLabelsClear } from "./labels";
 
 // M2 visualizations (#57): the per-client counterparty graph and its details card. Every expected
 // value is worked out by hand from fixtures/scenarios/fixture/v1.json and EXPECTED.md, on
@@ -48,7 +49,7 @@ async function endDay(page: Page, nextDay: string) {
 
 test("the graph marks first appearances and mutes counterparties not active today", async ({
   page,
-}) => {
+}, info) => {
   await openC(page);
   await expect(graph(page)).toHaveAccessibleName(
     "Counterparty graph of Fixture School of Motoring through day 1",
@@ -56,6 +57,7 @@ test("the graph marks first appearances and mutes counterparties not active toda
   // Day 1: both senders are new, as everything is on day 1.
   await expect(box(page, "LessonBook Test Ltd, @ Northgate Test Bank, NEW")).toBeVisible();
   await expect(box(page, "A. Pennyworth, @ Kestrel Test Bank, NEW")).toBeVisible();
+  await expectBadgesClear(page);
 
   await endDay(page, "Day 2 · Friday");
   await expect(box(page, "LessonBook Test Ltd, @ Northgate Test Bank")).toHaveAccessibleName(
@@ -69,6 +71,13 @@ test("the graph marks first appearances and mutes counterparties not active toda
   await expect(box(page, "A. Pennyworth, @ Kestrel Test Bank, muted")).not.toHaveAttribute(
     "tabindex",
   );
+  // A muted edge's label dims its text, not its plate, so other lines don't show through it.
+  const muted = graph(page).locator(".edge-label.edge-muted");
+  if (info.project.name === "desktop") {
+    await expect(muted).toHaveCount(1);
+    await expect(muted).toHaveCSS("opacity", "1");
+    await expect(muted.locator("text").first()).toHaveCSS("opacity", "0.38");
+  }
 });
 
 test("selecting an edge shows its details under the graph", async ({ page }, info) => {
@@ -117,6 +126,8 @@ test("selecting an edge shows its details under the graph", async ({ page }, inf
   // Labels sit on the edges on a desktop; on a phone they're only in the card.
   const label = graph(page).locator(".edge-label text", { hasText: "€2,000.00 FX · ACH" });
   await expect(label).toHaveCount(info.project.name === "phone" ? 0 : 1);
+  await expectLabelsClear(page);
+  await expectBadgesClear(page);
   await shot(page, "day3", info.project.name);
 });
 
@@ -179,4 +190,30 @@ test("on a phone the graph opens centred on the client, and again on another day
   await endDay(page, "Day 2 · Friday");
   await expectCentred(page, box(page, "···0003, Fixture Bank"));
   await shot(page, "day2-centred", info.project.name);
+});
+
+// A counterparty that both pays and is paid goes in the row underneath, with an edge each way.
+// The fixture has none, so C's day-3 payment to Rhein Fahrzeuge (t27) is copied, to LessonBook,
+// in the view the server returns.
+test("a counterparty paid and paying sits in the row underneath", async ({ page }, info) => {
+  await page.route(/\/api\/v1\/games\/[^/]+(\/actions)?$/, async (route) => {
+    const response = await route.fetch();
+    const view = await response.json();
+    const t27 = view.transactions?.find((t: { id: string }) => t.id === "t27");
+    if (t27) view.transactions.push({ ...t27, id: "t27b", minute: 600, to: "acc_x_booking" });
+    await route.fulfill({ response, json: view });
+  });
+  await openC(page);
+  await endDay(page, "Day 2 · Friday");
+  await endDay(page, "Day 3 · Saturday");
+  const lessonBook = box(page, "LessonBook Test Ltd, @ Northgate Test Bank");
+  const client = box(page, "···0003, Fixture Bank");
+  await expect(lessonBook).toBeVisible();
+  const [under, over] = [(await lessonBook.boundingBox())!, (await client.boundingBox())!];
+  expect(under.y).toBeGreaterThan(over.y + over.height);
+  await expect(edge(page, "LessonBook Test Ltd to ···0003")).toHaveCount(1);
+  await expect(edge(page, "···0003 to LessonBook Test Ltd")).toHaveCount(1);
+  if (info.project.name === "desktop") await expectLabelsClear(page);
+  await graph(page).scrollIntoViewIfNeeded();
+  await shot(page, "both-ways", info.project.name);
 });

@@ -8,15 +8,16 @@ import {
   type GraphNode,
   layoutGraph,
   type Metrics,
-  pointAt,
+  type Plate,
+  placeLabels,
+  SMALL_CHAR,
 } from "./layout";
 
 /** The id of the edge selected, if any: only edges are selectable. */
 export type GraphSelection = string | null;
 
-// Character widths of JetBrains Mono at the sizes drawn: 12px names, 11px subtitles and labels.
+// Character width of JetBrains Mono's 12px names (the 11px subtitles and labels: SMALL_CHAR).
 const NAME_CHAR = 7.25;
-const SMALL_CHAR = 6.65;
 const TONES = ["normal", "muted", "hidden", "laundering", "cashout"] as const;
 
 /** A layered graph in plain SVG at its natural size; its panel scrolls sideways. Each edge is a
@@ -66,6 +67,7 @@ export function LayeredGraph({
     const curve = layout.edges.get(e.id);
     return curve ? [{ e, curve }] : [];
   });
+  const plates = placeLabels(input.edges, layout.edges, metrics.labels);
   return (
     <div className="graph-scroll" ref={scroller}>
       <svg
@@ -116,9 +118,10 @@ export function LayeredGraph({
             )
           );
         })}
-        {drawn.map(({ e, curve }) => (
-          <EdgeLabel key={e.id} edge={e} curve={curve} text={metrics.labels} />
-        ))}
+        {drawn.map(({ e }) => {
+          const plate = plates.get(e.id);
+          return plate && <EdgeLabel key={e.id} edge={e} plate={plate} />;
+        })}
       </svg>
     </div>
   );
@@ -135,6 +138,8 @@ function Group({ label, box }: { label: string; box: Box }) {
   );
 }
 
+/** A box with its name and subtitle; a badge sits on its top edge, mostly above it, clear of the
+ * name. */
 function NodeBox({ node, box }: { node: GraphNode; box: Box }) {
   const badge = node.badge;
   const badgeWidth = badge ? badge.text.length * 6.5 + 12 : 0;
@@ -153,12 +158,12 @@ function NodeBox({ node, box }: { node: GraphNode; box: Box }) {
         <g className={`badge badge-${badge.tone}`}>
           <rect
             x={box.x + box.w - badgeWidth - 6}
-            y={box.y - 8}
+            y={box.y - 12}
             width={badgeWidth}
             height={16}
             rx={8}
           />
-          <text x={box.x + box.w - badgeWidth / 2 - 6} y={box.y + 4} textAnchor="middle">
+          <text x={box.x + box.w - badgeWidth / 2 - 6} y={box.y} textAnchor="middle">
             {badge.text}
           </text>
         </g>
@@ -167,36 +172,23 @@ function NodeBox({ node, box }: { node: GraphNode; box: Box }) {
   );
 }
 
-/** The edge's label lines on a plate at `labelAt` along it, and its step number if it has one.
- * Without room for text (`text` false) only the step number is drawn. */
-function EdgeLabel({ edge, curve, text }: { edge: GraphEdge; curve: Curve; text: boolean }) {
-  const [x, y] = pointAt(curve, edge.labelAt ?? 0.5);
-  const lines = text ? edge.label : [];
-  if (lines.length === 0 && edge.step === undefined) return null;
-  const step = edge.step === undefined ? 0 : 20;
-  const w = Math.max(0, ...lines.map((l) => l.length * SMALL_CHAR)) + 12 + step;
-  const h = lines.length === 0 ? 18 : 15 * lines.length + 6;
-  // Kept between the edge's ends when it fits there, clear of the boxes it joins.
-  const [lo, hi] = [Math.min(curve[0][0], curve[3][0]), Math.max(curve[0][0], curve[3][0])];
-  const left = hi - lo >= w + 8 ? Math.min(Math.max(x - w / 2, lo + 4), hi - 4 - w) : x - w / 2;
+/** A label's plate, its step number if it has one, and its lines. */
+function EdgeLabel({ edge, plate }: { edge: GraphEdge; plate: Plate }) {
+  const { x, y, w, h, lines, step } = plate;
+  const indent = step === undefined ? 0 : 20;
   return (
     <g className={`edge-label edge-${edge.tone}`} aria-hidden="true">
-      {lines.length > 0 && <rect x={left} y={y - h / 2} width={w} height={h} rx={3} />}
-      {edge.step !== undefined && (
+      {lines.length > 0 && <rect x={x} y={y} width={w} height={h} rx={3} />}
+      {step !== undefined && (
         <g className="step">
-          <circle cx={left + 13} cy={y} r={8} />
-          <text x={left + 13} y={y + 3.5} textAnchor="middle">
-            {edge.step}
+          <circle cx={x + 13} cy={y + h / 2} r={8} />
+          <text x={x + 13} y={y + h / 2 + 3.5} textAnchor="middle">
+            {step}
           </text>
         </g>
       )}
       {lines.map((line, i) => (
-        <text
-          key={i}
-          x={left + 6 + step}
-          y={y - h / 2 + 15 + 15 * i}
-          className={i === 0 ? "first" : undefined}
-        >
+        <text key={i} x={x + 6 + indent} y={y + 15 + 15 * i} className={i === 0 ? "first" : undefined}>
           {line}
         </text>
       ))}

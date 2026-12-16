@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnId } from "../api/generated/TxnId";
@@ -11,9 +12,24 @@ import {
   ownAccountNote,
   usdEquivalent,
 } from "../format";
+import { type FeedSort, LATEST_FIRST, type SortKey, sortTxns } from "./feed";
 
-/** The given transactions, the latest day first, in time order within a day. Rows in
- * `laundering` (the debrief's) are marked. */
+const COLUMNS: [SortKey, string][] = [
+  ["day", "Day"],
+  ["time", "Time"],
+  ["from", "From"],
+  ["to", "To"],
+  ["paid", "Paid"],
+  ["received", "Received"],
+  ["format", "Format"],
+  ["reference", "Reference"],
+];
+// A new column sorts largest or latest first for days and amounts, A to Z otherwise.
+const DESCENDING_FIRST = new Set<SortKey>(["day", "paid", "received"]);
+
+/** The given transactions, the latest day first, in time order within a day, or sorted by the
+ * column whose heading was tapped; a second tap reverses it. Rows in `laundering` (the
+ * debrief's) are marked. */
 export function TxnTable({
   view,
   transactions,
@@ -23,45 +39,62 @@ export function TxnTable({
   transactions: TxnView[];
   laundering?: ReadonlySet<TxnId>;
 }) {
-  // The server sends (day, minute, ID) order; a stable sort on day alone keeps it within a day.
-  const latestDayFirst = [...transactions].sort((a, b) => b.day - a.day);
+  const [sort, setSort] = useState<FeedSort>(LATEST_FIRST);
+  const sorted = sortTxns(view, transactions, sort);
+  const pick = (key: SortKey) =>
+    setSort(
+      key === sort.key
+        ? { key, descending: !sort.descending }
+        : { key, descending: DESCENDING_FIRST.has(key) },
+    );
   return (
-    <div className="table-scroll">
-      <table>
+    <div className="table-scroll raw-scroll">
+      <table className="raw">
         <caption>Transactions</caption>
         <thead>
           <tr>
-            <th>Day</th>
-            <th>Time</th>
-            <th>From</th>
-            <th>To</th>
-            <th>Paid</th>
-            <th>Received</th>
-            <th>Format</th>
-            <th>Reference</th>
+            {COLUMNS.map(([key, name]) => (
+              <th
+                key={key}
+                aria-sort={
+                  key === sort.key ? (sort.descending ? "descending" : "ascending") : undefined
+                }
+              >
+                <button className="sort" onClick={() => pick(key)}>
+                  {name}
+                  {key === sort.key && <span aria-hidden="true">{arrow(sort)}</span>}
+                </button>
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {latestDayFirst.map((t) => (
+          {sorted.map((t) => (
             <tr key={t.id} className={laundering?.has(t.id) ? "laundering" : undefined}>
-              <td>{t.day}</td>
-              <td>{formatTime(t.minute)}</td>
-              <td>{accountName(view, t.from)}</td>
+              <td className="day">{t.day}</td>
+              <td className="time">{formatTime(t.minute)}</td>
+              <td className="from">{accountName(view, t.from)}</td>
               <Recipient view={view} txn={t} />
               <Amount
+                side="paid"
                 amount={t.amount_paid}
                 currency={t.currency_paid}
                 usd={t.usd_paid}
                 home={view.case.home_currency}
               />
               <Amount
+                side={
+                  t.amount_received === t.amount_paid && t.currency_received === t.currency_paid
+                    ? "received same"
+                    : "received"
+                }
                 amount={t.amount_received}
                 currency={t.currency_received}
                 usd={t.usd_received}
                 home={view.case.home_currency}
               />
-              <td>{formatPayment(t.format)}</td>
-              <td>
+              <td className="format">{formatPayment(t.format)}</td>
+              <td className="reference">
                 {t.reference}
                 {laundering?.has(t.id) && <span className="sub laundering-tag">Laundering</span>}
               </td>
@@ -73,11 +106,15 @@ export function TxnTable({
   );
 }
 
+function arrow(sort: FeedSort): string {
+  return sort.descending ? " ▼" : " ▲";
+}
+
 /** Who received it, noted when the money stayed with the client. */
 function Recipient({ view, txn }: { view: GameView; txn: TxnView }) {
   const note = ownAccountNote(view, txn);
   return (
-    <td>
+    <td className="to">
       {accountName(view, txn.to)}
       {note !== null && <span className="sub">{note}</span>}
     </td>
@@ -86,18 +123,20 @@ function Recipient({ view, txn }: { view: GameView; txn: TxnView }) {
 
 /** An amount in its own currency, tagged FX when foreign, with its USD equivalent under it. */
 function Amount({
+  side,
   amount,
   currency,
   usd,
   home,
 }: {
+  side: "paid" | "received" | "received same";
   amount: number;
   currency: Currency;
   usd: number;
   home: Currency;
 }) {
   return (
-    <td className="amount">
+    <td className={`amount ${side}`}>
       <AmountText
         text={formatAmount(amount, currency)}
         tag={fxTag(home, [currency])}

@@ -15,6 +15,8 @@ export type GraphEdge = {
   from: string;
   to: string;
   label: string[];
+  /** A shorter label to draw on the edge, where `label` (for the card) is too wide. */
+  short?: string[];
   width: number;
   tone: EdgeTone;
   labelAt?: number;
@@ -140,19 +142,71 @@ export function edgeWidth(usd: number): number {
   return 1 + 1.1 * Math.log10(Math.max(usd, 10) / 10);
 }
 
+export type Plate = { x: number; y: number; w: number; h: number; lines: string[]; step?: number };
+
+/** Where each edge's label goes, busiest first; a label that would cover one already placed is
+ * left to the card (a numbered hop keeps its step number). */
+export function placeLabels(
+  edges: GraphEdge[],
+  curves: Map<string, Curve>,
+  text: boolean,
+): Map<string, Plate> {
+  const order = [...edges].sort(
+    (a, b) => Number(a.tone === "muted") - Number(b.tone === "muted") || b.width - a.width,
+  );
+  const placed = new Map<string, Plate>();
+  for (const e of order) {
+    const curve = curves.get(e.id);
+    if (!curve) continue;
+    const at = e.labelAt ?? 0.5;
+    const full = plateOn(curve, at, text ? (e.short ?? e.label) : [], e.step);
+    const clear = (p: Plate) => [...placed.values()].every((q) => !overlap(p, q));
+    if (full && clear(full)) placed.set(e.id, full);
+    else if (e.step !== undefined) placed.set(e.id, plateOn(curve, at, [], e.step)!);
+  }
+  return placed;
+}
+
+/** Character width of JetBrains Mono at 11px, as drawn in subtitles and edge labels. */
+export const SMALL_CHAR = 6.65;
+
+/** A label's plate at `labelAt` along its edge: kept between the edge's ends when it fits there,
+ * clear of the boxes it joins. On an edge to or from the row underneath, which runs straight up or
+ * down, it sits beside the line: left of one going up, right of one going down, so the two edges
+ * of a counterparty both ways don't meet. */
+function plateOn(curve: Curve, at: number, lines: string[], step?: number): Plate | null {
+  if (lines.length === 0 && step === undefined) return null;
+  const [x, y] = pointAt(curve, at);
+  const room = step === undefined ? 0 : 20;
+  const w = Math.max(0, ...lines.map((l) => l.length * SMALL_CHAR)) + 12 + room;
+  const h = lines.length === 0 ? 18 : 15 * lines.length + 6;
+  const [lo, hi] = [Math.min(curve[0][0], curve[3][0]), Math.max(curve[0][0], curve[3][0])];
+  const upright = curve[0][0] === curve[3][0];
+  const beside = curve[3][1] < curve[0][1] ? x - 6 - w : x + 6;
+  const between = Math.min(Math.max(x - w / 2, lo + 4), hi - 4 - w);
+  const left = upright ? beside : hi - lo >= w + 8 ? between : x - w / 2;
+  return { x: left, y: y - h / 2, w, h, lines, ...(step !== undefined && { step }) };
+}
+
+function overlap(a: Plate, b: Plate): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
 /** The text cut to `chars` characters, the last one an ellipsis when it doesn't fit. */
 export function clip(text: string, chars: number): string {
   return text.length <= chars ? text : `${text.slice(0, chars - 1)}…`;
 }
 
-/** Desktop: room for labels on the edges. */
+/** Desktop: room for labels on the edges. The gap fits a two-line label of up to 31 characters,
+ * plus a step number, between the columns; three columns fit a 1118px panel. The pad leaves room
+ * for a badge above a top-row box. */
 export const FULL: Metrics = {
-  nodeWidth: 210,
+  nodeWidth: 200,
   nodeHeight: 44,
   rowGap: 16,
-  columnGap: 190,
+  columnGap: 240,
   belowGap: 80,
-  pad: 8,
+  pad: 12,
   labels: true,
 };
 /** Phone: boxes wide enough for a 22-character name, rows and columns far enough apart for a
@@ -164,6 +218,6 @@ export const TOUCH: Metrics = {
   rowGap: 20,
   columnGap: 120,
   belowGap: 80,
-  pad: 8,
+  pad: 12,
   labels: false,
 };

@@ -11,7 +11,10 @@ import {
   filterFeed,
   filterOptions,
   groupFeed,
+  LATEST_FIRST,
   NO_FILTER,
+  type SortKey,
+  sortTxns,
   visibleRows,
 } from "./feed";
 
@@ -387,5 +390,51 @@ describe("filterOptions", () => {
       "Lettings Test Ltd",
       "Test Street Bakery",
     ]);
+  });
+});
+
+describe("sortTxns", () => {
+  // C through day 3 (fixture): t05, t17, t30 LessonBook £50 card at 12:00 on days 1–3 ($62.50);
+  // t06 Pennyworth £900 ACH d1 14:00 ($1,125); t18 Okonkwo-Hale £1,200 d2 15:30 ($1,500); t19
+  // Marchetti £700 d2 16:10 ($875); t26 C to itself £1,800 d3 09:00 ($2,250, received €2,000);
+  // t27 C to Rhein Fahrzeuge €2,000 d3 09:05 ($2,200).
+  const c = clientTransactions(view, client("C"));
+  const ids = (key: SortKey, descending: boolean) =>
+    sortTxns(view, c, { key, descending }).map((t) => t.id);
+
+  it("starts latest day first, in time order within a day", () => {
+    const latest = sortTxns(view, c, LATEST_FIRST).map((t) => t.id);
+    expect(latest).toEqual(["t26", "t27", "t30", "t17", "t18", "t19", "t05", "t06"]);
+    expect(ids("day", false)).toEqual(["t05", "t06", "t17", "t18", "t19", "t26", "t27", "t30"]);
+  });
+
+  it("sorts amounts by USD, ties in latest-first order", () => {
+    expect(ids("paid", true)).toEqual(["t26", "t27", "t18", "t06", "t19", "t30", "t17", "t05"]);
+    expect(ids("paid", false)).toEqual(["t30", "t17", "t05", "t19", "t06", "t18", "t27", "t26"]);
+  });
+
+  it("sorts by time of day, names, format and reference as shown", () => {
+    expect(ids("time", false)).toEqual(["t26", "t27", "t30", "t17", "t05", "t06", "t18", "t19"]);
+    // A. Pennyworth, B. Okonkwo-Hale, C. Marchetti, Fixture School of Motoring, LessonBook.
+    expect(ids("from", false)).toEqual(["t06", "t18", "t19", "t26", "t27", "t30", "t17", "t05"]);
+    // Everything goes to C but t27, to Rhein Fahrzeuge Test GmbH.
+    expect(ids("to", true)).toEqual(["t27", "t26", "t30", "t17", "t18", "t19", "t05", "t06"]);
+    // ACH before Credit card.
+    expect(ids("format", false)).toEqual(["t26", "t27", "t18", "t19", "t06", "t30", "t17", "t05"]);
+    // BLOCK BOOKING, FX CONVERSION, INTENSIVE COURSE, LESSONBOOK ×3, LESSONS X10, VEHICLE PURCHASE
+    const byReference = ["t06", "t26", "t19", "t30", "t17", "t05", "t18", "t27"];
+    expect(ids("reference", false)).toEqual(byReference);
+  });
+
+  it("drops no transaction, whatever the column and direction", () => {
+    const keys: SortKey[] = ["day", "time", "from", "to", "paid", "received"];
+    keys.push("format", "reference");
+    const all = view.transactions as TxnView[];
+    for (const key of keys) {
+      for (const descending of [true, false]) {
+        const sorted = sortTxns(view, all, { key, descending }).map((t) => t.id);
+        expect([...sorted].sort()).toEqual(all.map((t) => t.id).sort());
+      }
+    }
   });
 });

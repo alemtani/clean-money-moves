@@ -156,3 +156,79 @@ test("every grouped row's total is in view, without scrolling sideways", async (
     animations: "disabled",
   });
 });
+
+// The raw feed sorts by any column (PRD §3.3); a second tap reverses it. C through day 3: t26
+// £1,800 ($2,250, FX CONVERSION), t27 €2,000 ($2,200, VEHICLE PURCHASE), t18 £1,200 ($1,500,
+// LESSONS X10), t06 £900 ($1,125, BLOCK BOOKING), t19 £700 ($875, INTENSIVE COURSE), and t30,
+// t17, t05 £50 each ($62.50, LESSONBOOK), ties in latest-first order.
+test("the raw feed sorts by a column, and back the other way", async ({ page }, info) => {
+  await playToDay3(page);
+  await tab(page, "Fixture School of Motoring").click();
+  await feed(page, "Raw feed").click();
+  const references = table(page).locator("tbody td:nth-child(8)");
+  const header = (name: string) => table(page).getByRole("columnheader", { name });
+  await expect(header("Day")).toHaveAttribute("aria-sort", "descending");
+
+  await header("Paid").getByRole("button").click();
+  await expect(header("Paid")).toHaveAttribute("aria-sort", "descending");
+  await expect(header("Day")).not.toHaveAttribute("aria-sort");
+  await expect(references).toHaveText([
+    "FX CONVERSION",
+    "VEHICLE PURCHASE",
+    "LESSONS X10",
+    "BLOCK BOOKING",
+    "INTENSIVE COURSE",
+    "LESSONBOOK",
+    "LESSONBOOK",
+    "LESSONBOOK",
+  ]);
+  await header("Paid").getByRole("button").click();
+  await expect(header("Paid")).toHaveAttribute("aria-sort", "ascending");
+  await expect(references.first()).toHaveText("LESSONBOOK");
+  await expect(references.last()).toHaveText("FX CONVERSION");
+
+  await header("Reference").getByRole("button").click();
+  await expect(header("Reference")).toHaveAttribute("aria-sort", "ascending");
+  await expect(references).toHaveText([
+    "BLOCK BOOKING",
+    "FX CONVERSION",
+    "INTENSIVE COURSE",
+    "LESSONBOOK",
+    "LESSONBOOK",
+    "LESSONBOOK",
+    "LESSONS X10",
+    "VEHICLE PURCHASE",
+  ]);
+  await shot(page, "raw-sorted", info.project.name);
+});
+
+// The raw feed fits its panel without scrolling sideways: every amount, paid and received, and
+// every sort heading lies inside the scroller's visible box, on a phone and on a desktop.
+test("the raw feed fits its panel, sort headings included", async ({ page }, info) => {
+  await playToDay3(page);
+  await tab(page, "Fixture School of Motoring").click();
+  await feed(page, "Raw feed").click();
+  const scroller = page.locator(".feed .table-scroll");
+  const box = (await scroller.boundingBox())!;
+  expect(await scroller.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  const inside = async (cells: string) => {
+    for (const cell of await table(page).locator(cells).all()) {
+      const at = (await cell.boundingBox())!;
+      const text = await cell.textContent();
+      expect(at.x, text ?? "").toBeGreaterThanOrEqual(box.x);
+      expect(at.x + at.width, text ?? "").toBeLessThanOrEqual(box.x + box.width);
+    }
+  };
+  await inside("td.amount:visible");
+  await inside("th button.sort");
+  // A card shows what was received only when it differs from what was paid: t26's €2,000 for
+  // £1,800. The table keeps both columns.
+  await expect(table(page).locator("td.received:visible")).toHaveCount(1);
+  await expect(table(page).locator("td.received:visible")).toContainText("€2,000.00");
+  await table(page).getByRole("columnheader", { name: "Reference" }).getByRole("button").click();
+  await expect(table(page).locator("tbody td.reference").first()).toHaveText("BLOCK BOOKING");
+  await page.locator(".feed").screenshot({
+    path: `test-results/screenshots/feed-raw-fit-${info.project.name}.png`,
+    animations: "disabled",
+  });
+});

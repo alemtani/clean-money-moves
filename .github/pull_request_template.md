@@ -30,4 +30,4 @@
 
 ### Not verified
 
-<!-- Anything not checked, and why, with a linked issue for any follow-up. "Nothing" is a valid answer only if true. -->
+<!-- "Nothing", or only what the user agreed to defer, with its issue. Anything else is finished before the PR or raised with the user first. -->

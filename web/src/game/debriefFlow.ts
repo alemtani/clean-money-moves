@@ -68,7 +68,8 @@ function distances(start: AccountId[], links: [AccountId, AccountId][]): Map<Acc
 }
 
 /** The debrief's flow graph: every hop numbered in time order, laundering hops solid, hidden
- * ones dashed, the cash-out marked; every hop with details for the card. */
+ * ones dashed, the cash-out marked; every hop with details for the card. Repeated hops between
+ * the same two accounts share a curve, so they draw only their step numbers. */
 export function debriefFlow(view: GameView, debrief: DebriefView): FlowModel {
   const flow = debrief.flow;
   const hops = [...flow.edges].sort((a, b) => a.day - b.day || a.minute - b.minute);
@@ -82,6 +83,8 @@ export function debriefFlow(view: GameView, debrief: DebriefView): FlowModel {
   const labelAt = spread(hops, (h) =>
     below.includes(h.from) || below.includes(h.to) ? 0.5 : inward.has(h.to) ? 0.3 : 0.7,
   );
+  const pairs = hops.map((h) => `${h.from}>${h.to}`);
+  const repeated = (i: number) => pairs.filter((p) => p === pairs[i]).length > 1;
   const edges: GraphEdge[] = hops.map((h, i) => ({
     id: `hop-${i + 1}`,
     from: h.from,
@@ -90,6 +93,7 @@ export function debriefFlow(view: GameView, debrief: DebriefView): FlowModel {
     width: edgeWidth(h.amount_usd),
     tone: !h.visible ? "hidden" : i === cashOut ? "cashout" : "laundering",
     labelAt: labelAt[i],
+    ...(repeated(i) && { short: [] }),
     step: i + 1,
   }));
   const cashTo = hops[cashOut]?.to;
@@ -116,7 +120,7 @@ function txnOf(h: FlowEdge, transactions: TxnView[]): TxnView | undefined {
   );
 }
 
-/** Each hop's label position: `at(hop)`, or spread from 0.3 to 0.7 for repeated hops between
+/** Each hop's label position: `at(hop)`, or spread from 0.2 to 0.8 for repeated hops between
  * the same two accounts. */
 function spread(hops: FlowEdge[], at: (h: FlowEdge) => number): number[] {
   const pair = (h: FlowEdge) => `${h.from}>${h.to}`;
@@ -126,7 +130,7 @@ function spread(hops: FlowEdge[], at: (h: FlowEdge) => number): number[] {
   return hops.map((h) => {
     const [n, i] = [count.get(pair(h))!, seen.get(pair(h)) ?? 0];
     seen.set(pair(h), i + 1);
-    return n === 1 ? at(h) : 0.3 + (0.4 * i) / (n - 1);
+    return n === 1 ? at(h) : 0.2 + (0.6 * i) / (n - 1);
   });
 }
 
