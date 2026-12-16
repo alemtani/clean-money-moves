@@ -201,3 +201,34 @@ test("the raw feed sorts by a column, and back the other way", async ({ page }, 
   ]);
   await shot(page, "raw-sorted", info.project.name);
 });
+
+// The raw feed fits its panel without scrolling sideways: every amount, paid and received, and
+// every sort heading lies inside the scroller's visible box, on a phone and on a desktop.
+test("the raw feed fits its panel, sort headings included", async ({ page }, info) => {
+  await playToDay3(page);
+  await tab(page, "Fixture School of Motoring").click();
+  await feed(page, "Raw feed").click();
+  const scroller = page.locator(".feed .table-scroll");
+  const box = (await scroller.boundingBox())!;
+  expect(await scroller.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  const inside = async (cells: string) => {
+    for (const cell of await table(page).locator(cells).all()) {
+      const at = (await cell.boundingBox())!;
+      const text = await cell.textContent();
+      expect(at.x, text ?? "").toBeGreaterThanOrEqual(box.x);
+      expect(at.x + at.width, text ?? "").toBeLessThanOrEqual(box.x + box.width);
+    }
+  };
+  await inside("td.amount:visible");
+  await inside("th button.sort");
+  // A card shows what was received only when it differs from what was paid: t26's €2,000 for
+  // £1,800. The table keeps both columns.
+  await expect(table(page).locator("td.received:visible")).toHaveCount(1);
+  await expect(table(page).locator("td.received:visible")).toContainText("€2,000.00");
+  await table(page).getByRole("columnheader", { name: "Reference" }).getByRole("button").click();
+  await expect(table(page).locator("tbody td.reference").first()).toHaveText("BLOCK BOOKING");
+  await page.locator(".feed").screenshot({
+    path: `test-results/screenshots/feed-raw-fit-${info.project.name}.png`,
+    animations: "disabled",
+  });
+});

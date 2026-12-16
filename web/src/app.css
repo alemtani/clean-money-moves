@@ -961,6 +961,111 @@ details.typology summary {
   color: var(--bright);
   background: var(--raised);
 }
+/* The raw table, in the feed and the debrief: a table where its panel has room for every column,
+ * else a stack of cards as wide as the panel, with its sort headings as a row of buttons. A card
+ * reads from → to with the amount paid at the top right, then day, time, format, reference and
+ * the amount received. */
+.raw-scroll {
+  container-type: inline-size;
+}
+@container (max-width: 1299px) {
+  .raw,
+  .raw caption,
+  .raw thead,
+  .raw tbody {
+    display: block;
+  }
+  .raw thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 16px;
+    padding: 4px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .raw thead tr::before {
+    content: "Sort by" / "";
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .raw th {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .raw tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    column-gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid #1a2130;
+  }
+  /* Ends the first line: from, to and the amount paid. */
+  .raw tbody tr::after {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
+  }
+  .raw tbody td {
+    order: 2;
+    min-width: 0;
+    margin-top: 4px;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .raw td.from,
+  .raw td.to {
+    order: 0;
+    flex: 1 1 0;
+    margin-top: 0;
+  }
+  .raw td.to::before {
+    content: "→ " / "";
+    color: var(--muted);
+  }
+  .raw td.paid {
+    order: 0;
+    margin-top: 0;
+    text-align: right;
+  }
+  .raw td.day::before {
+    content: "d" / "Day ";
+  }
+  .raw td.received::before {
+    content: "received " / "";
+    color: var(--muted);
+  }
+  /* What was received, when it's just what was paid, is the column a card leaves out. */
+  .raw td.same {
+    display: none;
+  }
+  .raw tbody tr:hover {
+    background: #172030;
+  }
+  .raw tbody tr:hover td {
+    background: none;
+  }
+  /* A laundering card is marked whole, not cell by cell. */
+  .raw tbody tr.laundering {
+    background: rgba(255, 93, 108, 0.14);
+    box-shadow: inset 4px 0 0 var(--red);
+  }
+  .raw tbody tr.laundering td {
+    background: none;
+    box-shadow: none;
+  }
+}
+/* In a narrow panel the payer has the first line to itself, then the payee and the amount. */
+@container (max-width: 520px) {
+  .raw td.from {
+    flex-basis: 100%;
+  }
+}
 /* The grouped table: a header per day, then a row per counterparty. */
 .grouped th,
 .grouped td {
