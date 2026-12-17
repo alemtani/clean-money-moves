@@ -189,6 +189,13 @@ This is where most of the learning happens.
 - Reveal the launderer and the cash-out day.
 - **The score:** the bracket and why, and each client's points.
 - **Each client's verdict:** the player's decision, its day and reason with its credit, against the right decision and what a right reason says, with a sentence on why.
+- **The analyst's walkthrough:** how an experienced analyst would have worked this case, day by day, shown next to the player's own decisions. It teaches a way of thinking to apply in the next case, not this case's answer:
+  - **Day 2, triage the alerts.** For each client: which alerts the KYC card or history already explains (a case that can be closed early, and the reason to give), and which aren't explained yet (keep on EDD, and what to watch for).
+  - **The middle days.** What each new day confirmed or ruled out: a one-off that didn't recur and can now be closed, or a change against the client's own baseline that is holding and where the money moves on.
+  - **The SAR.** The day the evidence was enough to file, the red flags that justified it, and the reason the analyst would write.
+  - **The path's score**, worked out by the same rules (§3.6), so the player can see what the approach is worth.
+
+  The same three questions run through every walkthrough, so they add up to a decision tree the player learns: *Is the alert explained by who the client is?* Close. *Not explained, but not sustained yet?* Wait. *Sustained, against the client's own baseline, with the money moving on?* SAR.
 - Highlight the laundering transactions in the launderer's history, using the dataset's ground truth, and show which of them were alerted and which weren't.
 - Name the typology (e.g. *fan-in*, *fan-out*, *cycle*, *scatter-gather*, *gather-scatter*, *bipartite*, *stack*), with a short plain-English explanation and a small graph of the money flow, **including the hops that were hidden from you at other banks**.
 - **Decoy explanations, framed as misconceptions:** "This looked suspicious because ___, but it isn't really a red flag here because ___."
@@ -267,6 +274,7 @@ Each scenario file needs:
 - the launderer
 - the typology and its explanation, plus the hidden hops for the debrief graph
 - each decoy's misconception and its explanation
+- the analyst's walkthrough: each client's decision and day on the analyst's path, with the reason for each day's call
 - the right decision for each client, and the criteria a right reason meets and the misconceptions it must not rest on
 - the alerts, computed from the shipped transactions by the rulebook version it names
 
@@ -286,7 +294,7 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 ## 6. Testing and evals
 
 - **Unit tests** for the game rules: visibility, grouping (no transaction dropped), money-in, money-out and net-flow totals, the decision rules (one SAR a day, two a game, no decision on a closed or cleared client), the end-of-day resolution order, cash-out timing, scoring (every bracket boundary), and each alert rule at and just past its threshold.
-- **Scenario lint:** for every scenario file, check that there's exactly 1 launderer, 5 clients, *k* ≤ 11, a right decision and reason criteria for every client, alerts that match the rulebook's output, only transactions the bank can see, at least 1 laundering transaction visible before day *k*, and every decoy has its misconception and explanation.
+- **Scenario lint:** for every scenario file, check that there's exactly 1 launderer, 5 clients, *k* ≤ 11, a right decision and reason criteria for every client, an analyst's path that follows the rules (§3.11) and catches the launderer with the first SAR, alerts that match the rulebook's output, only transactions the bank can see, at least 1 laundering transaction visible before day *k*, and every decoy has its misconception and explanation.
 - **Heuristic baselines:** run simple strategies against each scenario: "SAR the highest-volume client," "most cash," "most unique counterparties," "most foreign currency," "most alerts." **If any of them wins on the first SAR, the scenario is too easy** and should be redone. Check day by day: a baseline files at the end of each day *d* from day 2 to *k* − 1, using only days 1..*d*.
 - **Jev checks, in the admin repository** (they read private scenario content):
   - **Equal suspicion.** For each client, Jev gives the probability that "this client is laundering money" from what the player sees when the game opens: the KYC card, the alerts and days 1–2. The five must sit close together (the allowed spread is set at freeze). This checks that no card or alert gives the launderer away.
