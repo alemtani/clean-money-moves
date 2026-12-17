@@ -12,7 +12,7 @@ Before building a feature, read its section of `docs/DESIGN.md`: §2 player jour
 3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** Done: `docs/DESIGN.md` (designed around scenario 28).
 4. Implementation: one scenario end to end, then the other two. ← **CURRENT STEP**. Plan in DECISIONS.md, "Implementation plan (step 4)": M0 contract (scenario types, fixture, `ts-rs` view types, private admin repo) → M1 core flow end to end on the fixture (tracks: data, Rust core, web, deploy) → M2 features in parallel → M3 content, freeze 28, then 183 and 211.
    **M1 is done. M2 (features) is in progress: its work is the open issues in the "M2: features" milestone.** Each PR runs in a fresh session: take the issue you're given, branch from `main`, do its scope and open the PR with `Part of #<n>`.
-5. Testing: unit tests, scenario lint, heuristic baselines, AI agent eval, and phone playtests.
+5. Testing: unit tests, scenario lint, heuristic baselines, the Jev checks, and phone playtests.
 
 Phase 2 (multiplayer) is context only. Don't build it.
 
@@ -21,8 +21,8 @@ Phase 2 (multiplayer) is context only. Don't build it.
 - Rust for everything authoritative: game logic, hidden information, scenario extraction and the axum JSON API. TypeScript (React) only for the browser app in `web/`, which displays and never decides. Python only in `spike/`, for throwaway analysis.
 - Never commit `data/` (it's gitignored). Never commit secrets (`.env`, `kaggle.json`).
 - Never commit real scenario files, their extractor config or the disguise seed to this public repository. They belong in the private admin repository (DESIGN.md §6.9). Tests use the hand-written fixture.
-- Hidden information never reaches the browser before the debrief: the launderer, the `Is Laundering` labels, the cash-out day, and future days' transactions.
-- The only LLM call in the product is the end-of-game debrief. No LLM use during gameplay.
+- Hidden information never reaches the browser before the debrief: the launderer, the `Is Laundering` labels, the cash-out day, each client's right decision and reason criteria, and future days' transactions and alert updates.
+- Model calls happen only at game end: Jev grades the reasons, and one LLM call writes the debrief's feedback. No model call during gameplay.
 - Architecture is proposed and agreed in the design review, not decided unilaterally.
 
 ## Working style

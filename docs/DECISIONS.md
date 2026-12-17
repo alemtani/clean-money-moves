@@ -4,7 +4,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 ## Visibility and display
 
-- The feed shows only transactions with at least one side in one of the 6 clients' accounts; other accounts, at our bank or not, are external. Visibility is a general "viewer can see this transaction" rule, not hardcoded to one bank, so it carries over to Phase 2.
+- The feed shows only transactions with at least one side in one of the 5 clients' accounts; other accounts, at our bank or not, are external. Visibility is a general "viewer can see this transaction" rule, not hardcoded to one bank, so it carries over to Phase 2.
 - The dashboard has no gaps: every game day gets a point, and a day with no activity is zero.
 
 ## Clients
@@ -13,8 +13,8 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 ## Profiles and decoys
 
-- No client's profile, read alone before the game, may look more suspicious than another. Each profile fits that client's actual activity (the foreign-currency decoy is an importer). Profile/activity mismatches as clues are an extension, not v1.
-- The profile is individual or business, category and number of accounts (PRD §3.3). No legal form (all three v1 launderers are sole proprietorships, a signal across replays) and no account open date (HI-Small has none; a made-up date looks like a real risk factor and means nothing).
+- No client's KYC card, read alone before the game, may look more suspicious than another. The card's expected activity is the baseline the player compares against: a mismatch between card and activity is a clue, and an innocent client's alerts are explained by their card or history (the foreign-currency decoy is an importer).
+- The KYC card is individual or business, category, number of accounts and expected activity (PRD §3.7). No legal form (all three v1 launderers are sole proprietorships, a signal across replays) and no account open date (HI-Small has none; a made-up date looks like a real risk factor and means nothing).
 - The launderer's cover is an ordinary small domestic business that fits its non-laundering activity, so the laundering shows as a change against its own baseline.
 - Names are parodies of well-known names from the bank's country ("Barkleys" for Barclays), for every client, launderer included, so the style singles no one out. The launderer's name is never the funniest or most pointed of the set. Client and bank names use no real place; briefings and card descriptions may.
 - Every client card has one "Word on the street" line: a rumour of about the same weight for every client, launderer included, describing reputation, not the transactions. Lesson: rumours and risk factors aren't evidence; a change in the transactions is. A decoy's rumour may be half true (the payment it hints at is real, what it implies is wrong; the debrief shows the innocent reading). The launderer's rumour may echo its laundering only after the pattern has already given it away, never before its first laundering payment out.
@@ -45,9 +45,9 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 - v1 uses fan-in, fan-out and gather-scatter. Scatter-gather is excluded: from one bank it looks like plain fan-in or fan-out. Cycle, stack, bipartite and random appear only in the info tab and debrief explanations.
 
-## Cash (no CTR in v1)
+## Cash (no CTR)
 
-- No CTR mechanic (PRD §3.3, §6): cash-threshold rules differ by country, and AMLworld's laundering hops are all ACH, so a CTR would only be a decoy for a rule that doesn't apply. Cash stays visible as a payment format, and "most cash" stays a baseline.
+- No CTR mechanic and no cash or structuring alert (PRD §3.8, §9). AMLworld models no reporting threshold or structuring, and its laundering hops are all ACH, so a CTR badge would be noise and a cash alert would only ever fire on innocent clients. Cash stays visible as a payment format, and "most cash" stays a baseline.
 
 ## SAR and cash-out timing
 
@@ -57,14 +57,15 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 ## Player tools and display
 
-- Tools, not answers. The player gets an analyst's tools for organizing visible data: per-client counterparty graph with a day window, grouping, a first-appearance marker, money-in and money-out charts, filters. Never tools that rank or score clients (alerts, risk scores). All are built only from transactions already shown.
+- Tools, and noisy leads. The player gets an analyst's tools for organizing visible data: per-client counterparty graph with a day window, grouping, a first-appearance marker, money-in and money-out charts, filters. Alerts come from fixed rules and are noisy by design, so they lead without answering; no risk scores or other ranking of clients. All are built only from transactions already shown.
+- Alert rules are fixed across scenarios, so a scenario that alerts its launderer too plainly is fixed in its data, never by tuning a rule for it.
 - Grouping, not truncation; nothing is dropped. A client's day shows one row per counterparty (repeats collapsed with count and total), overflow collapses into an expandable "+N more" row, and the raw feed with every column is always available. **Default:** 10 rows per client per day before "+N more"; tune in playtests.
 - Highlighting marks a counterparty's first appearance and mutes counterparties not active today. No strict day-over-day diff: weekday-only payments would flash as new and gone. Day 1 gets no special treatment.
 - On a phone the counterparty graph drops its edge labels and cuts long names; tapping a box or an edge shows its details in a card under the graph (desktop has the labels and the card too).
 - Transfers between one client's own accounts aren't drawn in its counterparty graph; the table shows them.
 - The grouped table marks NEW on a row whose day is that counterparty's first day for the client, in any day section; muting stays the graph's, relative to the window's day. A day's rows run in order of their first payment, so "+N more" folds the latest rows, not the smallest.
 - The debrief's flow graph puts accounts in columns by hop distance from the launderer and steps through the hops in time order ("◀ Step / Step ▶", from all hops down to one and back). A seen hop takes its currency and format from the launderer's transaction with the same ends, day and minute, rather than a transaction ID on `FlowEdge`. If there's no such transaction, the label shows the server's USD amount only.
-- **Default.** Each client's chart shows daily money in and out (USD, all formats) plus "net flow" since day 1, never "balance": the data has no opening balances and AMLworld doesn't conserve amounts. No per-account balance (replaces PRD §3.3's "current balance").
+- **Default.** Each client's chart shows daily money in and out (USD, all formats) plus "net flow" since day 1, never "balance": the data has no opening balances and AMLworld doesn't conserve amounts. No per-account balance (replaces PRD §3.7's "current balance").
 - The day window ("Through day N", view only) moves the graph, chart and table together, and day N is "today" for their markers. It's component state, not in the URL like the open tab: End day and a reopen land on today, so a past day is never taken for the current one. It stays put across tabs, to compare clients on one day.
 - The money chart's scale is per client, so a large client doesn't flatten the others. It keeps a fixed width per day and scrolls sideways rather than squeezing.
 - **Default.** The pass-through lesson doesn't claim money leaves "in similar amounts", which doesn't hold in AMLworld. Teach timing and one-off counterparties.
@@ -83,14 +84,14 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - Every transaction shows a payment reference and external counterparties show names, as a real bank sees (replaces the PRD's "no memos"). References are short, unverified (no quantities, prices or invoice values), all in one style, and the launderer's are plausible for its front. Reviewed before freeze for wording that singles out the launderer (DESIGN.md §5.1).
 - All player-facing text is authored data in the admin repository: names, profiles, bank-name lists, every counterparty name and transaction reference, case text, debrief, walkthrough, verdict lines. Nothing is generated at load or play time, and the extractor holds no word lists or templates. Names and references are keyed by dataset account and row, so they survive re-extraction. A `stub` command lists every counterparty and transaction still missing text, so authoring starts from the real list.
 - Content gets a plain first version during implementation and improves after playtests; each update is a new scenario version. **Default:** verdict lines are written per scenario in the bank's country's flavour (British for 28, German for 183, Japanese for 211) with an English gloss where needed; the rest of the UI is English.
-- The debrief's authored text: a day-by-day walkthrough (the debrief's money timeline) of what happened and why, tied to a principle of the typology; decoy explanations of at most two sentences; typology text shown on request; and the launderer's `why`, the case's story, kept apart from what the bank saw. Every number is hand-checked against the data, cites only days 1 to *k* − 1 (except the cash-out), never quotes a time of day (the warp changes times), and is written literally.
+- The debrief's authored text: a day-by-day walkthrough (the debrief's money timeline) of what happened and why, tied to a principle of the typology, and of how an analyst would have triaged the alerts and decided each client on those days (PRD §3.9); decoy explanations of at most two sentences; typology text shown on request; and the launderer's `why`, the case's story, kept apart from what the bank saw. Every number is hand-checked against the data, cites only days 1 to *k* − 1 (except the cash-out), never quotes a time of day (the warp changes times), and is written literally.
 - "End-of-game feedback" means the debrief; no analytics. The deterministic debrief shows at once with no LLM call; a game with no SAR reasons never calls the LLM. Tailored feedback has a spinner, a 120 s timeout for a hung call, and at most 3 retries per game. The model is Claude Opus 5.5 (`claude-opus-5-5`) with structured output, grounded in scenario facts (DESIGN.md §6.7). The LLM result is stored on the game, so refresh and resume never call it again; no cross-game cache.
 
 ## Out of scope (possible extensions)
 
 - A SAR propagating to other banks that deal with the client, which would make the non-hub typologies playable.
-- Per-country cash rules (US CTR, Canada's and Australia's large-cash reports) and structuring as a typology.
-- KYC expected activity from onboarding, the baseline real analysts compare against: a strong extension, but it conflicts with "profiles carry no signal" in v1 (DESIGN.md §9).
+- Per-country cash rules (US CTR, Germany's proof of origin for cash over €10,000, Japan's ID checks) and structuring as a typology, or a scenario-specific threshold shown only where a client's cash clearly structures.
+- Revealing a closed launderer only at the end, as a harder mode that makes the player work every client.
 - A player feedback form; it returns as case ratings in a case library (DESIGN.md §9).
 
 ## Architecture (design step 3)
@@ -109,9 +110,9 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 ## Implementation plan (step 4)
 
 - Milestones: M0 contract → M1 core flow end to end on the fixture (tracks A data, B Rust core, C web, D deploy) → M2 → M3 → step 5. The core flow includes tokens, ownership, storage with resume by replay, `If-Match`, idempotency and the dev reset, since every endpoint depends on them.
-  - **M2, features** (parallel): the theme; visualizations (graph, money in/out and net flow, day slider, grouping, first-appearance and muted markers); the deterministic debrief (reveal, highlighted laundering, typology and flow graph, walkthrough, decoys, SAR timeline); LLM feedback (background call, polling, retry, grounding check; `debriefs` is migration 2); the give-up button with its `gave_up` E2E test, and the full case list; primer, info tab and About screen; the agent eval harness (`crates/eval`).
+  - **M2, features** (parallel): the theme; visualizations (graph, money in/out and net flow, day slider, grouping, first-appearance and muted markers); the deterministic debrief (reveal, highlighted laundering, typology and flow graph, walkthrough, decoys, SAR timeline); LLM feedback (background call, polling, retry, grounding check; `debriefs` is migration 2); the give-up button with its `gave_up` E2E test, and the full case list; primer, info tab and About screen.
   - **M3, content and freeze:** rich content for 28, reviewed, then frozen (its profiles are agreed; its debrief text, walkthrough, F's cash cover story and E's cheque direction are settled before freeze); then 183 and 211: review, content, lint and baselines, freeze.
-  - **Step 5:** feedback eval, agent eval runs, phone playtests.
+  - **Step 5:** feedback eval, the Jev checks, phone playtests.
 - **Name.** The product is Clean Money Moves everywhere a player or reader sees it, repository names included (GitHub redirects the old ones). The browser storage keys (`ftml.*`) and the Fly app keep the old name: renaming the token's key would drop every existing player's identity, and a new app name means a new Fly app.
 - **Theme.** Dark only: a trading desk lettered like a console (JetBrains Mono throughout, capitals for headings, buttons and labels, one teal accent, red for a wrong SAR and the confirm of something that can't be undone). Fonts are bundled with the app (`@fontsource`), not fetched from a font service.
 - The debrief sends only what its screen shows: the launderer's transactions and their counterparties, and a decoy's note only on a wrong SAR about that decoy. Notes on clients the player never filed on take space without answering anything they did. The server makes these choices; the web app renders them.
@@ -124,7 +125,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - **A6.** A scenario's `v<n>.json` is committed to the admin repository only when its content is complete; 28's baselines must match the spike's.
 - **Track C** (the browser displays, never decides; every rule it shows comes from the view):
   - The app keeps its screen in the URL hash, so a refresh returns to the same screen; the open client tab is React state, kept across End day.
-  - The day view has six client tabs and no combined tab (PRD §3.3's feed is the six together). A tab holds the client's card and every transaction touching its accounts. The card lists no accounts: those belong in the raw feed's columns.
+  - The day view has five client tabs and no combined tab (PRD §3.7's feed is the five together). A tab holds the client's card and every transaction touching its accounts. The card lists no accounts: those belong in the raw feed's columns.
   - File SAR sits on the client's card, only for the view's `sar_candidates`. A cleared client's tab is faded and marked "Cleared"; the morning banner sits above the tabs.
   - An ended game shows its verdict screen in place of the day view. The debrief has its own route.
   - Give up, after its confirm, also lands on the verdict screen, not straight on the debrief (DESIGN.md §3, functional 5): the scenario's gave-up verdict line is shown like every other ending's.
