@@ -23,8 +23,8 @@ Two modes:
 | **Alert** | A lead raised by the bank's transaction monitoring when a rule's threshold is breached. An alert is not a verdict: most are false positives, and laundering can go unalerted. |
 | **EDD** | Enhanced Due Diligence. In this game, simplified to keeping a client under watch for another day. |
 | **Close** | Ending a client's case as innocent. |
-| **CTR** | Currency Transaction Report, filed automatically by the bank for cash of $10,000 or more. Not an accusation. |
 | **Bracket** | The score band set by when, and on which attempt, the launderer is caught (§3.6). |
+| **Jev** | TypeSafe's decision model, used through DeepEval's JevEval: given written criteria, it returns a calibrated probability rather than generated text. It grades reasons at game end (§3.6) and checks scenarios (§6). |
 | **Launderer** | The one client whose activity includes laundering. |
 | **Decoy** | An innocent client designed to trigger a common *misconception* about red flags (see §4.2). |
 | **Cash-out** | The day the launderer's scheme completes and the money is gone. The game ends that morning if the launderer hasn't been caught. |
@@ -58,7 +58,9 @@ For every open client, each day:
 
 Limits: any number of closes per day, **at most one SAR per day** and **two SARs per game**.
 
-**Reasons** are picked from one global list, the same for every client in every scenario: SAR reasons (red flags and typologies) and close reasons (innocent explanations). The list never names a client, counterparty or amount, so seeing it gives nothing away. Each scenario records the right reason or reasons for each client. An optional free-text note can go with any reason; nothing during the game reads it, and only the debrief's feedback uses it (§3.9).
+**Reasons** are short free text, written by the player. A few words are enough if they get the idea across ("money in goes straight back out"); full sentences aren't needed. Free text keeps the decoys' lesson: a reason can sound convincing and still be wrong ("high volume", "lots of cash", "no alerts"), and a list of options would give the right ones away. Nothing during the game reads a reason. At game end Jev grades each one against the scenario's criteria for that client (§3.6), and the debrief's feedback discusses them (§3.9).
+
+Each scenario writes, for every client, the criteria a right reason meets and the misconceptions it must not rest on. For an innocent client the right reason explains the activity (it matches the KYC card, the counterparties are established regulars, a one-off event where the money didn't move on). A reason that only sounds reassuring isn't one ("few alerts", "small amounts", "a good reputation"): a quiet client isn't the same as a clean one.
 
 ### 3.4 Game flow
 
@@ -98,14 +100,19 @@ whatever the player did with the other clients.
 
 **Brackets.** Let D = *k* − 1, the last day the player can act. Each (attempt, day) pair the scenario allows is one bracket, plus one bracket for not catching the launderer (closed the launderer, out of SARs, money gone, gave up). A second attempt can come on day 3 at the earliest, because a SAR's result arrives the next morning. Brackets are 100 points wide and ordered: first attempt from day 2 (highest) to day D, then second attempt from day 3 to D, then not caught (0–99). A longer scenario has more brackets.
 
-**Within a bracket.** A decision on day *d* has **r = D − d + 1** days left (r = D − 1 on day 2, 1 on day D). Each client earns:
+**Within a bracket.** Let N = D − 1, the number of days the player can decide on (2 to D). A decision on day *d* has **r = D − d + 1** days left (r = N on day 2, 1 on day D). A reason's credit **p** is Jev's probability, between 0 and 1, that it meets the client's criteria. Each client earns:
 
-- an innocent client: **r × (1 for the right decision + 1 for the right reason)**, where the right decision is closing them. A SAR on an innocent client, or a case still open at the end, earns 0. The reason point counts only with the right decision.
-- the launderer: **r × 1 for the right reason** on the SAR that catches them. The catch itself is already the bracket.
+- an innocent client:
+  - **closed: N + r × (1 + p) ÷ 2.** The earlier and the better the reason, the more. The most is 2N, for a close on day 2 with a reason Jev is sure of.
+  - **still open at the end: N**, half points. Not knowing is better than being wrong, and any close beats leaving the case open.
+  - **a SAR on them: 0.**
+- the launderer: **r × p** for the reason on the SAR that catches them. The catch itself is already the bracket.
 
-Score = bracket floor + ⌊99 × earned ÷ max⌋, where *max* is what deciding every client rightly on day 2 earns. The bonus never exceeds 99, so it never reaches the next bracket.
+Score = bracket floor + ⌊99 × earned ÷ max⌋, where *max* = 9N, what deciding every client rightly on day 2 with sure reasons earns. The bonus never exceeds 99, so it never reaches the next bracket.
 
-**Example: a scenario where the player can act on days 2, 3 and 4** (*k* = 5, so r = 3, 2, 1, and max = 4 innocent clients × 2 × 3 + 3 = 27):
+Reasons are graded once, at game end, and the credits are stored with the game, so the score never changes afterwards.
+
+**Example: a scenario where the player can act on days 2, 3 and 4** (*k* = 5, so N = 3, r = 3, 2, 1, and max = 9 × 3 = 27):
 
 | Bracket | Points |
 |---|---|
@@ -116,7 +123,14 @@ Score = bracket floor + ⌊99 × earned ÷ max⌋, where *max* is what deciding 
 | 2nd attempt, day 4 | 100–199 |
 | Not caught | 0–99 |
 
-A game with clients A to E, where E is the launderer: on day 2 the player closes B (innocent) with the right reason, 3 × 2 = 6. On day 3 they close C (innocent) with the wrong reason, 2 × 1 = 2, and file a SAR on D, who is innocent (0, one SAR used). On day 4 they file a SAR on E with the right reason: bracket "2nd attempt, day 4", and the reason earns 1 × 1 = 1. A is still open and earns 0. Earned = 9 of 27, so the score is 100 + ⌊99 × 9 ÷ 27⌋ = **133**.
+A game with clients A to E, where E is the launderer:
+
+- Day 2: the player closes B (innocent) with a reason Jev grades p = 1: 3 + 3 × 2 ÷ 2 = **6**.
+- Day 3: they close C (innocent) with a weak reason, p = 0.2: 3 + 2 × 1.2 ÷ 2 = **4.2**. They file a SAR on D, who is innocent: **0**, and one SAR is used.
+- Day 4: they file a SAR on E with a reason graded p = 1: bracket "2nd attempt, day 4", and the reason earns 1 × 1 = **1**.
+- A is still open at the end: **3**.
+
+Earned = 14.2 of 27, so the score is 100 + ⌊99 × 14.2 ÷ 27⌋ = **152**.
 
 Scores compare only within a scenario. Ranking scores across players is out of scope (§9).
 
@@ -124,7 +138,7 @@ Scores compare only within a scenario. Ranking scores across players is out of s
 
 1. **KYC card, one per client:** name; individual or business, and business category; number of accounts at the bank; **expected activity** declared at onboarding (monthly money in and out, usual payment formats, the usual kind of counterparties, source of funds); and one "word on the street" line.
    - **No card, read alone, may look more suspicious than another.** The signal comes only from comparing the card with the activity.
-   - Every alert on an innocent client has an innocent explanation visible in that client's card or history. That's what makes a right close reason possible.
+   - Every alert on an innocent client has an innocent explanation visible in that client's card or history. That's what makes a right reason to close possible.
 2. **Alerts** (§3.8) for each client, accumulated across the days so far, newest or most recently updated first, with "new" and "updated" markers. Each alert shows its rule, the measured numbers against the threshold, and its transactions.
 3. **Transaction feed** for all open clients. For each transaction, show **every column the dataset provides**: timestamp, sending and receiving bank and account, amount paid and payment currency, amount received and receiving currency, payment format. Show a USD-equivalent amount alongside foreign-currency amounts.
    - **Alerted transactions are marked red**, and the feed can be filtered to alerted transactions only.
@@ -139,12 +153,11 @@ Scores compare only within a scenario. Ranking scores across players is out of s
    - full transaction history since day 1, sortable and filterable by direction, format, currency, counterparty and alerted or not
    - the KYC card and the client's alerts
 6. **Activity dashboard.** One chart per client of daily totals in USD-equivalent: **money in** and **money out** (all formats), plus a line for **net flow since day 1**. It's labeled net flow, not balance, because the data has no opening balances.
-7. **Cash and CTRs.** Every cash transaction of **$10,000 or more (USD-equivalent, in every scenario)** carries a "CTR filed" badge. The bank files CTRs automatically; the player takes no action on them. The client detail view has a **cash strip**: each cash transaction as a dot on an amount axis, with a line at $10,000, so amounts that crowd just under the line stand out. Every client gets the same strip.
-8. **Info tab** (always available):
+7. **Info tab** (always available):
    - the glossary (§2, player-facing wording)
    - **the alert rules**: what each rule measures and why banks run it
    - **"Red flags vs. traps"**: short bullets on things that really point to laundering, and things that look suspicious but often aren't (e.g. "an alert is a lead, not a verdict: most alerts are false positives"). The aim is to teach *why* a pattern is a red flag: a change against the client's own baseline and their KYC card, sustained over several days, with new counterparties that pay once and never return, and money that moves on. It must be written so that it doesn't give away any specific scenario.
-9. **Tools, and noisy leads.** The player gets tools that organize visible data (graph, grouping, a first-appearance marker for counterparties, money-in and money-out charts, filters, the day window, the cash strip). Alerts are the bank's monitoring output and are deliberately noisy: they fire on legitimate activity and can miss laundering. Nothing else ranks or scores clients.
+8. **Tools, and noisy leads.** The player gets tools that organize visible data (graph, grouping, a first-appearance marker for counterparties, money-in and money-out charts, filters, the day window). Alerts are the bank's monitoring output and are deliberately noisy: they fire on legitimate activity and can miss laundering. Nothing else ranks or scores clients.
 
 ### 3.8 Alerts
 
@@ -167,7 +180,7 @@ The rulebook (**Default** parameters, tuned per rulebook version in playtests):
 | Round amounts | Transactions in Round Amounts | ≥ 3 payments in exact multiples of $1,000 within 3 days |
 | Foreign activity | Significant Change from Previous Foreign Activity | a day's foreign-currency volume is ≥ 3× the client's previous average, and ≥ $10,000 |
 
-There's **no structuring or large-cash alert.** AMLworld doesn't model reporting thresholds or structuring, and its laundering moves no cash, so those rules would only ever fire on innocent clients: a tell that carries across scenarios. Cash shows through the CTR badge and the cash strip instead (§3.7).
+There's **no structuring or large-cash alert.** AMLworld doesn't model reporting thresholds or structuring, and its laundering moves no cash, so those rules would only ever fire on innocent clients: a tell that carries across scenarios. Cash stays visible as a payment format.
 
 ### 3.9 Debrief (end of game, win or lose)
 
@@ -175,19 +188,19 @@ This is where most of the learning happens.
 
 - Reveal the launderer and the cash-out day.
 - **The score:** the bracket and why, and each client's points.
-- **Each client's verdict:** the player's decision, its day and reason, against the right decision and reason, with a sentence on why.
+- **Each client's verdict:** the player's decision, its day and reason with its credit, against the right decision and what a right reason says, with a sentence on why.
 - Highlight the laundering transactions in the launderer's history, using the dataset's ground truth, and show which of them were alerted and which weren't.
 - Name the typology (e.g. *fan-in*, *fan-out*, *cycle*, *scatter-gather*, *gather-scatter*, *bipartite*, *stack*), with a short plain-English explanation and a small graph of the money flow, **including the hops that were hidden from you at other banks**.
 - **Decoy explanations, framed as misconceptions:** "This looked suspicious because ___, but it isn't really a red flag here because ___."
-- **Tailored feedback on your reasoning**, if you wrote any notes. Example: "You flagged Client C for its burst of new senders on day 5. That was a one-day event with no money moving on; the real signal was ___."
+- **Tailored feedback on your reasons.** Example: "You flagged Client C for its burst of new senders on day 5. That was a one-day event with no money moving on; the real signal was ___."
 
 **How the debrief is produced:**
 - Everything listed above except the tailored feedback is **deterministic**, built straight from the scenario file and the game.
-- The tailored feedback comes from **one batched LLM call (Claude API) at game end**. That call is the only LLM use in the product; there's none during gameplay, and it never affects the score. Its context is:
-  - the scenario's ground truth: the launderer, the laundering transactions, the typology, the cash-out day, the right decision and reason for each client, and each decoy's misconception and explanation
-  - the player's decisions: each client, day, decision, picked reason and note
+- The tailored feedback comes from **one batched LLM call (Claude API) at game end**. That call is the only LLM use in the product; there's none during gameplay, and it never affects the score (Jev's grading sets the reason credits). Its context is:
+  - the scenario's ground truth: the launderer, the laundering transactions, the typology, the cash-out day, the right decision and the reason criteria for each client, and each decoy's misconception and explanation
+  - the player's decisions: each client, day, decision, reason and its credit
 - Feedback must be grounded in the scenario's ground truth. It shouldn't invent facts or mention transactions that don't exist.
-- If no notes were written, the LLM call is skipped.
+- If the player made no decision with a reason (every client left open), the LLM call is skipped.
 - If the call fails, the deterministic debrief is still shown.
 
 ### 3.10 Onboarding: 60-second explainer
@@ -206,7 +219,7 @@ End on a sample transaction with a callout of each field, and point to the info 
 1. 5 clients, exactly 1 launderer, all escalated to you.
 2. The game opens at the end of day 2 and advances one day at a time when the player finalizes the day, until it ends (rule 8).
 3. You see only transactions where at least one side is an account at your bank, and only for clients whose case is open.
-4. Each day, each open client gets one decision: EDD (default), close with a reason, or SAR with a reason. Any number of closes; at most 1 SAR a day and 2 per game. A SAR's result arrives the next morning.
+4. Each day, each open client gets one decision: EDD (default), close with a short free-text reason, or SAR with one. Any number of closes; at most 1 SAR a day and 2 per game. A SAR's result arrives the next morning.
 5. Closed clients and clients cleared by a wrong SAR get no new history.
 6. The launderer cashes out on day *k*, which is hidden. The last day you can decide is *k* − 1.
 7. All transactions are legal and go through. You can't block or deny anything.
@@ -237,7 +250,7 @@ A good scenario has:
 - enough signal to SAR the launderer with good reasoning **before cash-out** (by day *k* − 1), with k ≥ 3 so that a winning SAR day exists
 - 4 innocent clients from the same bank, including **at least 2 hard decoys**. **Each decoy targets a specific misconception** about red flags, e.g. "high volume means suspicious," "cash-heavy means suspicious," "lots of counterparties means suspicious," "a burst of new senders in one day means fan-in," "foreign currency means suspicious." Record the misconception, because the debrief uses it.
 - a launderer who **isn't** the most extreme client on any single simple metric, the number of alerts included (see §6, heuristic baselines)
-- for every innocent client, an innocent explanation in their KYC card or history for each of their alerts, and a right close reason
+- for every innocent client, an innocent explanation in their KYC card or history for each of their alerts
 - a KYC card and name for every client that carry no signal read alone
 - *k* ≤ 11, so that the client points within a bracket stay meaningful (§3.6)
 
@@ -254,7 +267,7 @@ Each scenario file needs:
 - the launderer
 - the typology and its explanation, plus the hidden hops for the debrief graph
 - each decoy's misconception and its explanation
-- the right decision and reason or reasons for each client
+- the right decision for each client, and the criteria a right reason meets and the misconceptions it must not rest on
 - the alerts, computed from the shipped transactions by the rulebook version it names
 
 ### 4.4 Naming
@@ -265,7 +278,7 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 
 - **Language:** Rust for everything authoritative: game logic, hidden information, scenario extraction (dataset → scenario files) and the API. **TypeScript only for the browser app, which displays and never decides.** **Python is fine for throwaway analysis and visualization notebooks**, i.e. anything that isn't part of the core product.
 - **Web:** an axum JSON API and a mobile-first TypeScript (React) browser app that holds the days already released and draws them locally. The north star is an app-store mobile app (out of scope now), wrapping the same app or reusing the same API. axum supports SSE and WebSockets natively for multiplayer later. Details: `docs/DESIGN.md` §6.
-- **LLM:** the Claude API is used only for the end-of-game debrief call (§3.9). The API key stays on the server.
+- **Model calls, at game end only:** Jev grades the reasons (§3.6), and the Claude API writes the debrief's feedback (§3.9). There is no model call during gameplay. API keys stay on the server.
 - **Hidden information stays on the server.** The browser never receives the launderer's identity, laundering labels, the cash-out day, the right decisions and reasons, or future days' transactions and alert updates before the debrief.
 - **Durable sessions:** a game in progress survives a page refresh and a server restart. No accounts or sign-in, but every request is authorized with an anonymous player token, and a player can only reach their own games.
 - Architecture, storage, and data flow are settled in the design review (§10, step 3) before implementation.
@@ -273,9 +286,11 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 ## 6. Testing and evals
 
 - **Unit tests** for the game rules: visibility, grouping (no transaction dropped), money-in, money-out and net-flow totals, the decision rules (one SAR a day, two a game, no decision on a closed or cleared client), the end-of-day resolution order, cash-out timing, scoring (every bracket boundary), and each alert rule at and just past its threshold.
-- **Scenario lint:** for every scenario file, check that there's exactly 1 launderer, 5 clients, *k* ≤ 11, a right decision and reason for every client, alerts that match the rulebook's output, only transactions the bank can see, at least 1 laundering transaction visible before day *k*, and every decoy has its misconception and explanation.
+- **Scenario lint:** for every scenario file, check that there's exactly 1 launderer, 5 clients, *k* ≤ 11, a right decision and reason criteria for every client, alerts that match the rulebook's output, only transactions the bank can see, at least 1 laundering transaction visible before day *k*, and every decoy has its misconception and explanation.
 - **Heuristic baselines:** run simple strategies against each scenario: "SAR the highest-volume client," "most cash," "most unique counterparties," "most foreign currency," "most alerts." **If any of them wins on the first SAR, the scenario is too easy** and should be redone. Check day by day: a baseline files at the end of each day *d* from day 2 to *k* − 1, using only days 1..*d*.
-- **AI agent eval:** a headless harness gives Claude Sonnet the same information and actions as the UI (view the feed, a client, their KYC card and alerts, and the dashboard; set each client's decision with a reason; finalize the day). Log the result, the score, each decision with its day and reason, and the stated reasoning. Run about 20–30 games per scenario.
+- **Jev checks, in the admin repository** (they read private scenario content):
+  - **Equal suspicion.** For each client, Jev gives the probability that "this client is laundering money" from what the player sees when the game opens: the KYC card, the alerts and days 1–2. The five must sit close together (the allowed spread is set at freeze). This checks that no card or alert gives the launderer away.
+  - **Reason grading.** For each client, a set of sample reasons with the expected verdict: right ones, short right ones of a few words, the misconceptions, vague ones and wrong ones. Jev's credit must put every right reason above 0.5 and every other one below it. This tunes each client's criteria before freeze.
 
 ## 7. Success metrics
 
@@ -286,7 +301,7 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 | Heuristic baselines win on the first SAR | — | never |
 | Solo session length | — | 5–10 min |
 
-The bar is first-SAR accuracy. The second SAR is a safety net, not the main path. Because the target is set that high, the heuristic-baseline check is what keeps "solvable" from turning into "obvious." At 20–30 runs per scenario, a 60–70% first-SAR rate is far above what guessing (1 in 5) could produce. Agent results are a proxy, so calibrate them against human playtests.
+The bar is first-SAR accuracy, measured in playtests. The second SAR is a safety net, not the main path. Because the target is set that high, the heuristic baselines and the Jev equal-suspicion check are what keep "solvable" from turning into "obvious."
 
 ## 8. Phase 2: Multiplayer (context only, don't build)
 
@@ -294,9 +309,9 @@ The bar is first-SAR accuracy. The second SAR is a safety net, not the main path
 
 ## 9. Scope
 
-**In scope (Phase 1):** day-by-day single-player game as a senior analyst (KYC cards, alerts from a rulebook, CTR badges, a decision per client each day, the bracket score), 3 curated scenarios, the 60-second explainer, the info tab (glossary, alert rules, red flags vs. traps), the debrief with tailored feedback, a mobile-friendly web UI, durable sessions, and an AI agent eval harness.
+**In scope (Phase 1):** day-by-day single-player game as a senior analyst (KYC cards, alerts from a rulebook, a decision per client each day with a free-text reason, the bracket score), 3 curated scenarios, the 60-second explainer, the info tab (glossary, alert rules, red flags vs. traps), the debrief with tailored feedback, a mobile-friendly web UI, durable sessions, and the Jev checks.
 
-**Out of scope:** how crypto exchanges work (crypto transactions are shown, but there's no special mechanic for them); playing *as* the launderer in single player; a native mobile app; real EDD and CDD workflows (requests for information, documents); a harder mode where closing the launderer is revealed only at the end; ranking scores across players (percentiles, leaderboards); denying or blocking transactions; user accounts and sign-in, progress tracking, analytics; any LLM use during gameplay (the end-of-game debrief is the only LLM call); per-country cash rules (the CTR is $10,000 USD-equivalent everywhere) and structuring as a typology; ML model training (GNN, GBDT, etc.); collecting multiplayer data.
+**Out of scope:** how crypto exchanges work (crypto transactions are shown, but there's no special mechanic for them); playing *as* the launderer in single player; a native mobile app; real EDD and CDD workflows (requests for information, documents); a harder mode where closing the launderer is revealed only at the end; ranking scores across players (percentiles, leaderboards); denying or blocking transactions; user accounts and sign-in, progress tracking, analytics; any model call during gameplay (Jev's grading and the debrief both run at game end); an AI agent that plays scenarios end to end; cash-threshold reporting (CTR) and structuring, which need per-country rules and data that structures (a scenario-specific threshold, shown only where its cash clearly structures, is a possible extension); ML model training (GNN, GBDT, etc.); collecting multiplayer data.
 
 ## 10. Dev plan (Phase 1)
 
@@ -304,11 +319,11 @@ The bar is first-SAR accuracy. The second SAR is a safety net, not the main path
 2. **Scenario drafting** (§4.2–4.3): 3 scenarios, reviewed, frozen, passing scenario lint and heuristic baselines.
 3. **Design:** architecture, data flow, and an end-to-end walkthrough of one scenario with edge cases (refresh mid-game, a SAR on the last day, ending every day without filing). *Checkpoint: design review.*
 4. **Implementation:** one scenario playable end to end (intro → days → SAR → debrief), then the other two.
-5. **Testing:** unit tests, scenario lint, heuristic baselines, AI agent eval, and manual playtests on a phone.
+5. **Testing:** unit tests, scenario lint, heuristic baselines, the Jev checks, and manual playtests on a phone.
 
 **Single-player milestones.** Single player grows in three milestones. Each starts with a PRD revision and a design checkpoint before any code:
 
-1. **Senior analyst:** KYC cards, alerts, CTRs, a decision per client (EDD, close or SAR) and the bracket score. Specified in §3. Its design checkpoint revisits the agreed design (`docs/DESIGN.md`) where §3 changed it: the game state machine, the API and the view.
+1. **Senior analyst:** KYC cards, alerts, a decision per client (EDD, close or SAR) with a free-text reason graded by Jev, and the bracket score. Specified in §3. Its design checkpoint revisits the agreed design (`docs/DESIGN.md`) where §3 changed it: the game state machine, the API and the view.
 2. **Crypto:** crypto transactions and laundering scenarios that use them. Context only; not specified yet.
 3. **Play the launderer:** cash out before automated detection catches you. Context only; not specified yet. It flips which side holds the hidden information.
 
@@ -335,4 +350,5 @@ The bar is first-SAR accuracy. The second SAR is a safety net, not the main path
 **Stack**
 - axum: https://github.com/tokio-rs/axum
 - React: https://react.dev · Vite: https://vite.dev · Capacitor (web app → app stores): https://capacitorjs.com
-- Claude API (debrief call and the agent eval harness): https://docs.claude.com
+- Claude API (debrief call): https://docs.claude.com
+- JevEval (Jev-as-a-Judge, DeepEval): https://deepeval.com/docs/metrics-jev-eval · introduction: https://deepeval.com/blog/introducing-jev-as-a-judge

@@ -45,9 +45,9 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 - v1 uses fan-in, fan-out and gather-scatter. Scatter-gather is excluded: from one bank it looks like plain fan-in or fan-out. Cycle, stack, bipartite and random appear only in the info tab and debrief explanations.
 
-## Cash and CTRs
+## Cash (no CTR)
 
-- One CTR threshold, $10,000 USD-equivalent, in every scenario: per-country rules (Germany's proof of origin, Japan's ID checks) teach the same idea, staying under a threshold that causes friction. The CTR is a badge and the cash strip, never an alert or a player action. AMLworld models no reporting threshold or structuring, and its laundering hops are all ACH, so a cash or structuring alert would only ever fire on innocent clients. "Most cash" stays a baseline.
+- No CTR mechanic and no cash or structuring alert (PRD §3.8, §9). AMLworld models no reporting threshold or structuring, and its laundering hops are all ACH, so a CTR badge would be noise and a cash alert would only ever fire on innocent clients. Cash stays visible as a payment format, and "most cash" stays a baseline.
 
 ## SAR and cash-out timing
 
@@ -57,7 +57,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 ## Player tools and display
 
-- Tools, and noisy leads. The player gets an analyst's tools for organizing visible data: per-client counterparty graph with a day window, grouping, a first-appearance marker, money-in and money-out charts, the cash strip, filters. Alerts come from fixed rules and are noisy by design, so they lead without answering; no risk scores or other ranking of clients. All are built only from transactions already shown.
+- Tools, and noisy leads. The player gets an analyst's tools for organizing visible data: per-client counterparty graph with a day window, grouping, a first-appearance marker, money-in and money-out charts, filters. Alerts come from fixed rules and are noisy by design, so they lead without answering; no risk scores or other ranking of clients. All are built only from transactions already shown.
 - Alert rules are fixed across scenarios, so a scenario that alerts its launderer too plainly is fixed in its data, never by tuning a rule for it.
 - Grouping, not truncation; nothing is dropped. A client's day shows one row per counterparty (repeats collapsed with count and total), overflow collapses into an expandable "+N more" row, and the raw feed with every column is always available. **Default:** 10 rows per client per day before "+N more"; tune in playtests.
 - Highlighting marks a counterparty's first appearance and mutes counterparties not active today. No strict day-over-day diff: weekday-only payments would flash as new and gone. Day 1 gets no special treatment.
@@ -90,7 +90,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 ## Out of scope (possible extensions)
 
 - A SAR propagating to other banks that deal with the client, which would make the non-hub typologies playable.
-- Per-country cash rules and structuring as a typology.
+- Per-country cash rules (US CTR, Germany's proof of origin for cash over €10,000, Japan's ID checks) and structuring as a typology, or a scenario-specific threshold shown only where a client's cash clearly structures.
 - Revealing a closed launderer only at the end, as a harder mode that makes the player work every client.
 - A player feedback form; it returns as case ratings in a case library (DESIGN.md §9).
 
@@ -110,9 +110,9 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 ## Implementation plan (step 4)
 
 - Milestones: M0 contract → M1 core flow end to end on the fixture (tracks A data, B Rust core, C web, D deploy) → M2 → M3 → step 5. The core flow includes tokens, ownership, storage with resume by replay, `If-Match`, idempotency and the dev reset, since every endpoint depends on them.
-  - **M2, features** (parallel): the theme; visualizations (graph, money in/out and net flow, day slider, grouping, first-appearance and muted markers); the deterministic debrief (reveal, highlighted laundering, typology and flow graph, walkthrough, decoys, SAR timeline); LLM feedback (background call, polling, retry, grounding check; `debriefs` is migration 2); the give-up button with its `gave_up` E2E test, and the full case list; primer, info tab and About screen; the agent eval harness (`crates/eval`).
+  - **M2, features** (parallel): the theme; visualizations (graph, money in/out and net flow, day slider, grouping, first-appearance and muted markers); the deterministic debrief (reveal, highlighted laundering, typology and flow graph, walkthrough, decoys, SAR timeline); LLM feedback (background call, polling, retry, grounding check; `debriefs` is migration 2); the give-up button with its `gave_up` E2E test, and the full case list; primer, info tab and About screen.
   - **M3, content and freeze:** rich content for 28, reviewed, then frozen (its profiles are agreed; its debrief text, walkthrough, F's cash cover story and E's cheque direction are settled before freeze); then 183 and 211: review, content, lint and baselines, freeze.
-  - **Step 5:** feedback eval, agent eval runs, phone playtests.
+  - **Step 5:** feedback eval, the Jev checks, phone playtests.
 - **Name.** The product is Clean Money Moves everywhere a player or reader sees it, repository names included (GitHub redirects the old ones). The browser storage keys (`ftml.*`) and the Fly app keep the old name: renaming the token's key would drop every existing player's identity, and a new app name means a new Fly app.
 - **Theme.** Dark only: a trading desk lettered like a console (JetBrains Mono throughout, capitals for headings, buttons and labels, one teal accent, red for a wrong SAR and the confirm of something that can't be undone). Fonts are bundled with the app (`@fontsource`), not fetched from a font service.
 - The debrief sends only what its screen shows: the launderer's transactions and their counterparties, and a decoy's note only on a wrong SAR about that decoy. Notes on clients the player never filed on take space without answering anything they did. The server makes these choices; the web app renders them.
