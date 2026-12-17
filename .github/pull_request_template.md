@@ -1,10 +1,14 @@
-## Review guide
+## What
 
-<!-- The few decisions or risky spots worth reading, with file and line, and what can be skipped (helpers, test plumbing, refactors). Size: lines of non-test code / lines of diff in all, excluding generated files and test data (budget about 400 / 800, DECISIONS.md, Verification); if over, why it couldn't be split. -->
+<!-- One or two sentences: what changes for the player or the system. -->
 
-## What and why
+## Why
 
-<!-- One or two sentences. Link the PRD / DESIGN.md / DECISIONS.md sections this implements. -->
+<!-- The approved PRD / DESIGN.md / DECISIONS.md sections this implements, linked. -->
+
+## How
+
+<!-- The approach in a few sentences. Contract: "none", or what changed in the API types and the design section that approved it. Name any Rust idiom new to the codebase in one sentence. Size: lines of non-test code / diff in all, excluding generated files and test data (budget about 400 / 800); if over, why it couldn't be split. -->
 
 ## Verification
 
