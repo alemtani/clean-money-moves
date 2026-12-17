@@ -24,7 +24,7 @@ Two modes:
 | **EDD** | Enhanced Due Diligence. In this game, simplified to keeping a client under watch for another day. |
 | **Close** | Ending a client's case as innocent. |
 | **Bracket** | The score band set by when, and on which attempt, the launderer is caught (§3.6). |
-| **Jev** | TypeSafe's decision model, used through DeepEval's JevEval: given written criteria, it returns a calibrated probability rather than generated text. It grades reasons at game end (§3.6) and checks scenarios (§6). |
+| **Jev** | TypeSafe's decision model, called through OpenRouter's Decisions API: given written criteria, it returns probabilities rather than generated text. It grades reasons at game end (§3.6) and checks scenarios (§6). |
 | **Launderer** | The one client whose activity includes laundering. |
 | **Decoy** | An innocent client designed to trigger a common *misconception* about red flags (see §4.2). |
 | **Cash-out** | The day the launderer's scheme completes and the money is gone. The game ends that morning if the launderer hasn't been caught. |
@@ -147,7 +147,7 @@ Scores compare only within a scenario. Ranking scores across players is out of s
    - **Payment reference** on every transaction, as a real bank would see it: a short, unverified reference typed by the payer (e.g. `INV 2210`, `LESSONS x10`), a merchant name for card payments, nothing for cash. No quantities, prices or invoice values. Every transaction gets one, the launderer's included, and references carry no signal on their own (see DECISIONS.md).
    - Crypto or Bitcoin transactions appear like any other transaction, with currency and format shown. There's no special mechanic for how exchanges work.
 4. **Counterparty graph, per client.** The client's accounts sit in the middle, senders on the left, recipients on the right, and counterparties that do both underneath. Each edge is labeled with amount, currency, payment format, and day and time (or count, total and day range for repeat payments). A **day window** shows how the graph looks through any day so far. It's built only from transactions already shown.
-   - **Alerted edges are marked.** By default the graph shows the counterparties in the client's alerts and collapses the rest into one node (e.g. "31 other counterparties · $48k"). A "show all" toggle draws every counterparty.
+   - **Alerted edges are marked.** The graph opens either on the counterparties in the client's alerts, with the rest collapsed into one node (e.g. "31 other counterparties · $48k") and a "show all" toggle, or on every counterparty. That default is one setting for the whole game: collapsed only if the shipped alerts show every v1 launderer's pattern by day *k* − 1 (DECISIONS.md).
 5. **Client detail view:**
    - current balance of each account the client holds at your bank
    - full transaction history since day 1, sortable and filterable by direction, format, currency, counterparty and alerted or not
@@ -296,9 +296,9 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 - **Unit tests** for the game rules: visibility, grouping (no transaction dropped), money-in, money-out and net-flow totals, the decision rules (one SAR a day, two a game, no decision on a closed or cleared client), the end-of-day resolution order, cash-out timing, scoring (every bracket boundary), and each alert rule at and just past its threshold.
 - **Scenario lint:** for every scenario file, check that there's exactly 1 launderer, 5 clients, *k* ≤ 11, a right decision and reason criteria for every client, an analyst's path that follows the rules (§3.11) and catches the launderer with the first SAR, alerts that match the rulebook's output, only transactions the bank can see, at least 1 laundering transaction visible before day *k*, and every decoy has its misconception and explanation.
 - **Heuristic baselines:** run simple strategies against each scenario: "SAR the highest-volume client," "most cash," "most unique counterparties," "most foreign currency," "most alerts." **If any of them wins on the first SAR, the scenario is too easy** and should be redone. Check day by day: a baseline files at the end of each day *d* from day 2 to *k* − 1, using only days 1..*d*.
-- **Jev checks, in the admin repository** (they read private scenario content):
-  - **Equal suspicion.** For each client, Jev gives the probability that "this client is laundering money" from what the player sees when the game opens: the KYC card, the alerts and days 1–2. The five must sit close together (the allowed spread is set at freeze). This checks that no card or alert gives the launderer away.
-  - **Reason grading.** For each client, a set of sample reasons with the expected verdict: right ones, short right ones of a few words, the misconceptions, vague ones and wrong ones. Jev's credit must put every right reason above 0.5 and every other one below it. This tunes each client's criteria before freeze.
+- **Jev checks, in the admin repository** (they read private scenario content). Each runs once per scenario version, as a gate before freeze. Its result is stored next to the scenario file with a hash of exactly what was sent and the dated Jev snapshot, so admin CI checks the hash and calls no model.
+  - **Equal suspicion: does the authored content give the launderer away?** One Jev `choice` call over the five clients ("which one is laundering money?"), fed only authored content: the briefing, the client names, the KYC cards (expected activity and word on the street included), and each client's counterparty names and payment references, listed once each. No amounts, currencies, days, countries or alerts, which come from the data, where days 1–2 may legitimately carry signal. The check fails at a confidence of 0.5 or more (Jev's measure of how far the top client stands above an even split: 0 is even, 1 is certain). It is shown to fail once on a planted leak, a card written to give its client away, before it gates anything.
+  - **Reason grading.** For each client, a set of sample reasons: right ones, short right ones of a few words, the misconceptions, vague ones and wrong ones. Each is graded as the game grades a reason (a Jev `noul` probability that it meets the client's criteria). Every right reason must score 0.7 or more and every other one 0.3 or less. A sample between 0.3 and 0.7 means the criteria are ambiguous: they're rewritten before freeze.
 
 ## 7. Success metrics
 
@@ -359,4 +359,4 @@ The bar is first-SAR accuracy, measured in playtests. The second SAR is a safety
 - axum: https://github.com/tokio-rs/axum
 - React: https://react.dev · Vite: https://vite.dev · Capacitor (web app → app stores): https://capacitorjs.com
 - Claude API (debrief call): https://docs.claude.com
-- JevEval (Jev-as-a-Judge, DeepEval): https://deepeval.com/docs/metrics-jev-eval · introduction: https://deepeval.com/blog/introducing-jev-as-a-judge
+- Jev on OpenRouter (Decisions API): https://openrouter.ai/docs/guides/community/jev · confidence: https://docs.typesafe.ai/confidence

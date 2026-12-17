@@ -10,6 +10,13 @@ Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not
 
 - **Literal debrief text → data tokens (`{cp:…}`, `{txn:…}`) the extractor resolves.** Pros: a tap from a debrief claim to its transaction. Cons: extractor and web work for a link the debrief reads fine without.
 
+## Senior analyst game (design)
+
+- **Resolved clients in a list → hidden entirely until the debrief.** Pros: the day view shows only what's left to decide. Cons: the morning banner and counterparty names still need them, and the player loses sight of the reasons they gave.
+- **One equal-suspicion call → averaged over all 120 orders of the five clients.** Pros: removes Jev's preference for what it reads first and its call-to-call noise. Cons: 120 calls and an averaging step for a check that only needs to catch a clear giveaway.
+- **Equal suspicion at 0.5 confidence → three bands on the averaged top share (pass, human review, fail).** Pros: a borderline result gets a person's look. Cons: another state and threshold to calibrate for a gate that runs once per version.
+- **Failed grading → scoring the reason as 0, or as 1.** Pros: the score is final at once. Cons: an outage either costs the player points for good or hands out credit no other game got.
+
 ## Architecture (design step 3)
 
 - **A seen `Idempotency-Key` → `422` when reused with a different body.** Pros: catches a client that reuses keys by mistake. Cons: one more comparison on every retry, for a case the app never produces (one key per intent).
@@ -68,7 +75,7 @@ Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not
 
 ## Verification (step 4 on)
 
-- **Tests outside the 400-line budget → counting them.** Pros: caps the whole review load. Cons: penalises the tests that make a light review safe.
+- **Vertical slices with no line budget → a soft budget (about 300 lines of non-test code and 300 of tests).** Pros: a quick signal of review load. Cons: pushes splits that leave a slice unverifiable end to end, and penalises the tests that make a light review safe.
 - **Red run in the PR description → a test-only commit before each fix.** Pros: visible in history. Cons: lost on squash merge; extra ceremony for the same audit.
 
 ## Contract (M0)

@@ -8,7 +8,7 @@
 
 ## How
 
-<!-- The approach in a few sentences. Contract: "none", or what changed in the API types and the design section that approved it. Name any Rust idiom new to the codebase in one sentence. Size: lines of non-test code / diff in all, excluding generated files and test data (budget about 400 / 800); if over, why it couldn't be split. -->
+<!-- The approach in a few sentences. Contract: "none", or what changed in the API types and the design section that approved it. Name any Rust idiom new to the codebase in one sentence. Slice: why this is the least change that can be validated end to end, and anything it leaves for another slice. -->
 
 ## Verification
 
