@@ -1,0 +1,23 @@
+[package]
+name = "jev"
+version = "0.1.0"
+description = "Jev client (OpenRouter's Decisions API) and the admin repository's Jev checks (DESIGN.md §6.7, §6.9)"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+scenario.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
+sha2 = "0.11.3"
+tokio = { version = "1.54.1", features = ["rt", "macros"] }
+
+[dev-dependencies]
+axum = "0.8"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net"] }
+tempfile = "3.27.0"
+
+[lints]
+workspace = true
