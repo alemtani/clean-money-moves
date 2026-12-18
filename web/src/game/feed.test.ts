@@ -52,6 +52,7 @@ const FIRST_SEEN: [string, string, number][] = [
   ["C", "acc_x_b4", 2],
   ["D", "acc_x_tours", 1],
   ["D", "acc_x_holcards", 1],
+  ["D", "acc_x_school", 3],
   ["E", "acc_x_booking", 1],
   ["E", "acc_x_s1", 1],
   ["E", "acc_x_s2", 2],
@@ -72,6 +73,9 @@ const DAILY: Record<string, [number, number][]> = {
     [0, 0],
   ],
 };
+
+// EXPECTED.md, "Alerts": through day 3, al_1 holds these of D's.
+const AL_1_DAY_3 = ["t09", "t17", "t20", "t38", "t39", "t27"];
 
 const view = {
   clients: fixture.clients.map((c) => ({
@@ -95,6 +99,7 @@ const view = {
       ...t,
       usd_paid: t.amount_paid * rate(t.currency_paid),
       usd_received: t.amount_received * rate(t.currency_received),
+      alerts: AL_1_DAY_3.includes(t.id) ? ["al_1"] : [],
     })),
   facts: {
     days: [
@@ -248,6 +253,7 @@ const txn = (
     currency_paid: currency,
     amount_received: amount,
     currency_received: currency,
+    alerts: [],
     usd_paid: usd,
     usd_received: usd,
     format,
@@ -332,6 +338,12 @@ describe("filterFeed", () => {
         ...filter,
       }),
     );
+
+  it("filters to the transactions in an alert", () => {
+    expect(filtered("D", { alerted: "alerted" })).toEqual(AL_1_DAY_3);
+    expect(filtered("D", { alerted: "alerted", direction: "out" })).toEqual(["t09", "t20", "t39"]);
+    expect(filtered("E", { alerted: "alerted" })).toEqual([]);
+  });
 
   it("filters by direction, own moves included", () => {
     expect(filtered("E", { direction: "in" })).toEqual(["t04", "t05", "t14", "t15", "t16", "t25"]);

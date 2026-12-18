@@ -3,6 +3,7 @@ import type { GameView } from "../api/generated/GameView";
 import { through, windowView } from "./window";
 
 // Clients C and D of the fixture (v1.json) through day 3, with only the fields windowView reads.
+// The alerts are made up: C's opened on day 2 and updated on day 3, D's opened on day 3.
 const totals = (day: number) => ({ day, money_in_usd: 0, money_out_usd: 0, net_flow_usd: 0 });
 const status = { state: "playing", day: 3, weekday: "saturday", sars_left: 2, sar_candidates: [] };
 const view = {
@@ -11,13 +12,24 @@ const view = {
     (account) => ({ account, name: account, number: account, bank_name: "Fixture Bank" }),
   ),
   transactions: [
-    { id: "t05", day: 1, from: "acc_x_booking", to: "acc_c1" },
-    { id: "t06", day: 1, from: "acc_x_s1", to: "acc_c1" },
-    { id: "t13", day: 2, from: "acc_x_b1", to: "acc_d1" },
-    { id: "t17", day: 2, from: "acc_x_booking", to: "acc_c1" },
-    { id: "t18", day: 2, from: "acc_x_s2", to: "acc_c1" },
-    { id: "t27", day: 3, from: "acc_c1", to: "acc_x_r1" },
-    { id: "t31", day: 3, from: "acc_d1", to: "acc_d2" },
+    { id: "t05", day: 1, from: "acc_x_booking", to: "acc_c1", alerts: ["al_1"] },
+    { id: "t06", day: 1, from: "acc_x_s1", to: "acc_c1", alerts: [] },
+    { id: "t13", day: 2, from: "acc_x_b1", to: "acc_d1", alerts: ["al_2"] },
+    { id: "t17", day: 2, from: "acc_x_booking", to: "acc_c1", alerts: ["al_1"] },
+    { id: "t18", day: 2, from: "acc_x_s2", to: "acc_c1", alerts: ["al_1"] },
+    { id: "t27", day: 3, from: "acc_c1", to: "acc_x_r1", alerts: ["al_1"] },
+    { id: "t31", day: 3, from: "acc_d1", to: "acc_d2", alerts: [] },
+  ],
+  alerts: [
+    {
+      id: "al_1",
+      client: "C",
+      updates: [
+        { day: 2, txns: ["t05", "t17"] },
+        { day: 3, txns: ["t18", "t27"] },
+      ],
+    },
+    { id: "al_2", client: "D", updates: [{ day: 3, txns: ["t13"] }] },
   ],
   facts: {
     days: [
@@ -66,6 +78,21 @@ describe("windowView", () => {
       "acc_x_s1",
       "acc_x_s2",
       "acc_x_b1",
+    ]);
+  });
+
+  it("keeps each alert as it stood on day 2, and only the alerts open by then", () => {
+    expect(shown.alerts.map((a) => [a.id, a.updates.map((u) => u.day)])).toEqual([["al_1", [2]]]);
+  });
+
+  it("tags each transaction with the alerts holding it on day 2", () => {
+    // t18 joins al_1 on day 3 and t13 is al_2's, which opens on day 3: neither shows yet.
+    expect(shown.transactions.map((t) => [t.id, t.alerts])).toEqual([
+      ["t05", ["al_1"]],
+      ["t06", []],
+      ["t13", []],
+      ["t17", ["al_1"]],
+      ["t18", []],
     ]);
   });
 

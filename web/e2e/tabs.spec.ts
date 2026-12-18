@@ -16,7 +16,7 @@ const counts: [string, number, number][] = [
   ["Test Street Bakery", 4, 7], // t01 t07 t08 t18 | t19 t24 t28
   ["Robin Testwell", 1, 3], // t03 | t23 t24
   ["Testmoor Athletic FC", 4, 5], // t10–t13 | t26
-  ["Test Travel", 4, 6], // t02 t06 t09 t17 | t20 t27
+  ["Test Travel", 4, 8], // t02 t06 t09 t17 | t20 t38 t39 t27
   ["Fixture School of Motoring", 5, 8], // t04 t05 t14 t15 t16 | t21 t22 t25
 ];
 

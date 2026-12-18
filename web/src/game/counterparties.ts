@@ -110,7 +110,8 @@ function counterpartyNode(
 /** One edge for a counterparty's payments to or from one account, labelled with the amount,
  * format, day and time of one payment, or the count, total, formats and days of repeats, drawn
  * without the formats, which can run wider than the gap. The amount is tagged FX when foreign,
- * with its USD equivalent when not in USD. */
+ * with its USD equivalent when not in USD. It's marked alerted when any of its payments is in
+ * an alert, even if the counterparty is quiet today. */
 function moneyEdge(
   id: string,
   group: Payment[],
@@ -143,7 +144,11 @@ function moneyEdge(
     label,
     ...(group.length > 1 && { short: repeat(days) }),
     width: edgeWidth(usd),
-    tone: marks.get(first.other) === "muted" ? "muted" : "normal",
+    tone: group.some((p) => p.txn.alerts.length > 0)
+      ? "alerted"
+      : marks.get(first.other) === "muted"
+        ? "muted"
+        : "normal",
     labelAt: below.has(first.other) ? 0.5 : first.into ? 0.3 : 0.7,
   };
 }
@@ -202,7 +207,8 @@ function details(
     const other = marks.has(e.from) ? e.from : e.to;
     const seen =
       marks.get(other) === "new" ? "First seen today" : `First seen day ${firstDay.get(other)}`;
-    const lines = [...e.label, `@ ${account(view, other).bank}`, seen];
+    const alerted = e.tone === "alerted" ? ["In an alert"] : [];
+    const lines = [...e.label, `@ ${account(view, other).bank}`, seen, ...alerted];
     const title = `${name.get(e.from)} → ${name.get(e.to)}`;
     out.set(e.id, { heading: "Selected edge", title, lines });
   }

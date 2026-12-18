@@ -11,16 +11,29 @@ export function through(window: DayWindow | null, today: number): number {
   return window !== null && window.setOn === today ? window.through : today;
 }
 
-/** The view cut to days 1..n: its transactions, days, daily totals, first appearances and the
- * counterparties in those transactions. The game's status is left alone. Through the view's
- * last day or later, the view itself. */
+/** The view cut to days 1..n: its transactions, days, daily totals, first appearances, the
+ * counterparties in those transactions, and each alert as it stood on day n, with the alerts
+ * on each transaction to match. The game's status is left alone. Through the view's last day
+ * or later, the view itself. */
 export function windowView(view: GameView, n: number): GameView {
   const lastDay = view.facts.days.at(-1)?.day ?? 0;
   if (n >= lastDay) return view;
-  const transactions = view.transactions.filter((t) => t.day <= n);
+  const alerts = view.alerts
+    .map((a) => ({ ...a, updates: a.updates.filter((u) => u.day <= n) }))
+    .filter((a) => a.updates.length > 0);
+  const holding = new Map<string, string[]>();
+  for (const a of alerts) {
+    for (const id of a.updates.flatMap((u) => u.txns)) {
+      holding.set(id, [...(holding.get(id) ?? []), a.id]);
+    }
+  }
+  const transactions = view.transactions
+    .filter((t) => t.day <= n)
+    .map((t) => ({ ...t, alerts: holding.get(t.id) ?? [] }));
   const seen = new Set(transactions.flatMap((t) => [t.from, t.to]));
   return {
     ...view,
+    alerts,
     transactions,
     counterparties: view.counterparties.filter((c) => seen.has(c.account)),
     facts: {

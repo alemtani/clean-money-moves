@@ -38,12 +38,16 @@ const FIRST_SEEN: [string, string, number][] = [
   ["C", "acc_x_b4", 2],
   ["D", "acc_x_tours", 1],
   ["D", "acc_x_holcards", 1],
+  ["D", "acc_x_school", 3],
   ["E", "acc_x_booking", 1],
   ["E", "acc_x_s1", 1],
   ["E", "acc_x_s2", 2],
   ["E", "acc_x_s3", 2],
   ["E", "acc_x_r1", 3],
 ];
+
+// EXPECTED.md, "Alerts": through day 3, al_1 holds these of D's.
+const AL_1_DAY_3 = ["t09", "t17", "t20", "t38", "t39", "t27"];
 
 const view = {
   case: fixture.case,
@@ -68,6 +72,7 @@ const view = {
       ...t,
       usd_paid: t.amount_paid * rate(t.currency_paid),
       usd_received: t.amount_received * rate(t.currency_received),
+      alerts: AL_1_DAY_3.includes(t.id) ? ["al_1"] : [],
     })),
   facts: {
     first_seen: FIRST_SEEN.map(([client, counterparty, day]) => ({ client, counterparty, day })),
@@ -210,11 +215,12 @@ describe("clientGraph", () => {
   });
 
   it("tags repeats in a foreign currency and gives their USD", () => {
-    // t02, t09, t20: D pays Outback Tours A$1,000 by wire, days 1 to 3; $700 each.
+    // t02, t09, t20: D pays Outback Tours A$1,000 by wire, days 1 to 3, $700 each; t39 the
+    // school trip's A$12,000, $8,400, on day 3.
     const d3 = clientGraph(view, client("D"), 3);
     expect(d3.input.edges.find((e) => e.id === "acc_d1>acc_x_tours")?.label).toEqual([
-      "3× · A$3,000.00 FX",
-      "Wire · d1–3 · ≈ US$2,100.00",
+      "4× · A$15,000.00 FX",
+      "Wire · d1–3 · ≈ US$10,500.00",
     ]);
   });
 
@@ -246,6 +252,20 @@ describe("clientGraph", () => {
     expect(a3.details.get("acc_b1>acc_a1")?.title).toBe("Robin Testwell → ···0001");
   });
 
+  it("marks an edge alerted when any of its payments is in an alert, and says so", () => {
+    // Through day 2, al_1 hasn't opened: D's edges are plain. Through day 3 it holds t09, t20 and
+    // t39 to the tours, t17 and t27 from the card company, and t38 from the school.
+    const d3 = clientGraph(view, client("D"), 3);
+    expect(d3.input.edges.map((e) => [e.id, e.tone])).toEqual([
+      ["acc_d1>acc_x_tours", "alerted"],
+      ["acc_x_holcards>acc_d1", "alerted"],
+      ["acc_x_school>acc_d1", "alerted"],
+    ]);
+    expect(d3.details.get("acc_x_school>acc_d1")?.lines.at(-1)).toBe("In an alert");
+    const e3edges = clientGraph(view, client("E"), 3).input.edges;
+    expect(e3edges.filter((e) => e.tone === "alerted")).toEqual([]);
+  });
+
   it("gives the boxes no details: only edges are selectable", () => {
     expect([...e3.details.keys()]).toEqual(e3.input.edges.map((e) => e.id));
   });
@@ -267,6 +287,7 @@ describe("clientGraph, both ways", () => {
     usd_received: amount,
     format: "wire",
     reference: "",
+    alerts: [],
   });
   const x: ClientView = {
     id: "X",

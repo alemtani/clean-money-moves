@@ -24,7 +24,8 @@ import {
   NO_FILTER,
   visibleRows,
 } from "./feed";
-import { AmountText, TxnTable } from "./TxnTable";
+import { TxnAlerts } from "./ClientAlerts";
+import { AlertTag, AmountText, TxnTable } from "./TxnTable";
 
 export type FeedMode = "grouped" | "raw";
 
@@ -117,6 +118,7 @@ function Filters({
         "Counterparty",
         options.counterparties.map((c) => [c.id, c.name]),
       )}
+      {menu("alerted", "Alerts", [["alerted", "Alerted only"]])}
     </div>
   );
 }
@@ -183,31 +185,47 @@ function GroupedTable({ view, days }: { view: GameView; days: FeedDay[] }) {
   );
 }
 
+/** A row, red when any of its payments is in an alert; a tap on an alerted row shows its
+ * alerts underneath. */
 function GroupRow({ view, row }: { view: GameView; row: FeedRow }) {
+  const [open, setOpen] = useState(false);
+  const alerts = view.alerts.filter((a) => row.txns.some((t) => t.alerts.includes(a.id)));
+  const alerted = alerts.length > 0;
   const note = row.direction === "own" ? ownAccountNote(view, row.txns[0]!) : null;
   const time =
     row.first === row.last
       ? formatTime(row.first)
       : `${formatTime(row.first)}–${formatTime(row.last)}`;
+  const toggle = () => alerted && setOpen(!open);
   return (
-    <tr className={`group ${row.direction}`}>
-      <td className="way">{WAY[row.direction]}</td>
-      <td className="who">
-        {accountName(view, row.counterparty)}
-        {row.firstSeen && <span className="new">New</span>}
-        <span className="sub">{note ?? `@ ${bankOf(view, row.counterparty)}`}</span>
-      </td>
-      <td className="count">{row.txns.length}</td>
-      <td className="amount">
-        <AmountText
-          text={formatAmount(row.total.value, row.total.currency)}
-          tag={fxTag(view.case.home_currency, row.currencies)}
-          equivalent={usdEquivalent(row.usd, row.total.currency)}
-        />
-      </td>
-      <td className="format">{row.formats.map(formatPayment).join(" / ")}</td>
-      <td className="time">{time}</td>
-    </tr>
+    <>
+      <tr className={`group ${row.direction}${alerted ? " alerted" : ""}`} onClick={toggle}>
+        <td className="way">{WAY[row.direction]}</td>
+        <td className="who">
+          {accountName(view, row.counterparty)}
+          {row.firstSeen && <span className="new">New</span>}
+          {alerted && <AlertTag open={open} onToggle={toggle} />}
+          <span className="sub">{note ?? `@ ${bankOf(view, row.counterparty)}`}</span>
+        </td>
+        <td className="count">{row.txns.length}</td>
+        <td className="amount">
+          <AmountText
+            text={formatAmount(row.total.value, row.total.currency)}
+            tag={fxTag(view.case.home_currency, row.currencies)}
+            equivalent={usdEquivalent(row.usd, row.total.currency)}
+          />
+        </td>
+        <td className="format">{row.formats.map(formatPayment).join(" / ")}</td>
+        <td className="time">{time}</td>
+      </tr>
+      {open && (
+        <tr className="alert-detail">
+          <td colSpan={6}>
+            <TxnAlerts alerts={alerts} />
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
 

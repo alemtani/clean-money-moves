@@ -706,6 +706,105 @@ details.typology summary {
   color: var(--ref);
 }
 
+/* A client's alerts: the bank's monitoring leads, each edged in red, its marker in words. */
+.alerts {
+  margin-top: 14px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.alerts h4 {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.alerts h4::before {
+  content: "// " / "";
+  color: var(--red);
+}
+.alert-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.alert {
+  padding: 10px 12px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--red);
+  border-radius: 4px;
+}
+.alert p {
+  margin: 4px 0;
+}
+.alert-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.alert-mark {
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--red);
+  border: 1px solid var(--red);
+  border-radius: 8px;
+}
+.alert-mark.updated {
+  color: var(--amber);
+  border-color: var(--amber);
+}
+.alert-txns summary {
+  cursor: pointer;
+  color: var(--ref);
+}
+.alert-txns ul,
+.txn-alerts {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.alert-txns li {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+/* A transaction in an alert: a red edge and tint, and the word "Alert", so colour isn't the
+ * only marker. Tapping the row shows its alerts in the row under it. */
+tr.alerted td {
+  background: rgba(255, 93, 108, 0.1);
+}
+tr.alerted td:first-child {
+  box-shadow: inset 4px 0 0 var(--red);
+}
+tr.alerted {
+  cursor: pointer;
+}
+.alert-tag {
+  margin-left: 8px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--red);
+  background: none;
+  border: 1px solid var(--red);
+  border-radius: 8px;
+  cursor: pointer;
+}
+tr.alert-detail td {
+  background: var(--raised);
+  font-size: 13px;
+}
+
 /* The counterparty graph (and the debrief's flow graph): plain SVG at its natural size, scrolling
  * sideways inside its own panel rather than squeezing. */
 .graph-panel {
@@ -849,6 +948,9 @@ details.typology summary {
 .edge-cashout path {
   stroke: var(--amber);
 }
+.edge-alerted path {
+  stroke: var(--red);
+}
 .arrow-normal path {
   fill: var(--ink);
 }
@@ -861,6 +963,9 @@ details.typology summary {
 }
 .arrow-cashout path {
   fill: var(--amber);
+}
+.arrow-alerted path {
+  fill: var(--red);
 }
 .edge-label {
   pointer-events: none;
@@ -1079,14 +1184,23 @@ details.typology summary {
   .raw tbody tr:hover td {
     background: none;
   }
-  /* A laundering card is marked whole, not cell by cell. */
+  /* A laundering card is marked whole, not cell by cell; so is an alerted one. */
   .raw tbody tr.laundering {
     background: rgba(255, 93, 108, 0.14);
     box-shadow: inset 4px 0 0 var(--red);
   }
-  .raw tbody tr.laundering td {
+  .raw tbody tr.alerted {
+    background: rgba(255, 93, 108, 0.1);
+    box-shadow: inset 4px 0 0 var(--red);
+  }
+  .raw tbody tr.laundering td,
+  .raw tbody tr.alerted td {
     background: none;
     box-shadow: none;
+  }
+  .raw tbody tr.alert-detail td {
+    flex-basis: 100%;
+    margin-top: 0;
   }
 }
 /* In a narrow panel the payer has the first line to itself, then the payee and the amount. */
