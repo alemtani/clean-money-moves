@@ -378,6 +378,9 @@ pub struct Decoy {
     pub explanation: String,
 }
 
+/// The longest reason a player can give, in characters (DESIGN.md §4).
+pub const MAX_REASON_CHARS: usize = 500;
+
 /// What a right reason for one client's right decision says (PRD §3.3): Jev grades a player's
 /// reason against `criteria` and `misconceptions` (DESIGN.md §6.7). The right decision is a SAR
 /// for the launderer and a close for anyone else.

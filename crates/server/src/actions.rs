@@ -12,6 +12,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use game::{Action, GameId, apply, build_view};
 use rusqlite::{Connection, TransactionBehavior};
+use scenario::MAX_REASON_CHARS;
 use uuid::Uuid;
 
 use crate::app::AppState;
@@ -61,11 +62,7 @@ fn preconditions(headers: &HeaderMap) -> Result<Preconditions, ApiErrorResponse>
     }
 }
 
-/// The longest reason for a close or a SAR, in characters (DESIGN.md §4: huge or hostile
-/// reason text).
-const MAX_REASON_CHARS: usize = 500;
-
-/// `400` for a reason over [`MAX_REASON_CHARS`]. It's refused, not cut, so what's stored is
+/// `400` for a reason over [`MAX_REASON_CHARS`] (DESIGN.md §4: huge or hostile reason text). It's refused, not cut, so what's stored is
 /// what the player wrote; checked at the request, so a lower cap later never breaks a replay.
 fn check_reasons(action: &Action) -> Result<(), ApiErrorResponse> {
     let Action::EndDay { decisions } = action else {

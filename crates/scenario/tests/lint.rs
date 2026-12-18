@@ -521,15 +521,20 @@ fn extra_client(id: &str) -> Value {
 
 #[test]
 fn a_scenario_has_exactly_five_clients() {
-    // Drop B (not a decoy) and give its account to A, so nothing else breaks.
+    // Drop B (not a decoy) and its reason criteria, and give its account to A, so nothing else
+    // breaks.
     let four = problems(|v| {
         v["clients"].as_array_mut().unwrap().remove(1);
+        reasons(v).remove(1);
         v["accounts"][1]["holder"]["client"] = json!("A");
     });
     assert_eq!(four, vec![Problem::ClientCount(4)]);
-    // Add F with a new account of its own.
+    // Add F with a new account and reason criteria of its own.
     let six = problems(|v| {
         v["clients"].as_array_mut().unwrap().push(extra_client("F"));
+        let mut f = reasons(v)[1].clone();
+        f["client"] = json!("F");
+        reasons(v).push(f);
         v["accounts"].as_array_mut().unwrap().push(json!({
             "id": "acc_f1", "bank": "bk_ours", "number": "10-00-01 41000007",
             "holder": { "kind": "client", "client": "F" }
