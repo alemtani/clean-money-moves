@@ -15,6 +15,7 @@ Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not
 - **Resolved clients in a list → hidden entirely until the debrief.** Pros: the day view shows only what's left to decide. Cons: the morning banner and counterparty names still need them, and the player loses sight of the reasons they gave.
 - **One equal-suspicion call → averaged over all 120 orders of the five clients.** Pros: removes Jev's preference for what it reads first and its call-to-call noise. Cons: 120 calls and an averaging step for a check that only needs to catch a clear giveaway.
 - **Equal suspicion at 0.5 confidence → three bands on the averaged top share (pass, human review, fail).** Pros: a borderline result gets a person's look. Cons: another state and threshold to calibrate for a gate that runs once per version.
+- **The catching SAR's reason worth 2N × p on any day → r × p (days left × credit).** Pros: an early catch earns a little more within its bracket too. Cons: the day counts twice, once in the bracket and again in the points, and a late catch's reason is worth almost nothing (1 point of 27 on the last day), though naming the launderer's pattern is the decision that matters most.
 - **Failed grading → scoring the reason as 0, or as 1.** Pros: the score is final at once. Cons: an outage either costs the player points for good or hands out credit no other game got.
 
 ## Architecture (design step 3)

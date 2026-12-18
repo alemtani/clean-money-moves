@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use scenario::{AccountId, ClientId, Holder, Scenario};
 
 use crate::build::{cash_out_minute, sar_views, verdict};
+use crate::score::{bracket, brackets, score};
 use crate::view::{
     CashOut, CounterpartyView, DebriefSar, DebriefView, DecoyNote, FlowEdge, FlowGraph, FlowNode,
     FlowRole, TxnView,
@@ -53,6 +54,10 @@ pub fn build_debrief(prepared: &Prepared, game_id: &GameId, game: &Game) -> Opti
         laundering_txns: answer.laundering_txns.iter().cloned().collect(),
         walkthrough: answer.walkthrough.clone(),
         sars: debrief_sars(scenario, decisions),
+        bracket: bracket(scenario, game)?,
+        brackets: brackets(scenario),
+        // Every credit is 1 until the reasons are graded.
+        score: score(scenario, game, |_| 1.0)?,
     })
 }
 
