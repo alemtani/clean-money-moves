@@ -8,7 +8,7 @@ use common::{Options, TestServer, error_body, header, seq_uuid, status_and_json}
 use reqwest::Response;
 use serde_json::Value;
 
-const END_DAY: &str = r#"{"type":"end_day"}"#;
+const END_DAY: &str = r#"{"type":"end_day","decisions":[]}"#;
 const GIVE_UP: &str = r#"{"type":"give_up"}"#;
 
 async fn dev_server() -> TestServer {

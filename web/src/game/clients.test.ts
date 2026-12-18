@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { GameView } from "../api/generated/GameView";
-import { clientTransactions, lastDay, staleNotice } from "./clients";
+import { clientName, clientTransactions, lastDay, staleNotice } from "./clients";
 
 // Fixture accounts and transactions (v1.json), only the fields clientTransactions reads.
 const account = (id: string) => ({ id, number: id, bank_name: "Fixture Bank" });
@@ -78,17 +78,32 @@ describe("clientTransactions on the fixture", () => {
 });
 
 describe("staleNotice", () => {
-  const named = {
-    clients: [{ id: "A", name: "Test Street Bakery", accounts: [] }],
-  } as unknown as GameView;
   const moved = "This game moved on in another tab.";
 
-  it("names the action that wasn't applied, and a SAR's client", () => {
-    expect(staleNotice(named, { type: "end_day" })).toBe(`${moved} Your End day wasn't applied.`);
-    expect(staleNotice(named, { type: "file_sar", client: "A", reason: null })).toBe(
-      `${moved} Your SAR on Test Street Bakery wasn't applied.`,
+  it("names the action that wasn't applied", () => {
+    const sar = { client: "A", decision: "sar" as const, reason: "cash" };
+    expect(staleNotice({ type: "end_day", decisions: [] })).toBe(
+      `${moved} Your End day wasn't applied.`,
     );
-    expect(staleNotice(named, { type: "give_up" })).toBe(`${moved} Your Give up wasn't applied.`);
+    expect(staleNotice({ type: "end_day", decisions: [sar] })).toBe(
+      `${moved} Your End day wasn't applied.`,
+    );
+    expect(staleNotice({ type: "give_up" })).toBe(`${moved} Your Give up wasn't applied.`);
+  });
+});
+
+describe("clientName", () => {
+  const named = {
+    clients: [{ id: "A", name: "Test Street Bakery", accounts: [] }],
+    resolved: [
+      { client: "C", name: "Testmoor Athletic FC", day: 2, reason: "x" },
+    ],
+  } as unknown as GameView;
+
+  it("names an open client, a resolved one, or falls back to the ID", () => {
+    expect(clientName(named, "A")).toBe("Test Street Bakery");
+    expect(clientName(named, "C")).toBe("Testmoor Athletic FC");
+    expect(clientName(named, "Z")).toBe("Z");
   });
 });
 

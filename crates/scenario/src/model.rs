@@ -1,4 +1,4 @@
-//! The scenario file format, version 1 (DESIGN.md §6.9, DECISIONS.md "Contract (M0)").
+//! The scenario file format, version 3 (DESIGN.md §6.9, DECISIONS.md "Contract (M0)").
 //!
 //! Everything hidden from the player lives in [`AnswerKey`]. Transactions, clients and accounts
 //! carry no label, role or cash-out field, so code that builds a player view can't reach hidden
@@ -325,6 +325,7 @@ pub struct Decoy {
 #[serde(deny_unknown_fields)]
 pub struct Verdicts {
     pub caught: VerdictLine,
+    pub closed_launderer: VerdictLine,
     pub out_of_sars: VerdictLine,
     pub money_gone: VerdictLine,
     pub gave_up: VerdictLine,

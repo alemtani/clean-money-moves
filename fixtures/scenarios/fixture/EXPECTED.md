@@ -115,19 +115,35 @@ E's own account (`t21`, `t29`) and C's second account (`t26`) are never counterp
 
 ## The state machine on the fixture
 
+Each day ends with one batch of decisions: a close or a SAR on any open client, each with a reason; a client left out stays on EDD. The rows of DESIGN.md §6.1 are tried in order: a close on E, a SAR on E, a second SAR on an innocent client, the end of day 4, otherwise the next day.
+
 | Path | Result |
 |---|---|
-| A new game | Playing day 2 (Friday), version 0, 2 SARs left, candidates A to E, no banner |
-| SAR on E at the end of day 2, 3 or 4 | Ended: caught, last day = the filing day |
+| A new game | Playing day 2 (Friday), version 0, 2 SARs left, A to E open, nothing resolved, no banner |
+| SAR on E at the end of day 2, 3 or 4 | Ended: caught, last day = the filing day; E stays open, nothing resolved |
 | SAR on E at the end of day 4 | Caught on the last day of play: the cash-out was due out at 00:50 on day 5 |
-| SAR on C at the end of day 2 | Playing day 3, banner "C innocent", 1 SAR left, candidates A, B, D, E |
+| SAR on E with a close on A, end of day 2 | Ended: caught on day 2; A resolved (closed, day 2) |
+| Close on E, end of day 2, 3 or 4 | Ended: closed the launderer, last day = that day; E resolved (closed) |
+| Close on E with a SAR on C, end of day 2 | Ended: closed the launderer on day 2 (it resolves first); 1 SAR filed |
+| Close on B at the end of day 2 | Playing day 3, 2 SARs left, A, C, D, E open, B resolved (closed, day 2), no banner |
+| SAR on C at the end of day 2 | Playing day 3, banner "C innocent", 1 SAR left, A, B, D, E open, C resolved (cleared, day 2) |
 | …then a SAR on A at the end of day 3 | Ended: out of SARs (two wrong SARs), last day 3 |
+| …then a SAR on A at the end of day 4 (End day 3 first) | Ended: out of SARs, last day 4 (not money gone) |
 | …then a SAR on E at the end of day 3 | Ended: caught, last day 3 |
 | …then End day 3 and End day 4 | Ended: money gone, last day 4 |
 | First SAR wrong at the end of day 4 | Ended: money gone, last day 4 (no extra day) |
-| End day 2, 3 and 4 with no SAR | Ended: money gone, last day 4 |
+| End day 2, 3 and 4 with every client on EDD | Ended: money gone, last day 4 |
 | Give up on any day | Ended: gave up, last day = that day |
-| SAR on C after C was cleared, on "Z", or any action after the end | Rejected (`422`), nothing stored |
+| A batch with a decision on "Z", on a closed or cleared client, two for one client, two SARs, or a reason of only spaces; or any action after the end | Rejected (`422`), nothing stored, even a decision in it that would catch E |
+
+### What a resolved client takes out of the view
+
+A closed or cleared client leaves the clients, and its transactions, daily totals and first appearances leave the view. A transaction with a side in an open client stays; the resolved client's account in it becomes a counterparty, under the client's name.
+
+| After | Transactions through day 3 | Counterparties |
+|---|---|---|
+| SAR on C, day 2 | t01–t28 less C's t10–t13 and t26: 23 | 15 less b1–b4: 11 |
+| Close on B, day 2 | t01–t28 less B's t03 and t23; t24 (B pays A) stays: 26 | 15 less employer and landlord, plus `acc_b1` as "Robin Testwell": 14 |
 
 Versions: a new game is version 0 on day 2, and each applied action adds 1. So day *d* is version *d* − 2 while playing, and a game that ended on day *d* is version *d* − 1.
 
@@ -161,7 +177,7 @@ Earned = 6 + 4.2 + 0 + 1 + 3 = 14.2 of 27. Bracket "2nd attempt, day 4", floor 1
 Every hidden text in the fixture carries a `[leak:…]` marker: the typology text, the launderer text, the walkthrough, the decoy explanations, the verdict lines, the hidden account's name and its bank's name, and the reference of `t36`. The leak test checks:
 
 - No response while the game is playing contains `[leak:`, the launderer's role, `cash_out`, or the ID of a transaction or account first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`).
-- The response that ends the game contains only the verdict marker for its own outcome (e.g. `[leak:verdict-caught]`), and no other marker.
+- The response that ends the game contains only the verdict marker for its own outcome (e.g. `[leak:verdict-caught]`), and no other marker. Only a game that ended on the launderer (caught, or closed them) may say "launderer".
 - Only the debrief contains the rest.
 
 ## Heuristic baselines

@@ -3,4 +3,4 @@
 /**
  * How a game ended (DESIGN.md §2.1).
  */
-export type Outcome = "caught" | "out_of_sars" | "money_gone" | "gave_up";
+export type Outcome = "caught" | "closed_launderer" | "out_of_sars" | "money_gone" | "gave_up";

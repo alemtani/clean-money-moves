@@ -154,6 +154,9 @@ explanation = "One shipment, in line with the trade."
 [debrief.verdicts.caught]
 text = "Got them."
 
+[debrief.verdicts.closed_launderer]
+text = "Let them walk."
+
 [debrief.verdicts.out_of_sars]
 text = "Out of reports."
 

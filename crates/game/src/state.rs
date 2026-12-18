@@ -6,48 +6,54 @@
 use scenario::{ClientId, Day, OPENING_DAY, Scenario};
 use thiserror::Error;
 
-use crate::{Action, Outcome, SarResult};
+use crate::{Action, Decision, DecisionKind, Outcome, SarResult};
 
 /// A game: playing on a day, or ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Game {
     Playing {
         day: Day,
-        sars: Vec<Sar>,
+        decisions: Vec<Decided>,
     },
     Ended {
         outcome: Outcome,
-        sars: Vec<Sar>,
+        decisions: Vec<Decided>,
         last_day: Day,
     },
 }
 
-/// A SAR, filed at the end of `day`.
+/// A close or a SAR, taken at the end of `day`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Sar {
+pub struct Decided {
     pub day: Day,
     pub client: ClientId,
-    pub reason: Option<String>,
-    pub result: SarResult,
+    pub kind: DecisionKind,
+    pub reason: String,
 }
 
 /// Why an action was refused. Nothing is applied or stored (`422`).
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum Rejected {
-    #[error("client {0} was cleared by an earlier SAR")]
-    ClientCleared(ClientId),
     #[error("there is no client {0}")]
     UnknownClient(ClientId),
+    #[error("client {0} was closed or cleared on an earlier day")]
+    Resolved(ClientId),
+    #[error("client {0} has more than one decision")]
+    Twice(ClientId),
+    #[error("only one SAR can be filed a day")]
+    TwoSars,
+    #[error("the decision on client {0} needs a reason")]
+    BlankReason(ClientId),
     #[error("the game has ended")]
     GameEnded,
 }
 
 impl Game {
-    /// A new game: open at the end of day 2 ([`OPENING_DAY`]), no SARs.
+    /// A new game: open at the end of day 2 ([`OPENING_DAY`]), no decisions.
     pub fn start() -> Self {
         Game::Playing {
             day: OPENING_DAY,
-            sars: Vec::new(),
+            decisions: Vec::new(),
         }
     }
 
@@ -60,46 +66,46 @@ impl Game {
         }
     }
 
-    /// The clients a SAR can be filed on today: every client the SAR checks accept, in the
-    /// scenario's order. Empty once the game has ended.
-    pub fn sar_candidates(&self, scenario: &Scenario) -> Vec<ClientId> {
-        let Game::Playing { sars, .. } = self else {
-            return Vec::new();
-        };
-        scenario
-            .clients
-            .iter()
-            .map(|client| &client.id)
-            .filter(|id| check_sar(sars, id, scenario).is_ok())
-            .cloned()
-            .collect()
-    }
-
     /// SARs the player can still file: the scenario's `max_sars` minus the SARs filed.
     pub fn sars_left(&self, scenario: &Scenario) -> u8 {
         sars_left(self.shown().1, scenario)
     }
 
-    /// The day a view of this game shows up to (today, or the last day played) and the SARs
-    /// filed.
-    pub(crate) fn shown(&self) -> (Day, &[Sar]) {
+    /// The day a view of this game shows up to (today, or the last day played) and the
+    /// decisions taken.
+    pub(crate) fn shown(&self) -> (Day, &[Decided]) {
         match self {
-            Game::Playing { day, sars } => (*day, sars),
-            Game::Ended { last_day, sars, .. } => (*last_day, sars),
+            Game::Playing { day, decisions } => (*day, decisions),
+            Game::Ended {
+                last_day,
+                decisions,
+                ..
+            } => (*last_day, decisions),
         }
+    }
+}
+
+impl Decided {
+    /// A SAR's result: whether its client is the launderer. `None` for a close.
+    pub fn sar_result(&self, scenario: &Scenario) -> Option<SarResult> {
+        (self.kind == DecisionKind::Sar).then(|| {
+            if self.client == scenario.answer.launderer {
+                SarResult::Launderer
+            } else {
+                SarResult::Innocent
+            }
+        })
     }
 }
 
 /// Apply one action to a game. A rejected action changes nothing.
 pub fn apply(game: &Game, action: Action, scenario: &Scenario) -> Result<Game, Rejected> {
-    let Game::Playing { day, sars } = game else {
+    let Game::Playing { day, decisions } = game else {
         return Err(Rejected::GameEnded);
     };
-    let day = *day;
     match action {
-        Action::EndDay {} => Ok(end_day(day, sars.clone(), scenario)),
-        Action::GiveUp {} => Ok(ended(Outcome::GaveUp, sars.clone(), day)),
-        Action::FileSar { client, reason } => file_sar(day, sars, client, reason, scenario),
+        Action::EndDay { decisions: batch } => end_day(*day, decisions, batch, scenario),
+        Action::GiveUp {} => Ok(ended(Outcome::GaveUp, decisions.clone(), *day)),
     }
 }
 
@@ -115,67 +121,107 @@ pub(crate) fn last_day(scenario: &Scenario) -> Day {
     scenario.answer.cash_out_day - 1
 }
 
-/// The day ends: the next one starts, or after the last day the money is gone.
-fn end_day(day: Day, sars: Vec<Sar>, scenario: &Scenario) -> Game {
-    if day >= last_day(scenario) {
-        ended(Outcome::MoneyGone, sars, day)
+/// The day ends with its batch: checked whole, recorded whole, then DESIGN.md §6.1's rows tried
+/// in order.
+fn end_day(
+    day: Day,
+    earlier: &[Decided],
+    batch: Vec<Decision>,
+    scenario: &Scenario,
+) -> Result<Game, Rejected> {
+    check_batch(earlier, &batch, scenario)?;
+    let mut decisions = earlier.to_vec();
+    decisions.extend(batch.into_iter().map(|d| Decided {
+        day,
+        client: d.client,
+        kind: d.decision,
+        reason: d.reason,
+    }));
+    let outcome = outcome(day, &decisions[earlier.len()..], &decisions, scenario);
+    Ok(match outcome {
+        Some(outcome) => ended(outcome, decisions, day),
+        None => Game::Playing {
+            day: day + 1,
+            decisions,
+        },
+    })
+}
+
+/// How the day's batch ends the game, if it does: DESIGN.md §6.1's rows in order. `today` is the
+/// batch as recorded, the tail of `decisions`.
+fn outcome(
+    day: Day,
+    today: &[Decided],
+    decisions: &[Decided],
+    scenario: &Scenario,
+) -> Option<Outcome> {
+    let on_launderer = |kind| {
+        today
+            .iter()
+            .any(|d| d.kind == kind && d.client == scenario.answer.launderer)
+    };
+    if on_launderer(DecisionKind::Close) {
+        Some(Outcome::ClosedLaunderer)
+    } else if on_launderer(DecisionKind::Sar) {
+        Some(Outcome::Caught)
+    } else if today.iter().any(|d| d.kind == DecisionKind::Sar)
+        && sars_left(decisions, scenario) == 0
+    {
+        Some(Outcome::OutOfSars)
+    } else if day >= last_day(scenario) {
+        Some(Outcome::MoneyGone)
     } else {
-        Game::Playing { day: day + 1, sars }
+        None
     }
 }
 
-fn ended(outcome: Outcome, sars: Vec<Sar>, last_day: Day) -> Game {
+fn ended(outcome: Outcome, decisions: Vec<Decided>, last_day: Day) -> Game {
     Game::Ended {
         outcome,
-        sars,
+        decisions,
         last_day,
     }
 }
 
-/// A SAR takes effect at the end of the day it's filed.
-fn file_sar(
-    day: Day,
-    sars: &[Sar],
-    client: ClientId,
-    reason: Option<String>,
+/// DESIGN.md §6.1's checks on a day's batch, row by row in order, then the batch's SARs.
+/// The 500-character cap is the request's, not the state machine's.
+fn check_batch(
+    earlier: &[Decided],
+    batch: &[Decision],
     scenario: &Scenario,
-) -> Result<Game, Rejected> {
-    check_sar(sars, &client, scenario)?;
-    let result = if client == scenario.answer.launderer {
-        SarResult::Launderer
-    } else {
-        SarResult::Innocent
-    };
-    let mut sars = sars.to_vec();
-    sars.push(Sar {
-        day,
-        client,
-        reason,
-        result,
-    });
-    Ok(match result {
-        SarResult::Launderer => ended(Outcome::Caught, sars, day),
-        SarResult::Innocent if sars_left(&sars, scenario) == 0 => {
-            ended(Outcome::OutOfSars, sars, day)
+) -> Result<(), Rejected> {
+    for (i, decision) in batch.iter().enumerate() {
+        let client = &decision.client;
+        if scenario.client(client).is_none() {
+            return Err(Rejected::UnknownClient(client.clone()));
         }
-        SarResult::Innocent => end_day(day, sars, scenario),
-    })
+        // A game still playing holds only decisions that resolved their client.
+        if earlier.iter().any(|d| &d.client == client) {
+            return Err(Rejected::Resolved(client.clone()));
+        }
+        if batch[..i].iter().any(|d| &d.client == client) {
+            return Err(Rejected::Twice(client.clone()));
+        }
+        if decision.reason.trim().is_empty() {
+            return Err(Rejected::BlankReason(client.clone()));
+        }
+    }
+    let sars = batch
+        .iter()
+        .filter(|d| d.decision == DecisionKind::Sar)
+        .count();
+    if sars > 1 {
+        return Err(Rejected::TwoSars);
+    }
+    Ok(())
 }
 
 /// `max_sars` minus the SARs filed.
-fn sars_left(sars: &[Sar], scenario: &Scenario) -> u8 {
-    let filed = u8::try_from(sars.len()).unwrap_or(u8::MAX);
+fn sars_left(decisions: &[Decided], scenario: &Scenario) -> u8 {
+    let filed = decisions
+        .iter()
+        .filter(|d| d.kind == DecisionKind::Sar)
+        .count();
+    let filed = u8::try_from(filed).unwrap_or(u8::MAX);
     scenario.rules.max_sars.saturating_sub(filed)
-}
-
-/// The illegal SARs (DESIGN.md §4): an unknown client, a cleared client.
-fn check_sar(sars: &[Sar], client: &ClientId, scenario: &Scenario) -> Result<(), Rejected> {
-    if scenario.client(client).is_none() {
-        return Err(Rejected::UnknownClient(client.clone()));
-    }
-    // A game still playing holds only wrong SARs, so every client in it is cleared.
-    if sars.iter().any(|sar| &sar.client == client) {
-        return Err(Rejected::ClientCleared(client.clone()));
-    }
-    Ok(())
 }
