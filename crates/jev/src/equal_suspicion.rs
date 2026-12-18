@@ -5,7 +5,8 @@
 //! references, each listed once. The cards' expected daily amounts are authored, so they're
 //! sent, without the currency. No other amounts, and no currencies, days, countries or
 //! alerts: those come from the data, where days 1–2 may legitimately carry signal. The check
-//! fails at a confidence of 0.5 or more (DECISIONS.md, "Senior analyst game (design)").
+//! fails at a confidence of 0.25 or more, or when the top two clients hold 0.6 or more together
+//! (DECISIONS.md, "Senior analyst game (design)").
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -20,8 +21,12 @@ use crate::{Client, Error, Options, Question, Request, confidence};
 /// The question's name in the request and the answer.
 pub const QUESTION: &str = "launderer";
 
-/// A confidence at or above this fails the check.
-pub const THRESHOLD: f64 = 0.5;
+/// A confidence at or above this fails the check: with five clients, a top share of 0.4.
+pub const THRESHOLD: f64 = 0.25;
+
+/// The two highest probabilities together at or above this fail the check, so two front-runners
+/// fail even when neither stands out alone (an even split over five gives them 0.4).
+pub const TOP_TWO_LIMIT: f64 = 0.6;
 
 /// What Jev reads.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -157,12 +162,13 @@ pub async fn run(client: &Client, scenario: &Scenario, model: &str) -> Result<Ch
     let Question::Choice { criteria, .. } = &request.questions[QUESTION];
     let probabilities = response.choice(QUESTION, criteria)?;
     let confidence = confidence(&probabilities, criteria.0.len());
+    let passed = judge(&probabilities, criteria.0.len()).is_ok();
     Ok(CheckResult {
         snapshot: response.model,
         request_sha256: request_hash(&request),
         probabilities,
         confidence,
-        passed: confidence < THRESHOLD,
+        passed,
     })
 }
 
@@ -172,6 +178,10 @@ pub enum VerifyError {
     Stale,
     #[error("the equal-suspicion check failed: confidence {0:.2} is at least {THRESHOLD}")]
     Failed(f64),
+    #[error(
+        "the equal-suspicion check failed: the two most suspected clients hold {0:.2} together, at least {TOP_TWO_LIMIT}"
+    )]
+    TwoStandOut(f64),
 }
 
 /// Check a stored result without calling a model: it must be for exactly the request the check
@@ -180,9 +190,21 @@ pub fn verify(scenario: &Scenario, model: &str, result: &CheckResult) -> Result<
     if request_hash(&request(scenario, model)) != result.request_sha256 {
         return Err(VerifyError::Stale);
     }
-    let confidence = confidence(&result.probabilities, scenario.clients.len());
+    judge(&result.probabilities, scenario.clients.len())
+}
+
+/// Whether probabilities over `n` clients pass: the top one not too far above an even split, and
+/// the top two not too much together.
+fn judge(probabilities: &BTreeMap<String, f64>, n: usize) -> Result<(), VerifyError> {
+    let confidence = confidence(probabilities, n);
     if confidence >= THRESHOLD {
         return Err(VerifyError::Failed(confidence));
+    }
+    let mut shares: Vec<f64> = probabilities.values().copied().collect();
+    shares.sort_by(|a, b| b.total_cmp(a));
+    let top_two: f64 = shares.iter().take(2).sum();
+    if top_two >= TOP_TWO_LIMIT {
+        return Err(VerifyError::TwoStandOut(top_two));
     }
     Ok(())
 }
@@ -345,14 +367,46 @@ mod tests {
     }
 
     // Verify recomputes the confidence from the stored probabilities, whatever `passed` says.
+    // A top share of 0.4 over five is a confidence of (5 × 0.4 − 1) ÷ 4 = 0.25.
     #[test]
-    fn a_stored_result_at_confidence_one_half_or_more_fails() {
-        let at = [("A", 0.1), ("B", 0.1), ("C", 0.1), ("D", 0.1), ("E", 0.6)];
+    fn a_stored_result_at_confidence_one_quarter_or_more_fails() {
+        let at = [
+            ("A", 0.15),
+            ("B", 0.15),
+            ("C", 0.15),
+            ("D", 0.15),
+            ("E", 0.4),
+        ];
         assert_eq!(
             verify(&fixture(), MODEL, &stored(&at)),
-            Err(VerifyError::Failed(0.5))
+            Err(VerifyError::Failed(0.25))
         );
-        let below = [("A", 0.1), ("B", 0.1), ("C", 0.1), ("D", 0.15), ("E", 0.55)];
+        let below = [
+            ("A", 0.16),
+            ("B", 0.16),
+            ("C", 0.16),
+            ("D", 0.16),
+            ("E", 0.36),
+        ];
+        assert_eq!(verify(&fixture(), MODEL, &stored(&below)), Ok(()));
+    }
+
+    // Two front-runners: neither stands far enough above an even split to fail on its own
+    // (top 0.3, confidence 0.125), but together they hold 0.6, so one of them is the answer.
+    #[test]
+    fn a_stored_result_whose_top_two_hold_six_tenths_or_more_fails() {
+        let at = [("A", 0.1), ("B", 0.1), ("C", 0.2), ("D", 0.3), ("E", 0.3)];
+        assert_eq!(
+            verify(&fixture(), MODEL, &stored(&at)),
+            Err(VerifyError::TwoStandOut(0.6))
+        );
+        let below = [
+            ("A", 0.12),
+            ("B", 0.13),
+            ("C", 0.2),
+            ("D", 0.27),
+            ("E", 0.28),
+        ];
         assert_eq!(verify(&fixture(), MODEL, &stored(&below)), Ok(()));
     }
 
