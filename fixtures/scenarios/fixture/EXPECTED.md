@@ -156,7 +156,7 @@ Each day ends with one batch of decisions: a close or a SAR on any open client, 
 | Close on E with a SAR on C at the end of day 2 | Playing day 3, banner "C innocent", 1 SAR left, A, B, D open |
 | …then a SAR on A at the end of day 3 | Ended: closed the launderer (not out of SARs), last day 3 |
 | Close on E at the end of day 2, then give up | Ended: closed the launderer (not gave up), last day 3 |
-| Close on A to E, or close A, B, D, E with a SAR on C, at the end of day 2 | Ended: closed the launderer on day 2: no client is left open |
+| Close A, B, D, E with a SAR on C at the end of day 2 | Ended: closed the launderer on day 2: no client is left open |
 | Close on B at the end of day 2 | Playing day 3, 2 SARs left, A, C, D, E open, B resolved (closed, day 2), no banner |
 | SAR on C at the end of day 2 | Playing day 3, banner "C innocent", 1 SAR left, A, B, D, E open, C resolved (cleared, day 2) |
 | …then a SAR on A at the end of day 3 | Ended: out of SARs (two wrong SARs), last day 3 |
@@ -166,7 +166,7 @@ Each day ends with one batch of decisions: a close or a SAR on any open client, 
 | First SAR wrong at the end of day 4 | Ended: money gone, last day 4 (no extra day) |
 | End day 2, 3 and 4 with every client on EDD | Ended: money gone, last day 4 |
 | Give up on any day | Ended: gave up, last day = that day |
-| A batch with a decision on "Z", on a closed or cleared client, two for one client, two SARs, or a reason of only spaces; or any action after the end | Rejected (`422`), nothing stored, even a decision in it that would catch E |
+| A batch with a decision on "Z", on a closed or cleared client, two for one client, two SARs, a reason of only spaces, or closes on every open client (A to E on day 2); or any action after the end | Rejected (`422`), nothing stored, even a decision in it that would catch E |
 
 ### What a resolved client takes out of the view
 

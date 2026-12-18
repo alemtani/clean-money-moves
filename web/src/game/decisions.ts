@@ -31,6 +31,13 @@ export function missingReasons(view: GameView, choices: Choices): ClientId[] {
     .map((d) => d.client);
 }
 
+/** Whether the day closes every open client, which the server refuses: it would end the game
+ * with no catch possible. */
+export function closesEveryone(view: GameView, choices: Choices): boolean {
+  const decided = batch(view, choices);
+  return decided.length === view.clients.length && decided.every((d) => d.decision === "close");
+}
+
 /** The open client with today's SAR, if one has it: one SAR a day. */
 export function sarToday(view: GameView, choices: Choices): ClientId | null {
   return batch(view, choices).find((d) => d.decision === "sar")?.client ?? null;

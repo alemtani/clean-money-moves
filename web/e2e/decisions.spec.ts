@@ -118,12 +118,16 @@ test("closed_launderer: closing E says nothing until the game ends", async ({ pa
   await shot(page, "debrief-closed-launderer", info.project.name);
 });
 
-test("closing every client ends the game", async ({ page }) => {
+test("a day can't close every open client", async ({ page }, info) => {
   await openTheGame(page);
   for (const client of [A, B, C, "Test Travel", E]) await decide(page, client, "Close", "Done.");
-  await endTheDay(page);
-  await expect(heading(page)).toHaveText("Shown the door. [leak:verdict-closed-launderer]");
-  await expect(resolved(page)).toHaveCount(5);
+  await expect(endDayButton(page)).toBeDisabled();
+  await expect(page.getByText("You can't close every client")).toBeVisible();
+  await shot(page, "closes-everyone", info.project.name);
+  // A SAR on one of them instead: End day is back.
+  await decide(page, C, "SAR", "Gate money straight back out.");
+  await expect(endDayButton(page)).toBeEnabled();
+  await expect(page.getByText("You can't close every client")).toHaveCount(0);
 });
 
 test("a close takes the client off the tabs into the resolved list", async ({ page }, info) => {

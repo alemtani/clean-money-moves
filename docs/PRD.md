@@ -56,7 +56,7 @@ For every open client, each day:
   - **Launderer** → caught. The game ends.
   - **Innocent** → the client is cleared, scores nothing, and their history stops. If that was the second SAR, the game ends: out of SARs.
 
-Limits: any number of closes per day, **at most one SAR per day** and **two SARs per game**.
+Limits: any number of closes per day, as long as one client stays open or the day files a SAR (closing them all would forfeit the game); **at most one SAR per day** and **two SARs per game**.
 
 **Reasons** are short free text, written by the player. A few words are enough if they get the idea across ("money in goes straight back out"); full sentences aren't needed. Free text keeps the decoys' lesson: a reason can sound convincing and still be wrong ("high volume", "lots of cash", "no alerts"), and a list of options would give the right ones away. Nothing during the game reads a reason. At game end Jev grades each one against the scenario's criteria for that client (§3.6), and the debrief's feedback discusses them (§3.9).
 
@@ -227,11 +227,11 @@ End on a sample transaction with a callout of each field, and point to the info 
 1. 5 clients, exactly 1 launderer, all escalated to you.
 2. The game opens at the end of day 2 and advances one day at a time when the player finalizes the day, until it ends (rule 8).
 3. You see only transactions where at least one side is an account at your bank, and only for clients whose case is open.
-4. Each day, each open client gets one decision: EDD (default), close with a short free-text reason, or SAR with one. Any number of closes; at most 1 SAR a day and 2 per game. A SAR's result arrives the next morning.
+4. Each day, each open client gets one decision: EDD (default), close with a short free-text reason, or SAR with one. Any number of closes, but a day can't close every open client; at most 1 SAR a day and 2 per game. A SAR's result arrives the next morning.
 5. Closed clients and clients cleared by a wrong SAR get no new history.
 6. The launderer cashes out on day *k*, which is hidden. The last day you can decide is *k* − 1.
 7. All transactions are legal and go through. You can't block or deny anything.
-8. The game ends when you catch the launderer (won), run out of SARs, give up, close or clear every client, or reach the morning of day *k* (the money's gone). If you closed the launderer, it ends as closed the launderer, which you learn only then.
+8. The game ends when you catch the launderer (won), run out of SARs, give up, leave no client open, or reach the morning of day *k* (the money's gone). If you closed the launderer, it ends as closed the launderer, which you learn only then.
 9. The score: the catch (attempt and day) sets a bracket; the decisions and reasons on every client set the score within it (§3.6).
 
 ## 4. Scenario data: from AMLworld to a playable case

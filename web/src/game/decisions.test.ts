@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameView } from "../api/generated/GameView";
-import { batch, type Choices, missingReasons, sarToday } from "./decisions";
+import { batch, type Choices, closesEveryone, missingReasons, sarToday } from "./decisions";
 
 // The fixture's open clients after C was cleared (EXPECTED.md, "The state machine on the
 // fixture"): only the fields the helpers read.
@@ -50,5 +50,16 @@ describe("sarToday", () => {
     expect(sarToday(view, { A: { kind: "close", reason: "x" }, D: { kind: "sar", reason: "" } })).toBe(
       "D",
     );
+  });
+});
+
+describe("closesEveryone", () => {
+  const close = { kind: "close", reason: "x" } as const;
+  const sar = { kind: "sar", reason: "x" } as const;
+  it("is true only when every open client is closed", () => {
+    expect(closesEveryone(view, { A: close, B: close, D: close, E: close })).toBe(true);
+    expect(closesEveryone(view, { A: close, B: close, D: close })).toBe(false);
+    expect(closesEveryone(view, { A: close, B: close, D: close, E: sar })).toBe(false);
+    expect(closesEveryone(view, {})).toBe(false);
   });
 });

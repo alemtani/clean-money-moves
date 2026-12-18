@@ -35,7 +35,7 @@ At the end of day *d* the day's decisions resolve in this order (PRD §3.4):
 | A SAR on the launderer, at the end of any day from 2 to k − 1 (here 2–7) | Caught |
 | A second SAR on an innocent client | Not caught: out of SARs |
 | End of day k − 1 (here day 7) with no correct SAR, including a wrong first SAR filed that day | Not caught: the money's gone |
-| No client left open | Not caught: closed the launderer (the only way to get there) |
+| No client left open, after a wrong SAR on the last one | Not caught: closed the launderer (the only way to get there) |
 | Player gives up | Not caught: gave up |
 
 A close on the launderer ends nothing: the client leaves the tabs like any other close, and play goes on. A real bank that exits a client never learns whether they were laundering, and a close that ended the game would prove every other close innocent. Any ending above that isn't a catch, once the launderer has been closed, is told as **closed the launderer**, so the verdict says what the close did.
@@ -85,6 +85,7 @@ Each scenario file carries five short verdict lines (caught, closed the laundere
 | Ending every day with every client on EDD | After day 7: "the money's gone," debrief. Every innocent client scores half points. |
 | Closing the launderer | Nothing shows: play goes on. The game ends as closed the launderer when it ends without a catch (§2.1). |
 | Closing every client but one | Nothing shows: the last open client may be innocent, since a close says nothing. |
+| A day that closes every open client | Rejected (`422`): it would end the game with no catch possible. Keep one open, or file a SAR. |
 | A SAR on the launderer and closes on others the same night | Caught. The closes count toward the score. |
 | Two SARs in one day's batch | Rejected (`422`). Nothing is applied. |
 | Two decisions for one client in a batch | Rejected (`422`), including the same client twice in the list. |
@@ -176,7 +177,7 @@ fn apply(game: &Game, action: Action, scenario: &Scenario) -> Result<Game, Rejec
 - **The "wrong client" banner** needs no state of its own; it's worked out from the last day's SAR.
 - **The end-of-game grading and feedback are a separate machine** on an ended game (§6.7). They set the score within the bracket, never the outcome.
 
-**Checks on a day's batch.** Any failure rejects the whole batch (`422`, with the reason) and nothing is applied: every client in it exists and is open; no client appears twice; at most one SAR; every reason has text other than spaces. (The 500-character cap is checked at the request, not here: DECISIONS.md, Architecture.)
+**Checks on a day's batch.** Any failure rejects the whole batch (`422`, with the reason) and nothing is applied: every client in it exists and is open; no client appears twice; at most one SAR; every reason has text other than spaces; it doesn't close every open client. (The 500-character cap is checked at the request, not here: DECISIONS.md, Architecture.)
 
 Transitions, with scenario 28 (k = 8, last day 7). The batch is recorded whichever row applies, since every decision in it is scored. The rows are tried in order:
 
@@ -184,7 +185,7 @@ Transitions, with scenario 28 (k = 8, last day 7). The batch is recorded whichev
 |---|---|---|---|
 | Playing(d) | EndDay(batch) | the batch files a SAR on the launderer | Ended(Caught) |
 | | | the batch files a SAR on an innocent client, now 2 SARs | Ended(OutOfSars)* |
-| | | d = 7, or no client is left open | Ended(MoneyGone)* |
+| | | d = 7, or no client is left open (a wrong SAR on the last one) | Ended(MoneyGone)* |
 | | | otherwise | Playing(d+1) |
 | Playing(d) | GiveUp | — | Ended(GaveUp)* |
 
