@@ -312,18 +312,18 @@ describe("groupFeed with repeats", () => {
 });
 
 describe("visibleRows", () => {
-  it("shows ten rows and counts the rest, until the day is expanded", () => {
+  it("shows five rows and counts the rest, until the day is expanded", () => {
     const rows = zFeed()[0]!.rows;
     const folded = visibleRows(rows, false);
-    expect(folded.shown).toEqual(rows.slice(0, 10));
-    expect(folded.more).toBe(5);
+    expect(folded.shown).toEqual(rows.slice(0, 5));
+    expect(folded.more).toBe(10);
     expect(visibleRows(rows, true)).toEqual({ shown: rows, more: 0 });
   });
 
-  it("has nothing more on a day of ten rows or fewer", () => {
+  it("has nothing more on a day of five rows or fewer", () => {
     const rows = zFeed()[0]!.rows;
-    expect(visibleRows(rows.slice(0, 10), false)).toEqual({
-      shown: rows.slice(0, 10),
+    expect(visibleRows(rows.slice(0, 5), false)).toEqual({
+      shown: rows.slice(0, 5),
       more: 0,
     });
     expect(visibleRows(rows, false, 15).more).toBe(0);

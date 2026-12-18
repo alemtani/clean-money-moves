@@ -266,6 +266,18 @@ describe("clientGraph", () => {
     expect(e3edges.filter((e) => e.tone === "alerted")).toEqual([]);
   });
 
+  it("mutes an alerted edge whose counterparty is quiet today, keeping it red", () => {
+    // As if the day after day 3 brought D nothing: its three counterparties are quiet, and their
+    // edges, in al_1 from day 3, are muted like any quiet edge, but stay red and say so.
+    const quiet = clientGraph(view, client("D"), 4);
+    expect(quiet.input.edges.map((e) => [e.id, e.tone])).toEqual([
+      ["acc_d1>acc_x_tours", "alerted-muted"],
+      ["acc_x_holcards>acc_d1", "alerted-muted"],
+      ["acc_x_school>acc_d1", "alerted-muted"],
+    ]);
+    expect(quiet.details.get("acc_x_school>acc_d1")?.lines.at(-1)).toBe("In an alert");
+  });
+
   it("gives the boxes no details: only edges are selectable", () => {
     expect([...e3.details.keys()]).toEqual(e3.input.edges.map((e) => e.id));
   });

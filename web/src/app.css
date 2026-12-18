@@ -923,7 +923,8 @@ tr.alert-detail td {
   fill: var(--muted);
 }
 .node-muted,
-.edge-muted {
+.edge-muted,
+.edge-alerted-muted {
   opacity: 0.38;
 }
 .badge rect {
@@ -986,7 +987,8 @@ tr.alert-detail td {
 .edge-cashout path {
   stroke: var(--amber);
 }
-.edge-alerted path {
+.edge-alerted path,
+.edge-alerted-muted path {
   stroke: var(--red);
 }
 .arrow-normal path {
@@ -1002,7 +1004,8 @@ tr.alert-detail td {
 .arrow-cashout path {
   fill: var(--amber);
 }
-.arrow-alerted path {
+.arrow-alerted path,
+.arrow-alerted-muted path {
   fill: var(--red);
 }
 .edge-label {
@@ -1359,6 +1362,15 @@ tr.alert-detail td {
   }
   .grouped tr.group:hover td {
     background: none;
+  }
+  /* So is an alerted card. */
+  .grouped tr.group.alerted {
+    background: rgba(255, 93, 108, 0.1);
+    box-shadow: inset 4px 0 0 var(--red);
+  }
+  .grouped tr.group.alerted td {
+    background: none;
+    box-shadow: none;
   }
   .grouped tr.group td.count::after {
     content: "×";

@@ -18,7 +18,15 @@ export type GraphSelection = string | null;
 
 // Character width of JetBrains Mono's 12px names (the 11px subtitles and labels: SMALL_CHAR).
 const NAME_CHAR = 7.25;
-const TONES = ["normal", "muted", "hidden", "laundering", "cashout", "alerted"] as const;
+const TONES = [
+  "normal",
+  "muted",
+  "hidden",
+  "laundering",
+  "cashout",
+  "alerted",
+  "alerted-muted",
+] as const;
 
 /** A layered graph in plain SVG at its natural size; its panel scrolls sideways. Each edge is a
  * button: selecting it (click, tap, Enter or Space) calls `onSelect`, and selecting it again clears
