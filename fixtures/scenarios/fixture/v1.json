@@ -1,5 +1,5 @@
 {
-  "format_version": 4,
+  "format_version": 5,
   "id": "fixture",
   "version": 1,
   "case": {
@@ -147,6 +147,112 @@
       { "client": "A", "misconception": "Lots of cash means suspicious.", "explanation": "The same cash payment to the same supplier every day. [leak:decoy-A]" },
       { "client": "C", "misconception": "Many senders in a day means fan-in.", "explanation": "One day of renewals, and the money stayed put. [leak:decoy-C]" },
       { "client": "D", "misconception": "Foreign currency means suspicious.", "explanation": "Paying Australian suppliers in their currency from day 1. [leak:decoy-D]" }
+    ],
+    "reasons": [
+      {
+        "client": "A",
+        "criteria": [
+          "Explains the cash as the bakery's own supplier bill: the same amount to the same flour mill every day. [leak:criteria-A]",
+          "Notes that the activity matches its KYC card: cash to a flour mill out, card takings from the till in."
+        ],
+        "misconceptions": [
+          "No alerts, so it's clean. [leak:misconceptions-A]",
+          "A small local shop is low risk, whatever it does."
+        ],
+        "model_answer": "It pays the same flour mill £1,000 in cash every morning and takes card money from its till, as its card says: a bakery paying its supplier. [leak:model-answer-A]",
+        "samples": {
+          "right": [
+            "It pays the same flour supplier the same £1,000 in cash every day, which is what its KYC card says it does, and the money in is card takings from the till. [leak:samples-A]"
+          ],
+          "short_right": ["same flour mill, same cash amount daily, matches its card"],
+          "misconception": ["No alerts on it at all, so nothing to worry about."],
+          "vague": ["looks fine"],
+          "wrong": ["It only ever receives card payments and never pays anyone."]
+        }
+      },
+      {
+        "client": "B",
+        "criteria": [
+          "Explains the money in as a salary from an employer, spent on rent and small shop purchases, as its KYC card expects. [leak:criteria-B]"
+        ],
+        "misconceptions": [
+          "No alerts, so it's clean. [leak:misconceptions-B]",
+          "A personal account is too small to matter."
+        ],
+        "model_answer": "A salary comes in from an employer and goes out as rent and a small spend at a local shop: the ordinary current account its card describes. [leak:model-answer-B]",
+        "samples": {
+          "right": [
+            "A salary from the employer's payroll comes in, and goes out as rent to a letting agent and a small spend at the bakery, just the personal account the card describes. [leak:samples-B]"
+          ],
+          "short_right": ["salary in, rent and shopping out, as its card says"],
+          "misconception": ["No alerts at all, so nothing to worry about."],
+          "vague": ["nothing stands out"],
+          "wrong": ["Its salary goes straight on to strangers abroad."]
+        }
+      },
+      {
+        "client": "C",
+        "criteria": [
+          "Explains the day of new senders as local businesses paying box renewals and sponsorship, as its KYC card expects. [leak:criteria-C]",
+          "Notes that the money stayed with the club, moved only into its own ground fund, not on to anyone else."
+        ],
+        "misconceptions": [
+          "Many senders in a day means fan-in. [leak:misconceptions-C]",
+          "A well-known club has a good reputation, so it's low risk."
+        ],
+        "model_answer": "Four local businesses paid box renewals and sponsorship on one day, as its card says, and the money stayed put, moved only into the club's own ground fund. [leak:model-answer-C]",
+        "samples": {
+          "right": [
+            "Local businesses paid box renewals and sponsorship, which its card lists, and the money just went into the club's own ground fund rather than out to anyone. [leak:samples-C]"
+          ],
+          "short_right": ["sponsors and box renewals, money stayed in the club"],
+          "misconception": ["It's a well-known local club with a good reputation, so it's low risk."],
+          "vague": ["seems ok"],
+          "wrong": ["All its money came from the chairman's loans."]
+        }
+      },
+      {
+        "client": "D",
+        "criteria": [
+          "Explains the Australian dollars as payments to its tour operator in Australia, which its KYC card expects from a travel agent selling Australian trips. [leak:criteria-D]",
+          "Explains the alert's large amounts as a school's trip deposit and balance, each passed on to the same tour operator."
+        ],
+        "misconceptions": [
+          "Foreign currency means suspicious. [leak:misconceptions-D]",
+          "A travel agent is low risk, so its alert doesn't matter."
+        ],
+        "model_answer": "It pays its Australian tour operator in Australian dollars every day, as its card says, and the alert's large sums are a school's trip deposit and balance passed straight to that same operator. [leak:model-answer-D]",
+        "samples": {
+          "right": [
+            "It pays its Australian tour operator in dollars every day, which its card expects, and the big alerted amounts are a school paying a trip deposit and balance that went on to the same tour operator. [leak:samples-D]"
+          ],
+          "short_right": ["school trip money passed to its usual Australian tour operator"],
+          "misconception": ["It's a travel agent, they're always low risk, so the alert doesn't matter."],
+          "vague": ["probably fine"],
+          "wrong": ["Strangers paid it once each and it sent the money to new recipients."]
+        }
+      },
+      {
+        "client": "E",
+        "criteria": [
+          "Points to one-off senders: people who paid in once and never again, far beyond its usual lesson-booking income. [leak:criteria-E]",
+          "Points to the money moving on: converted to other currencies and paid to new recipients abroad."
+        ],
+        "misconceptions": [
+          "Foreign currency alone means suspicious. [leak:misconceptions-E]",
+          "Gossip about cash discounts is evidence of laundering."
+        ],
+        "model_answer": "Strangers who never paid before or again sent sums far above its usual £50 a day of lesson fees, and it converted the money and paid new recipients abroad: gathered, then scattered. [leak:model-answer-E]",
+        "samples": {
+          "right": [
+            "Three strangers each paid in once, far more than its usual £50 a day of lesson fees, and then it converted the money and paid it to new recipients abroad. [leak:samples-E]"
+          ],
+          "short_right": ["one-off senders, then the money sent abroad"],
+          "misconception": ["It used euros and dollars, and foreign currency is a red flag."],
+          "vague": ["something's off here"],
+          "wrong": ["It pays the same supplier in cash every single day."]
+        }
+      }
     ],
     "verdicts": {
       "caught": { "text": "Nicked. [leak:verdict-caught]", "gloss": null },
