@@ -1,10 +1,10 @@
 # Clean Money Moves
 
-Six clients. One of them is laundering money. Catch them before the money disappears.
+Five clients. One of them is laundering money. Catch them before the money disappears.
 
-Clean Money Moves is a browser game of AML investigation. Day by day you review real-looking transactions with only the view a real bank has, then decide who to report. You get two Suspicious Activity Reports. Each case builds your eye for genuine red flags and for the patterns that only look suspicious. Cases come from realistic synthetic bank data with known ground truth. After every game, a debrief shows the whole scheme, including the hops your bank never saw.
+Clean Money Moves is a browser game of AML investigation. You're the senior analyst, and the junior analyst has escalated five clients to you, each with a KYC card and alerts from the bank's transaction monitoring. Day by day you review real-looking transactions with only the view a real bank has, then close each client you judge innocent or file a Suspicious Activity Report on the one you think is laundering, each with a reason. You get two SARs, and the launderer cashes out on a day you don't know. Each case builds your eye for genuine red flags and for the patterns that only look suspicious. Cases come from realistic synthetic bank data with known ground truth. After every game, a debrief grades each decision and its reason, walks through how an analyst would have worked the case, and shows the whole scheme, including the hops your bank never saw.
 
-**Status:** Phase 1 (single player) in progress, step 4 of 5: implementation, starting with scenario 28 end to end. Milestones M0 (the contract) and M1 (the core flow end to end, deployed to Fly.io) are done; M2 (features) is in progress. The design is in `docs/DESIGN.md`, the plan in `docs/DECISIONS.md`, and the open work in the repository's issues, by milestone.
+**Status:** Phase 1 (single player) in progress, step 4 of 5: implementation, starting with scenario 28 end to end. Milestones M0 (the contract), M1 (the core flow end to end, deployed to Fly.io) and M2 (features) are done. The senior analyst game is in progress in the "Senior analyst" milestone: five escalated clients, KYC cards and alerts, and a close or SAR with a reason for each. The design is in `docs/DESIGN.md`, the plan in `docs/DECISIONS.md`, and the open work in the repository's issues, by milestone.
 
 ## Setup
 
@@ -70,7 +70,7 @@ Backups are Fly volume snapshots: daily, kept 14 days, and one before each deplo
 docs/PRD.md        full product design (source of truth)
 docs/DECISIONS.md  defaults and rulings that refine the PRD
 docs/ALTERNATIVES.md  options weighed against those rulings and not chosen
-docs/DESIGN.md     single-player design (agreed)
+docs/DESIGN.md     single-player design: the senior analyst game (agreed)
 crates/scenario    scenario file format: types, loading, validation
 crates/game        game state machine, visibility and the player view
 crates/server      axum JSON API, SQLite storage, players

@@ -2,16 +2,16 @@
 
 A browser game for practicing anti-money-laundering (AML) detection. In single player, you're a senior AML analyst with 5 escalated clients, and one of them is laundering money. You read KYC cards, alerts and real-looking transaction data from the IBM AMLworld HI-Small dataset, close the innocent clients and file a SAR on the launderer before they cash out, each with a reason.
 **`docs/PRD.md` is the source of truth for requirements.** Defaults and review rulings that refine it are in `docs/DECISIONS.md`. Add a new one there only for a judgment call the code and tests don't already show, in a sentence or two; what a check does belongs in its code and tests, not restated there. Alternatives weighed and not chosen are in `docs/ALTERNATIVES.md`: read it only before reopening a ruling.
-Before building a feature, read its section of `docs/DESIGN.md`: §2 player journey, §4 edge cases, §5 content and disguise, §6.1 state machine, §6.4 API, §6.5 view, §6.6 storage, §6.7 debrief and LLM feedback. Open work is in GitHub issues.
+Before building a feature, read its section of `docs/DESIGN.md`: §2 player journey, §4 edge cases, §5 content and disguise, §6.1 state machine, §6.4 API, §6.5 view, §6.6 storage, §6.7 debrief, reason grading and LLM feedback. Open work is in GitHub issues.
 
 ## Dev plan (PRD §10, Phase 1 only)
 
 1. Tech spike (§4.1): data findings and visualizations → `spike/FINDINGS.md`. **Checkpoint: review.** Done.
 2. Scenario drafting (§4.2–4.3): 3 scenarios, reviewed, frozen, passing lint and heuristic baselines. Essentially done.
-   Start from `spike/FINDINGS.md` and `docs/DECISIONS.md`. Picks (ruled): fan-in 183, fan-out 211, gather-scatter 28. Drafts: `drafts/` in the private admin repository (`alemtani/clean-money-moves-admin`), data export: `spike/scenario_drafts.py`. **Scenario 28 goes first**: review, freeze, then design and build it end to end. 183 and 211 are reviewed later. 28's profiles are agreed; its debrief text is reviewed before freeze (DECISIONS.md).
+   Start from `spike/FINDINGS.md` and `docs/DECISIONS.md`. Picks (ruled): fan-in 183, fan-out 211, gather-scatter 28. Drafts: `drafts/` in the private admin repository (`alemtani/clean-money-moves-admin`), data export: `spike/scenario_drafts.py`. **Scenario 28 goes first**: review, freeze, then design and build it end to end. 183 and 211 are reviewed later. 28's profiles are agreed; which of its six drafted clients the five-client game drops (DESIGN.md §2) and its debrief text are settled in its content review, before freeze (DECISIONS.md).
 3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** Done: `docs/DESIGN.md` (designed around scenario 28).
 4. Implementation: one scenario end to end, then the other two. ← **CURRENT STEP**. Plan in DECISIONS.md, "Implementation plan (step 4)": M0 contract (scenario types, fixture, `ts-rs` view types, private admin repo) → M1 core flow end to end on the fixture (tracks: data, Rust core, web, deploy) → M2 features in parallel → M3 content, freeze 28, then 183 and 211.
-   **M1 is done. M2 (features) is in progress: its work is the open issues in the "M2: features" milestone.** Each PR runs in a fresh session: take the issue you're given, branch from `main`, do its scope and open the PR with `Part of #<n>`.
+   **M2 is done. The senior analyst game (PRD §3, DESIGN.md §2–§6) is in progress: its work is the open issues in the "Senior analyst" milestone, built as vertical slices in waves (tracking issue #91).** Each PR runs in a fresh session: take the issue you're given, branch from `main`, do its scope and open the PR with `Part of #<n>`.
 5. Testing: unit tests, scenario lint, heuristic baselines, the Jev checks, and phone playtests.
 
 Phase 2 (multiplayer) is context only. Don't build it.
