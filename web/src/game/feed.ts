@@ -11,7 +11,7 @@ import type { Weekday } from "../api/generated/Weekday";
 import { accountName, formatPayment } from "../format";
 
 /** Rows per client per day before the rest collapse into "+N more" (DECISIONS.md default). */
-export const ROWS_PER_DAY = 10;
+export const ROWS_PER_DAY = 5;
 
 /** Paid into the client, paid out by it, or moved between its own accounts. */
 export type Direction = "in" | "out" | "own";
