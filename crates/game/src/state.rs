@@ -137,8 +137,25 @@ fn end_day(
         kind: d.decision,
         reason: d.reason,
     }));
-    // Stub for the red run: no batch rows yet.
-    let outcome = (day >= last_day(scenario)).then_some(Outcome::MoneyGone);
+    let today = &decisions[earlier.len()..];
+    let on_launderer = |kind| {
+        today
+            .iter()
+            .any(|d| d.kind == kind && d.client == scenario.answer.launderer)
+    };
+    let outcome = if on_launderer(DecisionKind::Close) {
+        Some(Outcome::ClosedLaunderer)
+    } else if on_launderer(DecisionKind::Sar) {
+        Some(Outcome::Caught)
+    } else if today.iter().any(|d| d.kind == DecisionKind::Sar)
+        && sars_left(&decisions, scenario) == 0
+    {
+        Some(Outcome::OutOfSars)
+    } else if day >= last_day(scenario) {
+        Some(Outcome::MoneyGone)
+    } else {
+        None
+    };
     Ok(match outcome {
         Some(outcome) => ended(outcome, decisions, day),
         None => Game::Playing {
@@ -163,7 +180,29 @@ fn check_batch(
     batch: &[Decision],
     scenario: &Scenario,
 ) -> Result<(), Rejected> {
-    let _ = (earlier, batch, scenario);
+    for (i, decision) in batch.iter().enumerate() {
+        let client = &decision.client;
+        if scenario.client(client).is_none() {
+            return Err(Rejected::UnknownClient(client.clone()));
+        }
+        // A game still playing holds only decisions that resolved their client.
+        if earlier.iter().any(|d| &d.client == client) {
+            return Err(Rejected::Resolved(client.clone()));
+        }
+        if batch[..i].iter().any(|d| &d.client == client) {
+            return Err(Rejected::Twice(client.clone()));
+        }
+        if decision.reason.trim().is_empty() {
+            return Err(Rejected::BlankReason(client.clone()));
+        }
+    }
+    let sars = batch
+        .iter()
+        .filter(|d| d.decision == DecisionKind::Sar)
+        .count();
+    if sars > 1 {
+        return Err(Rejected::TwoSars);
+    }
     Ok(())
 }
 

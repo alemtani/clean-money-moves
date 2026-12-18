@@ -49,11 +49,11 @@ impl Prepared {
 pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameView {
     let scenario = &prepared.scenario;
     let (day, decisions) = game.shown();
-    let resolved: Vec<ResolvedView> = Vec::new();
+    let resolved = resolved(scenario, decisions);
     let clients: Vec<ClientView> = prepared
         .clients
         .iter()
-        .filter(|_| true)
+        .filter(|c| !resolved.iter().any(|r| r.client == c.id))
         .cloned()
         .collect();
     let open: Vec<&ClientId> = clients.iter().map(|c| &c.id).collect();
