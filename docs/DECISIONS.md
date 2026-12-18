@@ -175,6 +175,6 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - Amounts are `f64`, summed in (day, minute, ID) order and compared through `money::approx_eq`. The rate table is approximate anyway.
 - The server holds scenarios in memory behind `ScenarioStore`. It can later load on demand behind the same interface.
 - A transaction with both sides in one client's accounts is shown, but counts as neither money in nor out, and its counterparty isn't new.
-- API types are generated from Rust with `ts-rs`, never written by hand. Stored actions use the API's JSON, so `Action` changes must keep reading old games. One exception: the switch to the senior analyst game wipes the database instead, since nobody plays it seriously yet, and the loader drops the six-client format.
+- API types are generated from Rust with `ts-rs`, never written by hand. Stored actions use the API's JSON, so `Action` changes must keep reading old games. One exception: until the senior analyst game ships, a change to stored actions or the scenario format wipes the games with a new migration (players kept) and the loader drops the formats before it, since nobody plays it seriously yet.
 - Grouping happens in the browser, so the "no transaction dropped" test is a Vitest test.
 - The fixture is hand-written and lives here: it's test data for the code that defines a valid scenario, not an answer key. It passes lint in every CI run, and its expected values are worked out in its `EXPECTED.md`. If it's ever deployed, it goes through the admin repository like any scenario.
