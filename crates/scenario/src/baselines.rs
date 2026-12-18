@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::model::{AccountId, ClientId, Day, Holder, PaymentFormat, Scenario, Txn};
+use crate::model::{AccountId, ClientId, Day, Holder, OPENING_DAY, PaymentFormat, Scenario, Txn};
 use crate::money::approx_eq;
 
 /// A simple strategy: SAR the client with the highest score on days 1 to *d*.
@@ -89,10 +89,10 @@ pub fn rank(s: &Scenario, baseline: Baseline, day: Day) -> Ranking {
     }
 }
 
-/// Every baseline on every SAR day (`first_sar_day` to *k* − 1), by day, then in
+/// Every baseline on every SAR day (the opening day to *k* − 1), by day, then in
 /// [`Baseline::ALL`] order.
 pub fn rankings(s: &Scenario) -> Vec<Ranking> {
-    (s.rules.first_sar_day..s.answer.cash_out_day)
+    (OPENING_DAY..s.answer.cash_out_day)
         .flat_map(|day| Baseline::ALL.map(|b| rank(s, b, day)))
         .collect()
 }

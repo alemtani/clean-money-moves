@@ -13,15 +13,15 @@ const day = (page: Page) => page.getByRole("heading", { level: 2 });
 async function startTheCase(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start" }).click();
-  await expect(page.getByRole("heading", { name: "Six on Fixture Street" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Five on Fixture Street" })).toBeVisible();
 }
 
-async function playDay1(page: Page) {
+async function openTheGame(page: Page) {
   await startTheCase(page);
-  await page.getByRole("button", { name: "Start day 1" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
   // The raw feed: one row per transaction.
   await page.getByRole("button", { name: "Raw feed" }).click();
-  await expect(day(page)).toHaveText("Day 1 · Thursday");
+  await expect(day(page)).toHaveText("Day 2 · Friday");
 }
 
 async function endDay(page: Page, nextDay: string) {
@@ -34,7 +34,7 @@ test("P1.1: the case list and the briefing name your bank and its country", asyn
 }, info) => {
   await page.goto("/");
   await expect(page.getByRole("listitem")).toContainText(
-    "Six on Fixture Street · Your bank: Fixture Bank (United Kingdom)",
+    "Five on Fixture Street · Your bank: Fixture Bank (United Kingdom)",
   );
   await shot(page, "p1-1-case-list-bank", info.project.name);
   await startTheCase(page);
@@ -43,8 +43,8 @@ test("P1.1: the case list and the briefing name your bank and its country", asyn
 });
 
 test("P1.2: amounts show their USD equivalent, except amounts in USD", async ({ page }, info) => {
-  await playDay1(page);
-  // t01: £1,000 = $1,250.
+  await openTheGame(page);
+  // t08, the latest: £1,000 = $1,250.
   await expect(rows(page).first().locator("td.amount")).toHaveText([
     "£1,000.00≈ US$1,250.00",
     "£1,000.00≈ US$1,250.00",
@@ -53,12 +53,11 @@ test("P1.2: amounts show their USD equivalent, except amounts in USD", async ({ 
 });
 
 test("P1.3: transactions that stay with the client are noted", async ({ page }, info) => {
-  await playDay1(page);
-  await endDay(page, "Day 2 · Friday");
+  await openTheGame(page);
   await endDay(page, "Day 3 · Saturday");
 
   await tab(page, "Fixture School of Motoring").click();
-  // t26: C converts £1,800 ($2,250) into €2,000 ($2,200) within its one account.
+  // t21: E converts £1,800 ($2,250) into €2,000 ($2,200) within its one account.
   await expect(rows(page).filter({ hasText: "FX CONVERSION" })).toHaveText(
     "309:00Fixture School of MotoringFixture School of Motoring(same account)" +
       "£1,800.00≈ US$2,250.00€2,000.00FX≈ US$2,200.00ACHFX CONVERSION",
@@ -66,7 +65,7 @@ test("P1.3: transactions that stay with the client are noted", async ({ page }, 
   await shot(page, "p1-3-same-account", info.project.name);
 
   await tab(page, "Testmoor Athletic FC").click();
-  // t31: D moves £1,000 between its two accounts.
+  // t26: C moves £1,000 between its two accounts.
   await expect(rows(page).filter({ hasText: "GROUND FUND" })).toContainText(
     "312:00Testmoor Athletic FCTestmoor Athletic FC(their other account)",
   );
@@ -74,17 +73,16 @@ test("P1.3: transactions that stay with the client are noted", async ({ page }, 
 });
 
 test("P1.4: a cold reopen comes back to the same screen and tab", async ({ page }, info) => {
-  await playDay1(page);
-  await endDay(page, "Day 2 · Friday");
+  await openTheGame(page);
   await tab(page, "Test Travel").click();
   await expect(tab(page, "Test Travel")).toHaveAttribute("aria-selected", "true");
-  await expect(page).toHaveURL(/#\/games\/[^/]+\/clients\/E$/);
+  await expect(page).toHaveURL(/#\/games\/[^/]+\/clients\/D$/);
 
   // No hash, as when the app is opened afresh.
   await page.goto("/");
   await expect(day(page)).toHaveText("Day 2 · Friday");
   await expect(tab(page, "Test Travel")).toHaveAttribute("aria-selected", "true");
-  await expect(page).toHaveURL(/#\/games\/[^/]+\/clients\/E$/);
+  await expect(page).toHaveURL(/#\/games\/[^/]+\/clients\/D$/);
   await shot(page, "p1-4-cold-reopen", info.project.name);
 
   // An explicit case list stays the case list, and is what the next cold open restores.
@@ -95,8 +93,7 @@ test("P1.4: a cold reopen comes back to the same screen and tab", async ({ page 
 });
 
 test("P1.5: Back from the day view goes to the case list", async ({ page }, info) => {
-  await playDay1(page);
-  await endDay(page, "Day 2 · Friday");
+  await openTheGame(page);
   await tab(page, "Test Travel").click();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Your cases" })).toBeVisible();
@@ -105,7 +102,7 @@ test("P1.5: Back from the day view goes to the case list", async ({ page }, info
 });
 
 test("P1.6: a game that's gone goes to the case list and says so", async ({ page }, info) => {
-  await playDay1(page);
+  await openTheGame(page);
   const gameUrl = page.url();
   // Discard it from the case list in another tab (dev mode).
   const other = await page.context().newPage();
@@ -127,14 +124,13 @@ test("P1.6: a game that's gone goes to the case list and says so", async ({ page
 
   // The notice goes with the next move.
   await page.getByRole("button", { name: "Start" }).click();
-  await expect(page.getByRole("heading", { name: "Six on Fixture Street" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Five on Fixture Street" })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("P1.7: the debrief URL of a game still playing opens the game", async ({ page }, info) => {
-  await playDay1(page);
-  await endDay(page, "Day 2 · Friday");
+  await openTheGame(page);
   const game = page.url();
   await page.goto(`${game}/debrief`);
   await expect(day(page)).toHaveText("Day 2 · Friday");

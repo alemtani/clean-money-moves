@@ -5,8 +5,8 @@
 //! days, so it can't carry them. Only [`DebriefView`], built once a game has ended, reveals them.
 
 use scenario::{
-    AccountId, ClientId, ClientKind, Currency, Day, LaundererText, Minute, PaymentFormat,
-    ScenarioId, TxnId, Typology, VerdictLine, WalkthroughStep, Weekday,
+    AccountId, ClientId, ClientKind, Currency, Day, ExpectedActivity, LaundererText, Minute,
+    PaymentFormat, ScenarioId, TxnId, Typology, VerdictLine, WalkthroughStep, Weekday,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -51,8 +51,8 @@ pub struct CaseHeader {
 #[serde(tag = "state", rename_all = "snake_case")]
 #[ts(export)]
 pub enum Status {
-    /// `sar_candidates` are the clients a SAR can be filed on today; empty when no SAR is
-    /// allowed (day 1). The server decides, the app only offers them.
+    /// `sar_candidates` are the clients a SAR can be filed on today. The server decides, the
+    /// app only offers them.
     Playing {
         day: Day,
         weekday: Weekday,
@@ -98,6 +98,8 @@ pub struct ClientView {
     pub description: String,
     /// "Word on the street": one rumour, reputation and not evidence.
     pub word_on_street: String,
+    /// The KYC card's expected activity. Its number of accounts is `accounts`' length.
+    pub expected: ExpectedActivity,
     pub accounts: Vec<AccountView>,
 }
 

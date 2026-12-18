@@ -276,6 +276,26 @@ li p {
 .client-card strong {
   color: var(--amber);
 }
+/* Expected activity: label and value on one line, wrapping to two on a narrow screen. */
+.client-card .expected {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+  padding: 8px 12px;
+  border-left: 2px solid var(--line);
+}
+.client-card .expected div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+}
+.client-card .expected dt {
+  min-width: 11em;
+  color: var(--muted);
+}
+.client-card .expected dd {
+  margin: 0;
+}
 .cleared-mark {
   color: var(--green);
   font-weight: 700;

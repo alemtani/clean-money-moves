@@ -186,6 +186,7 @@ fn client_views(scenario: &Scenario) -> Vec<ClientView> {
             category: client.category.clone(),
             description: client.description.clone(),
             word_on_street: client.word_on_street.clone(),
+            expected: client.expected.clone(),
             accounts: account_views(scenario, &client.id),
         })
         .collect()

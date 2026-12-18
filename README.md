@@ -1,6 +1,6 @@
 # Clean Money Moves
 
-Six clients. One of them is laundering money. Catch them before the money disappears.
+Five clients. One of them is laundering money. Catch them before the money disappears.
 
 Clean Money Moves is a browser game of AML investigation. Day by day you review real-looking transactions with only the view a real bank has, then decide who to report. You get two Suspicious Activity Reports. Each case builds your eye for genuine red flags and for the patterns that only look suspicious. Cases come from realistic synthetic bank data with known ground truth. After every game, a debrief shows the whole scheme, including the hops your bank never saw.
 

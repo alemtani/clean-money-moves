@@ -14,7 +14,7 @@ test("creates a player and loads the case list", async ({ page }, testInfo) => {
 
   expect((await playerCreated).status()).toBe(201);
   await expect(page.getByRole("listitem")).toContainText([
-    "Six on Fixture Street · Your bank: Fixture Bank (United Kingdom)",
+    "Five on Fixture Street · Your bank: Fixture Bank (United Kingdom)",
   ]);
   const token = await page.evaluate(() => localStorage.getItem("ftml.playerToken"));
   expect(token).toMatch(/^.{20,}$/);

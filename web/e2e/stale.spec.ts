@@ -3,8 +3,8 @@ import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 // P0.5: the same game in two tabs. Two pages in one context share the player's token, as two
 // tabs do. An action taken on a view the other tab has moved past is refused as stale (`412`):
 // the tab redraws as now and says its action wasn't applied. Expected values from
-// fixtures/scenarios/fixture/EXPECTED.md: D (Testmoor Athletic FC) is innocent, SARs open at the
-// end of day 2, day 1 is a Thursday.
+// fixtures/scenarios/fixture/EXPECTED.md: C (Testmoor Athletic FC) is innocent, and the game opens
+// at the end of day 2, a Friday.
 
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({ path: `test-results/screenshots/${name}-${project}.png`, fullPage: true });
@@ -16,8 +16,7 @@ async function twoTabsOnDay2(context: BrowserContext): Promise<[Page, Page]> {
   const a = await context.newPage();
   await a.goto("/");
   await a.getByRole("button", { name: "Start" }).click();
-  await a.getByRole("button", { name: "Start day 1" }).click();
-  await a.getByRole("button", { name: "End day" }).click();
+  await a.getByRole("button", { name: "Start day 2" }).click();
   await expect(heading(a)).toHaveText("Day 2 · Friday");
   const b = await context.newPage();
   await b.goto(a.url());

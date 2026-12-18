@@ -2,9 +2,9 @@ import { expect, type Page, test } from "@playwright/test";
 
 // The deterministic debrief (PRD §3.6), after catching the launderer at the end of day 2.
 // Expected values are worked out by hand from fixtures/scenarios/fixture/EXPECTED.md and v1.json:
-// the launderer is C, Fixture School of Motoring; the cash-out is t36 at 00:40 on day 4; C's
-// transactions through day 4 are t05, t06, t17, t18, t19, t26, t27, t30, t35 and t36, of which
-// t06, t18, t19, t26, t27, t35 and t36 are laundering. A right SAR explains no decoys: a decoy is
+// the launderer is E, Fixture School of Motoring; the cash-out is t36 at 00:50 on day 5; E's
+// transactions through day 5 are t04, t05, t14, t15, t16, t21, t22, t25, t29, t30, t33 and t36,
+// of which t05, t15, t16, t21, t22, t29, t30 and t36 are laundering. A right SAR explains no decoys: a decoy is
 // explained only under a wrong SAR on it (sars.spec.ts).
 
 const shot = (page: Page, name: string, project: string) =>
@@ -16,11 +16,10 @@ const shot = (page: Page, name: string, project: string) =>
 
 const rows = (page: Page) => page.getByRole("table", { name: "Transactions" }).locator("tbody tr");
 
-async function catchCOnDay2(page: Page) {
+async function catchEOnDay2(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start" }).click();
-  await page.getByRole("button", { name: "Start day 1" }).click();
-  await page.getByRole("button", { name: "End day" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
   await page.getByRole("tab", { name: "Fixture School of Motoring" }).click();
   await page.getByRole("button", { name: "File SAR on Fixture School of Motoring" }).click();
@@ -33,11 +32,11 @@ async function catchCOnDay2(page: Page) {
 test("the debrief reveals the launderer, the pattern and what you could have seen", async ({
   page,
 }, info) => {
-  await catchCOnDay2(page);
+  await catchEOnDay2(page);
   await expect(page.getByText("Caught · ended on day 2")).toBeVisible();
   await expect(
     page.getByText(
-      "The launderer was Fixture School of Motoring. The last payment went out at 00:40 on day 4.",
+      "The launderer was Fixture School of Motoring. The last payment went out at 00:50 on day 5.",
     ),
   ).toBeVisible();
 
@@ -53,9 +52,9 @@ test("the debrief reveals the launderer, the pattern and what you could have see
     .toHaveCount(2);
 
   const walkthrough = page.getByRole("list", { name: "The money timeline" });
-  await expect(walkthrough.getByRole("listitem")).toHaveCount(4);
+  await expect(walkthrough.getByRole("listitem")).toHaveCount(5);
   await expect(walkthrough.getByRole("listitem").last()).toHaveText(
-    "Day 4: Cash-out: dollars go to a new recipient at 00:40. [leak:walkthrough-4]",
+    "Day 5: Cash-out: pounds go to a new recipient at 00:50. [leak:walkthrough-5]",
   );
 
   const sars = page.getByRole("list", { name: "Your SARs" }).getByRole("listitem");
@@ -65,21 +64,24 @@ test("the debrief reveals the launderer, the pattern and what you could have see
 
   await expect(page.getByText("Looked suspicious:")).toHaveCount(0);
 
-  // C's history runs to the cash-out, day 4 first and in time order within a day (t35 at 00:30,
-  // then t36), with the laundering rows marked.
-  await expect(rows(page)).toHaveCount(10);
-  await expect(rows(page).nth(1)).toContainText(
+  // E's history runs to the cash-out, day 5 first and in time order within a day (t36 on day 5,
+  // then t29 at 00:30 and t30 at 00:40 on day 4), with the laundering rows marked.
+  await expect(rows(page)).toHaveCount(12);
+  await expect(rows(page).nth(0)).toContainText(
+    "500:50Fixture School of MotoringNorthern Car Exports Test",
+  );
+  await expect(rows(page).nth(2)).toContainText(
     "400:40Fixture School of MotoringLiberty Instructor Academy Test",
   );
-  await expect(rows(page).filter({ hasText: "Laundering" })).toHaveCount(7);
-  await expect(page.locator("tr.laundering")).toHaveCount(7);
+  await expect(rows(page).filter({ hasText: "Laundering" })).toHaveCount(8);
+  await expect(page.locator("tr.laundering")).toHaveCount(8);
   await shot(page, "debrief-caught", info.project.name);
 });
 
 // The debrief's table of the launderer's transactions fits its panel too: no sideways scroll,
 // and every amount shown lies inside it.
 test("the debrief's transactions fit their panel", async ({ page }) => {
-  await catchCOnDay2(page);
+  await catchEOnDay2(page);
   const scroller = page.locator(".raw-scroll");
   await expect(scroller.locator("tbody tr").first()).toBeVisible();
   expect(await scroller.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);

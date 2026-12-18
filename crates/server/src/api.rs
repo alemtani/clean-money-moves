@@ -82,7 +82,7 @@ pub enum ErrorCode {
     PreconditionRequired,
     /// `412`: `If-Match` isn't the game's current version.
     VersionMismatch,
-    /// `422`: an action the rules don't allow (day 1 SAR, cleared client, ended game).
+    /// `422`: an action the rules don't allow (unknown or cleared client, ended game).
     IllegalAction,
     /// `409`: a feedback retry when feedback hasn't failed.
     FeedbackNotFailed,

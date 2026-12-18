@@ -3,7 +3,7 @@
 //! The state is only what the player did. The launderer and *k* stay in the scenario, so a
 //! state can be stored, logged and replayed without holding hidden information.
 
-use scenario::{ClientId, Day, Scenario};
+use scenario::{ClientId, Day, OPENING_DAY, Scenario};
 use thiserror::Error;
 
 use crate::{Action, Outcome, SarResult};
@@ -34,8 +34,6 @@ pub struct Sar {
 /// Why an action was refused. Nothing is applied or stored (`422`).
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum Rejected {
-    #[error("no SAR can be filed before day {first_sar_day}; it is day {day}")]
-    SarTooEarly { day: Day, first_sar_day: Day },
     #[error("client {0} was cleared by an earlier SAR")]
     ClientCleared(ClientId),
     #[error("there is no client {0}")]
@@ -45,10 +43,10 @@ pub enum Rejected {
 }
 
 impl Game {
-    /// A new game: day 1, no SARs.
+    /// A new game: open at the end of day 2 ([`OPENING_DAY`]), no SARs.
     pub fn start() -> Self {
         Game::Playing {
-            day: 1,
+            day: OPENING_DAY,
             sars: Vec::new(),
         }
     }
@@ -57,22 +55,22 @@ impl Game {
     /// day on, and every ending action counts once, so the state carries it.
     pub fn version(&self) -> u32 {
         match self {
-            Game::Playing { day, .. } => u32::from(*day) - 1,
-            Game::Ended { last_day, .. } => u32::from(*last_day),
+            Game::Playing { day, .. } => u32::from(*day - OPENING_DAY),
+            Game::Ended { last_day, .. } => u32::from(*last_day - OPENING_DAY) + 1,
         }
     }
 
     /// The clients a SAR can be filed on today: every client the SAR checks accept, in the
-    /// scenario's order. Empty on a day before the first SAR day, and once the game has ended.
+    /// scenario's order. Empty once the game has ended.
     pub fn sar_candidates(&self, scenario: &Scenario) -> Vec<ClientId> {
-        let Game::Playing { day, sars } = self else {
+        let Game::Playing { sars, .. } = self else {
             return Vec::new();
         };
         scenario
             .clients
             .iter()
             .map(|client| &client.id)
-            .filter(|id| check_sar(*day, sars, id, scenario).is_ok())
+            .filter(|id| check_sar(sars, id, scenario).is_ok())
             .cloned()
             .collect()
     }
@@ -142,7 +140,7 @@ fn file_sar(
     reason: Option<String>,
     scenario: &Scenario,
 ) -> Result<Game, Rejected> {
-    check_sar(day, sars, &client, scenario)?;
+    check_sar(sars, &client, scenario)?;
     let result = if client == scenario.answer.launderer {
         SarResult::Launderer
     } else {
@@ -170,17 +168,8 @@ fn sars_left(sars: &[Sar], scenario: &Scenario) -> u8 {
     scenario.rules.max_sars.saturating_sub(filed)
 }
 
-/// The illegal SARs (DESIGN.md §4): too early, an unknown client, a cleared client.
-fn check_sar(
-    day: Day,
-    sars: &[Sar],
-    client: &ClientId,
-    scenario: &Scenario,
-) -> Result<(), Rejected> {
-    let first_sar_day = scenario.rules.first_sar_day;
-    if day < first_sar_day {
-        return Err(Rejected::SarTooEarly { day, first_sar_day });
-    }
+/// The illegal SARs (DESIGN.md §4): an unknown client, a cleared client.
+fn check_sar(sars: &[Sar], client: &ClientId, scenario: &Scenario) -> Result<(), Rejected> {
     if scenario.client(client).is_none() {
         return Err(Rejected::UnknownClient(client.clone()));
     }

@@ -17,7 +17,10 @@ use crate::store::ContentHash;
 /// `PRAGMA user_version` counts the ones applied. They're compiled into the binary, so a
 /// deployed server never depends on finding files at run time. Never edit one once it has
 /// shipped; add the next numbered file and list it here.
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_init.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/0001_init.sql"),
+    include_str!("../migrations/0002_senior_analyst.sql"),
+];
 
 #[derive(Debug, Error)]
 pub enum DbError {

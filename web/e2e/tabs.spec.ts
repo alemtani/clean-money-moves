@@ -10,24 +10,23 @@ const rows = (page: Page) => page.getByRole("table", { name: "Transactions" }).l
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 const card = (page: Page) => page.getByRole("region", { name: "Client" });
 
-// Tab, then its row counts through day 1 and through day 3. t29 (B pays A) is on both A's and
-// B's tabs; t26 (C to C) and t31 (D to D) are listed once.
+// Tab, then its row counts through day 2, where the game opens, and through day 3. t24 (B pays
+// A) is on both A's and B's tabs; t21 (E to E) and t26 (C to C) are listed once.
 const counts: [string, number, number][] = [
-  ["Test Street Bakery", 2, 7], // t01 t08 | t10 t21 t23 t29 t33
-  ["Robin Testwell", 1, 3], // t04 | t28 t29
-  ["Fixture School of Motoring", 2, 8], // t05 t06 | t17 t18 t19 t26 t27 t30
-  ["Testmoor Athletic FC", 0, 5], // none | t13–t16 t31
-  ["Test Travel", 2, 6], // t03 t07 | t12 t20 t25 t32
-  ["Test Stores", 2, 6], // t02 t09 | t11 t22 t24 t34
+  ["Test Street Bakery", 4, 7], // t01 t07 t08 t18 | t19 t24 t28
+  ["Robin Testwell", 1, 3], // t03 | t23 t24
+  ["Testmoor Athletic FC", 4, 5], // t10–t13 | t26
+  ["Test Travel", 4, 6], // t02 t06 t09 t17 | t20 t27
+  ["Fixture School of Motoring", 5, 8], // t04 t05 t14 t15 t16 | t21 t22 t25
 ];
 
-async function playDay1(page: Page) {
+async function openTheGame(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start" }).click();
-  await page.getByRole("button", { name: "Start day 1" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
   // The raw feed: one row per transaction.
   await page.getByRole("button", { name: "Raw feed" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 1 · Thursday");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
 }
 
 async function endDay(page: Page, nextDay: string) {
@@ -35,31 +34,30 @@ async function endDay(page: Page, nextDay: string) {
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(nextDay);
 }
 
-test("each tab narrows the table to its client, on day 1 and day 3", async ({ page }, info) => {
-  await playDay1(page);
+test("each tab narrows the table to its client, on day 2 and day 3", async ({ page }, info) => {
+  await openTheGame(page);
   await expect(page.getByRole("tab")).toHaveText(counts.map(([name]) => name));
   await expect(tab(page, "Test Street Bakery")).toHaveAttribute("aria-selected", "true");
   await expect(card(page)).toContainText("Test Street Bakery");
-  for (const [name, day1] of counts) {
+  for (const [name, day2] of counts) {
     await tab(page, name).click();
     await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
-    await expect(rows(page)).toHaveCount(day1);
+    await expect(rows(page)).toHaveCount(day2);
   }
 
-  await endDay(page, "Day 2 · Friday");
   await endDay(page, "Day 3 · Saturday");
   // The open tab stays open across End day.
-  await expect(tab(page, "Test Stores")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Fixture School of Motoring")).toHaveAttribute("aria-selected", "true");
   for (const [name, , day3] of counts) {
     await tab(page, name).click();
     await expect(rows(page)).toHaveCount(day3);
   }
 
   await tab(page, "Robin Testwell").click();
-  // B's three rows, latest day first: t28, t29 on day 3, then t04 on day 1.
+  // B's three rows, latest day first: t23, t24 on day 3, then t03 on day 1.
   await expect(rows(page).nth(0)).toContainText("310:00Robin TestwellLettings Test Ltd");
   await expect(rows(page).nth(1)).toContainText("311:30Robin TestwellTest Street Bakery");
-  await expect(rows(page).nth(2)).toContainText("109:00Testco PayrollRobin Testwell"); // t04
+  await expect(rows(page).nth(2)).toContainText("109:00Testco PayrollRobin Testwell"); // t03
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -69,30 +67,79 @@ test("each tab narrows the table to its client, on day 1 and day 3", async ({ pa
   await shot(page, "tab-testmoor-athletic", info.project.name);
 });
 
-test("each client's tab shows its card", async ({ page }, info) => {
-  await playDay1(page);
+const kyc = (page: Page) => card(page).getByRole("definition");
+
+test("the game opens on day 2 and each client's tab shows its KYC card", async ({ page }, info) => {
+  await openTheGame(page);
+  // Days 1 and 2 are both in the feed: t01 on day 1 and t08 on day 2, latest first.
+  await expect(rows(page).first()).toContainText("206:00Test Street Bakery"); // t08
+  await expect(rows(page).last()).toContainText("118:00Card Takings Ltd"); // t07
+
+  // EXPECTED.md, "Client cards": kind, category and accounts, then the expected activity a day.
+  await expect(card(page)).toContainText("Business · bakery · 1 account");
+  await expect(kyc(page)).toHaveText([
+    "£100.00",
+    "£1,000.00",
+    "Cash, Credit card",
+    "A flour mill, and card takings from the till.",
+    "Sales of bread and cakes.",
+  ]);
+  await shot(page, "kyc-test-street-bakery", info.project.name);
 
   await tab(page, "Fixture School of Motoring").click();
   await expect(card(page)).toContainText("Fixture School of Motoring");
-  await expect(card(page)).toContainText("Business · driving instructor");
+  await expect(card(page)).toContainText("Business · driving instructor · 1 account");
   await expect(card(page)).toContainText("A self-employed driving instructor.");
+  await expect(kyc(page)).toHaveText([
+    "£50.00",
+    "£20.00",
+    "Credit card, ACH",
+    "A lesson booking platform, and pupils paying for lessons.",
+    "Lesson fees.",
+  ]);
   await expect(card(page)).toContainText("Pupils say the instructor will knock a bit off for cash.");
   // No account numbers: the table names accounts by holder, so a number here would match nothing.
-  await expect(card(page)).not.toContainText("10-00-01 41000003");
-  await shot(page, "tab-fixture-school", info.project.name);
+  await expect(card(page)).not.toContainText("10-00-01 41000006");
+  await shot(page, "kyc-fixture-school", info.project.name);
 
   // B is an individual with no category.
   await tab(page, "Robin Testwell").click();
-  await expect(card(page)).toContainText("Individual");
-  await expect(card(page)).not.toContainText("Individual ·");
+  await expect(card(page)).toContainText("Individual · 1 account");
   await expect(card(page)).toContainText("A personal current account.");
+  await expect(kyc(page)).toHaveText([
+    "£70.00",
+    "£50.00",
+    "ACH, Credit card",
+    "An employer, a landlord and local shops.",
+    "A monthly salary.",
+  ]);
   await expect(card(page)).toContainText(
     "Neighbours say Robin was seen leaving a card game with a thick envelope.",
   );
 
+  // C has two accounts.
   await tab(page, "Testmoor Athletic FC").click();
-  await expect(card(page)).toContainText("Business · football club");
+  await expect(card(page)).toContainText("Business · football club · 2 accounts");
+  await expect(kyc(page)).toHaveText([
+    "£300.00",
+    "£150.00",
+    "ACH",
+    "Local businesses that sponsor the club or rent its boxes.",
+    "Sponsorship, box renewals and gate money.",
+  ]);
   await expect(card(page)).toContainText(
     "Fans whisper that the chairman's loans to the club never get paid back.",
   );
+
+  await tab(page, "Test Travel").click();
+  await expect(card(page)).toContainText("Business · travel agent · 1 account");
+  await expect(kyc(page)).toHaveText([
+    "£500.00",
+    "£600.00",
+    "Wire, Credit card",
+    "Tour operators in Australia, and a card settlement company.",
+    "Holiday bookings paid by card.",
+  ]);
+  await expect(card(page)).toContainText("Word is the owner spends more time in Australia");
+  await shot(page, "kyc-test-travel", info.project.name);
 });

@@ -32,15 +32,17 @@ const FIRST_SEEN: [string, string, number][] = [
   ["A", "acc_x_flour", 1],
   ["A", "acc_x_cards", 1],
   ["A", "acc_b1", 3],
-  ["C", "acc_x_booking", 1],
-  ["C", "acc_x_s1", 1],
-  ["C", "acc_x_s2", 2],
-  ["C", "acc_x_s3", 2],
-  ["C", "acc_x_r1", 3],
-  ["D", "acc_x_b1", 2],
-  ["D", "acc_x_b2", 2],
-  ["D", "acc_x_b3", 2],
-  ["D", "acc_x_b4", 2],
+  ["C", "acc_x_b1", 2],
+  ["C", "acc_x_b2", 2],
+  ["C", "acc_x_b3", 2],
+  ["C", "acc_x_b4", 2],
+  ["D", "acc_x_tours", 1],
+  ["D", "acc_x_holcards", 1],
+  ["E", "acc_x_booking", 1],
+  ["E", "acc_x_s1", 1],
+  ["E", "acc_x_s2", 2],
+  ["E", "acc_x_s3", 2],
+  ["E", "acc_x_r1", 3],
 ];
 
 const view = {
@@ -77,30 +79,30 @@ const marks = (id: string, day: number) =>
 
 describe("counterpartyMarks", () => {
   it("marks a counterparty new on its first day, active on a later day with a payment, else muted", () => {
-    expect(marks("C", 2)).toEqual({
-      acc_x_booking: "active", // t17
-      acc_x_s1: "muted", // t06 on day 1 only
-      acc_x_s2: "new", // t18
-      acc_x_s3: "new", // t19
+    expect(marks("E", 2)).toEqual({
+      acc_x_booking: "active", // t14
+      acc_x_s1: "muted", // t05 on day 1 only
+      acc_x_s2: "new", // t15
+      acc_x_s3: "new", // t16
     });
-    expect(marks("C", 3)).toEqual({
-      acc_x_booking: "active", // t30
+    expect(marks("E", 3)).toEqual({
+      acc_x_booking: "active", // t25
       acc_x_s1: "muted",
       acc_x_s2: "muted",
       acc_x_s3: "muted",
-      acc_x_r1: "new", // t27
+      acc_x_r1: "new", // t22
     });
   });
 
   it("gives day 1 no special treatment: everything there is new", () => {
-    expect(marks("C", 1)).toEqual({ acc_x_booking: "new", acc_x_s1: "new" });
-    expect(marks("D", 1)).toEqual({});
+    expect(marks("E", 1)).toEqual({ acc_x_booking: "new", acc_x_s1: "new" });
+    expect(marks("C", 1)).toEqual({});
   });
 
   it("counts another client as a counterparty, and an internal transfer as none", () => {
     expect(marks("A", 3)).toEqual({ acc_x_flour: "active", acc_x_cards: "active", acc_b1: "new" });
-    // t31 moves money between D's own accounts on day 3: the senders from day 2 stay muted.
-    expect(marks("D", 3)).toEqual({
+    // t26 moves money between C's own accounts on day 3: the senders from day 2 stay muted.
+    expect(marks("C", 3)).toEqual({
       acc_x_b1: "muted",
       acc_x_b2: "muted",
       acc_x_b3: "muted",
@@ -110,21 +112,21 @@ describe("counterpartyMarks", () => {
 });
 
 describe("clientGraph", () => {
-  const c3 = clientGraph(view, client("C"), 3);
+  const e3 = clientGraph(view, client("E"), 3);
   const ids = (nodes: { id: string }[] | undefined) => nodes?.map((n) => n.id);
 
   it("puts senders left, the client's accounts in its box in the middle, recipients right", () => {
-    expect(c3.input.columns.map(ids)).toEqual([
+    expect(e3.input.columns.map(ids)).toEqual([
       ["acc_x_booking", "acc_x_s1", "acc_x_s2", "acc_x_s3"],
-      ["acc_c1"],
+      ["acc_e1"],
       ["acc_x_r1"],
     ]);
-    expect(c3.input.below).toEqual([]);
-    expect(c3.input.group).toEqual({ label: "Fixture School of Motoring", ids: ["acc_c1"] });
+    expect(e3.input.below).toEqual([]);
+    expect(e3.input.group).toEqual({ label: "Fixture School of Motoring", ids: ["acc_e1"] });
   });
 
   it("names each box, with its bank, its mark and the client's account number", () => {
-    const [senders, middle, recipients] = c3.input.columns;
+    const [senders, middle, recipients] = e3.input.columns;
     expect(senders?.[0]).toEqual({
       id: "acc_x_booking",
       name: "LessonBook Test Ltd",
@@ -133,8 +135,8 @@ describe("clientGraph", () => {
     });
     expect(senders?.[1]).toMatchObject({ name: "A. Pennyworth", tone: "muted" });
     expect(middle?.[0]).toEqual({
-      id: "acc_c1",
-      name: "···0003",
+      id: "acc_e1",
+      name: "···0006",
       sub: "Fixture Bank",
       tone: "client",
     });
@@ -148,26 +150,26 @@ describe("clientGraph", () => {
   });
 
   it("labels one payment with its amount, format, day and time, and repeats with count, total and days, drawn without their formats", () => {
-    const edge = (id: string) => c3.input.edges.find((e) => e.id === id);
-    // t05, t17, t30: £50 card each, days 1 to 3; $62.50 each.
-    expect(edge("acc_x_booking>acc_c1")).toEqual({
-      id: "acc_x_booking>acc_c1",
+    const edge = (id: string) => e3.input.edges.find((e) => e.id === id);
+    // t04, t14, t25: £50 card each, days 1 to 3; $62.50 each.
+    expect(edge("acc_x_booking>acc_e1")).toEqual({
+      id: "acc_x_booking>acc_e1",
       from: "acc_x_booking",
-      to: "acc_c1",
+      to: "acc_e1",
       label: ["3× · £150.00", "Credit card · d1–3 · ≈ US$187.50"],
       short: ["3× · £150.00", "d1–3 · ≈ US$187.50"],
       width: edgeWidth(187.5),
       tone: "normal",
       labelAt: 0.3,
     });
-    expect(edge("acc_x_s1>acc_c1")).toMatchObject({
+    expect(edge("acc_x_s1>acc_e1")).toMatchObject({
       label: ["£900.00 · ACH", "d1 14:00 · ≈ US$1,125.00"],
       tone: "muted",
     });
-    // t27: €2,000 out at 09:05, $2,200.
-    expect(edge("acc_c1>acc_x_r1")).toEqual({
-      id: "acc_c1>acc_x_r1",
-      from: "acc_c1",
+    // t22: €2,000 out at 09:05, $2,200.
+    expect(edge("acc_e1>acc_x_r1")).toEqual({
+      id: "acc_e1>acc_x_r1",
+      from: "acc_e1",
       to: "acc_x_r1",
       label: ["€2,000.00 FX · ACH", "d3 09:05 · ≈ US$2,200.00"],
       width: edgeWidth(2200),
@@ -177,49 +179,49 @@ describe("clientGraph", () => {
   });
 
   it("draws no transfer between a client's own accounts", () => {
-    // t26 (C to C): five edges, one per counterparty.
-    expect(c3.input.edges).toHaveLength(5);
-    // t31 (D's club to its ground fund): both accounts drawn, only the four senders' edges.
-    const d3 = clientGraph(view, client("D"), 3);
-    expect(d3.input.columns.map(ids)).toEqual([
+    // t21 (E to E): five edges, one per counterparty.
+    expect(e3.input.edges).toHaveLength(5);
+    // t26 (C's club to its ground fund): both accounts drawn, only the four senders' edges.
+    const c3 = clientGraph(view, client("C"), 3);
+    expect(c3.input.columns.map(ids)).toEqual([
       ["acc_x_b1", "acc_x_b2", "acc_x_b3", "acc_x_b4"],
-      ["acc_d1", "acc_d2"],
+      ["acc_c1", "acc_c2"],
       [],
     ]);
-    expect(d3.input.edges.map((e) => e.id)).toEqual([
-      "acc_x_b1>acc_d1",
-      "acc_x_b2>acc_d1",
-      "acc_x_b3>acc_d1",
-      "acc_x_b4>acc_d1",
+    expect(c3.input.edges.map((e) => e.id)).toEqual([
+      "acc_x_b1>acc_c1",
+      "acc_x_b2>acc_c1",
+      "acc_x_b3>acc_c1",
+      "acc_x_b4>acc_c1",
     ]);
   });
 
   it("draws the graph through day N only", () => {
-    const c2 = clientGraph(view, client("C"), 2);
-    expect(c2.input.columns.map(ids)).toEqual([
+    const e2 = clientGraph(view, client("E"), 2);
+    expect(e2.input.columns.map(ids)).toEqual([
       ["acc_x_booking", "acc_x_s1", "acc_x_s2", "acc_x_s3"],
-      ["acc_c1"],
+      ["acc_e1"],
       [],
     ]);
-    expect(c2.input.edges.find((e) => e.id === "acc_x_booking>acc_c1")?.label).toEqual([
+    expect(e2.input.edges.find((e) => e.id === "acc_x_booking>acc_e1")?.label).toEqual([
       "2× · £100.00",
       "Credit card · d1–2 · ≈ US$125.00",
     ]);
   });
 
   it("tags repeats in a foreign currency and gives their USD", () => {
-    // t03, t12, t25: E pays Outback Tours A$1,000 by wire, days 1 to 3; $700 each.
-    const e3 = clientGraph(view, client("E"), 3);
-    expect(e3.input.edges.find((e) => e.id === "acc_e1>acc_x_tours")?.label).toEqual([
+    // t02, t09, t20: D pays Outback Tours A$1,000 by wire, days 1 to 3; $700 each.
+    const d3 = clientGraph(view, client("D"), 3);
+    expect(d3.input.edges.find((e) => e.id === "acc_d1>acc_x_tours")?.label).toEqual([
       "3× · A$3,000.00 FX",
       "Wire · d1–3 · ≈ US$2,100.00",
     ]);
   });
 
   it("gives every edge details for the card, with when its counterparty was first seen", () => {
-    expect(c3.details.get("acc_c1>acc_x_r1")).toEqual({
+    expect(e3.details.get("acc_e1>acc_x_r1")).toEqual({
       heading: "Selected edge",
-      title: "···0003 → Rhein Fahrzeuge Test GmbH",
+      title: "···0006 → Rhein Fahrzeuge Test GmbH",
       lines: [
         "€2,000.00 FX · ACH",
         "d3 09:05 · ≈ US$2,200.00",
@@ -227,10 +229,10 @@ describe("clientGraph", () => {
         "First seen today",
       ],
     });
-    // t06: Pennyworth's one payment, on day 1 (EXPECTED.md, first appearances).
-    expect(c3.details.get("acc_x_s1>acc_c1")).toEqual({
+    // t05: Pennyworth's one payment, on day 1 (EXPECTED.md, first appearances).
+    expect(e3.details.get("acc_x_s1>acc_e1")).toEqual({
       heading: "Selected edge",
-      title: "A. Pennyworth → ···0003",
+      title: "A. Pennyworth → ···0006",
       lines: [
         "£900.00 · ACH",
         "d1 14:00 · ≈ US$1,125.00",
@@ -238,14 +240,14 @@ describe("clientGraph", () => {
         "First seen day 1",
       ],
     });
-    expect(c3.details.get("acc_x_s2>acc_c1")?.lines.at(-1)).toBe("First seen day 2");
-    // Another client as a counterparty: t29, Robin Testwell (client B) pays A £20 on day 3.
+    expect(e3.details.get("acc_x_s2>acc_e1")?.lines.at(-1)).toBe("First seen day 2");
+    // Another client as a counterparty: t24, Robin Testwell (client B) pays A £20 on day 3.
     const a3 = clientGraph(view, client("A"), 3);
     expect(a3.details.get("acc_b1>acc_a1")?.title).toBe("Robin Testwell → ···0001");
   });
 
   it("gives the boxes no details: only edges are selectable", () => {
-    expect([...c3.details.keys()]).toEqual(c3.input.edges.map((e) => e.id));
+    expect([...e3.details.keys()]).toEqual(e3.input.edges.map((e) => e.id));
   });
 });
 
@@ -273,6 +275,7 @@ describe("clientGraph, both ways", () => {
     category: null,
     description: "",
     word_on_street: "",
+    expected: { daily_in: 0, daily_out: 0, formats: ["wire"], counterparties: "", source_of_funds: "" },
     accounts: [{ id: "acc_x", number: "0000 1234", bank_name: "Fixture Bank" }],
   };
   const both = {
