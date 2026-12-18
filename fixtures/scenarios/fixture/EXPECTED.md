@@ -118,7 +118,7 @@ E's own account (`t21`, `t29`) and C's second account (`t26`) are never counterp
 
 ## Alerts
 
-Rulebook 1 has one rule, rapid movement of funds (PRD §3.8, DECISIONS.md): at the end of each day *d* on which a client moved money, money in over days *d* − 1 and *d*, and money out after the window's first money in, in USD, as in "Daily totals" (a move between a client's own accounts counts as neither). It breaches when money in is at least $10,000 and money out at least 80% of it. The alert holds the window's money in and the payments out, from the first, that reach 80% of it. A breach the day after the alert's last update adds the transactions it doesn't hold yet; any other breach opens a new alert. The update's time is its latest transaction's.
+Rulebook 1 has one rule, rapid movement of funds (PRD §3.8, DECISIONS.md): at the end of each day *d* on which a client moved money, money in over days *d* − 1 and *d*, and money out after the window's first money in, in USD, as in "Daily totals" (a move between a client's own accounts counts as neither). It breaches when money in is at least $10,000 and money out at least 80% of it. The alert holds every transaction those totals count. A breach the day after the alert's last update adds the transactions it doesn't hold yet; any other breach opens a new alert. The update's time is its latest transaction's.
 
 | Client | Day | Days measured | Money in | Money out | Share | Breach? |
 |---|---|---|---|---|---|---|
@@ -136,8 +136,8 @@ D has no transaction on day 5, so day 5 isn't measured.
 
 | Update | Day | Time | Transactions it adds, in time order | Rationale |
 |---|---|---|---|---|
-| Opened | 3 | 17:00 (`t27`) | t17 (day 2); t20, t38, t39, t27 (day 3). 80% is $9,000: t20 makes $700, t39 $9,100. | 81% of $11,250 received went out within days 2–3 (rule: 80%, at least $10,000 in) |
-| Updated | 4 | 17:00 (`t34`) | t32, t40, t41, t34. 80% is $17,000: t39, t32, t41 make $17,500; t38, t39 and t27 it holds already. | 82% of $21,250 received went out within days 3–4 |
+| Opened | 3 | 17:00 (`t27`) | t17 (day 2); t20, t38, t39, t27 (day 3) | 81% of $11,250 received went out within days 2–3 (rule: 80%, at least $10,000 in) |
+| Updated | 4 | 17:00 (`t34`) | t32, t40, t41, t34 (t38, t39 and t27 it holds already) | 82% of $21,250 received went out within days 3–4 |
 
 So the view shows no alert on day 2; on day 3, `al_1` new, with its first update only, and its five transactions carry it (t09, out before any money came in, doesn't); on day 4, `al_1` updated, with both updates. A wrong SAR on D at the end of day 2 clears D before the alert opens, so no view shows it.
 
