@@ -759,6 +759,19 @@ async fn two_sars_in_a_batch_are_422() {
 }
 
 #[tokio::test]
+async fn a_day_that_closes_every_open_client_is_422() {
+    let batch = decide(&[
+        ("A", "close", "why A"),
+        ("B", "close", "why B"),
+        ("C", "close", "why C"),
+        ("D", "close", "why D"),
+        ("E", "close", "why E"),
+    ]);
+    let message = "a day can't close every open client: keep one open or file a SAR";
+    assert_batch_refused(&[], batch, message).await;
+}
+
+#[tokio::test]
 async fn a_blank_reason_is_422() {
     let batch = decide(&[("A", "close", "why A"), ("D", "close", "   ")]);
     assert_batch_refused(&[], batch, "the decision on client D needs a reason").await;

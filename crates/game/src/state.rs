@@ -42,6 +42,8 @@ pub enum Rejected {
     Twice(ClientId),
     #[error("only one SAR can be filed a day")]
     TwoSars,
+    #[error("a day can't close every open client: keep one open or file a SAR")]
+    ClosesEveryone,
     #[error("the decision on client {0} needs a reason")]
     BlankReason(ClientId),
     #[error("the game has ended")]
