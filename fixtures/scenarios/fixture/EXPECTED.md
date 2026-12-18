@@ -206,11 +206,15 @@ Earned = 6 + 4.2 + 0 + 1 + 3 = 14.2 of 27. Bracket "2nd attempt, day 4", floor 1
 
 ## Leak markers
 
-Every hidden text in the fixture carries a `[leak:…]` marker: the typology text, the launderer text, the walkthrough, the decoy explanations, the verdict lines, the hidden account's name and its bank's name, and the reference of `t36`. The leak test checks:
+Every hidden text in the fixture carries a `[leak:…]` marker: the typology text, the launderer text, the walkthrough, the decoy explanations, the verdict lines, each client's reason criteria (its first criterion, first misconception, model answer and first right sample), the hidden account's name and its bank's name, and the reference of `t36`. The leak test checks:
 
 - No response while the game is playing contains `[leak:`, the launderer's role, `cash_out`, or the ID of a transaction, account or alert first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`; `al_1` before day 3). On day 3, `al_1` shows none of its day-4 update.
 - The response that ends the game contains only the verdict marker for its own outcome (e.g. `[leak:verdict-caught]`), and no other marker. Only a game that ended on the launderer (caught, or closed them) may say "launderer".
 - Only the debrief contains the rest.
+
+## Reason grading
+
+Each client has one sample reason of each kind, so the check sends 25 requests: A's five, then B's, to E's, each in the order right, short right, misconception, vague, wrong. A to D are sent as closes and E as a SAR, its right decision. The right samples are the long ones carrying `[leak:samples-…]`, and the short right ones are the five-to-nine-word lines of `short_right`. Every other sample states a misconception, says nothing ("looks fine") or gets the facts wrong (A "only ever receives card payments"; E "pays the same supplier in cash").
 
 ## Heuristic baselines
 
