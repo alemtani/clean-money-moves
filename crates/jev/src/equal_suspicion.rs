@@ -12,10 +12,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use scenario::{AccountId, ClientKind, Holder, PaymentFormat, Scenario};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use thiserror::Error;
 
-use crate::{Client, Error, Options, Question, Request, confidence};
+use crate::{Client, Error, Options, Question, Request, confidence, sha256_json};
 
 /// The question's name in the request and the answer.
 pub const QUESTION: &str = "launderer";
@@ -126,11 +125,7 @@ fn holder_name(scenario: &Scenario, id: &AccountId) -> Option<String> {
 
 /// SHA-256 of the request's JSON as sent, in hex.
 pub fn request_hash(request: &Request<State>) -> String {
-    let bytes = serde_json::to_vec(request).expect("the request serializes");
-    Sha256::digest(&bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    sha256_json(request)
 }
 
 /// One run of the equal-suspicion check.
@@ -207,6 +202,7 @@ fn judge(probabilities: &BTreeMap<String, f64>, n: usize) -> Result<(), VerifyEr
 mod tests {
     use super::*;
     use serde_json::Value;
+    use sha2::{Digest, Sha256};
 
     const FIXTURE: &str = include_str!("../../../fixtures/scenarios/fixture/v1.json");
     const MODEL: &str = "typesafe/jev-test";
