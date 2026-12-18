@@ -42,7 +42,10 @@ export function DayView({
   const [feed, setFeed] = useState<FeedMode>("grouped");
   return (
     <main>
-      <CaseLine header={view.case} day={status.state === "playing" ? status.day : null} />
+      <CaseLine
+        header={view.case}
+        startDay={status.state === "playing" && view.version === 0 ? status.day : null}
+      />
       {status.state === "playing" && (
         <div className="inline-row">
           <h2>
@@ -64,6 +67,7 @@ export function DayView({
           <div role="tabpanel" id="client-panel" aria-labelledby={`tab-${client.id}`}>
             <ClientCard
               client={client}
+              home={view.case.home_currency}
               cleared={view.cleared.includes(client.id)}
               actions={sarAction(client)}
             />

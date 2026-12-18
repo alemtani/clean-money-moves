@@ -70,7 +70,7 @@ fn txn_ids(view: &Value) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn end_day_returns_day_2_with_the_new_etag() {
+async fn end_day_returns_day_3_with_the_new_etag() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
     let response = act(&s, &token, &id, "\"v0\"", K1, &end_day()).await;
@@ -83,14 +83,13 @@ async fn end_day_returns_day_2_with_the_new_etag() {
     let view: Value = response.json().await.unwrap();
     assert_eq!(view["game_id"], json!(id));
     assert_eq!(view["version"], json!(1));
-    // EXPECTED.md: day 2 is a Friday; SARs open on day 2 and nobody is cleared, so every client
-    // is a candidate.
+    // EXPECTED.md: day 3 is a Saturday; nobody is cleared, so every client is a candidate.
     assert_eq!(
         view["status"],
-        json!({ "state": "playing", "day": 2, "weekday": "friday", "sars_left": 2,
-                "sar_candidates": ["A", "B", "C", "D", "E", "F"] })
+        json!({ "state": "playing", "day": 3, "weekday": "saturday", "sars_left": 2,
+                "sar_candidates": ["A", "B", "C", "D", "E"] })
     );
-    assert_eq!(txn_ids(&view), txns_through(22));
+    assert_eq!(txn_ids(&view), txns_through(28));
     // Reading the game afterwards gives the same view.
     assert_eq!(get_game(&s, &token, &id).await, view);
 }
@@ -150,11 +149,11 @@ async fn three_end_days_end_the_game_with_the_money_gone() {
     assert_eq!(response.status(), 200);
     assert_eq!(header(&response, "etag").as_deref(), Some("\"v3\""));
     let view: Value = response.json().await.unwrap();
-    // EXPECTED.md: End day 1, 2 and 3 with no SAR → money gone, last day 3.
+    // EXPECTED.md: End day 2, 3 and 4 with no SAR → money gone, last day 4.
     assert_eq!(view["status"]["state"], json!("ended"));
     assert_eq!(view["status"]["outcome"], json!("money_gone"));
-    assert_eq!(view["status"]["last_day"], json!(3));
-    assert_eq!(txn_ids(&view), txns_through(34));
+    assert_eq!(view["status"]["last_day"], json!(4));
+    assert_eq!(txn_ids(&view), txns_through(35));
 }
 
 #[tokio::test]
@@ -287,7 +286,7 @@ async fn a_retried_key_gets_the_stored_response_and_nothing_is_applied_again() {
         assert_eq!(retry, first);
     }
     assert_eq!(action_count(&s), 1);
-    assert_eq!(get_game(&s, &token, &id).await["status"]["day"], json!(2));
+    assert_eq!(get_game(&s, &token, &id).await["status"]["day"], json!(3));
 }
 
 #[tokio::test]
@@ -359,9 +358,9 @@ async fn a_stale_if_match_is_412_with_the_current_view() {
         assert_eq!(body["message"], json!("this game has moved on"));
         assert_eq!(body["game_id"], json!(null));
         let view = &body["current_view"];
-        // The game after one End day: version 1, day 2.
+        // The game after one End day: version 1, day 3.
         assert_eq!(view["version"], json!(1));
-        assert_eq!(view["status"]["day"], json!(2));
+        assert_eq!(view["status"]["day"], json!(3));
         assert_eq!(*view, current);
     }
     assert_eq!(action_count(&s), 1);
@@ -442,16 +441,15 @@ async fn play(s: &TestServer, token: &str, id: &str, steps: &[Value]) -> Respons
 async fn a_sar_reason_is_at_most_500_characters() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    assert_eq!(play(&s, &token, &id, &[end_day()]).await.status(), 200);
     // Characters, not bytes: "é" is two bytes in UTF-8.
     for too_long in ["é".repeat(501), "a".repeat(501)] {
         let response = act(
             &s,
             &token,
             &id,
-            "\"v1\"",
-            K2,
-            &file_sar("C", Some(&too_long)),
+            "\"v0\"",
+            K1,
+            &file_sar("E", Some(&too_long)),
         )
         .await;
         assert_eq!(response.status(), 400);
@@ -460,15 +458,15 @@ async fn a_sar_reason_is_at_most_500_characters() {
             error_body("bad_request", "a SAR reason is at most 500 characters")
         );
     }
-    assert_eq!(action_count(&s), 1);
+    assert_eq!(action_count(&s), 0);
     let longest = "é".repeat(500);
     let response = act(
         &s,
         &token,
         &id,
-        "\"v1\"",
-        K2,
-        &file_sar("C", Some(&longest)),
+        "\"v0\"",
+        K1,
+        &file_sar("E", Some(&longest)),
     )
     .await;
     assert_eq!(response.status(), 200);
@@ -489,10 +487,10 @@ fn ended(outcome: &str, last_day: u8) -> Value {
             "verdict": { "text": text, "gloss": null }, "due_out": null })
 }
 
-/// Caught on day 3, the last day of play: the cash-out `t36` was due out at 00:40 on day 4.
+/// Caught on day 4, the last day of play: the cash-out `t36` was due out at 00:50 on day 5.
 fn caught_just_in_time() -> Value {
-    let mut status = ended("caught", 3);
-    status["due_out"] = json!(40);
+    let mut status = ended("caught", 4);
+    status["due_out"] = json!(50);
     status
 }
 
@@ -515,182 +513,173 @@ async fn assert_illegal(response: Response, message: &str) {
     assert_eq!(parsed(parts(response).await), (422, None, body));
 }
 
-const WHY_C: &str = "strangers pay in once, then it goes abroad";
-const WHY_D: &str = "burst of new senders";
+const WHY_E: &str = "strangers pay in once, then it goes abroad";
+const WHY_C: &str = "burst of new senders";
 
 // EXPECTED.md, "The state machine on the fixture": one test per path.
 
 #[tokio::test]
-async fn a_sar_on_c_at_the_end_of_day_2_is_caught() {
+async fn a_sar_on_e_at_the_end_of_day_2_is_caught() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let steps = [end_day(), file_sar("C", Some(WHY_C))];
-    let view = ok_view(play(&s, &token, &id, &steps).await, 2).await;
+    let steps = [file_sar("E", Some(WHY_E))];
+    let view = ok_view(play(&s, &token, &id, &steps).await, 1).await;
     assert_eq!(view["status"], ended("caught", 2));
     assert_eq!(
         view["sars"],
-        json!([sar(1, 2, "C", "launderer", Some(WHY_C))])
+        json!([sar(1, 2, "E", "launderer", Some(WHY_E))])
     );
     assert_eq!(view["cleared"], json!([]));
     assert_eq!(view["banner"], json!(null));
-    assert_eq!(txn_ids(&view), txns_through(22));
+    assert_eq!(txn_ids(&view), txns_through(18));
 }
 
 #[tokio::test]
-async fn a_sar_on_c_at_the_end_of_day_3_is_caught() {
+async fn a_sar_on_e_at_the_end_of_day_4_is_caught() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let steps = [end_day(), end_day(), file_sar("C", None)];
+    let steps = [end_day(), end_day(), file_sar("E", None)];
     let view = ok_view(play(&s, &token, &id, &steps).await, 3).await;
     assert_eq!(view["status"], caught_just_in_time());
-    assert_eq!(view["sars"], json!([sar(1, 3, "C", "launderer", None)]));
-    assert_eq!(txn_ids(&view), txns_through(34));
+    assert_eq!(view["sars"], json!([sar(1, 4, "E", "launderer", None)]));
+    assert_eq!(txn_ids(&view), txns_through(35));
 }
 
 #[tokio::test]
-async fn a_wrong_sar_on_day_2_clears_d_and_moves_to_day_3() {
+async fn a_wrong_sar_on_day_2_clears_c_and_moves_to_day_3() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let steps = [end_day(), file_sar("D", Some(WHY_D))];
-    let view = ok_view(play(&s, &token, &id, &steps).await, 2).await;
+    let steps = [file_sar("C", Some(WHY_C))];
+    let view = ok_view(play(&s, &token, &id, &steps).await, 1).await;
     assert_eq!(
         view["status"],
         json!({ "state": "playing", "day": 3, "weekday": "saturday", "sars_left": 1,
-                "sar_candidates": ["A", "B", "C", "E", "F"] })
+                "sar_candidates": ["A", "B", "D", "E"] })
     );
     assert_eq!(
         view["banner"],
-        json!({ "client": "D", "result": "innocent" })
+        json!({ "client": "C", "result": "innocent" })
     );
-    assert_eq!(view["cleared"], json!(["D"]));
+    assert_eq!(view["cleared"], json!(["C"]));
     assert_eq!(
         view["sars"],
-        json!([sar(1, 2, "D", "innocent", Some(WHY_D))])
+        json!([sar(1, 2, "C", "innocent", Some(WHY_C))])
     );
-    assert_eq!(txn_ids(&view), txns_through(34));
+    assert_eq!(txn_ids(&view), txns_through(28));
 }
 
 #[tokio::test]
 async fn a_second_wrong_sar_is_out_of_sars() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let steps = [end_day(), file_sar("D", None), file_sar("A", None)];
-    let view = ok_view(play(&s, &token, &id, &steps).await, 3).await;
+    let steps = [file_sar("C", None), file_sar("A", None)];
+    let view = ok_view(play(&s, &token, &id, &steps).await, 2).await;
     assert_eq!(view["status"], ended("out_of_sars", 3));
-    assert_eq!(view["cleared"], json!(["D", "A"]));
+    assert_eq!(view["cleared"], json!(["C", "A"]));
     assert_eq!(view["banner"], json!(null));
     let sars = json!([
-        sar(1, 2, "D", "innocent", None),
+        sar(1, 2, "C", "innocent", None),
         sar(2, 3, "A", "innocent", None)
     ]);
     assert_eq!(view["sars"], sars);
 }
 
 #[tokio::test]
-async fn a_sar_on_c_after_a_wrong_one_is_caught() {
+async fn a_sar_on_e_after_a_wrong_one_is_caught() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let steps = [end_day(), file_sar("D", None), file_sar("C", None)];
-    let view = ok_view(play(&s, &token, &id, &steps).await, 3).await;
-    assert_eq!(view["status"], caught_just_in_time());
+    let steps = [file_sar("C", None), file_sar("E", None)];
+    let view = ok_view(play(&s, &token, &id, &steps).await, 2).await;
+    assert_eq!(view["status"], ended("caught", 3));
     let sars = json!([
-        sar(1, 2, "D", "innocent", None),
-        sar(2, 3, "C", "launderer", None)
+        sar(1, 2, "C", "innocent", None),
+        sar(2, 3, "E", "launderer", None)
     ]);
     assert_eq!(view["sars"], sars);
 }
 
 #[tokio::test]
-async fn end_day_3_after_a_wrong_sar_is_money_gone() {
+async fn end_day_3_and_4_after_a_wrong_sar_is_money_gone() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let steps = [end_day(), file_sar("D", None), end_day()];
+    let steps = [file_sar("C", None), end_day(), end_day()];
     let view = ok_view(play(&s, &token, &id, &steps).await, 3).await;
-    assert_eq!(view["status"], ended("money_gone", 3));
-    assert_eq!(view["cleared"], json!(["D"]));
+    assert_eq!(view["status"], ended("money_gone", 4));
+    assert_eq!(view["cleared"], json!(["C"]));
 }
 
 #[tokio::test]
-async fn a_wrong_first_sar_on_day_3_is_money_gone_with_no_extra_day() {
+async fn a_wrong_first_sar_on_day_4_is_money_gone_with_no_extra_day() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let steps = [end_day(), end_day(), file_sar("D", None)];
+    let steps = [end_day(), end_day(), file_sar("C", None)];
     let view = ok_view(play(&s, &token, &id, &steps).await, 3).await;
-    assert_eq!(view["status"], ended("money_gone", 3));
-    assert_eq!(view["sars"], json!([sar(1, 3, "D", "innocent", None)]));
-    assert_eq!(txn_ids(&view), txns_through(34));
+    assert_eq!(view["status"], ended("money_gone", 4));
+    assert_eq!(view["sars"], json!([sar(1, 4, "C", "innocent", None)]));
+    assert_eq!(txn_ids(&view), txns_through(35));
 }
 
 #[tokio::test]
 async fn giving_up_ends_the_game_on_that_day() {
     let paths = [
-        (vec![give_up()], 1),
-        (vec![end_day(), give_up()], 2),
-        (vec![end_day(), file_sar("D", None), give_up()], 3),
+        (vec![give_up()], 2),
+        (vec![end_day(), give_up()], 3),
+        (vec![file_sar("C", None), give_up()], 3),
+        (vec![end_day(), end_day(), give_up()], 4),
     ];
     for (steps, day) in paths {
         let s = TestServer::start().await;
         let (token, id) = player_with_game(&s).await;
-        // Giving up doesn't move the day on, but it's an action, so the version still goes up.
-        let view = ok_view(play(&s, &token, &id, &steps).await, u32::from(day)).await;
+        // Giving up doesn't move the day on, but it's an action, so the version still goes up:
+        // a game that ended on day d is version d − 1.
+        let view = ok_view(play(&s, &token, &id, &steps).await, u32::from(day) - 1).await;
         assert_eq!(view["status"], ended("gave_up", day), "day {day}");
         assert_eq!(view["banner"], json!(null));
     }
 }
 
 #[tokio::test]
-async fn a_sar_on_day_1_is_422_and_stores_nothing() {
-    let s = TestServer::start().await;
-    let (token, id) = player_with_game(&s).await;
-    let refused = act(&s, &token, &id, "\"v0\"", K1, &file_sar("C", None)).await;
-    assert_illegal(refused, "no SAR can be filed before day 2; it is day 1").await;
-    assert_eq!(action_count(&s), 0);
-    // The key stays free.
-    let response = act(&s, &token, &id, "\"v0\"", K1, &end_day()).await;
-    ok_view(response, 1).await;
-}
-
-#[tokio::test]
 async fn a_sar_on_a_cleared_client_is_422_and_stores_nothing() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let steps = [end_day(), file_sar("D", None), file_sar("D", None)];
+    let steps = [file_sar("C", None), file_sar("C", None)];
     let refused = play(&s, &token, &id, &steps).await;
-    assert_illegal(refused, "client D was cleared by an earlier SAR").await;
-    assert_eq!(action_count(&s), 2);
-    let response = act(&s, &token, &id, "\"v2\"", &key(3), &file_sar("C", None)).await;
-    assert_eq!(ok_view(response, 3).await["status"], caught_just_in_time());
+    assert_illegal(refused, "client C was cleared by an earlier SAR").await;
+    assert_eq!(action_count(&s), 1);
+    let response = act(&s, &token, &id, "\"v1\"", &key(2), &file_sar("E", None)).await;
+    assert_eq!(ok_view(response, 2).await["status"], ended("caught", 3));
 }
 
 #[tokio::test]
 async fn a_sar_on_an_unknown_client_is_422_and_stores_nothing() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let refused = play(&s, &token, &id, &[end_day(), file_sar("Z", None)]).await;
+    let refused = play(&s, &token, &id, &[file_sar("Z", None)]).await;
     assert_illegal(refused, "there is no client Z").await;
-    assert_eq!(action_count(&s), 1);
-    let response = act(&s, &token, &id, "\"v1\"", &key(2), &file_sar("C", None)).await;
-    assert_eq!(ok_view(response, 2).await["status"], ended("caught", 2));
+    assert_eq!(action_count(&s), 0);
+    // The key stays free.
+    let response = act(&s, &token, &id, "\"v0\"", &key(1), &file_sar("E", None)).await;
+    assert_eq!(ok_view(response, 1).await["status"], ended("caught", 2));
 }
 
 #[tokio::test]
 async fn a_sar_or_giving_up_after_the_end_is_422_and_stores_nothing() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let steps = [end_day(), file_sar("C", None), file_sar("A", None)];
+    let steps = [file_sar("E", None), file_sar("A", None)];
     let refused = play(&s, &token, &id, &steps).await;
     assert_illegal(refused, "the game has ended").await;
-    let refused = act(&s, &token, &id, "\"v2\"", &key(4), &give_up()).await;
+    let refused = act(&s, &token, &id, "\"v1\"", &key(3), &give_up()).await;
     assert_illegal(refused, "the game has ended").await;
-    assert_eq!(action_count(&s), 2);
+    assert_eq!(action_count(&s), 1);
 }
 
 #[tokio::test]
 async fn sar_reasons_are_stored_with_the_action() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let steps = [end_day(), file_sar("D", Some(WHY_D)), file_sar("A", None)];
-    ok_view(play(&s, &token, &id, &steps).await, 3).await;
+    let steps = [file_sar("C", Some(WHY_C)), file_sar("A", None)];
+    ok_view(play(&s, &token, &id, &steps).await, 2).await;
     let db = s.db();
     let mut query = db
         .prepare("SELECT action FROM actions ORDER BY seq")
@@ -701,8 +690,7 @@ async fn sar_reasons_are_stored_with_the_action() {
         .map(Result::unwrap)
         .collect();
     let expected = [
-        r#"{"type":"end_day"}"#,
-        r#"{"type":"file_sar","client":"D","reason":"burst of new senders"}"#,
+        r#"{"type":"file_sar","client":"C","reason":"burst of new senders"}"#,
         r#"{"type":"file_sar","client":"A","reason":null}"#,
     ];
     assert_eq!(stored, expected);
@@ -712,9 +700,9 @@ async fn sar_reasons_are_stored_with_the_action() {
 async fn a_sar_reason_is_shown_on_resume_and_after_a_restart() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let steps = [end_day(), file_sar("D", Some(WHY_D))];
-    let view = ok_view(play(&s, &token, &id, &steps).await, 2).await;
-    assert_eq!(view["sars"][0]["reason"], json!(WHY_D));
+    let steps = [file_sar("C", Some(WHY_C))];
+    let view = ok_view(play(&s, &token, &id, &steps).await, 1).await;
+    assert_eq!(view["sars"][0]["reason"], json!(WHY_C));
     assert_eq!(get_game(&s, &token, &id).await, view);
     // A restart rebuilds the game from the stored actions.
     let s = s.restart().await;
@@ -725,12 +713,12 @@ async fn a_sar_reason_is_shown_on_resume_and_after_a_restart() {
 async fn a_retried_sar_that_ended_the_game_gets_its_stored_response() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let first = parts(play(&s, &token, &id, &[end_day(), file_sar("C", None)]).await).await;
-    assert_eq!((first.0, first.1.as_deref()), (200, Some("\"v2\"")));
+    let first = parts(play(&s, &token, &id, &[file_sar("E", None)]).await).await;
+    assert_eq!((first.0, first.1.as_deref()), (200, Some("\"v1\"")));
     // A double tap's second request, or a retry after a lost response: not "the game has ended".
-    for body in [file_sar("C", None), give_up()] {
-        let retry = parts(act(&s, &token, &id, "\"v1\"", &key(2), &body).await).await;
+    for body in [file_sar("E", None), give_up()] {
+        let retry = parts(act(&s, &token, &id, "\"v0\"", &key(1), &body).await).await;
         assert_eq!(retry, first);
     }
-    assert_eq!(action_count(&s), 2);
+    assert_eq!(action_count(&s), 1);
 }

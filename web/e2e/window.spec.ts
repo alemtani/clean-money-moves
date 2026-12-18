@@ -16,7 +16,7 @@ const chartDays = (page: Page) => chart(page).locator("[data-day]");
 async function playTo(page: Page, days: string[]) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start" }).click();
-  await page.getByRole("button", { name: "Start day 1" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
   // The raw feed: one row per transaction.
   await page.getByRole("button", { name: "Raw feed" }).click();
   for (const day of days) {
@@ -28,7 +28,7 @@ async function playTo(page: Page, days: string[]) {
 test("the window moves the chart and table back, across tabs, and back to today", async ({
   page,
 }, info) => {
-  await playTo(page, ["Day 2 · Friday", "Day 3 · Saturday"]);
+  await playTo(page, ["Day 3 · Saturday"]);
   // A (Test Street Bakery) through day 3: 7 rows; net flow −1,125 − 1,125 − 1,100 = −3,350.
   await expect(windowPanel(page)).toContainText("Through day 3 · Saturday");
   await expect(windowPanel(page)).toContainText("Today");
@@ -38,25 +38,25 @@ test("the window moves the chart and table back, across tabs, and back to today"
   await shot(page, "window-today", info.project.name);
 
   await slider(page).fill("1");
-  // Day 1 only: t01 and t08, net flow −1,125. The game itself stays on day 3.
+  // Day 1 only: t01 and t07, net flow −1,125. The game itself stays on day 3.
   await expect(windowPanel(page)).toContainText("Through day 1 · Thursday");
   await expect(rows(page)).toHaveCount(2);
   await expect(chartDays(page)).toHaveCount(1);
   await expect(chart(page)).toContainText("Net flow since day 1: -$1,125");
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
 
-  // Another tab keeps the window: F (Test Stores) on day 1 is t02 and t09, net +122,500.
-  await tab(page, "Test Stores").click();
+  // Another tab keeps the window: D (Test Travel) on day 1 is t02 and t06, net 625 − 700 = −75.
+  await tab(page, "Test Travel").click();
   await expect(windowPanel(page)).toContainText("Through day 1 · Thursday");
   await expect(rows(page)).toHaveCount(2);
-  await expect(chart(page)).toContainText("Net flow since day 1: +$122,500");
+  await expect(chart(page)).toContainText("Net flow since day 1: -$75");
   await shot(page, "window-day-1", info.project.name);
 
   await page.getByRole("button", { name: "Back to today" }).click();
-  // F through day 3: 6 rows, net 122,500 × 3 = 367,500.
+  // D through day 3: 6 rows, net −75 × 3 = −225.
   await expect(windowPanel(page)).toContainText("Through day 3 · Saturday");
   await expect(rows(page)).toHaveCount(6);
-  await expect(chart(page)).toContainText("Net flow since day 1: +$367,500");
+  await expect(chart(page)).toContainText("Net flow since day 1: -$225");
   await expect(page.getByRole("button", { name: "Back to today" })).toHaveCount(0);
 
   const overflow = await page.evaluate(
@@ -66,9 +66,9 @@ test("the window moves the chart and table back, across tabs, and back to today"
 });
 
 test("tapping a chart day moves the window; End day goes back to today", async ({ page }) => {
-  await playTo(page, ["Day 2 · Friday"]);
+  await playTo(page, []);
   await chartDays(page).first().click();
-  // A on day 1: t01 and t08.
+  // A on day 1: t01 and t07.
   await expect(windowPanel(page)).toContainText("Through day 1 · Thursday");
   await expect(slider(page)).toHaveValue("1");
   await expect(rows(page)).toHaveCount(2);

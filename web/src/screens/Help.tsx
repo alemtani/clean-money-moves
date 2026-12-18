@@ -82,7 +82,7 @@ function GettingStarted() {
   return (
     <>
       <p>
-        You're a banker with six clients. One is laundering money for a syndicate. Find them before
+        You're a banker with five clients. One is laundering money for a syndicate. Find them before
         the money's gone.
       </p>
       <Fold title="How to play" open>
@@ -97,9 +97,10 @@ function GettingStarted() {
 }
 
 export const HOW_TO_PLAY: Point[] = [
-  ["One day at a time.", "Read each client's tab, then press End day."],
+  ["One day at a time.", "The case opens at the end of day 2. Read each tab, then press End day."],
+  ["Start from the KYC card.", "What the client told the bank to expect. A mismatch is a clue."],
   ["You only see your bank.", "Payments at other banks are out of sight, as at a real bank."],
-  ["File a SAR to accuse.", "From the end of day 2: one a day, two in all. Add why you think so."],
+  ["File a SAR to accuse.", "One a day, two in all. Add why you think so."],
   ["The answer comes next morning.", "Wrong, and that client is cleared and you lose a SAR."],
   ["The clock is hidden.", "The launderer cashes out at some point, so act early."],
   ["The debrief teaches.", "Win or lose: who it was, the whole money trail, and feedback."],
@@ -251,11 +252,14 @@ const DIFFERENCES: Point[] = [
     "a real SAR reports a suspicion, with no limit. Here it accuses, and you get two.",
   ],
   ["Simplified:", "a bank rarely hears back on a SAR. Here you learn the next morning."],
-  ["Simplified:", "here exactly one of six is laundering. In real life, often none is."],
+  ["Simplified:", "here exactly one of five is laundering. In real life, often none is."],
+  [
+    "Simplified:",
+    "a real KYC file states expected activity a month. Here it's a day, to fit the game's days.",
+  ],
 ];
 
 const EXTENSIONS: Point[] = [
-  ["Know your customer (KYC).", "Each client's expected activity, to compare against."],
   ["Cash reports.", "Country rules like the US CTR, and catching cash split to dodge them."],
   ["Sharing suspicion.", "SARs that reach the other banks a launderer uses."],
   ["Case notes.", "Your own notes on each client, to build your SAR on."],

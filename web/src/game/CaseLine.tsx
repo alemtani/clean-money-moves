@@ -3,8 +3,14 @@ import { useOverlay } from "../overlay";
 import { BriefingDialog } from "./BriefingDialog";
 
 /** The way back to the case list, which case this is, its briefing and help. Heads every game
- * screen. `day` is the day being played, if any. */
-export function CaseLine({ header, day = null }: { header: CaseHeader; day?: number | null }) {
+ * screen. `startDay` is the day a game opens on, while nothing has been played. */
+export function CaseLine({
+  header,
+  startDay = null,
+}: {
+  header: CaseHeader;
+  startDay?: number | null;
+}) {
   const { open } = useOverlay();
   return (
     <>
@@ -20,7 +26,7 @@ export function CaseLine({ header, day = null }: { header: CaseHeader; day?: num
           Help
         </button>
       </p>
-      <BriefingDialog header={header} day={day} />
+      <BriefingDialog header={header} startDay={startDay} />
     </>
   );
 }

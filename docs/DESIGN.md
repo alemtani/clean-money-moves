@@ -11,7 +11,7 @@ This file holds the decided design. Rejected options appear only in §8, and onl
 
 ## 2. The player journey, illustrated with scenario 28
 
-Five clients at UK Bank #29, the dataset's name; the shipped game shows a generated bank name instead (§5.3). Days are shown as "Day *d*", never "of 7". Its draft has six clients and the game ships five; which one goes is settled in its content review. The clients below stay: **A** The Primrose Tea Rooms, **B** The Wheatsheaf (pub), **D** J. Hartree School of Motoring (the launderer, hidden), **E** Brackenmoor Athletic FC. Hidden cash-out day k = 8, so the player decides on days 2–7.
+Five clients at UK Bank #29, the dataset's name; the shipped game shows a generated bank name instead (§5.3). Days are shown as "Day *d*", never "of 7". Its draft has six clients and the game ships five, without C. The clients below stay: **A** The Primrose Tea Rooms, **B** The Wheatsheaf (pub), **D** J. Hartree School of Motoring (the launderer, hidden), **E** Brackenmoor Athletic FC. Hidden cash-out day k = 8, so the player decides on days 2–7.
 
 | # | Step | What the player sees and does | Scenario 28 example |
 |---|---|---|---|

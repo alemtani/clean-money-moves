@@ -59,7 +59,10 @@ test("the menu leads to each page", async ({ page }, info) => {
     "Future extensions",
   ]);
   await help(page).getByText("Future extensions").click();
-  await expect(help(page).getByText("Know your customer (KYC).")).toBeVisible();
+  await expect(help(page).getByText("Cash reports.")).toBeVisible();
+  // Daily expected activity is a stated simplification.
+  await help(page).getByText("How this differs from a real bank").click();
+  await expect(help(page).getByText(/a real KYC file states expected activity a month/)).toBeVisible();
 
   await openPage(page, "Acknowledgments");
   await expect(
@@ -85,7 +88,7 @@ test("Close, Escape and Back each close help", async ({ page }) => {
 test("help opens over the day view and closes onto the same tab", async ({ page }, info) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Start", exact: true }).click();
-  await page.getByRole("button", { name: "Start day 1" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
   await page.getByRole("tab", { name: "Fixture School of Motoring", exact: true }).click();
 
   await page.getByRole("button", { name: "Help" }).click();
@@ -93,7 +96,7 @@ test("help opens over the day view and closes onto the same tab", async ({ page 
   await shot(page, "help-over-day", info.project.name);
   await help(page).getByRole("button", { name: "Close" }).click();
 
-  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Day 1 · Thursday");
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Day 2 · Friday");
   await expect(
     page.getByRole("tab", { name: "Fixture School of Motoring", exact: true }),
   ).toHaveAttribute("aria-selected", "true");

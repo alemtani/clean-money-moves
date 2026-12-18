@@ -38,7 +38,7 @@ fn not_found() -> Value {
 }
 
 #[tokio::test]
-async fn starting_a_game_returns_201_with_its_location_etag_and_day_1() {
+async fn starting_a_game_returns_201_with_its_location_etag_and_day_2() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
     let response = start(&s, &token).await;
@@ -56,24 +56,36 @@ async fn starting_a_game_returns_201_with_its_location_etag_and_day_1() {
         view["case"],
         json!({
             "scenario_id": "fixture",
-            "title": "Six on Fixture Street",
+            "title": "Five on Fixture Street",
             "bank_name": "Fixture Bank",
             "country": "United Kingdom",
             "home_currency": "GBP",
-            "briefing": "Word is that one of your six clients is moving money for a syndicate. Find them before the money's gone."
+            "briefing": "Word is that one of your five clients is moving money for a syndicate. Find them before the money's gone."
         })
     );
-    // EXPECTED.md: day 1 is a Thursday, no SAR can be filed, 2 SARs to file.
+    // EXPECTED.md: the game opens at the end of day 2, a Friday, with 2 SARs to file on any
+    // client.
     assert_eq!(
         view["status"],
-        json!({ "state": "playing", "day": 1, "weekday": "thursday", "sars_left": 2, "sar_candidates": [] })
+        json!({ "state": "playing", "day": 2, "weekday": "friday", "sars_left": 2,
+                "sar_candidates": ["A", "B", "C", "D", "E"] })
     );
     assert_eq!(view["sars"], json!([]));
     assert_eq!(view["cleared"], json!([]));
     assert_eq!(view["banner"], json!(null));
-    assert_eq!(ids(&view["clients"], "id"), ["A", "B", "C", "D", "E", "F"]);
-    assert_eq!(ids(&view["transactions"], "id"), txns_through(9));
-    assert_eq!(view["counterparties"].as_array().unwrap().len(), 9);
+    assert_eq!(ids(&view["clients"], "id"), ["A", "B", "C", "D", "E"]);
+    // Days 1 and 2 only, and the 13 external accounts seen in them.
+    assert_eq!(ids(&view["transactions"], "id"), txns_through(18));
+    assert_eq!(view["counterparties"].as_array().unwrap().len(), 13);
+    // Each client's KYC card: D's, as in EXPECTED.md "Client cards".
+    assert_eq!(
+        view["clients"][3]["expected"],
+        json!({
+            "daily_in": 500.0, "daily_out": 600.0, "formats": ["wire", "credit_card"],
+            "counterparties": "Tour operators in Australia, and a card settlement company.",
+            "source_of_funds": "Holiday bookings paid by card."
+        })
+    );
 }
 
 #[tokio::test]
@@ -211,41 +223,38 @@ async fn reading_a_new_game_returns_the_view_it_started_with() {
 async fn reading_a_game_replays_its_stored_actions() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
-    // EXPECTED.md: a SAR on D at the end of day 2 leaves the game on day 3 (Saturday), with the
-    // banner "D innocent", 1 SAR left, and candidates A, B, C, E, F.
-    let actions = [
-        r#"{"type":"end_day"}"#,
-        r#"{"type":"file_sar","client":"D","reason":"burst of senders"}"#,
-    ];
+    // EXPECTED.md: a SAR on C at the end of day 2 leaves the game on day 3 (Saturday), with the
+    // banner "C innocent", 1 SAR left, and candidates A, B, D, E.
+    let actions = [r#"{"type":"file_sar","client":"C","reason":"burst of senders"}"#];
     s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &actions));
     let response = get_game(&s, &token, "g-1").await;
     assert_eq!(response.status(), 200);
-    assert_eq!(header(&response, "etag").as_deref(), Some("\"v2\""));
+    assert_eq!(header(&response, "etag").as_deref(), Some("\"v1\""));
     let view: Value = response.json().await.unwrap();
     assert_eq!(view["game_id"], json!("g-1"));
-    assert_eq!(view["version"], json!(2));
+    assert_eq!(view["version"], json!(1));
     assert_eq!(
         view["status"],
         json!({ "state": "playing", "day": 3, "weekday": "saturday", "sars_left": 1,
-                "sar_candidates": ["A", "B", "C", "E", "F"] })
+                "sar_candidates": ["A", "B", "D", "E"] })
     );
     assert_eq!(
         view["sars"],
-        json!([{ "index": 1, "day": 2, "client": "D", "result": "innocent", "reason": "burst of senders" }])
+        json!([{ "index": 1, "day": 2, "client": "C", "result": "innocent", "reason": "burst of senders" }])
     );
-    assert_eq!(view["cleared"], json!(["D"]));
+    assert_eq!(view["cleared"], json!(["C"]));
     assert_eq!(
         view["banner"],
-        json!({ "client": "D", "result": "innocent" })
+        json!({ "client": "C", "result": "innocent" })
     );
-    assert_eq!(ids(&view["transactions"], "id"), txns_through(34));
+    assert_eq!(ids(&view["transactions"], "id"), txns_through(28));
 }
 
 #[tokio::test]
 async fn reading_an_ended_game_shows_how_it_ended() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
-    // EXPECTED.md: three end days take the fixture past day 3, its last day: the money's gone.
+    // EXPECTED.md: three end days take the fixture past day 4, its last day: the money's gone.
     s.seed_game(&SeedGame::on_fixture(
         "g-1",
         &seq_uuid(1),
@@ -257,8 +266,8 @@ async fn reading_an_ended_game_shows_how_it_ended() {
     let view: Value = response.json().await.unwrap();
     assert_eq!(view["status"]["state"], json!("ended"));
     assert_eq!(view["status"]["outcome"], json!("money_gone"));
-    assert_eq!(view["status"]["last_day"], json!(3));
-    assert_eq!(ids(&view["transactions"], "id"), txns_through(34));
+    assert_eq!(view["status"]["last_day"], json!(4));
+    assert_eq!(ids(&view["transactions"], "id"), txns_through(35));
 }
 
 #[tokio::test]
@@ -350,7 +359,7 @@ async fn a_game_resumes_after_a_restart() {
 async fn a_game_on_an_older_version_resumes_on_that_version() {
     let v2 = fixture_with(|f| {
         f["version"] = json!(2);
-        f["case"]["title"] = json!("Six on Fixture Street, again");
+        f["case"]["title"] = json!("Five on Fixture Street, again");
     });
     let s = TestServer::start().await;
     let token = s.new_player().await;
@@ -362,7 +371,7 @@ async fn a_game_on_an_older_version_resumes_on_that_version() {
         .json()
         .await
         .unwrap();
-    assert_eq!(view["case"]["title"], json!("Six on Fixture Street"));
+    assert_eq!(view["case"]["title"], json!("Five on Fixture Street"));
 }
 
 #[tokio::test]
@@ -443,7 +452,7 @@ async fn if_none_match_on_someone_elses_game_is_404() {
 async fn a_game_on_the_newest_version_resumes_on_that_version() {
     let v2 = fixture_with(|f| {
         f["version"] = json!(2);
-        f["case"]["title"] = json!("Six on Fixture Street, again");
+        f["case"]["title"] = json!("Five on Fixture Street, again");
     });
     let s = TestServer::start_with(Options::with_files(&[
         ("fixture/v1.json", FIXTURE),
@@ -457,5 +466,8 @@ async fn a_game_on_the_newest_version_resumes_on_that_version() {
         .json()
         .await
         .unwrap();
-    assert_eq!(view["case"]["title"], json!("Six on Fixture Street, again"));
+    assert_eq!(
+        view["case"]["title"],
+        json!("Five on Fixture Street, again")
+    );
 }

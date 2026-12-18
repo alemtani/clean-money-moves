@@ -9,8 +9,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// A game day, starting at 1. Day 1 is the first day of play.
+/// A game day, starting at 1. Day 1 is history: the game opens at the end of [`OPENING_DAY`].
 pub type Day = u8;
+
+/// The game opens at the end of day 2, with days 1 and 2 in the feed, and the first decisions
+/// come then (PRD §3.2): day 1 alone gives nothing to compare against.
+pub const OPENING_DAY: Day = 2;
 
 /// Minutes since midnight, 0..1440, after the scenario's time-of-day warp (DESIGN.md §5.3).
 pub type Minute = u16;
@@ -45,7 +49,7 @@ id_type!(
     ScenarioId
 );
 id_type!(
-    /// A client, `"A"` to `"F"`. The letter is assigned by a stable shuffle, so it says nothing.
+    /// A client, `"A"` to `"E"`. The letter is assigned by a stable shuffle, so it says nothing.
     ClientId
 );
 id_type!(
@@ -169,8 +173,6 @@ pub struct CaseMeta {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rules {
-    /// The first day a SAR can be filed (DECISIONS.md: 2).
-    pub first_sar_day: Day,
     /// SARs per game (PRD: 2).
     pub max_sars: u8,
 }
@@ -198,7 +200,7 @@ pub struct Account {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Holder {
-    /// One of the six clients.
+    /// One of the five clients.
     Client { client: ClientId },
     /// Anyone else, shown by a generated name (PRD §3.3).
     External { name: String },
@@ -218,6 +220,25 @@ pub struct Client {
     /// Reputation, not evidence: it never describes the transactions, and every client has one
     /// of about the same weight, the launderer included (DECISIONS.md, "Profiles and decoys").
     pub word_on_street: String,
+    /// The activity the client declared at onboarding: the baseline the player compares the
+    /// transactions against (PRD §3.7).
+    pub expected: ExpectedActivity,
+}
+
+/// A KYC card's expected activity. Amounts are per day, in the case's home currency: a real
+/// KYC file states months, and days are a simplification that fits the game's days
+/// (DECISIONS.md, "Profiles and decoys").
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ExpectedActivity {
+    pub daily_in: f64,
+    pub daily_out: f64,
+    /// The usual payment formats.
+    pub formats: Vec<PaymentFormat>,
+    /// The usual kind of counterparties, in a line.
+    pub counterparties: String,
+    pub source_of_funds: String,
 }
 
 /// One transaction: every dataset column except the label, plus a payment reference.

@@ -17,7 +17,7 @@ export function CaseList({ onOpen, notice }: { onOpen: Go; notice: string | null
     <main>
       <h1>Your cases</h1>
       <p>
-        One of your six clients is laundering money. Find them before the money's gone.{" "}
+        One of your five clients is laundering money. Find them before the money's gone.{" "}
         <button className="link" onClick={() => open("help")}>
           About the game and how to play
         </button>
@@ -59,7 +59,7 @@ function CaseLine({
     setError(null);
     try {
       const result = await api.startGame(item.scenario_id);
-      // A new game opens with its briefing over day 1; a 409 means one already exists, so it
+      // A new game opens with its briefing over its first day; a 409 means one already exists, so it
       // opens as it is.
       onOpen({ screen: "game", gameId: result.gameId });
       if (result.kind === "started") openOverlay("briefing");

@@ -10,8 +10,7 @@ use scenario::ClientId;
 
 #[test]
 fn the_synthetic_config_parses() {
-    let clients =
-        ["A", "B", "C", "D", "E", "F"].map(|l| (ClientId::new(l), format!("20000000{l}")));
+    let clients = ["A", "B", "C", "D", "E"].map(|l| (ClientId::new(l), format!("20000000{l}")));
     assert_eq!(
         parse_config(&config_text()).unwrap(),
         Config {

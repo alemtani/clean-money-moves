@@ -56,9 +56,9 @@ fn build_writes_a_scenario_that_loads_passes_lint_and_holds_the_expected_values(
 
     assert_eq!(
         (s.format_version, &s.id, s.version),
-        (1, &ScenarioId::new("synthetic"), 1)
+        (2, &ScenarioId::new("synthetic"), 1)
     );
-    assert_eq!(s.case.title, "Six on Synthetic Street");
+    assert_eq!(s.case.title, "Five on Synthetic Street");
     assert_eq!(s.case.bank, d.banks["10"]);
     assert_eq!(s.case.home_currency, Currency::GBP);
     assert_eq!(s.case.day1_weekday, Weekday::Sunday);

@@ -15,13 +15,10 @@ use crate::read::read_text;
 use crate::{BankNames, DatasetAccount, Disguise, ExtractError, RawTxn, Selection, home_currency};
 
 /// The scenario format this writes.
-const FORMAT_VERSION: u32 = 1;
+const FORMAT_VERSION: u32 = 2;
 
-/// The game's rules (DECISIONS.md): the first SAR day and SARs per game.
-const RULES: Rules = Rules {
-    first_sar_day: 2,
-    max_sars: 2,
-};
+/// The game's rules (DECISIONS.md): SARs per game.
+const RULES: Rules = Rules { max_sars: 2 };
 
 /// Everything in a scenario's file that the dataset doesn't give: text, keyed in dataset terms
 /// where it belongs to a counterparty or a transaction.
@@ -32,6 +29,7 @@ const RULES: Rules = Rules {
 /// [case]                      # title, briefing
 /// [bank_names]                # ours, and [bank_names.by_country]
 /// [[clients]]                 # id, name, kind, category, description, word_on_street
+/// [clients.expected]          # daily_in, daily_out, formats, counterparties, source_of_funds
 /// [counterparties.<bank>]     # <account> = "name"
 /// [references]                # <row> = "reference"
 /// [debrief]                   # typology_text, launderer_text, walkthrough, decoys, verdicts

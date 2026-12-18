@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 // M2 visualizations (#57): the grouped transaction feed, its filters and the raw feed. Every
 // expected value is worked out by hand from fixtures/scenarios/fixture/v1.json and EXPECTED.md
-// (USD per unit: GBP 1.25, EUR 1.1), mostly on C (Fixture School of Motoring) through day 3.
+// (USD per unit: GBP 1.25, EUR 1.1), mostly on E (Fixture School of Motoring) through day 3.
 
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({
@@ -22,11 +22,9 @@ const filter = (page: Page, name: string) => page.getByRole("combobox", { name }
 async function playToDay3(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start", exact: true }).click();
-  await page.getByRole("button", { name: "Start day 1" }).click();
-  for (const day of ["Day 2 · Friday", "Day 3 · Saturday"]) {
-    await page.getByRole("button", { name: "End day" }).click();
-    await expect(page.getByRole("heading", { level: 2 })).toHaveText(day);
-  }
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await page.getByRole("button", { name: "End day" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
 }
 
 test("the feed is grouped by day, latest first, one row per counterparty", async ({
@@ -35,13 +33,13 @@ test("the feed is grouped by day, latest first, one row per counterparty", async
   await playToDay3(page);
   await tab(page, "Fixture School of Motoring").click();
   await expect(feed(page, "Grouped")).toHaveAttribute("aria-pressed", "true");
-  // EXPECTED.md, daily totals for C: day 3 in $62.50 (t30), out $2,200 (t27); t26 is internal.
+  // EXPECTED.md, daily totals for E: day 3 in $62.50 (t25), out $2,200 (t22); t21 is internal.
   await expect(days(page)).toHaveText([
     "Day 3 · Saturdayin US$62.50 · out US$2,200.00",
     "Day 2 · Fridayin US$2,437.50 · out US$0.00",
     "Day 1 · Thursdayin US$1,187.50 · out US$0.00",
   ]);
-  // Day 3 in time order: t26 at 09:00, t27 at 09:05, t30 at 12:00. Rhein Fahrzeuge is new today.
+  // Day 3 in time order: t21 at 09:00, t22 at 09:05, t25 at 12:00. Rhein Fahrzeuge is new today.
   await expect(groups(page)).toHaveCount(8); // 3 on day 3, 3 on day 2, 2 on day 1
   await expect(groups(page).nth(0)).toHaveText(
     "⇄ ownFixture School of Motoring(same account)1£1,800.00≈ US$2,250.00ACH09:00",
@@ -62,7 +60,7 @@ test("the feed is grouped by day, latest first, one row per counterparty", async
   expect(overflow).toBe(0);
   await shot(page, "grouped", info.project.name);
 
-  // D: day 1 was quiet, and t31 moves money between its own two accounts on day 3.
+  // C: day 1 was quiet, and t26 moves money between its own two accounts on day 3.
   await tab(page, "Testmoor Athletic FC").click();
   await expect(days(page).nth(2)).toHaveText("Day 1 · Thursdayno transactions");
   await expect(groups(page).nth(0)).toContainText("⇄ ownTestmoor Athletic FC(their other account)");
@@ -75,7 +73,7 @@ test("filters narrow both feeds, and the raw feed keeps every column", async ({ 
   await filter(page, "Direction").selectOption({ label: "Out" });
   await expect(groups(page)).toHaveCount(1);
   await expect(groups(page)).toContainText("Rhein Fahrzeuge Test GmbH");
-  // Filtered, a day's totals are its rows' (t27 €2,000 = $2,200; t30 no longer counts), and days
+  // Filtered, a day's totals are its rows' (t22 €2,000 = $2,200; t25 no longer counts), and days
   // with nothing matching are hidden.
   await expect(days(page)).toHaveText(["Day 3 · Saturdayin US$0.00 · out US$2,200.00"]);
   await shot(page, "filtered-out", info.project.name);
@@ -89,7 +87,7 @@ test("filters narrow both feeds, and the raw feed keeps every column", async ({ 
 
   await filter(page, "Direction").selectOption({ label: "All" });
   await filter(page, "Counterparty").selectOption({ label: "LessonBook Test Ltd" });
-  await expect(groups(page)).toHaveCount(3); // t30, t17, t05
+  await expect(groups(page)).toHaveCount(3); // t25, t14, t04
   // £50 = $62.50 in each day, nothing out.
   await expect(days(page)).toHaveText([
     "Day 3 · Saturdayin US$62.50 · out US$0.00",
@@ -102,7 +100,7 @@ test("filters narrow both feeds, and the raw feed keeps every column", async ({ 
   await expect(feed(page, "Raw feed")).toHaveAttribute("aria-pressed", "true");
   const raw = table(page).locator("tbody tr");
   await expect(raw).toHaveCount(3);
-  // t30: every column, as before grouping.
+  // t25: every column, as before grouping.
   await expect(raw.first()).toHaveText(
     "312:00LessonBook Test LtdFixture School of Motoring£50.00≈ US$62.50£50.00≈ US$62.50" +
       "Credit cardLESSONBOOK",
@@ -123,11 +121,11 @@ test("every grouped row's total is in view, without scrolling sideways", async (
   await page.route(/\/api\/v1\/games\/[^/]+(\/actions)?$/, async (route) => {
     const response = await route.fetch();
     const view = await response.json();
-    const t03 = view.transactions?.find((t: { id: string }) => t.id === "t03");
-    if (t03) {
+    const t02 = view.transactions?.find((t: { id: string }) => t.id === "t02");
+    if (t02) {
       view.transactions.push(
-        { ...t03, id: "t03b", minute: t03.minute + 1, format: "reinvestment" },
-        { ...t03, id: "t03c", minute: t03.minute + 2, format: "credit_card" },
+        { ...t02, id: "t02b", minute: t02.minute + 1, format: "reinvestment" },
+        { ...t02, id: "t02c", minute: t02.minute + 2, format: "credit_card" },
       );
     }
     await route.fulfill({ response, json: view });
@@ -157,10 +155,10 @@ test("every grouped row's total is in view, without scrolling sideways", async (
   });
 });
 
-// The raw feed sorts by any column (PRD §3.3); a second tap reverses it. C through day 3: t26
-// £1,800 ($2,250, FX CONVERSION), t27 €2,000 ($2,200, VEHICLE PURCHASE), t18 £1,200 ($1,500,
-// LESSONS X10), t06 £900 ($1,125, BLOCK BOOKING), t19 £700 ($875, INTENSIVE COURSE), and t30,
-// t17, t05 £50 each ($62.50, LESSONBOOK), ties in latest-first order.
+// The raw feed sorts by any column (PRD §3.3); a second tap reverses it. E through day 3: t21
+// £1,800 ($2,250, FX CONVERSION), t22 €2,000 ($2,200, VEHICLE PURCHASE), t15 £1,200 ($1,500,
+// LESSONS X10), t05 £900 ($1,125, BLOCK BOOKING), t16 £700 ($875, INTENSIVE COURSE), and t25,
+// t14, t04 £50 each ($62.50, LESSONBOOK), ties in latest-first order.
 test("the raw feed sorts by a column, and back the other way", async ({ page }, info) => {
   await playToDay3(page);
   await tab(page, "Fixture School of Motoring").click();
@@ -221,7 +219,7 @@ test("the raw feed fits its panel, sort headings included", async ({ page }, inf
   };
   await inside("td.amount:visible");
   await inside("th button.sort");
-  // A card shows what was received only when it differs from what was paid: t26's €2,000 for
+  // A card shows what was received only when it differs from what was paid: t21's €2,000 for
   // £1,800. The table keeps both columns.
   await expect(table(page).locator("td.received:visible")).toHaveCount(1);
   await expect(table(page).locator("td.received:visible")).toContainText("€2,000.00");

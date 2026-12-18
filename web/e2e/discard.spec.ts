@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
 // The dev reset's "Discard game" on the case list (DECISIONS.md). The E2E server runs in dev
-// mode, so the case list says `dev_mode: true`. The fixture's one case is "Six on Fixture
-// Street"; day 1 is a Thursday.
+// mode, so the case list says `dev_mode: true`. The fixture's one case is "Five on Fixture
+// Street"; it opens on day 2, a Friday.
 
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({ path: `test-results/screenshots/${name}-${project}.png`, fullPage: true });
@@ -12,9 +12,9 @@ const discard = (page: Page) => page.getByRole("button", { name: "Discard game" 
 async function startAndLeave(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start" }).click();
-  await page.getByRole("button", { name: "Start day 1" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
   await page.getByRole("button", { name: "End day" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
   await page.getByRole("link", { name: "Your cases" }).click();
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
 }
@@ -25,7 +25,7 @@ test("a case not started offers no discard", async ({ page }) => {
   await expect(discard(page)).toHaveCount(0);
 });
 
-test("discarding a game asks first, then the case starts again from day 1", async ({
+test("discarding a game asks first, then the case starts again from day 2", async ({
   page,
 }, info) => {
   await startAndLeave(page);
@@ -39,8 +39,8 @@ test("discarding a game asks first, then the case starts again from day 1", asyn
   await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
   await expect(discard(page)).toHaveCount(0);
   await page.getByRole("button", { name: "Start" }).click();
-  await page.getByRole("button", { name: "Start day 1" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 1 · Thursday");
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
 });
 
 test("cancel keeps the game", async ({ page }) => {
@@ -49,5 +49,5 @@ test("cancel keeps the game", async ({ page }) => {
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText("Discard this game? It can't be undone.")).toHaveCount(0);
   await page.getByRole("button", { name: "Resume" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
 });

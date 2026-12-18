@@ -73,7 +73,6 @@ fn each_clients_accounts_are_its_entitys_accounts_at_the_bank_only() {
         (client("C"), vec![acct("10", "10000000C")]),
         (client("D"), vec![acct("10", "10000000D")]),
         (client("E"), vec![acct("10", "10000000E")]),
-        (client("F"), vec![acct("10", "10000000F")]),
     ]);
     assert_eq!(selection().client_accounts, expected);
 }
@@ -244,10 +243,10 @@ fn a_missing_pattern_is_refused() {
 
 #[test]
 fn two_clients_in_the_pattern_are_refused() {
-    let err = with_config(r#"F = "20000000F""#, r#"F = "200000010""#).unwrap_err();
+    let err = with_config(r#"E = "20000000E""#, r#"E = "200000010""#).unwrap_err();
     match err {
         ExtractError::SeveralLaunderers(clients) => {
-            assert_eq!(clients, [client("C"), client("F")]);
+            assert_eq!(clients, [client("C"), client("E")]);
         }
         other => panic!("{other}"),
     }
@@ -255,7 +254,7 @@ fn two_clients_in_the_pattern_are_refused() {
 
 #[test]
 fn an_entity_given_twice_is_refused() {
-    let err = with_config(r#"F = "20000000F""#, r#"F = "20000000A""#).unwrap_err();
+    let err = with_config(r#"E = "20000000E""#, r#"E = "20000000A""#).unwrap_err();
     assert!(
         matches!(&err, ExtractError::EntityTwice(e) if e == "20000000A"),
         "{err}"
@@ -264,10 +263,10 @@ fn an_entity_given_twice_is_refused() {
 
 #[test]
 fn an_entity_without_an_account_at_the_bank_is_refused() {
-    let err = with_config(r#"F = "20000000F""#, r#"F = "200000020""#).unwrap_err();
+    let err = with_config(r#"E = "20000000E""#, r#"E = "200000020""#).unwrap_err();
     assert!(
         matches!(&err, ExtractError::NoAccountAtBank { client: c, entity }
-            if c == &client("F") && entity == "200000020"),
+            if c == &client("E") && entity == "200000020"),
         "{err}"
     );
 }

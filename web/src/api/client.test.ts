@@ -126,7 +126,7 @@ describe("player token", () => {
 
 describe("reads", () => {
   it("returns the case list", async () => {
-    const list = { cases: [{ scenario_id: "fixture", title: "Six on Fixture Street" }] };
+    const list = { cases: [{ scenario_id: "fixture", title: "Five on Fixture Street" }] };
     const { api } = client([{ status: 200, body: list }]);
 
     expect(await api.listCases()).toEqual(list);

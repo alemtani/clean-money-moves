@@ -30,7 +30,7 @@ fn scan(json: &str, moment: Moment) -> Vec<Leak> {
 
 #[test]
 fn a_game_gives_its_moment() {
-    assert_eq!(Moment::from(&Game::start()), on_day(1));
+    assert_eq!(Moment::from(&Game::start()), on_day(2));
     let caught = Game::Ended {
         outcome: Outcome::Caught,
         sars: vec![],
@@ -44,7 +44,7 @@ fn a_game_gives_its_moment() {
 #[test]
 fn a_clean_response_has_no_leaks() {
     let json = r#"{"transactions":[{"id":"t01","from":"acc_a1","to":"acc_x_flour"}]}"#;
-    assert_eq!(scan(json, on_day(1)), vec![]);
+    assert_eq!(scan(json, on_day(2)), vec![]);
 }
 
 #[test]
@@ -61,12 +61,12 @@ fn any_marker_while_playing_is_a_leak() {
 
 #[test]
 fn every_marker_is_reported() {
-    let json = r#"{"a":"[leak:decoy-A]","b":"[leak:decoy-D]"}"#;
+    let json = r#"{"a":"[leak:decoy-A]","b":"[leak:decoy-C]"}"#;
     assert_eq!(
         scan(json, on_day(2)),
         vec![
             Leak::Marker("[leak:decoy-A]".into()),
-            Leak::Marker("[leak:decoy-D]".into()),
+            Leak::Marker("[leak:decoy-C]".into()),
         ]
     );
 }
@@ -147,13 +147,13 @@ fn account(id: &str) -> Leak {
 
 #[test]
 fn a_transaction_from_a_later_day_is_a_leak() {
-    // t10 is day 2's first, t35 day 4's.
-    assert_eq!(scan(r#"{"id":"t10"}"#, on_day(1)), vec![txn("t10")]);
-    assert_eq!(scan(r#"{"id":"t10"}"#, on_day(2)), vec![]);
-    assert_eq!(scan(r#"{"id":"t09"}"#, on_day(1)), vec![]);
-    assert_eq!(scan(r#"{"id":"t35"}"#, on_day(3)), vec![txn("t35")]);
+    // t19 is day 3's first, t29 day 4's, t36 day 5's.
+    assert_eq!(scan(r#"{"id":"t19"}"#, on_day(2)), vec![txn("t19")]);
+    assert_eq!(scan(r#"{"id":"t19"}"#, on_day(3)), vec![]);
+    assert_eq!(scan(r#"{"id":"t18"}"#, on_day(2)), vec![]);
+    assert_eq!(scan(r#"{"id":"t29"}"#, on_day(3)), vec![txn("t29")]);
     assert_eq!(
-        scan(r#"{"id":"t36"}"#, ended(Outcome::MoneyGone, 3)),
+        scan(r#"{"id":"t36"}"#, ended(Outcome::MoneyGone, 4)),
         vec![txn("t36")]
     );
 }
@@ -161,25 +161,25 @@ fn a_transaction_from_a_later_day_is_a_leak() {
 #[test]
 fn an_id_only_matches_whole() {
     // A quoted ID can't match inside a longer string.
-    assert_eq!(scan(r#"{"id":"xt10","r":"t10x"}"#, on_day(1)), vec![]);
+    assert_eq!(scan(r#"{"id":"xt19","r":"t19x"}"#, on_day(2)), vec![]);
 }
 
 #[test]
 fn an_external_account_first_seen_later_is_a_leak() {
-    // acc_x_s2 is first seen on day 2, acc_x_r1 on day 3, acc_x_r2 on day 4.
-    assert_eq!(
-        scan(r#"{"a":"acc_x_s2"}"#, on_day(1)),
-        vec![account("acc_x_s2")]
-    );
-    assert_eq!(scan(r#"{"a":"acc_x_s2"}"#, on_day(2)), vec![]);
+    // acc_x_r1 is first seen on day 3, acc_x_r2 on day 4, acc_x_r3 on day 5.
     assert_eq!(
         scan(r#"{"a":"acc_x_r1"}"#, on_day(2)),
         vec![account("acc_x_r1")]
     );
     assert_eq!(scan(r#"{"a":"acc_x_r1"}"#, on_day(3)), vec![]);
     assert_eq!(
-        scan(r#"{"a":"acc_x_r2"}"#, ended(Outcome::Caught, 3)),
+        scan(r#"{"a":"acc_x_r2"}"#, on_day(3)),
         vec![account("acc_x_r2")]
+    );
+    assert_eq!(scan(r#"{"a":"acc_x_r2"}"#, on_day(4)), vec![]);
+    assert_eq!(
+        scan(r#"{"a":"acc_x_r3"}"#, ended(Outcome::Caught, 4)),
+        vec![account("acc_x_r3")]
     );
 }
 
@@ -197,19 +197,19 @@ fn a_hidden_account_is_always_a_leak() {
 
 #[test]
 fn a_clients_account_is_never_a_leak() {
-    // D's second account is first used on day 3, but it's on D's card from day 1.
-    assert_eq!(scan(r#"{"a":"acc_d2"}"#, on_day(1)), vec![]);
+    // C's second account is first used on day 3, but it's on C's card from the start.
+    assert_eq!(scan(r#"{"a":"acc_c2"}"#, on_day(2)), vec![]);
 }
 
 #[test]
 fn every_kind_of_leak_is_reported_together() {
-    let json = r#"{"a":"[leak:typology]","b":"cash_out","c":"t10","d":"acc_h_u1"}"#;
-    let leaks = scan(json, on_day(1));
+    let json = r#"{"a":"[leak:typology]","b":"cash_out","c":"t19","d":"acc_h_u1"}"#;
+    let leaks = scan(json, on_day(2));
     assert_eq!(leaks.len(), 4, "{leaks:?}");
     for leak in [
         Leak::Marker("[leak:typology]".into()),
         Leak::CashOut,
-        txn("t10"),
+        txn("t19"),
         account("acc_h_u1"),
     ] {
         assert!(leaks.contains(&leak), "{leak:?} in {leaks:?}");
@@ -220,7 +220,7 @@ fn every_kind_of_leak_is_reported_together() {
 
 fn every_action() -> Vec<Action> {
     let mut actions = vec![Action::EndDay {}, Action::GiveUp {}];
-    for client in ["A", "B", "C", "D", "E", "F"] {
+    for client in ["A", "B", "C", "D", "E"] {
         actions.push(Action::FileSar {
             client: ClientId::new(client),
             reason: Some("a reason".into()),
@@ -248,7 +248,8 @@ fn every_game() -> Vec<Game> {
 fn no_view_on_any_path_leaks() {
     let scanner = scanner();
     let games = every_game();
-    // Every path ends: start, 2 days of play, then SARs and endings. Enough to cover them all.
+    // Every path ends: the opening day, 2 more days of play, then SARs and endings. Enough to
+    // cover them all.
     assert!(games.len() > 50, "{} games", games.len());
     for game in games {
         let json = serde_json::to_string(&view_of(&game)).unwrap();

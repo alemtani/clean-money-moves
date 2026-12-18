@@ -73,14 +73,14 @@ fn content_toml_gives_every_section() {
     let c = content();
     assert_eq!(c.id, ScenarioId::new("synthetic"));
     assert_eq!(c.version, 1);
-    assert_eq!(c.case.title, "Six on Synthetic Street");
+    assert_eq!(c.case.title, "Five on Synthetic Street");
     assert_eq!(c.bank_names, bank_names());
     let letters: Vec<&str> = c.clients.iter().map(|c| c.id.as_str()).collect();
-    assert_eq!(letters, ["A", "B", "C", "D", "E", "F"]);
+    assert_eq!(letters, ["A", "B", "C", "D", "E"]);
     assert_eq!(c.counterparties["220"]["100000021"], "Hafen Logistik");
     assert_eq!(
         c.counterparties.values().map(BTreeMap::len).sum::<usize>(),
-        7
+        8
     );
     assert_eq!(c.references[&21], "Software");
     assert_eq!(c.references.len(), 14);
@@ -131,19 +131,19 @@ fn a_reference_keyed_by_anything_but_a_row_is_refused() {
 #[test]
 fn the_case_comes_from_content_and_the_players_bank() {
     let (d, s) = joined();
-    assert_eq!(s.format_version, 1);
+    assert_eq!(s.format_version, 2);
     assert_eq!(s.id, ScenarioId::new("synthetic"));
     assert_eq!(s.version, 1);
-    assert_eq!(s.case.title, "Six on Synthetic Street");
+    assert_eq!(s.case.title, "Five on Synthetic Street");
     assert_eq!(
         s.case.briefing,
-        "One of your six clients is moving money for someone else. Find them first."
+        "One of your five clients is moving money for someone else. Find them first."
     );
     assert_eq!(s.case.bank, d.banks["10"]);
     assert_eq!(s.case.country, "United Kingdom");
     assert_eq!(s.case.home_currency, Currency::GBP);
     assert_eq!(s.case.day1_weekday, Weekday::Sunday);
-    assert_eq!((s.rules.first_sar_day, s.rules.max_sars), (2, 2));
+    assert_eq!(s.rules.max_sars, 2);
 }
 
 #[test]
@@ -214,7 +214,7 @@ fn public_accounts_are_the_clients_and_the_visible_counterparties() {
             ("10", "10000000C", "C"),
             ("10", "10000000D", "D"),
             ("10", "10000000E", "E"),
-            ("10", "10000000F", "F"),
+            ("10", "10000000F", "Fenwick Bakery"),
             ("220", "100000020", "Rheinwald Paper"),
             ("220", "100000021", "Hafen Logistik"),
             ("3301", "100000030", "Sakura Tea Co"),
@@ -256,7 +256,7 @@ const VISIBLE: [(u64, u8, u16, &str, &str, &str); 14] = [
     (0, 2, 480, "A", "220/100000020", "Paper order 12"),
     (8, 2, 840, "99/100000099", "C", "Cash deposit"),
     (10, 3, 540, "220/100000020", "C", "Card stock"),
-    (11, 3, 660, "F", "A", "Bread for the studio"),
+    (11, 3, 660, "10/10000000F", "A", "Bread for the studio"),
     (13, 4, 510, "220/100000021", "C", "Card stock, rare"),
     (14, 4, 600, "3301/100000030", "C", "Card stock, boxed"),
     (15, 4, 960, "C", "B", "Shop rent share"),
@@ -395,8 +395,8 @@ fn the_debrief_text_comes_from_content() {
 #[test]
 fn a_client_missing_from_content_is_refused() {
     mismatch(
-        |c| c.clients.retain(|c| c.id != client("F")),
-        &[ContentKey::Client(client("F"))],
+        |c| c.clients.retain(|c| c.id != client("E")),
+        &[ContentKey::Client(client("E"))],
         &[],
     );
 }
@@ -418,7 +418,7 @@ fn a_client_the_config_doesnt_have_is_refused() {
 fn a_counterparty_only_in_hidden_hops_still_needs_a_name() {
     mismatch(
         |c| {
-            c.counterparties.remove("10");
+            c.counterparties.get_mut("10").unwrap().remove("100000010");
         },
         &[counterparty("10", "100000010")],
         &[],
@@ -508,7 +508,7 @@ fn every_mismatch_is_listed_at_once_in_key_order() {
 fn a_mismatch_says_what_is_missing_and_what_matches_nothing() {
     let both = ExtractError::ContentMismatch {
         missing: vec![
-            ContentKey::Client(client("F")),
+            ContentKey::Client(client("E")),
             counterparty("10", "100000010"),
             ContentKey::Reference(21),
         ],
@@ -516,7 +516,7 @@ fn a_mismatch_says_what_is_missing_and_what_matches_nothing() {
     };
     assert_eq!(
         both.to_string(),
-        "content: no entry for client F, counterparty 10/100000010, reference for row 21; \
+        "content: no entry for client E, counterparty 10/100000010, reference for row 21; \
          entries that match nothing: reference for row 7"
     );
     let missing_only = ExtractError::ContentMismatch {

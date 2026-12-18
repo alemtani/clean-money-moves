@@ -74,7 +74,7 @@ function Playing({
       )}
     </>
   );
-  // Only the clients the view names as SAR candidates get the form: none on day 1, none cleared.
+  // Only the clients the view names as SAR candidates get the form: none cleared.
   const sarAction = (client: ClientView) =>
     status.sar_candidates.includes(client.id) && (
       <SarForm

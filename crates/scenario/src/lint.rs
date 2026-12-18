@@ -2,7 +2,8 @@
 //!
 //! The admin repository's CI runs these on every scenario file (DESIGN.md §6.9), so the server
 //! only ever loads files that passed. Structural checks come first, then the content checks
-//! (six clients, enough decoys, no empty text, laundering visible in time, no dataset IDs).
+//! (five clients with complete KYC cards, enough decoys, no empty text, laundering visible in
+//! time, no dataset IDs).
 //! The heuristic baselines are a separate command.
 //!
 //! Each rule is a small function over a shared [`Ctx`], which builds the indexes once. A new
@@ -12,7 +13,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::{self, Write as _};
 
 use crate::model::{
-    Account, AccountId, BankId, ClientId, Currency, Day, Holder, Minute, Scenario, Txn, TxnId,
+    Account, AccountId, BankId, ClientId, Currency, Day, Holder, Minute, OPENING_DAY, Scenario,
+    Txn, TxnId,
 };
 
 /// An ID of any kind, for problems about IDs.
@@ -57,17 +59,12 @@ pub enum Problem {
     MissingUsdRate(Currency),
     #[error("the USD rate for {0:?} isn't positive")]
     BadUsdRate(Currency),
-    #[error("first_sar_day is 0; days start at 1")]
-    NoSarOnDay0,
     #[error("max_sars is 0")]
     NoSars,
     #[error(
-        "no winning SAR day: first_sar_day {first_sar_day} is not before the cash-out day {cash_out_day}"
+        "no day to decide on: the game opens on day {OPENING_DAY}, not before the cash-out day {0}"
     )]
-    NoWinningSarDay {
-        first_sar_day: Day,
-        cash_out_day: Day,
-    },
+    NoWinningSarDay(Day),
     #[error("cash-out transaction {0} isn't labelled laundering")]
     CashOutNotLaundering(TxnId),
     #[error("cash-out transaction {txn} is on day {day}, not the cash-out day {cash_out_day}")]
@@ -96,6 +93,10 @@ pub enum Problem {
     TooFewDecoys(usize),
     #[error("{0} is empty")]
     EmptyText(String),
+    #[error("client {0}'s expected activity names no payment format")]
+    NoExpectedFormats(ClientId),
+    #[error("client {0}'s expected {1} isn't a number of at least 0")]
+    BadExpectedAmount(ClientId, &'static str),
     #[error("no laundering transaction is visible before the cash-out day {cash_out_day}")]
     NoLaunderingBeforeCashOut { cash_out_day: Day },
     #[error("{at} contains {found:?}, which looks like a dataset ID")]
@@ -103,7 +104,7 @@ pub enum Problem {
 }
 
 /// Clients per scenario (PRD §3.1).
-const CLIENTS: usize = 6;
+const CLIENTS: usize = 5;
 
 /// Hard decoys per scenario, at least (DECISIONS.md, "Profiles and decoys").
 const MIN_DECOYS: usize = 2;
@@ -127,9 +128,10 @@ const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
     decoys,
     cash_out,
     transactions_touch_a_client,
-    six_clients,
+    five_clients,
     enough_decoys,
     text_present,
+    expected_activity,
     laundering_before_cash_out,
     no_dataset_ids,
 ];
@@ -383,22 +385,12 @@ fn usd_rates(ctx: &Ctx) -> Vec<Problem> {
 
 // ── Rules, decoys and the cash-out ──────────────────────────────────────────────────────────
 
-/// At least one SAR, and at least one winning SAR day (first_sar_day to k − 1).
+/// At least one SAR, and at least one winning SAR day (the opening day to k − 1).
 fn rules_leave_a_winning_day(ctx: &Ctx) -> Vec<Problem> {
-    let rules = &ctx.s.rules;
-    let mut p = Vec::new();
-    if rules.first_sar_day == 0 {
-        p.push(Problem::NoSarOnDay0);
-    }
-    if rules.max_sars == 0 {
-        p.push(Problem::NoSars);
-    }
-    if rules.first_sar_day >= ctx.k {
-        p.push(Problem::NoWinningSarDay {
-            first_sar_day: rules.first_sar_day,
-            cash_out_day: ctx.k,
-        });
-    }
+    let mut p = unless(ctx.s.rules.max_sars > 0, || Problem::NoSars);
+    p.extend(unless(OPENING_DAY < ctx.k, || {
+        Problem::NoWinningSarDay(ctx.k)
+    }));
     p
 }
 
@@ -483,7 +475,7 @@ fn unless(ok: bool, problem: impl FnOnce() -> Problem) -> Vec<Problem> {
     if ok { Vec::new() } else { vec![problem()] }
 }
 
-fn six_clients(ctx: &Ctx) -> Vec<Problem> {
+fn five_clients(ctx: &Ctx) -> Vec<Problem> {
     let n = ctx.s.clients.len();
     unless(n == CLIENTS, || Problem::ClientCount(n))
 }
@@ -503,6 +495,9 @@ fn text_present(ctx: &Ctx) -> Vec<Problem> {
         texts.push((format!("client {}'s description", c.id), &c.description));
         let wos = format!("client {}'s word on the street", c.id);
         texts.push((wos, &c.word_on_street));
+        let what = |field| format!("client {}'s expected {field}", c.id);
+        texts.push((what("counterparties"), &c.expected.counterparties));
+        texts.push((what("source of funds"), &c.expected.source_of_funds));
     }
     for t in &s.transactions {
         texts.push((format!("transaction {}'s reference", t.id), &t.reference));
@@ -522,6 +517,30 @@ fn text_present(ctx: &Ctx) -> Vec<Problem> {
         .filter(|(_, text)| text.trim().is_empty())
         .map(|(what, _)| Problem::EmptyText(what))
         .collect()
+}
+
+/// Every KYC card's expected activity is complete: at least one payment format, and daily
+/// amounts that are numbers of at least 0 (a client may expect no money in, or none out). Its
+/// text is [`text_present`]'s.
+fn expected_activity(ctx: &Ctx) -> Vec<Problem> {
+    let mut p = Vec::new();
+    for c in &ctx.s.clients {
+        let e = &c.expected;
+        p.extend(unless(!e.formats.is_empty(), || {
+            Problem::NoExpectedFormats(c.id.clone())
+        }));
+        for (amount, what) in [
+            (e.daily_in, "daily money in"),
+            (e.daily_out, "daily money out"),
+        ] {
+            // A comparison with NaN is false, so NaN is refused too.
+            let ok = amount >= 0.0 && amount.is_finite();
+            p.extend(unless(ok, || {
+                Problem::BadExpectedAmount(c.id.clone(), what)
+            }));
+        }
+    }
+    p
 }
 
 /// The player can only win on days 1 to k − 1, so some laundering has to show by then.

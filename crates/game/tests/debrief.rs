@@ -89,19 +89,19 @@ fn txn_ids(ids: &[&str]) -> Vec<TxnId> {
 #[test]
 fn there_is_no_debrief_while_the_game_is_playing() {
     assert_eq!(debrief(&[]), None);
-    assert_eq!(debrief(&[end_day(), sar("D", None)]), None);
+    assert_eq!(debrief(&[sar("C", None)]), None);
 }
 
 #[test]
-fn a_sar_on_c_on_day_2_is_caught() {
+fn a_sar_on_e_on_day_2_is_caught() {
     let reason = Some("strangers paying in once");
     assert_eq!(
-        ending(&ended(&[end_day(), sar("C", reason)])),
+        ending(&ended(&[sar("E", reason)])),
         (
             Outcome::Caught,
             2,
             verdict("Nicked. [leak:verdict-caught]"),
-            vec![sar_view(1, 2, "C", SarResult::Launderer, reason)],
+            vec![sar_view(1, 2, "E", SarResult::Launderer, reason)],
         )
     );
 }
@@ -109,11 +109,7 @@ fn a_sar_on_c_on_day_2_is_caught() {
 #[test]
 fn two_wrong_sars_run_out_of_sars() {
     assert_eq!(
-        ending(&ended(&[
-            end_day(),
-            sar("D", Some("burst")),
-            sar("A", None)
-        ])),
+        ending(&ended(&[sar("C", Some("burst")), sar("A", None)])),
         (
             Outcome::OutOfSars,
             3,
@@ -121,9 +117,9 @@ fn two_wrong_sars_run_out_of_sars() {
             // Both are decoys, so each wrong SAR carries its note.
             vec![
                 with_note(
-                    sar_view(1, 2, "D", SarResult::Innocent, Some("burst")),
+                    sar_view(1, 2, "C", SarResult::Innocent, Some("burst")),
                     "Many senders in a day means fan-in.",
-                    "One day of renewals, and the money stayed put. [leak:decoy-D]",
+                    "One day of renewals, and the money stayed put. [leak:decoy-C]",
                 ),
                 with_note(
                     sar_view(2, 3, "A", SarResult::Innocent, None),
@@ -139,10 +135,10 @@ fn two_wrong_sars_run_out_of_sars() {
 #[test]
 fn a_wrong_sar_on_a_client_with_no_decoy_has_no_note() {
     assert_eq!(
-        ending(&ended(&[end_day(), sar("B", None), end_day()])),
+        ending(&ended(&[sar("B", None), end_day(), end_day()])),
         (
             Outcome::MoneyGone,
-            3,
+            4,
             verdict("Done a runner. [leak:verdict-money-gone]"),
             vec![sar_view(1, 2, "B", SarResult::Innocent, None)],
         )
@@ -155,7 +151,7 @@ fn three_end_days_and_the_money_is_gone() {
         ending(&ended(&[end_day(), end_day(), end_day()])),
         (
             Outcome::MoneyGone,
-            3,
+            4,
             verdict("Done a runner. [leak:verdict-money-gone]"),
             vec![],
         )
@@ -163,12 +159,12 @@ fn three_end_days_and_the_money_is_gone() {
 }
 
 #[test]
-fn giving_up_on_day_1() {
+fn giving_up_on_day_2() {
     assert_eq!(
         ending(&ended(&[Action::GiveUp {}])),
         (
             Outcome::GaveUp,
-            1,
+            2,
             verdict("Fair enough. [leak:verdict-gave-up]"),
             vec![],
         )
@@ -181,13 +177,13 @@ fn giving_up_on_day_1() {
 fn the_reveal_names_the_launderer_the_cash_out_and_the_typology() {
     let d = ended(&[Action::GiveUp {}]);
     assert_eq!(d.game_id, GameId::new("g1"));
-    assert_eq!(d.launderer, ClientId::new("C"));
-    // t36, at 00:40 on day 4.
+    assert_eq!(d.launderer, ClientId::new("E"));
+    // t36, at 00:50 on day 5.
     assert_eq!(
         d.cash_out,
         CashOut {
-            day: 4,
-            minute: 40,
+            day: 5,
+            minute: 50,
             txn: TxnId::new("t36"),
         }
     );
@@ -199,7 +195,7 @@ fn the_reveal_names_the_launderer_the_cash_out_and_the_typology() {
     );
     assert_eq!(
         d.laundering_txns,
-        txn_ids(&["t06", "t18", "t19", "t26", "t27", "t35", "t36"])
+        txn_ids(&["t05", "t15", "t16", "t21", "t22", "t29", "t30", "t36"])
     );
 }
 
@@ -215,13 +211,15 @@ fn the_launderers_story_is_the_authored_text() {
                 "Days 1–2: three strangers each paid in once, from three different banks. \
                  [leak:launderer-changed]"
                     .into(),
-                "Day 3: money converted to euros and paid to a new recipient abroad.".into(),
+                "Days 3–4: money converted to euros and dollars and paid to new recipients \
+                 abroad."
+                    .into(),
             ],
             why: "A small, steady business suddenly gathered money from strangers and sent it \
                   abroad. [leak:launderer-why]"
                 .into(),
-            when_visible: "Strangers paying once were visible from day 2; the payment abroad on \
-                           day 3. [leak:launderer-when]"
+            when_visible: "Strangers paying once were visible from day 2; the payments abroad \
+                           on days 3 and 4. [leak:launderer-when]"
                 .into(),
         }
     );
@@ -229,7 +227,7 @@ fn the_launderers_story_is_the_authored_text() {
 
 // ── Every transaction, now that nothing is hidden ───────────────────────────────────────────
 
-/// C's tab through day 4 (EXPECTED.md, "Daily totals": C's rows), even after giving up on day 1.
+/// E's tab through day 5 (EXPECTED.md, "Daily totals": E's rows), even after giving up on day 2.
 #[test]
 fn the_launderers_transactions_run_to_the_cash_out() {
     let d = ended(&[Action::GiveUp {}]);
@@ -241,7 +239,7 @@ fn the_launderers_transactions_run_to_the_cash_out() {
     assert_eq!(
         got,
         [
-            "t05", "t06", "t17", "t18", "t19", "t26", "t27", "t30", "t35", "t36"
+            "t04", "t05", "t14", "t15", "t16", "t21", "t22", "t25", "t29", "t30", "t33", "t36"
         ]
     );
 }
@@ -254,24 +252,24 @@ fn the_cash_out_row_carries_its_reference_and_usd_amounts() {
         t36,
         Some(&TxnView {
             id: TxnId::new("t36"),
-            day: 4,
-            minute: 40,
-            from: AccountId::new("acc_c1"),
-            to: AccountId::new("acc_x_r2"),
-            amount_paid: 1500.0,
-            currency_paid: Currency::USD,
-            amount_received: 1500.0,
-            currency_received: Currency::USD,
-            usd_paid: 1500.0,
-            usd_received: 1500.0,
+            day: 5,
+            minute: 50,
+            from: AccountId::new("acc_e1"),
+            to: AccountId::new("acc_x_r3"),
+            amount_paid: 1000.0,
+            currency_paid: Currency::GBP,
+            amount_received: 1000.0,
+            currency_received: Currency::GBP,
+            usd_paid: 1250.0,
+            usd_received: 1250.0,
             format: PaymentFormat::Ach,
-            reference: "INSTRUCTOR TRAINING [leak:day4-reference]".into(),
+            reference: "CAR EXPORT [leak:day5-reference]".into(),
         })
     );
 }
 
-/// The external accounts in C's transactions, in order of first appearance (EXPECTED.md, "First
-/// appearance of each counterparty": C's rows), day 4's included. C's own account isn't one.
+/// The external accounts in E's transactions, in order of first appearance (EXPECTED.md, "First
+/// appearance of each counterparty": E's rows), day 5's included. E's own account isn't one.
 #[test]
 fn the_counterparties_are_those_of_the_launderers_transactions() {
     let d = ended(&[Action::GiveUp {}]);
@@ -289,11 +287,12 @@ fn the_counterparties_are_those_of_the_launderers_transactions() {
             "acc_x_s3",
             "acc_x_r1",
             "acc_x_r2",
+            "acc_x_r3",
         ]
     );
-    let r2 = d.counterparties.last().expect("6 counterparties");
-    assert_eq!(r2.name, "Liberty Instructor Academy Test");
-    assert_eq!(r2.bank_name, "Liberty Test Bank");
+    let r3 = d.counterparties.last().expect("7 counterparties");
+    assert_eq!(r3.name, "Northern Car Exports Test");
+    assert_eq!(r3.bank_name, "Northgate Test Bank");
 }
 
 // ── The flow graph ──────────────────────────────────────────────────────────────────────────
@@ -317,36 +316,39 @@ fn edge(from: &str, to: &str, day: Day, minute: u16, amount_usd: f64, visible: b
     }
 }
 
-/// The laundering transactions between accounts, plus the hidden hop, in time order. `t26` and
-/// `t35` are conversions inside C's own account, so they move no money between accounts and
+/// The laundering transactions between accounts, plus the hidden hop, in time order. `t21` and
+/// `t29` are conversions inside E's own account, so they move no money between accounts and
 /// aren't edges. USD at GBP 1.25 and EUR 1.1, on the amount paid.
 #[test]
-fn the_flow_graph_runs_from_the_senders_through_c_to_the_recipients() {
+fn the_flow_graph_runs_from_the_senders_through_e_to_the_recipients() {
     use FlowRole::{Counterparty, Hidden, Launderer};
     assert_eq!(
         ended(&[Action::GiveUp {}]).flow,
         FlowGraph {
             nodes: vec![
                 node("acc_x_s1", "A. Pennyworth", Counterparty),
-                node("acc_c1", "Fixture School of Motoring", Launderer),
+                node("acc_e1", "Fixture School of Motoring", Launderer),
                 node("acc_h_u1", "Upstream Holder [leak:hidden-account]", Hidden),
                 node("acc_x_s2", "B. Okonkwo-Hale", Counterparty),
                 node("acc_x_s3", "C. Marchetti", Counterparty),
                 node("acc_x_r1", "Rhein Fahrzeuge Test GmbH", Counterparty),
                 node("acc_x_r2", "Liberty Instructor Academy Test", Counterparty),
+                node("acc_x_r3", "Northern Car Exports Test", Counterparty),
             ],
             edges: vec![
-                // t06 £900, 14:00 day 1.
-                edge("acc_x_s1", "acc_c1", 1, 840, 1125.0, true),
+                // t05 £900, 14:00 day 1.
+                edge("acc_x_s1", "acc_e1", 1, 840, 1125.0, true),
                 // The hidden hop: £1,250 at 23:00 on day 1, at other banks.
                 edge("acc_h_u1", "acc_x_s2", 1, 1380, 1562.5, false),
-                // t18 £1,200 and t19 £700, day 2.
-                edge("acc_x_s2", "acc_c1", 2, 930, 1500.0, true),
-                edge("acc_x_s3", "acc_c1", 2, 970, 875.0, true),
-                // t27 €2,000, day 3.
-                edge("acc_c1", "acc_x_r1", 3, 545, 2200.0, true),
-                // t36 $1,500, the cash-out.
-                edge("acc_c1", "acc_x_r2", 4, 40, 1500.0, true),
+                // t15 £1,200 and t16 £700, day 2.
+                edge("acc_x_s2", "acc_e1", 2, 930, 1500.0, true),
+                edge("acc_x_s3", "acc_e1", 2, 970, 875.0, true),
+                // t22 €2,000, day 3.
+                edge("acc_e1", "acc_x_r1", 3, 545, 2200.0, true),
+                // t30 $1,500, day 4.
+                edge("acc_e1", "acc_x_r2", 4, 40, 1500.0, true),
+                // t36 £1,000, the cash-out.
+                edge("acc_e1", "acc_x_r3", 5, 50, 1250.0, true),
             ],
         }
     );
@@ -355,7 +357,7 @@ fn the_flow_graph_runs_from_the_senders_through_c_to_the_recipients() {
 // ── Walkthrough and decoys ──────────────────────────────────────────────────────────────────
 
 #[test]
-fn the_walkthrough_covers_days_1_to_4() {
+fn the_walkthrough_covers_days_1_to_5() {
     let step = |day: Day, text: &str| WalkthroughStep {
         day,
         text: text.into(),
@@ -375,7 +377,12 @@ fn the_walkthrough_covers_days_1_to_4() {
             ),
             step(
                 4,
-                "Cash-out: dollars go to a new recipient at 00:40. [leak:walkthrough-4]"
+                "It converts to dollars and pays another new recipient abroad. \
+                 [leak:walkthrough-4]"
+            ),
+            step(
+                5,
+                "Cash-out: pounds go to a new recipient at 00:50. [leak:walkthrough-5]"
             ),
         ]
     );

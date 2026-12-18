@@ -22,7 +22,7 @@ fn run(args: &[&Path]) -> (Option<i32>, String) {
 /// The fixture with `launderer` as its launderer, in a fresh temp directory.
 fn with_launderer(launderer: &str) -> TempScenario {
     let text = fixture_text().replace(
-        r#""launderer": "C""#,
+        r#""launderer": "E""#,
         &format!(r#""launderer": "{launderer}""#),
     );
     temp_scenario(&text)
@@ -50,10 +50,10 @@ fn every_ranking_is_printed_with_its_top() {
     let (_, text) = run(&[&file.path]);
     let f = file.path.display();
     for line in [
-        format!("{f} day 2: highest volume: F"),
-        format!("{f} day 2: most unique counterparties: C, D"),
-        format!("{f} day 3: most foreign currency: E"),
-        format!("{f} day 3: most one-off counterparties: C, D"),
+        format!("{f} day 2: highest volume: E"),
+        format!("{f} day 2: most unique counterparties: C, E"),
+        format!("{f} day 3: most foreign currency: D"),
+        format!("{f} day 4: most one-off counterparties: E"),
     ] {
         assert!(
             text.lines().any(|l| l == line),
@@ -62,7 +62,7 @@ fn every_ranking_is_printed_with_its_top() {
     }
     assert_eq!(
         text.lines().filter(|l| l.contains(" day ")).count(),
-        10,
+        15,
         "{text}"
     );
 }
@@ -72,24 +72,28 @@ fn a_launderer_at_the_top_fails_alone_or_tied() {
     let (code, text) = run(&[&fixture_path()]);
     assert_eq!(code, Some(1), "{text}");
     let f = fixture_path().display().to_string();
+    let error = |line: &str| format!("::error file={f}::{line}");
     assert_eq!(
         errors(&text),
         [
-            format!(
-                "::error file={f}::day 2: most unique counterparties picks the launderer (C), tied with D"
-            ),
-            format!("::error file={f}::day 3: most unique counterparties picks the launderer (C)"),
-            format!(
-                "::error file={f}::day 3: most one-off counterparties picks the launderer (C), tied with D"
-            ),
+            error("day 2: highest volume picks the launderer (E)"),
+            error("day 2: most unique counterparties picks the launderer (E), tied with C"),
+            error("day 3: highest volume picks the launderer (E)"),
+            error("day 3: most unique counterparties picks the launderer (E)"),
+            error("day 3: most one-off counterparties picks the launderer (E), tied with C"),
+            error("day 4: highest volume picks the launderer (E)"),
+            error("day 4: most unique counterparties picks the launderer (E)"),
+            error("day 4: most foreign currency picks the launderer (E), tied with D"),
+            error("day 4: most one-off counterparties picks the launderer (E)"),
         ]
     );
     assert!(!text.contains("ok "), "{text}");
 }
 
 #[test]
-fn volume_and_cash_fail_when_they_pick_the_launderer() {
-    let file = with_launderer("F");
+fn cash_fails_on_every_day_it_picks_the_launderer() {
+    // A pays the only cash, on every day, and tops no other baseline.
+    let file = with_launderer("A");
     let (code, text) = run(&[&file.path]);
     assert_eq!(code, Some(1), "{text}");
     let hits: Vec<&str> = errors(&text)
@@ -99,10 +103,9 @@ fn volume_and_cash_fail_when_they_pick_the_launderer() {
     assert_eq!(
         hits,
         [
-            "day 2: highest volume picks the launderer (F)",
-            "day 2: most cash picks the launderer (F)",
-            "day 3: highest volume picks the launderer (F)",
-            "day 3: most cash picks the launderer (F)",
+            "day 2: most cash picks the launderer (A)",
+            "day 3: most cash picks the launderer (A)",
+            "day 4: most cash picks the launderer (A)",
         ]
     );
 }

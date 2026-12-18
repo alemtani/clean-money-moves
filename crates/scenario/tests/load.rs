@@ -6,7 +6,10 @@ mod common;
 use std::path::Path;
 
 use common::{fixture_path, fixture_value};
-use scenario::{ClientId, Currency, LoadError, Scenario, TxnId, Typology, from_json, load_file};
+use scenario::{
+    ClientId, Currency, ExpectedActivity, LoadError, PaymentFormat, Scenario, TxnId, Typology,
+    from_json, load_file,
+};
 use serde_json::{Value, json};
 
 /// Load the fixture after `edit` has changed its JSON.
@@ -34,21 +37,36 @@ fn fixture_loads_with_its_hand_checked_contents() {
 
     assert_eq!(s.id.as_str(), "fixture");
     assert_eq!(s.version, 1);
-    assert_eq!(s.clients.len(), 6);
-    assert_eq!(s.accounts.len(), 25);
-    assert_eq!(s.transactions.len(), 38);
-    assert_eq!(s.rules.first_sar_day, 2);
+    assert_eq!(s.format_version, 2);
+    assert_eq!(s.clients.len(), 5);
+    assert_eq!(s.accounts.len(), 23);
+    assert_eq!(s.transactions.len(), 37);
     assert_eq!(s.rules.max_sars, 2);
-    assert_eq!(s.answer.launderer, ClientId::new("C"));
-    assert_eq!(s.answer.cash_out_day, 4);
+    assert_eq!(s.answer.launderer, ClientId::new("E"));
+    assert_eq!(s.answer.cash_out_day, 5);
     assert_eq!(s.answer.cash_out_txn, TxnId::new("t36"));
-    assert_eq!(s.answer.laundering_txns.len(), 7);
+    assert_eq!(s.answer.laundering_txns.len(), 8);
     assert_eq!(s.answer.typology, Typology::GatherScatter);
-    assert_eq!(s.answer.decoys.len(), 4);
+    assert_eq!(s.answer.decoys.len(), 3);
     assert_eq!(s.usd_rates[&Currency::GBP], 1.25);
     assert_eq!(
-        s.client(&ClientId::new("D")).unwrap().name,
+        s.client(&ClientId::new("C")).unwrap().name,
         "Testmoor Athletic FC"
+    );
+}
+
+#[test]
+fn each_client_carries_its_kyc_cards_expected_activity() {
+    let s = load_file(&fixture_path()).unwrap();
+    assert_eq!(
+        s.client(&ClientId::new("D")).unwrap().expected,
+        ExpectedActivity {
+            daily_in: 500.0,
+            daily_out: 600.0,
+            formats: vec![PaymentFormat::Wire, PaymentFormat::CreditCard],
+            counterparties: "Tour operators in Australia, and a card settlement company.".into(),
+            source_of_funds: "Holiday bookings paid by card.".into(),
+        }
     );
 }
 
@@ -75,10 +93,10 @@ fn loading_parses_but_leaves_structural_checks_to_lint() {
 
 #[test]
 fn transactions_are_in_day_minute_id_order_whatever_the_file_order() {
-    // Reversed, the file has t38 first and t31 before t30 (both 12:00 on day 3).
+    // Reversed, the file has t37 first and t26 before t25 (both 12:00 on day 3).
     let s = load_edited(|v| v["transactions"].as_array_mut().unwrap().reverse()).unwrap();
     let ids: Vec<&str> = s.transactions.iter().map(|t| t.id.as_str()).collect();
-    let expected: Vec<String> = (1..=38).map(|n| format!("t{n:02}")).collect();
+    let expected: Vec<String> = (1..=37).map(|n| format!("t{n:02}")).collect();
     assert_eq!(ids, expected);
 }
 
@@ -88,11 +106,22 @@ fn transactions_are_in_day_minute_id_order_whatever_the_file_order() {
 fn an_unknown_format_version_is_refused_before_parsing_the_rest() {
     // A future format may have different fields, so the version is checked first.
     let err = load_edited(|v| {
-        v["format_version"] = json!(2);
-        v["a_field_from_format_2"] = json!(true);
+        v["format_version"] = json!(3);
+        v["a_field_from_format_3"] = json!(true);
     })
     .unwrap_err();
-    assert_eq!(err, LoadError::UnsupportedFormat(2));
+    assert_eq!(err, LoadError::UnsupportedFormat(3));
+}
+
+#[test]
+fn the_six_client_format_1_is_refused() {
+    // The switch to the senior analyst game drops format 1 (DECISIONS.md, "Contract (M0)").
+    let err = load_edited(|v| v["format_version"] = json!(1)).unwrap_err();
+    assert_eq!(err, LoadError::UnsupportedFormat(1));
+    assert_eq!(
+        err.to_string(),
+        "format version 1 isn't supported (supported: [2])"
+    );
 }
 
 #[test]

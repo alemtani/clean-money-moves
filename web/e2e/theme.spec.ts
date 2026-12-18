@@ -29,9 +29,9 @@ test("decorative markers stay out of accessible names", async ({ page }) => {
   ).toBeVisible();
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Six on Fixture Street", exact: true }),
+    page.getByRole("heading", { level: 1, name: "Five on Fixture Street", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Start day 1" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
   await expect(page.getByRole("link", { name: "Your cases", exact: true })).toBeVisible();
   await expect(page.getByRole("table", { name: "Transactions", exact: true })).toBeVisible();
 });
@@ -56,14 +56,12 @@ test("the whole flow, themed", async ({ page }, info) => {
   await page.getByRole("button", { name: "Start", exact: true }).waitFor();
   await shot(page, "01-cases", project);
   await page.getByRole("button", { name: "Start", exact: true }).click();
-  await page.getByRole("button", { name: "Start day 1" }).waitFor();
+  await page.getByRole("button", { name: "Start day 2" }).waitFor();
   await shot(page, "02-briefing", project);
-  await page.getByRole("button", { name: "Start day 1" }).click();
-  await expect(day(page)).toHaveText("Day 1 · Thursday");
-  await shot(page, "03-day-1", project);
-
-  await page.getByRole("button", { name: "End day" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
   await expect(day(page)).toHaveText("Day 2 · Friday");
+  await shot(page, "03-day-2", project);
+
   await page.getByRole("tab", { name: "Testmoor Athletic FC" }).click();
   await page.getByRole("button", { name: "File SAR on Testmoor Athletic FC" }).click();
   await page.getByLabel("Why (optional)").fill("Burst of new senders after the match.");

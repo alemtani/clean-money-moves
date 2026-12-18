@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 fn fixture_case(status: &str, game_id: Option<&str>) -> Value {
     json!({
         "scenario_id": "fixture",
-        "title": "Six on Fixture Street",
+        "title": "Five on Fixture Street",
         "bank_name": "Fixture Bank",
         "country": "United Kingdom",
         "status": status,
@@ -106,7 +106,7 @@ async fn another_players_game_is_not_in_my_list() {
 async fn the_list_shows_each_scenarios_latest_version() {
     let v2 = fixture_with(|f| {
         f["version"] = json!(2);
-        f["case"]["title"] = json!("Six on Fixture Street, again");
+        f["case"]["title"] = json!("Five on Fixture Street, again");
     });
     let s = TestServer::start_with(Options::with_files(&[
         ("fixture/v1.json", FIXTURE),
@@ -115,7 +115,7 @@ async fn the_list_shows_each_scenarios_latest_version() {
     .await;
     let token = s.new_player().await;
     let mut expected = fixture_case("not_started", None);
-    expected["title"] = json!("Six on Fixture Street, again");
+    expected["title"] = json!("Five on Fixture Street, again");
     assert_eq!(
         case_list(&s, &token).await,
         json!({ "dev_mode": false, "cases": [expected] })

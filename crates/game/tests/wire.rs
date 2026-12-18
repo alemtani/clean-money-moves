@@ -4,8 +4,8 @@
 use game::view::*;
 use game::{Action, GameId, Outcome, SarResult};
 use scenario::{
-    AccountId, ClientId, ClientKind, Currency, PaymentFormat, ScenarioId, TxnId, VerdictLine,
-    Weekday,
+    AccountId, ClientId, ClientKind, Currency, ExpectedActivity, PaymentFormat, ScenarioId, TxnId,
+    VerdictLine, Weekday,
 };
 use serde_json::{Value, json};
 
@@ -78,6 +78,30 @@ fn outcomes_and_sar_results_are_snake_case() {
 
 // ── The game view ───────────────────────────────────────────────────────────────────────────
 
+/// Client B with one account and its KYC card.
+fn sample_client() -> ClientView {
+    ClientView {
+        id: ClientId::new("B"),
+        name: "Robin Testwell".into(),
+        kind: ClientKind::Individual,
+        category: None,
+        description: "A personal current account.".into(),
+        word_on_street: "Seen at a card game.".into(),
+        expected: ExpectedActivity {
+            daily_in: 70.0,
+            daily_out: 50.0,
+            formats: vec![PaymentFormat::Ach, PaymentFormat::CreditCard],
+            counterparties: "An employer and a landlord.".into(),
+            source_of_funds: "A salary.".into(),
+        },
+        accounts: vec![AccountView {
+            id: AccountId::new("acc_b1"),
+            number: "10-00-01 41000002".into(),
+            bank_name: "Fixture Bank".into(),
+        }],
+    }
+}
+
 /// The fixture's view on the morning of day 2 would be much bigger; this is a cut-down one with
 /// one of each element, enough to pin every field name and tag.
 fn sample_view(status: Status) -> GameView {
@@ -86,7 +110,7 @@ fn sample_view(status: Status) -> GameView {
         version: 3,
         case: CaseHeader {
             scenario_id: ScenarioId::new("fixture"),
-            title: "Six on Fixture Street".into(),
+            title: "Five on Fixture Street".into(),
             bank_name: "Fixture Bank".into(),
             country: "United Kingdom".into(),
             home_currency: Currency::GBP,
@@ -105,19 +129,7 @@ fn sample_view(status: Status) -> GameView {
             client: ClientId::new("D"),
             result: SarResult::Innocent,
         }),
-        clients: vec![ClientView {
-            id: ClientId::new("B"),
-            name: "Robin Testwell".into(),
-            kind: ClientKind::Individual,
-            category: None,
-            description: "A personal current account.".into(),
-            word_on_street: "Seen at a card game.".into(),
-            accounts: vec![AccountView {
-                id: AccountId::new("acc_b1"),
-                number: "10-00-01 41000002".into(),
-                bank_name: "Fixture Bank".into(),
-            }],
-        }],
+        clients: vec![sample_client()],
         counterparties: vec![CounterpartyView {
             account: AccountId::new("acc_x_employer"),
             name: "Testco Payroll".into(),
@@ -177,7 +189,7 @@ fn a_playing_view_has_this_shape() {
             "version": 3,
             "case": {
                 "scenario_id": "fixture",
-                "title": "Six on Fixture Street",
+                "title": "Five on Fixture Street",
                 "bank_name": "Fixture Bank",
                 "country": "United Kingdom",
                 "home_currency": "GBP",
@@ -200,6 +212,13 @@ fn a_playing_view_has_this_shape() {
                 "category": null,
                 "description": "A personal current account.",
                 "word_on_street": "Seen at a card game.",
+                "expected": {
+                    "daily_in": 70.0,
+                    "daily_out": 50.0,
+                    "formats": ["ach", "credit_card"],
+                    "counterparties": "An employer and a landlord.",
+                    "source_of_funds": "A salary."
+                },
                 "accounts": [{
                     "id": "acc_b1",
                     "number": "10-00-01 41000002",

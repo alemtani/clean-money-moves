@@ -12,7 +12,7 @@ const CASES: &str = "/api/v1/scenarios";
 
 fn expected_cases() -> Value {
     json!({ "dev_mode": false, "cases": [{
-        "scenario_id": "fixture", "title": "Six on Fixture Street",
+        "scenario_id": "fixture", "title": "Five on Fixture Street",
         "bank_name": "Fixture Bank", "country": "United Kingdom",
         "status": "not_started", "game_id": null
     }]})
