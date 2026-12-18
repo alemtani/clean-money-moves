@@ -82,24 +82,15 @@ pub struct SarView {
     pub reason: String,
 }
 
-/// A client that has left the tabs: closed, or cleared by a wrong SAR.
+/// A client that has left the tabs: closed, or taken off by a SAR that found nothing.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct ResolvedView {
     pub client: ClientId,
     pub name: String,
-    pub resolution: Resolution,
     /// The day it was decided, at the end of that day.
     pub day: Day,
     pub reason: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum Resolution {
-    Closed,
-    Cleared,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

@@ -516,8 +516,8 @@ fn playing(day: u8, weekday: &str, sars_left: u8) -> Value {
     json!({ "state": "playing", "day": day, "weekday": weekday, "sars_left": sars_left })
 }
 
-fn resolved(client: &str, name: &str, resolution: &str, day: u8, reason: &str) -> Value {
-    json!({ "client": client, "name": name, "resolution": resolution, "day": day, "reason": reason })
+fn resolved(client: &str, name: &str, day: u8, reason: &str) -> Value {
+    json!({ "client": client, "name": name, "day": day, "reason": reason })
 }
 
 // EXPECTED.md, "The state machine on the fixture": one test per path.
@@ -555,7 +555,7 @@ async fn a_sar_on_e_with_closes_the_same_night_is_caught() {
     assert_eq!(view["status"], ended("caught", 2));
     assert_eq!(
         view["resolved"],
-        json!([resolved("A", "Test Street Bakery", "closed", 2, "why A")])
+        json!([resolved("A", "Test Street Bakery", 2, "why A")])
     );
 }
 
@@ -571,7 +571,6 @@ async fn closing_e_closes_the_launderer() {
         json!([resolved(
             "E",
             "Fixture School of Motoring",
-            "closed",
             3,
             "quiet lessons"
         )])
@@ -598,7 +597,7 @@ async fn a_close_moves_the_client_off_the_tabs_to_the_resolved_list() {
     assert_eq!(ids(&view, "clients"), ["A", "C", "D", "E"]);
     assert_eq!(
         view["resolved"],
-        json!([resolved("B", "Robin Testwell", "closed", 2, "salary in")])
+        json!([resolved("B", "Robin Testwell", 2, "salary in")])
     );
     assert_eq!(view["banner"], json!(null));
     // B's own t03 and t23 leave the view; t24 (B pays A) stays.
@@ -621,7 +620,7 @@ async fn a_wrong_sar_on_day_2_clears_c_and_moves_to_day_3() {
     assert_eq!(ids(&view, "clients"), ["A", "B", "D", "E"]);
     assert_eq!(
         view["resolved"],
-        json!([resolved("C", "Testmoor Athletic FC", "cleared", 2, WHY_C)])
+        json!([resolved("C", "Testmoor Athletic FC", 2, WHY_C)])
     );
     assert_eq!(view["sars"], json!([sar(1, 2, "C", "innocent", WHY_C)]));
     // C's t10–t13 and t26 leave the view.

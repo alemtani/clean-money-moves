@@ -9,8 +9,7 @@ use scenario::{BankId, ClientId, Day, Holder, Minute, Scenario, VerdictLine};
 
 use crate::state::last_day;
 use crate::view::{
-    AccountView, CaseHeader, ClientView, Facts, GameView, Resolution, ResolvedView, SarBanner,
-    SarView, Status,
+    AccountView, CaseHeader, ClientView, Facts, GameView, ResolvedView, SarBanner, SarView, Status,
 };
 use crate::{Decided, DecisionKind, Game, GameId, Outcome, SarResult, Visible, visible_to};
 
@@ -152,15 +151,12 @@ fn resolved(scenario: &Scenario, decisions: &[Decided]) -> Vec<ResolvedView> {
     decisions
         .iter()
         .filter_map(|d| {
-            let resolution = match d.sar_result(scenario) {
-                None => Resolution::Closed,
-                Some(SarResult::Innocent) => Resolution::Cleared,
-                Some(SarResult::Launderer) => return None,
-            };
+            if d.sar_result(scenario) == Some(SarResult::Launderer) {
+                return None;
+            }
             Some(ResolvedView {
                 client: d.client.clone(),
                 name: scenario.client(&d.client)?.name.clone(),
-                resolution,
                 day: d.day,
                 reason: d.reason.clone(),
             })

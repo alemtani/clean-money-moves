@@ -305,14 +305,6 @@ li p {
 .client-card .expected dd {
   margin: 0;
 }
-.cleared-mark {
-  color: var(--green);
-  font-weight: 700;
-}
-.closed-mark {
-  color: var(--muted);
-  font-weight: 700;
-}
 
 /* The table scrolls sideways on its own, like the tab strip. */
 .table-scroll {

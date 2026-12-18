@@ -7,8 +7,8 @@ mod common;
 
 use common::{fixture, view_of};
 use game::view::{
-    AccountView, CaseHeader, ClientView, CounterpartyView, GameView, Resolution, ResolvedView,
-    SarBanner, SarView, Status,
+    AccountView, CaseHeader, ClientView, CounterpartyView, GameView, ResolvedView, SarBanner,
+    SarView, Status,
 };
 use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult, replay};
 use scenario::{
@@ -70,11 +70,10 @@ fn open(view: &GameView) -> Vec<ClientId> {
     view.clients.iter().map(|c| c.id.clone()).collect()
 }
 
-fn resolved(client: &str, name: &str, resolution: Resolution, day: Day) -> ResolvedView {
+fn resolved(client: &str, name: &str, day: Day) -> ResolvedView {
     ResolvedView {
         client: ClientId::new(client),
         name: name.into(),
-        resolution,
         day,
         reason: format!("reason {client}"),
     }
@@ -350,10 +349,7 @@ fn a_wrong_sar_on_c_shows_the_banner_on_day_3_with_1_sar_left() {
     assert_eq!(v.version, 1);
     assert_eq!(v.banner, banner("C", SarResult::Innocent));
     assert_eq!(open(&v), ids(&["A", "B", "D", "E"]));
-    assert_eq!(
-        v.resolved,
-        vec![resolved("C", TESTMOOR, Resolution::Cleared, 2)]
-    );
+    assert_eq!(v.resolved, vec![resolved("C", TESTMOOR, 2)]);
     assert_eq!(v.sars, vec![sar_view(1, 2, "C", SarResult::Innocent)]);
 }
 
@@ -391,10 +387,7 @@ fn then_a_sar_on_a_runs_out_of_sars() {
     );
     assert_eq!(
         v.resolved,
-        vec![
-            resolved("C", TESTMOOR, Resolution::Cleared, 2),
-            resolved("A", BAKERY, Resolution::Cleared, 3),
-        ]
+        vec![resolved("C", TESTMOOR, 2), resolved("A", BAKERY, 3)]
     );
     assert_eq!(v.banner, None);
 }
@@ -411,10 +404,7 @@ fn then_a_sar_on_e_catches_them() {
             sar_view(2, 3, "E", SarResult::Launderer),
         ]
     );
-    assert_eq!(
-        v.resolved,
-        vec![resolved("C", TESTMOOR, Resolution::Cleared, 2)]
-    );
+    assert_eq!(v.resolved, vec![resolved("C", TESTMOOR, 2)]);
     assert_eq!(v.banner, None);
 }
 
@@ -473,10 +463,7 @@ fn giving_up_ends_the_game_on_that_day() {
 fn giving_up_after_a_wrong_sar_keeps_it_cleared_and_drops_the_banner() {
     let v = view(&then(&[give_up()]));
     assert_eq!(v.status, ended(Outcome::GaveUp, 3, GAVE_UP));
-    assert_eq!(
-        v.resolved,
-        vec![resolved("C", TESTMOOR, Resolution::Cleared, 2)]
-    );
+    assert_eq!(v.resolved, vec![resolved("C", TESTMOOR, 2)]);
     assert_eq!(v.banner, None);
 }
 
@@ -487,10 +474,7 @@ fn a_close_moves_the_client_to_the_resolved_list_and_uses_no_sar() {
     let v = view(&[close("B")]);
     assert_eq!(v.status, playing(3, Weekday::Saturday, 2));
     assert_eq!(open(&v), ids(&["A", "C", "D", "E"]));
-    assert_eq!(
-        v.resolved,
-        vec![resolved("B", ROBIN, Resolution::Closed, 2)]
-    );
+    assert_eq!(v.resolved, vec![resolved("B", ROBIN, 2)]);
     assert_eq!(v.sars, vec![]);
     // A close has no result to tell in the morning.
     assert_eq!(v.banner, None);
@@ -540,9 +524,9 @@ fn closes_and_a_sar_the_same_night_resolve_in_batch_order() {
     assert_eq!(
         v.resolved,
         vec![
-            resolved("D", "Test Travel", Resolution::Closed, 2),
-            resolved("C", TESTMOOR, Resolution::Cleared, 2),
-            resolved("A", BAKERY, Resolution::Closed, 2),
+            resolved("D", "Test Travel", 2),
+            resolved("C", TESTMOOR, 2),
+            resolved("A", BAKERY, 2),
         ]
     );
     assert_eq!(v.banner, banner("C", SarResult::Innocent));
@@ -556,10 +540,7 @@ fn closing_e_closes_the_launderer() {
         ended(Outcome::ClosedLaunderer, 3, CLOSED_LAUNDERER)
     );
     assert_eq!(v.version, 2);
-    assert_eq!(
-        v.resolved,
-        vec![resolved("E", FIXTURE_SCHOOL, Resolution::Closed, 3)]
-    );
+    assert_eq!(v.resolved, vec![resolved("E", FIXTURE_SCHOOL, 3)]);
     assert_eq!(v.sars, vec![]);
 }
 

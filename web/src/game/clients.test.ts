@@ -96,7 +96,7 @@ describe("clientName", () => {
   const named = {
     clients: [{ id: "A", name: "Test Street Bakery", accounts: [] }],
     resolved: [
-      { client: "C", name: "Testmoor Athletic FC", resolution: "cleared", day: 2, reason: "x" },
+      { client: "C", name: "Testmoor Athletic FC", day: 2, reason: "x" },
     ],
   } as unknown as GameView;
 

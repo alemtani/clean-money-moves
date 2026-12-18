@@ -63,7 +63,7 @@ test("caught: a SAR on the launderer and a close, the same night", async ({ page
   await expect(sars(page)).toHaveCount(1);
   await expect(sars(page).first()).toContainText(`Day 2 · ${E} · Right`);
   await expect(resolved(page)).toHaveCount(1);
-  await expect(resolved(page).first()).toContainText(`Day 2 · ${A} · Closed`);
+  await expect(resolved(page).first()).toContainText(`Day 2 · ${A}`);
   await expect(resolved(page).first()).toContainText("Same supplier, same amounts, both days.");
   await expect(endDayButton(page)).toHaveCount(0);
   // Not the last day of play: no near miss.
@@ -103,7 +103,7 @@ test("closed_launderer: closing E ends the game", async ({ page }, info) => {
   await expect(endingSar(page)).toHaveCount(0);
   await expect(page.getByText("You filed no SARs.")).toBeVisible();
   await expect(resolved(page)).toHaveCount(1);
-  await expect(resolved(page).first()).toContainText(`Day 3 · ${E} · Closed`);
+  await expect(resolved(page).first()).toContainText(`Day 3 · ${E}`);
   await shot(page, "verdict-closed-launderer", info.project.name);
 
   await page.getByRole("link", { name: "See the debrief" }).click();
@@ -121,7 +121,7 @@ test("a close takes the client off the tabs into the resolved list", async ({ pa
   await expect(tabs(page)).toHaveCount(4);
   await expect(tab(page, B)).toHaveCount(0);
   await expect(resolved(page)).toHaveCount(1);
-  await expect(resolved(page).first()).toContainText(`Day 2 · ${B} · Closed`);
+  await expect(resolved(page).first()).toContainText(`Day 2 · ${B}`);
   await expect(resolved(page).first()).toContainText("Salary in, rent out, as the card says.");
   // A close has no result to tell: no morning banner, both SARs left.
   await expect(page.getByRole("status")).toHaveCount(0);
@@ -153,7 +153,7 @@ test("out_of_sars: two wrong SARs, with the banner and the cleared client", asyn
   await expect(page.getByText("1 SAR left")).toBeVisible();
   await expect(page.getByRole("status")).toHaveText(`${C} isn't the launderer. They're cleared.`);
   await expect(tab(page, C)).toHaveCount(0);
-  await expect(resolved(page).first()).toContainText(`Day 2 · ${C} · Cleared`);
+  await expect(resolved(page).first()).toContainText(`Day 2 · ${C}`);
   await shot(page, "banner-cleared", info.project.name);
 
   await decide(page, A, "SAR", "Lots of cash.");

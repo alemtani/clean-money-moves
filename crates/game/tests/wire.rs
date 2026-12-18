@@ -180,7 +180,6 @@ fn sample_view(status: Status) -> GameView {
         resolved: vec![ResolvedView {
             client: ClientId::new("D"),
             name: "Test Travel".into(),
-            resolution: Resolution::Cleared,
             day: 2,
             reason: "burst".into(),
         }],
@@ -276,7 +275,7 @@ fn a_playing_view_has_this_shape() {
                     "bank_name": "Fixture Bank"
                 }]
             }],
-            "resolved": [{ "client": "D", "name": "Test Travel", "resolution": "cleared", "day": 2, "reason": "burst" }],
+            "resolved": [{ "client": "D", "name": "Test Travel", "day": 2, "reason": "burst" }],
             "counterparties": [{
                 "account": "acc_x_employer",
                 "name": "Testco Payroll",
@@ -330,14 +329,6 @@ fn an_ended_status_carries_the_outcome_and_verdict() {
             "verdict": { "text": "Über alle Berge.", "gloss": "Too late." },
             "due_out": null
         })
-    );
-}
-
-#[test]
-fn resolutions_are_snake_case() {
-    assert_eq!(
-        to_value(&[Resolution::Closed, Resolution::Cleared]),
-        json!(["closed", "cleared"])
     );
 }
 

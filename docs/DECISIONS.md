@@ -90,7 +90,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 ## Senior analyst game (design)
 
-- Closed and cleared clients leave the day view's tabs for a resolved list: name, closed or cleared, the day and the reason given. The morning banner needs the name, and they still appear as counterparties of open clients.
+- Closed and cleared clients leave the day view's tabs for one resolved list: name, the day and the reason given. It has no closed or cleared label, since both mean the client is done. The morning banner needs the name, and they still appear as counterparties of open clients.
 - A day's decisions are one `end_day` action holding a list of (client, decision, reason); a client left out stays on EDD. A list, not an object keyed by client, because a JSON object silently keeps the last of two equal keys; a duplicate client is rejected.
 - The counterparty graph's default is one setting for the whole game, never per client (a client drawn differently would point at itself) or per scenario: collapsed to alerted counterparties only if the shipped alerts show every v1 launderer's pattern by day *k* − 1, otherwise every counterparty. It's measured by running this repository's alert rules on the shipped scenarios locally, never committed, and the rulebook is never tuned toward that coverage.
 - Jev is called from Rust over HTTP through OpenRouter's Decisions API, pinned to a dated snapshot recorded with every result, so no Python runs outside `spike/`. The game's reason criteria and the admin repository's Jev checks may send private scenario content to TypeSafe's API through OpenRouter: a leak there spoils a case, nothing more.
@@ -135,7 +135,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - **Track C** (the browser displays, never decides; every rule it shows comes from the view):
   - The app keeps its screen in the URL hash, so a refresh returns to the same screen; the open client tab is React state, kept across End day.
   - The day view has five client tabs and no combined tab (PRD §3.7's feed is the five together). A tab holds the client's card and every transaction touching its accounts. The card lists no accounts: those belong in the raw feed's columns.
-  - Each open client's card holds its decision for the day: EDD (the default), Close or SAR, the last two with a reason box. Unfinished decisions are kept in browser storage per game and day, and cleared when the day ends. A closed or cleared client leaves the tabs for the resolved list (name, closed or cleared, day, reason); the morning banner sits above the tabs.
+  - Each open client's card holds its decision for the day: EDD (the default), Close or SAR, the last two with a reason box. Unfinished decisions are kept in browser storage per game and day, and cleared when the day ends. A closed or cleared client leaves the tabs for the resolved list (name, day, reason); the morning banner sits above the tabs.
   - An ended game shows its verdict screen in place of the day view. The debrief has its own route.
   - Give up, after its confirm, also lands on the verdict screen, not straight on the debrief (DESIGN.md §3, functional 5): the scenario's gave-up verdict line is shown like every other ending's.
   - The transaction table shows the latest day first, each day in time order.
