@@ -9,7 +9,6 @@
 //! (DECISIONS.md, "Senior analyst game (design)").
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
 
 use scenario::{AccountId, ClientKind, Holder, PaymentFormat, Scenario};
 use serde::{Deserialize, Serialize};
@@ -134,13 +133,6 @@ pub fn request_hash(request: &Request<State>) -> String {
         .collect()
 }
 
-/// A scenario version's stored Jev check results, next to its file (`v<n>.jev.json`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Results {
-    pub equal_suspicion: CheckResult,
-}
-
 /// One run of the equal-suspicion check.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -159,7 +151,9 @@ pub struct CheckResult {
 pub async fn run(client: &Client, scenario: &Scenario, model: &str) -> Result<CheckResult, Error> {
     let request = request(scenario, model);
     let response = client.decide(&request).await?;
-    let Question::Choice { criteria, .. } = &request.questions[QUESTION];
+    let Question::Choice { criteria, .. } = &request.questions[QUESTION] else {
+        unreachable!("the request asks one choice question")
+    };
     let probabilities = response.choice(QUESTION, criteria)?;
     let confidence = confidence(&probabilities, criteria.0.len());
     let passed = judge(&probabilities, criteria.0.len()).is_ok();
@@ -207,11 +201,6 @@ fn judge(probabilities: &BTreeMap<String, f64>, n: usize) -> Result<(), VerifyEr
         return Err(VerifyError::TwoStandOut(top_two));
     }
     Ok(())
-}
-
-/// Where a scenario file's results are stored: `v<n>.json` → `v<n>.jev.json`.
-pub fn results_path(scenario_file: &Path) -> PathBuf {
-    scenario_file.with_extension("jev.json")
 }
 
 #[cfg(test)]
@@ -408,13 +397,5 @@ mod tests {
             ("E", 0.28),
         ];
         assert_eq!(verify(&fixture(), MODEL, &stored(&below)), Ok(()));
-    }
-
-    #[test]
-    fn results_sit_next_to_the_scenario_file() {
-        assert_eq!(
-            results_path(Path::new("scenarios/28/v3.json")),
-            PathBuf::from("scenarios/28/v3.jev.json")
-        );
     }
 }
