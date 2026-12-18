@@ -151,6 +151,57 @@ fn a_payment_to_another_client_is_money_out_for_one_and_in_for_the_other() {
     );
 }
 
+// ── Out after in ────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn money_out_before_any_money_in_does_not_count() {
+    // £8,000 goes out at 08:20 and £8,000 comes in at 10:00: nothing went out after it came in.
+    let alerts = alerts_on(vec![
+        out_of_d("o1", 1, 500, 8000.0),
+        into_d("i1", 1, 600, 8000.0),
+    ]);
+    assert_eq!(alerts, vec![]);
+}
+
+#[test]
+fn money_out_counts_from_the_first_money_in_of_the_window() {
+    // Out £1,000 at 08:00 (before anything came in), in £8,000 at 10:00, out £6,400 at 15:00:
+    // $10,000 in, and only the later $8,000 out, 80%. The earlier payment isn't in the alert.
+    let alerts = alerts_on(vec![
+        out_of_d("o0", 1, 480, 1000.0),
+        into_d("i1", 1, 600, 8000.0),
+        out_of_d("o1", 1, 900, 6400.0),
+    ]);
+    assert_eq!(
+        alerts,
+        vec![alert(
+            "al_1",
+            "D",
+            vec![update(1, 900, &["i1", "o1"], 10_000.0, 8_000.0)]
+        )]
+    );
+}
+
+#[test]
+fn the_alert_holds_the_money_in_and_the_first_payments_out_that_reach_80_percent() {
+    // $10,000 in at 10:00; out $5,000 at 11:40, $3,750 at 13:20, $2,500 at 15:00: $11,250 out.
+    // 80% is $8,000, reached by the second payment, so the third isn't in the alert.
+    let alerts = alerts_on(vec![
+        into_d("i1", 1, 600, 8000.0),
+        out_of_d("o1", 1, 700, 4000.0),
+        out_of_d("o2", 1, 800, 3000.0),
+        out_of_d("o3", 1, 900, 2000.0),
+    ]);
+    assert_eq!(
+        alerts,
+        vec![alert(
+            "al_1",
+            "D",
+            vec![update(1, 800, &["i1", "o1", "o2"], 10_000.0, 11_250.0)]
+        )]
+    );
+}
+
 // ── The window ──────────────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -284,11 +335,11 @@ fn the_fixtures_hand_worked_alerts_are_what_the_rulebook_computes() {
             update(
                 3,
                 1020,
-                &["t09", "t17", "t20", "t38", "t39", "t27"],
+                &["t17", "t20", "t38", "t39", "t27"],
                 11_250.0,
-                9_800.0,
+                9_100.0,
             ),
-            update(4, 1020, &["t32", "t40", "t41", "t34"], 21_250.0, 18_200.0),
+            update(4, 1020, &["t32", "t40", "t41", "t34"], 21_250.0, 17_500.0),
         ],
     )];
     assert_eq!(fixture.alerts, expected);

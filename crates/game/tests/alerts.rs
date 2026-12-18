@@ -43,27 +43,27 @@ fn alerts_on(view: &GameView, id: &str) -> Vec<String> {
     txn.alerts.iter().map(|a| a.to_string()).collect()
 }
 
-/// D's trip, opened at 17:00 on day 3 (t27 is the latest): days 2 and 3, $11,250 in, $9,800
-/// out, 87%.
+/// D's trip, opened at 17:00 on day 3 (t27 is the latest): days 2 and 3, $11,250 in, $9,100
+/// out after the first money in (t17), 81%.
 fn opened_on_day_3() -> AlertUpdateView {
     AlertUpdateView {
         day: 3,
         minute: 1020,
         change: AlertChange::Opened,
-        txns: ids(&["t09", "t17", "t20", "t38", "t39", "t27"]),
+        txns: ids(&["t17", "t20", "t38", "t39", "t27"]),
         rationale: Rationale::RapidMovement {
             window_from: 2,
             window_to: 3,
             money_in_usd: 11_250.0,
-            money_out_usd: 9_800.0,
-            share_out: 9_800.0 / 11_250.0,
+            money_out_usd: 9_100.0,
+            share_out: 9_100.0 / 11_250.0,
             min_share_out: 0.8,
             min_money_in_usd: 10_000.0,
         },
     }
 }
 
-/// Updated at 17:00 on day 4 (t34): days 3 and 4, $21,250 in, $18,200 out, 86%.
+/// Updated at 17:00 on day 4 (t34): days 3 and 4, $21,250 in, $17,500 out after t38, 82%.
 fn updated_on_day_4() -> AlertUpdateView {
     AlertUpdateView {
         day: 4,
@@ -74,8 +74,8 @@ fn updated_on_day_4() -> AlertUpdateView {
             window_from: 3,
             window_to: 4,
             money_in_usd: 21_250.0,
-            money_out_usd: 18_200.0,
-            share_out: 18_200.0 / 21_250.0,
+            money_out_usd: 17_500.0,
+            share_out: 17_500.0 / 21_250.0,
             min_share_out: 0.8,
             min_money_in_usd: 10_000.0,
         },
@@ -125,9 +125,11 @@ fn an_ended_game_shows_alerts_through_its_last_day() {
 
 #[test]
 fn a_transaction_carries_an_alert_from_the_day_its_update_reaches_the_player() {
-    // t09 is a day-2 payment that the day-3 update adds.
-    assert_eq!(alerts_on(&view(&[]), "t09"), Vec::<String>::new());
-    assert_eq!(alerts_on(&view(&[end_day()]), "t09"), ["al_1"]);
+    // t17 is a day-2 payment that the day-3 update adds; t09, out before any money came in,
+    // is in no alert.
+    assert_eq!(alerts_on(&view(&[]), "t17"), Vec::<String>::new());
+    assert_eq!(alerts_on(&view(&[end_day()]), "t17"), ["al_1"]);
+    assert_eq!(alerts_on(&view(&[end_day()]), "t09"), Vec::<String>::new());
     assert_eq!(alerts_on(&view(&[end_day()]), "t39"), ["al_1"]);
     assert_eq!(alerts_on(&view(&[end_day(), end_day()]), "t41"), ["al_1"]);
 }

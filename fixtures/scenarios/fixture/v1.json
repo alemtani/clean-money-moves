@@ -108,8 +108,8 @@
       "client": "D",
       "rule": "rapid_movement",
       "updates": [
-        { "day": 3, "minute": 1020, "txns": ["t09", "t17", "t20", "t38", "t39", "t27"], "measured": { "rule": "rapid_movement", "money_in_usd": 11250.0, "money_out_usd": 9800.0 } },
-        { "day": 4, "minute": 1020, "txns": ["t32", "t40", "t41", "t34"], "measured": { "rule": "rapid_movement", "money_in_usd": 21250.0, "money_out_usd": 18200.0 } }
+        { "day": 3, "minute": 1020, "txns": ["t17", "t20", "t38", "t39", "t27"], "measured": { "rule": "rapid_movement", "money_in_usd": 11250.0, "money_out_usd": 9100.0 } },
+        { "day": 4, "minute": 1020, "txns": ["t32", "t40", "t41", "t34"], "measured": { "rule": "rapid_movement", "money_in_usd": 21250.0, "money_out_usd": 17500.0 } }
       ]
     }
   ],

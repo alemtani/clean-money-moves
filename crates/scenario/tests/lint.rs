@@ -854,7 +854,7 @@ fn an_alert_moved_to_another_day_or_time_is_refused() {
 
 #[test]
 fn a_measurement_off_only_by_rounding_is_accepted() {
-    clean(|v| al_1(v)["updates"][0]["measured"]["money_out_usd"] = json!(9_800.000_000_000_1));
+    clean(|v| al_1(v)["updates"][0]["measured"]["money_out_usd"] = json!(9_100.000_000_000_1));
 }
 
 #[test]
