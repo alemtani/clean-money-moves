@@ -10,8 +10,9 @@ use thiserror::Error;
 /// OpenRouter's Decisions API (alpha).
 pub const DECISIONS_URL: &str = "https://openrouter.ai/api/alpha/decisions";
 
-/// The Jev model every request names (DECISIONS.md, "Senior analyst game (design)").
-pub const SNAPSHOT: &str = "typesafe/jev-1.14";
+/// The dated Jev snapshot every request names (DECISIONS.md, "Senior analyst game (design)").
+/// Changing it makes every stored check result stale, so the checks run again.
+pub const SNAPSHOT: &str = "typesafe/jev-1.14-20261014";
 
 /// A Decisions API request: what Jev reads (`state`) and what it answers (`questions`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
