@@ -150,7 +150,8 @@ fn end_day(
 }
 
 /// How the day's batch ends the game, if it does: DESIGN.md §6.1's rows in order. `today` is the
-/// batch as recorded, the tail of `decisions`. A close says nothing until the game ends.
+/// batch as recorded, the tail of `decisions`. A close says nothing until the game ends, and then
+/// the verdict says what it did.
 fn outcome(
     day: Day,
     today: &[Decided],
@@ -158,35 +159,29 @@ fn outcome(
     scenario: &Scenario,
 ) -> Option<Outcome> {
     let launderer = &scenario.answer.launderer;
-    if today
-        .iter()
-        .any(|d| d.kind == DecisionKind::Sar && &d.client == launderer)
-    {
+    let on_launderer = |kind| {
+        decisions
+            .iter()
+            .any(|d| d.kind == kind && &d.client == launderer)
+    };
+    if on_launderer(DecisionKind::Sar) {
         return Some(Outcome::Caught);
     }
     let out_of_sars =
         today.iter().any(|d| d.kind == DecisionKind::Sar) && sars_left(decisions, scenario) == 0;
+    // Nobody is left open only after a wrong SAR on the last open client, since a day can't
+    // close them all: the launderer was closed on an earlier day.
     let nobody_open = decisions.len() == scenario.clients.len();
-    let ending = if out_of_sars {
-        Outcome::OutOfSars
-    } else if day >= last_day(scenario) || nobody_open {
-        Outcome::MoneyGone
+    if on_launderer(DecisionKind::Close)
+        && (out_of_sars || nobody_open || day >= last_day(scenario))
+    {
+        Some(Outcome::ClosedLaunderer)
+    } else if out_of_sars {
+        Some(Outcome::OutOfSars)
+    } else if day >= last_day(scenario) {
+        Some(Outcome::MoneyGone)
     } else {
-        return None;
-    };
-    Some(unless_closed(ending, decisions, scenario))
-}
-
-/// An ending that didn't catch the launderer, other than giving up, told as "closed the launderer" if the player
-/// closed them on some day: the verdict then says what the close did.
-fn unless_closed(ending: Outcome, decisions: &[Decided], scenario: &Scenario) -> Outcome {
-    let closed = decisions
-        .iter()
-        .any(|d| d.kind == DecisionKind::Close && d.client == scenario.answer.launderer);
-    if closed {
-        Outcome::ClosedLaunderer
-    } else {
-        ending
+        None
     }
 }
 

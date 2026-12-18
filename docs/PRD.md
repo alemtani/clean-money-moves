@@ -76,7 +76,8 @@ At the end of day *d* the finalized decisions resolve in this order:
 
 1. A SAR on the launderer → the game ends: **caught** (first or second attempt).
 2. A SAR on an innocent client → that client is cleared. If it was the second SAR → the game ends: **out of SARs**.
-3. If *d* = *k* − 1, or no client is left open → the game ends the next morning: **money gone**. Otherwise the game moves to day *d* + 1.
+3. If no client is left open → the game ends: **closed the launderer** (only a wrong SAR on the last open client gets there, since a day can't close them all).
+4. If *d* = *k* − 1 → the game ends the next morning: **money gone**. Otherwise the game moves to day *d* + 1.
 
 A close resolves nothing on its own. If the launderer was closed on any day, a game that ends without a catch (out of SARs or money gone) ends as **closed the launderer** instead. Giving up stays **gave up**: the verdict says what the player chose.
 

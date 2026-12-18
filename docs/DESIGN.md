@@ -185,7 +185,8 @@ Transitions, with scenario 28 (k = 8, last day 7). The batch is recorded whichev
 |---|---|---|---|
 | Playing(d) | EndDay(batch) | the batch files a SAR on the launderer | Ended(Caught) |
 | | | the batch files a SAR on an innocent client, now 2 SARs | Ended(OutOfSars)* |
-| | | d = 7, or no client is left open (a wrong SAR on the last one) | Ended(MoneyGone)* |
+| | | no client is left open (a wrong SAR on the last one, so the launderer was closed) | Ended(ClosedLaunderer) |
+| | | d = 7 | Ended(MoneyGone)* |
 | | | otherwise | Playing(d+1) |
 | Playing(d) | GiveUp | — | Ended(GaveUp) |
 
