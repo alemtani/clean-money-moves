@@ -26,9 +26,11 @@ const FULL: &str = r#"# Still without text: merge into content.toml and fill in 
 # row 7, day 2 10:30: 7/100000040 → 220/100000020, 900.00 USD, Ach (hidden hop)
 # row 10, day 3 09:00: 220/100000020 → C, 1000.00 USD, Ach
 # row 21, day 5 23:59: D → 220/100000020, 40.00 USD, CreditCard
+# row 30, day 2 11:00: D → 220/100000020, 100.00 GBP, Ach
 100000020 = ""
 # row 13, day 4 08:30: 220/100000021 → C, 1100.00 USD, Ach
 # row 18, day 5 14:30: C → 220/100000021, 650.00 USD, Ach
+# row 29, day 1 16:00: 220/100000021 → B, 500.00 GBP, Ach
 100000021 = ""
 
 [counterparties.3301]  # Japan Bank #3301
@@ -77,6 +79,10 @@ const FULL: &str = r#"# Still without text: merge into content.toml and fill in 
 19 = ""
 # row 21, day 5 23:59: D → 220/100000020, 40.00 USD, CreditCard
 21 = ""
+# row 29, day 1 16:00: 220/100000021 → B, 500.00 GBP, Ach
+29 = ""
+# row 30, day 2 11:00: D → 220/100000020, 100.00 GBP, Ach
+30 = ""
 "#;
 
 #[test]
@@ -145,7 +151,9 @@ fn entries_with_text_are_left_out_and_blank_ones_listed_again() {
             "17",
             "18",
             "19",
-            "21"
+            "21",
+            "29",
+            "30"
         ]
     );
     assert!(!out.contains("[counterparties.3301]"), "{out}");
@@ -164,7 +172,7 @@ fn with_everything_written_the_stub_says_so() {
          [counterparties.7]\n100000040 = \"f\"\n\
          [counterparties.99]\n100000099 = \"g\"\n[references]\n",
     );
-    for row in [0, 1, 3, 4, 8, 10, 11, 13, 14, 15, 17, 18, 19, 21] {
+    for row in [0, 1, 3, 4, 8, 10, 11, 13, 14, 15, 17, 18, 19, 21, 29, 30] {
         content.push_str(&format!("{row} = \"REF\"\n"));
     }
     assert_eq!(

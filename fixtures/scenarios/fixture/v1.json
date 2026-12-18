@@ -1,5 +1,5 @@
 {
-  "format_version": 4,
+  "format_version": 5,
   "id": "fixture",
   "version": 1,
   "case": {
@@ -48,10 +48,10 @@
     { "id": "acc_x_holcards", "bank": "bk_ke", "number": "30-22-03 63000005", "holder": { "kind": "external", "name": "Holiday Card Settlements Test" } }
   ],
   "clients": [
-    { "id": "A", "name": "Test Street Bakery", "kind": "business", "category": "bakery", "description": "A bakery and café on Fixture Street.", "word_on_street": "Regulars swear the owner pays the Saturday staff cash in hand.", "expected": { "daily_in": 100.0, "daily_out": 1000.0, "formats": ["cash", "credit_card"], "counterparties": "A flour mill, and card takings from the till.", "source_of_funds": "Sales of bread and cakes." } },
+    { "id": "A", "name": "Test Street Bakery", "kind": "business", "category": "bakery", "description": "A bakery and café on Fixture Street.", "word_on_street": "Regulars swear the owner pays the Saturday staff cash in hand.", "expected": { "daily_in": 100.0, "daily_out": 600.0, "formats": ["cash", "credit_card"], "counterparties": "A flour mill, and card takings from the till.", "source_of_funds": "Sales of bread and cakes." } },
     { "id": "B", "name": "Robin Testwell", "kind": "individual", "category": null, "description": "A personal current account.", "word_on_street": "Neighbours say Robin was seen leaving a card game with a thick envelope.", "expected": { "daily_in": 70.0, "daily_out": 50.0, "formats": ["ach", "credit_card"], "counterparties": "An employer, a landlord and local shops.", "source_of_funds": "A monthly salary." } },
     { "id": "C", "name": "Testmoor Athletic FC", "kind": "business", "category": "football club", "description": "A lower-league football club, with a ground development fund.", "word_on_street": "Fans whisper that the chairman's loans to the club never get paid back.", "expected": { "daily_in": 300.0, "daily_out": 150.0, "formats": ["ach"], "counterparties": "Local businesses that sponsor the club or rent its boxes.", "source_of_funds": "Sponsorship, box renewals and gate money." } },
-    { "id": "D", "name": "Test Travel", "kind": "business", "category": "travel agent", "description": "A travel agent specialising in Australia.", "word_on_street": "Word is the owner spends more time in Australia than in the shop.", "expected": { "daily_in": 500.0, "daily_out": 600.0, "formats": ["wire", "credit_card"], "counterparties": "Tour operators in Australia, a card settlement company, and schools booking group trips.", "source_of_funds": "Holiday bookings paid by card, and school trips paid by bank transfer." } },
+    { "id": "D", "name": "Test Travel", "kind": "business", "category": "travel agent", "description": "A travel agent specialising in Australia.", "word_on_street": "Word is the owner spends more time in Australia than in the shop.", "expected": { "daily_in": 500.0, "daily_out": 350.0, "formats": ["wire", "credit_card"], "counterparties": "Tour operators in Australia, a card settlement company, and schools booking group trips.", "source_of_funds": "Holiday bookings paid by card, and school trips paid by bank transfer." } },
     { "id": "E", "name": "Fixture School of Motoring", "kind": "business", "category": "driving instructor", "description": "A self-employed driving instructor.", "word_on_street": "Pupils say the instructor will knock a bit off for cash.", "expected": { "daily_in": 50.0, "daily_out": 20.0, "formats": ["credit_card", "ach"], "counterparties": "A lesson booking platform, and pupils paying for lessons.", "source_of_funds": "Lesson fees." } }
   ],
   "transactions": [
@@ -101,15 +101,101 @@
     { "id": "t36", "day": 5, "minute": 50, "from": "acc_e1", "to": "acc_x_r3", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "ach", "reference": "CAR EXPORT [leak:day5-reference]" },
     { "id": "t37", "day": 5, "minute": 360, "from": "acc_a1", "to": "acc_x_flour", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "cash", "reference": "BREAD ORDER" }
   ],
-  "rulebook_version": 1,
+  "rulebook_version": 2,
   "alerts": [
     {
       "id": "al_1",
+      "client": "A",
+      "rule": "above_expected_profile",
+      "updates": [
+        { "day": 1, "minute": 360, "txns": ["t01"], "measured": { "rule": "above_expected_profile", "money_in_usd": 125.0, "expected_in_usd": 125.0, "money_out_usd": 1250.0, "expected_out_usd": 750.0 } },
+        { "day": 2, "minute": 360, "txns": ["t08"], "measured": { "rule": "above_expected_profile", "money_in_usd": 125.0, "expected_in_usd": 125.0, "money_out_usd": 1250.0, "expected_out_usd": 750.0 } },
+        { "day": 3, "minute": 360, "txns": ["t19"], "measured": { "rule": "above_expected_profile", "money_in_usd": 150.0, "expected_in_usd": 125.0, "money_out_usd": 1250.0, "expected_out_usd": 750.0 } },
+        { "day": 4, "minute": 360, "txns": ["t31"], "measured": { "rule": "above_expected_profile", "money_in_usd": 125.0, "expected_in_usd": 125.0, "money_out_usd": 1250.0, "expected_out_usd": 750.0 } },
+        { "day": 5, "minute": 360, "txns": ["t37"], "measured": { "rule": "above_expected_profile", "money_in_usd": 0.0, "expected_in_usd": 125.0, "money_out_usd": 1250.0, "expected_out_usd": 750.0 } }
+      ]
+    },
+    {
+      "id": "al_2",
+      "client": "D",
+      "rule": "above_expected_profile",
+      "updates": [
+        { "day": 1, "minute": 480, "txns": ["t02"], "measured": { "rule": "above_expected_profile", "money_in_usd": 625.0, "expected_in_usd": 625.0, "money_out_usd": 700.0, "expected_out_usd": 437.5 } },
+        { "day": 2, "minute": 480, "txns": ["t09"], "measured": { "rule": "above_expected_profile", "money_in_usd": 625.0, "expected_in_usd": 625.0, "money_out_usd": 700.0, "expected_out_usd": 437.5 } },
+        { "day": 3, "minute": 1020, "txns": ["t20", "t38", "t39", "t27"], "measured": { "rule": "above_expected_profile", "money_in_usd": 10625.0, "expected_in_usd": 625.0, "money_out_usd": 9100.0, "expected_out_usd": 437.5 } },
+        { "day": 4, "minute": 1020, "txns": ["t32", "t40", "t41", "t34"], "measured": { "rule": "above_expected_profile", "money_in_usd": 10625.0, "expected_in_usd": 625.0, "money_out_usd": 9100.0, "expected_out_usd": 437.5 } }
+      ]
+    },
+    {
+      "id": "al_3",
+      "client": "B",
+      "rule": "above_expected_profile",
+      "updates": [
+        { "day": 1, "minute": 540, "txns": ["t03"], "measured": { "rule": "above_expected_profile", "money_in_usd": 2500.0, "expected_in_usd": 87.5, "money_out_usd": 0.0, "expected_out_usd": 62.5 } }
+      ]
+    },
+    {
+      "id": "al_4",
+      "client": "E",
+      "rule": "above_expected_profile",
+      "updates": [
+        { "day": 1, "minute": 840, "txns": ["t04", "t05"], "measured": { "rule": "above_expected_profile", "money_in_usd": 1187.5, "expected_in_usd": 62.5, "money_out_usd": 0.0, "expected_out_usd": 25.0 } },
+        { "day": 2, "minute": 970, "txns": ["t14", "t15", "t16"], "measured": { "rule": "above_expected_profile", "money_in_usd": 2437.5, "expected_in_usd": 62.5, "money_out_usd": 0.0, "expected_out_usd": 25.0 } },
+        { "day": 3, "minute": 545, "txns": ["t22"], "measured": { "rule": "above_expected_profile", "money_in_usd": 62.5, "expected_in_usd": 62.5, "money_out_usd": 2200.0, "expected_out_usd": 25.0 } },
+        { "day": 4, "minute": 40, "txns": ["t30"], "measured": { "rule": "above_expected_profile", "money_in_usd": 62.5, "expected_in_usd": 62.5, "money_out_usd": 1500.0, "expected_out_usd": 25.0 } },
+        { "day": 5, "minute": 50, "txns": ["t36"], "measured": { "rule": "above_expected_profile", "money_in_usd": 0.0, "expected_in_usd": 62.5, "money_out_usd": 1250.0, "expected_out_usd": 25.0 } }
+      ]
+    },
+    {
+      "id": "al_5",
+      "client": "C",
+      "rule": "above_expected_profile",
+      "updates": [
+        { "day": 2, "minute": 660, "txns": ["t10", "t11", "t12", "t13"], "measured": { "rule": "above_expected_profile", "money_in_usd": 2500.0, "expected_in_usd": 375.0, "money_out_usd": 0.0, "expected_out_usd": 187.5 } }
+      ]
+    },
+    {
+      "id": "al_6",
+      "client": "A",
+      "rule": "round_amounts",
+      "updates": [
+        { "day": 3, "minute": 360, "txns": ["t01", "t08", "t19"], "measured": { "rule": "round_amounts", "count": 3 } },
+        { "day": 4, "minute": 360, "txns": ["t31"], "measured": { "rule": "round_amounts", "count": 3 } },
+        { "day": 5, "minute": 360, "txns": ["t37"], "measured": { "rule": "round_amounts", "count": 3 } }
+      ]
+    },
+    {
+      "id": "al_7",
+      "client": "B",
+      "rule": "above_expected_profile",
+      "updates": [
+        { "day": 3, "minute": 690, "txns": ["t23", "t24"], "measured": { "rule": "above_expected_profile", "money_in_usd": 0.0, "expected_in_usd": 87.5, "money_out_usd": 1025.0, "expected_out_usd": 62.5 } }
+      ]
+    },
+    {
+      "id": "al_8",
+      "client": "D",
+      "rule": "round_amounts",
+      "updates": [
+        { "day": 3, "minute": 900, "txns": ["t02", "t09", "t20", "t38", "t39"], "measured": { "rule": "round_amounts", "count": 5 } },
+        { "day": 4, "minute": 900, "txns": ["t32", "t40", "t41"], "measured": { "rule": "round_amounts", "count": 7 } }
+      ]
+    },
+    {
+      "id": "al_9",
       "client": "D",
       "rule": "rapid_movement",
       "updates": [
         { "day": 3, "minute": 1020, "txns": ["t17", "t20", "t38", "t39", "t27"], "measured": { "rule": "rapid_movement", "money_in_usd": 11250.0, "money_out_usd": 9100.0 } },
         { "day": 4, "minute": 1020, "txns": ["t32", "t40", "t41", "t34"], "measured": { "rule": "rapid_movement", "money_in_usd": 21250.0, "money_out_usd": 17500.0 } }
+      ]
+    },
+    {
+      "id": "al_10",
+      "client": "D",
+      "rule": "change_from_previous",
+      "updates": [
+        { "day": 3, "minute": 1020, "txns": ["t20", "t38", "t39", "t27"], "measured": { "rule": "change_from_previous", "volume_usd": 19725.0, "previous_average_usd": 1325.0 } }
       ]
     }
   ],

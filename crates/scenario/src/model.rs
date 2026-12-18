@@ -1,4 +1,4 @@
-//! The scenario file format, version 3 (DESIGN.md §6.9, DECISIONS.md "Contract (M0)").
+//! The scenario file format, version 5 (DESIGN.md §6.9, DECISIONS.md "Contract (M0)").
 //!
 //! Everything hidden from the player lives in [`AnswerKey`]. Transactions, clients and accounts
 //! carry no label, role or cash-out field, so code that builds a player view can't reach hidden
@@ -273,6 +273,22 @@ pub struct Txn {
 #[ts(export)]
 pub enum AlertRule {
     RapidMovement,
+    FunnelIn,
+    FunnelOut,
+    AboveExpectedProfile,
+    ChangeFromPrevious,
+    SimilarAmounts,
+    RoundAmounts,
+    ForeignActivity,
+}
+
+/// Which way money moved, seen from the client.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Direction {
+    In,
+    Out,
 }
 
 /// One client's alert under one rule, as the updates that opened it and grew it.
@@ -308,6 +324,40 @@ pub enum Measured {
     RapidMovement {
         money_in_usd: f64,
         money_out_usd: f64,
+    },
+    /// Distinct senders over the rule's window, and how many of them are new.
+    FunnelIn { senders: u32, new_senders: u32 },
+    /// Distinct recipients over the rule's window, and how many of them are new.
+    FunnelOut {
+        recipients: u32,
+        new_recipients: u32,
+    },
+    /// The day's money in and out, and the KYC card's expected daily amounts in USD.
+    AboveExpectedProfile {
+        money_in_usd: f64,
+        expected_in_usd: f64,
+        money_out_usd: f64,
+        expected_out_usd: f64,
+    },
+    /// The day's money in plus money out, and the daily average of the days before it.
+    ChangeFromPrevious {
+        volume_usd: f64,
+        previous_average_usd: f64,
+    },
+    /// Payments one way over the rule's window within a few percent of each other.
+    SimilarAmounts {
+        direction: Direction,
+        count: u32,
+        total_usd: f64,
+        lowest_usd: f64,
+        highest_usd: f64,
+    },
+    /// Payments in exact thousands over the rule's window.
+    RoundAmounts { count: u32 },
+    /// The day's foreign-currency volume, and the daily average of the days before it.
+    ForeignActivity {
+        foreign_usd: f64,
+        previous_average_usd: f64,
     },
 }
 

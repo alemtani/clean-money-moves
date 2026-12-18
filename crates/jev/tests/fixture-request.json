@@ -26,7 +26,7 @@
         "description": "A bakery and café on Fixture Street.",
         "expected_counterparties": "A flour mill, and card takings from the till.",
         "expected_daily_in": 100.0,
-        "expected_daily_out": 1000.0,
+        "expected_daily_out": 600.0,
         "expected_formats": [
           "cash",
           "credit_card"
@@ -103,7 +103,7 @@
         "description": "A travel agent specialising in Australia.",
         "expected_counterparties": "Tour operators in Australia, a card settlement company, and schools booking group trips.",
         "expected_daily_in": 500.0,
-        "expected_daily_out": 600.0,
+        "expected_daily_out": 350.0,
         "expected_formats": [
           "wire",
           "credit_card"

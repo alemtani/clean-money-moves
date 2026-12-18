@@ -1020,10 +1020,12 @@ tr.alert-detail td {
   fill: var(--muted);
 }
 /* A muted edge's label keeps an opaque plate, so the lines it sits on don't show through. */
-.edge-label.edge-muted {
+.edge-label.edge-muted,
+.edge-label.edge-alerted-muted {
   opacity: 1;
 }
-.edge-label.edge-muted text {
+.edge-label.edge-muted text,
+.edge-label.edge-alerted-muted text {
   opacity: 0.38;
 }
 .edge-label text.first {

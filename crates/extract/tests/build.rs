@@ -56,7 +56,7 @@ fn build_writes_a_scenario_that_loads_passes_lint_and_holds_the_expected_values(
 
     assert_eq!(
         (s.format_version, &s.id, s.version),
-        (4, &ScenarioId::new("synthetic"), 1)
+        (5, &ScenarioId::new("synthetic"), 1)
     );
     assert_eq!(s.case.title, "Five on Synthetic Street");
     assert_eq!(s.case.bank, d.banks["10"]);
@@ -82,7 +82,7 @@ fn build_writes_a_scenario_that_loads_passes_lint_and_holds_the_expected_values(
     assert_eq!(s.accounts.len(), 13);
     assert_eq!(s.answer.hidden_accounts.len(), 1);
     assert_eq!(s.answer.hidden_accounts[0].id, acct("10", "100000010"));
-    let rows = [1, 3, 4, 0, 8, 10, 11, 13, 14, 15, 19, 17, 18, 21];
+    let rows = [1, 3, 4, 29, 0, 30, 8, 10, 11, 13, 14, 15, 19, 17, 18, 21];
     let ids: Vec<_> = s.transactions.iter().map(|t| t.id.clone()).collect();
     let want: Vec<_> = rows.iter().map(|r| d.txns[r].clone()).collect();
     assert_eq!(ids, want);

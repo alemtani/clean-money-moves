@@ -13,8 +13,8 @@ import {
   ruleName,
 } from "./alerts";
 
-// The fixture's one alert, al_1 on D, as EXPECTED.md ("Alerts") works it out: opened at 17:00 on
-// day 3 measuring days 2–3, updated at 17:00 on day 4 measuring days 3–4.
+// The fixture's rapid movement alert, al_9 on D, as EXPECTED.md ("Alerts") works it out: opened
+// at 17:00 on day 3 measuring days 2–3, updated at 17:00 on day 4 measuring days 3–4.
 const opened: AlertUpdateView = {
   day: 3,
   minute: 1020,
@@ -48,7 +48,7 @@ const updated: AlertUpdateView = {
   },
 };
 const onDay3: AlertView = {
-  id: "al_1",
+  id: "al_9",
   client: "D",
   rule: "rapid_movement",
   updates: [opened],
@@ -69,6 +69,125 @@ describe("rationaleText", () => {
     const day1 = { ...opened.rationale, window_from: 1, window_to: 1 };
     expect(rationaleText(day1)).toContain("within day 1 (");
   });
+
+  // The other rules' numbers are the fixture's (EXPECTED.md, "Alerts") where it raises them,
+  // and made up where it doesn't.
+  it("gives a funnel's counterparties and how many are new", () => {
+    expect(
+      rationaleText({
+        rule: "funnel_in",
+        window_from: 2,
+        window_to: 4,
+        senders: 6,
+        new_senders: 4,
+        min_senders: 5,
+        min_new: 3,
+      }),
+    ).toBe("6 senders on days 2–4, 4 of them new (rule: 5 senders, 3 of them new)");
+    expect(
+      rationaleText({
+        rule: "funnel_out",
+        window_from: 1,
+        window_to: 3,
+        recipients: 5,
+        new_recipients: 3,
+        min_recipients: 5,
+        min_new: 3,
+      }),
+    ).toBe("5 recipients on days 1–3, 3 of them new (rule: 5 recipients, 3 of them new)");
+  });
+
+  it("names only the way that went over the card, or both", () => {
+    // al_2, D: on day 1 only its $700 out was over; on day 3 both ways were.
+    const day = (window: number, moneyIn: number, inOver: boolean, moneyOut: number) =>
+      rationaleText({
+        rule: "above_expected_profile",
+        window_from: window,
+        window_to: window,
+        money_in_usd: moneyIn,
+        expected_in_usd: 625,
+        in_over: inOver,
+        money_out_usd: moneyOut,
+        expected_out_usd: 437.5,
+        out_over: true,
+        max_share: 1.5,
+      });
+    expect(day(1, 625, false, 700)).toBe(
+      "US$700.00 out on day 1, against the card's US$437.50 a day (rule: over 150%)",
+    );
+    expect(day(3, 10625, true, 9100)).toBe(
+      "US$10,625.00 in on day 3, against the card's US$625.00 a day; " +
+        "US$9,100.00 out on day 3, against the card's US$437.50 a day (rule: over 150%)",
+    );
+  });
+
+  it("gives a day's volume against the average before it", () => {
+    // al_10, D on day 3.
+    expect(
+      rationaleText({
+        rule: "change_from_previous",
+        window_from: 3,
+        window_to: 3,
+        volume_usd: 19725,
+        previous_average_usd: 1325,
+        min_multiple: 3,
+        min_volume_usd: 10000,
+      }),
+    ).toBe(
+      "US$19,725.00 in and out on day 3, 14.9× the US$1,325.00 daily average before it " +
+        "(rule: 3.0×, at least US$10,000.00)",
+    );
+  });
+
+  it("says when a foreign day had nothing foreign before it", () => {
+    const foreign = (previous: number) =>
+      rationaleText({
+        rule: "foreign_activity",
+        window_from: 2,
+        window_to: 2,
+        foreign_usd: 10500,
+        previous_average_usd: previous,
+        min_multiple: 3,
+        min_foreign_usd: 10000,
+      });
+    expect(foreign(0)).toBe(
+      "US$10,500.00 in foreign currencies on day 2, with none on the days before " +
+        "(rule: 3.0×, at least US$10,000.00)",
+    );
+    expect(foreign(3500)).toContain("3.0× the US$3,500.00 daily average before it");
+  });
+
+  it("gives similar payments' range and total, and round amounts' count", () => {
+    expect(
+      rationaleText({
+        rule: "similar_amounts",
+        window_from: 1,
+        window_to: 3,
+        direction: "in",
+        count: 3,
+        total_usd: 10418.75,
+        lowest_usd: 3375,
+        highest_usd: 3543.75,
+        min_count: 3,
+        max_spread: 0.05,
+        min_total_usd: 10000,
+      }),
+    ).toBe(
+      "3 payments in from US$3,375.00 to US$3,543.75 on days 1–3, US$10,418.75 together " +
+        "(rule: 3 within 5% of each other, at least US$10,000.00)",
+    );
+    // al_8, D on day 3.
+    expect(
+      rationaleText({
+        rule: "round_amounts",
+        window_from: 1,
+        window_to: 3,
+        count: 5,
+        min_count: 3,
+        unit: 1000,
+      }),
+    ).toBe("5 payments in exact multiples of 1,000 on days 1–3 (rule: 3)");
+  });
 });
 
 describe("marker", () => {
@@ -85,6 +204,24 @@ describe("alertMeta", () => {
     expect(alertMeta(onDay4)).toBe("Days 2–4 · updated day 4, 17:00 · 9 transactions");
   });
 
+  it("names a single day as a day", () => {
+    const oneDay: AlertUpdateView = {
+      ...opened,
+      txns: ["t20"],
+      rationale: {
+        rule: "round_amounts",
+        window_from: 3,
+        window_to: 3,
+        count: 3,
+        min_count: 3,
+        unit: 1000,
+      },
+    };
+    expect(alertMeta({ ...onDay3, updates: [oneDay] })).toBe(
+      "Day 3 · opened day 3, 17:00 · 1 transaction",
+    );
+  });
+
   it("holds every update's transactions, in the order they were added", () => {
     expect(alertTxnIds(onDay4)).toEqual([...opened.txns, ...updated.txns]);
   });
@@ -93,6 +230,8 @@ describe("alertMeta", () => {
 describe("ruleName", () => {
   it("is the rulebook's name for the rule", () => {
     expect(ruleName("rapid_movement")).toBe("Rapid movement of funds");
+    expect(ruleName("above_expected_profile")).toBe("Activity above expected profile");
+    expect(ruleName("foreign_activity")).toBe("Foreign activity");
   });
 });
 
@@ -118,7 +257,7 @@ describe("clientAlerts", () => {
 describe("alertsOf", () => {
   it("is the alerts the transaction names", () => {
     const view = { alerts: [onDay3] } as unknown as GameView;
-    expect(alertsOf(view, { alerts: ["al_1"] } as TxnView)).toEqual([onDay3]);
+    expect(alertsOf(view, { alerts: ["al_9"] } as TxnView)).toEqual([onDay3]);
     expect(alertsOf(view, { alerts: [] as string[] } as TxnView)).toEqual([]);
   });
 });

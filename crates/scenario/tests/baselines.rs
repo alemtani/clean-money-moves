@@ -114,6 +114,17 @@ fn one_off_counts_transactions_whose_counterparty_and_amount_never_repeat() {
 }
 
 #[test]
+fn alerts_count_the_alerts_opened_by_the_day_not_their_updates() {
+    // EXPECTED.md, "Alerts": by day 2 each client has one (al_1 to al_5); on day 3 A opens al_6,
+    // B al_7 and D al_8 to al_10. E's al_4 is updated every day and still counts once.
+    assert_eq!(scores(Baseline::MostAlerts, 2), [1.0, 1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(scores(Baseline::MostAlerts, 3), [2.0, 2.0, 1.0, 4.0, 1.0]);
+    assert_eq!(scores(Baseline::MostAlerts, 4), [2.0, 2.0, 1.0, 4.0, 1.0]);
+    assert_eq!(top(Baseline::MostAlerts, 2), ["A", "B", "C", "D", "E"]);
+    assert_eq!(top(Baseline::MostAlerts, 3), ["D"]);
+}
+
+#[test]
 fn top_is_every_client_tied_for_the_highest_score() {
     assert_eq!(top(Baseline::HighestVolume, 2), ["E"]);
     assert_eq!(top(Baseline::MostCash, 3), ["A"]);
@@ -174,7 +185,7 @@ fn sar_days_run_from_the_opening_day_to_the_day_before_cash_out() {
     let mut v = fixture_value();
     v["answer"]["cash_out_day"] = 3.into();
     let days: Vec<u8> = rankings(&load(&v)).iter().map(|r| r.day).collect();
-    assert_eq!(days, [2; 5]);
+    assert_eq!(days, [2; 6]);
     v["answer"]["cash_out_day"] = 2.into();
     assert!(rankings(&load(&v)).is_empty());
 }
@@ -184,6 +195,26 @@ fn names() {
     let names = Baseline::ALL.map(Baseline::name);
     assert_eq!(
         names,
+        [
+            "highest volume",
+            "most cash",
+            "most unique counterparties",
+            "most foreign currency",
+            "most one-off counterparties",
+            "most alerts",
+        ]
+    );
+}
+
+#[test]
+fn every_baseline_gates_but_most_alerts() {
+    let gating: Vec<&str> = Baseline::ALL
+        .iter()
+        .filter(|b| b.gates())
+        .map(|b| b.name())
+        .collect();
+    assert_eq!(
+        gating,
         [
             "highest volume",
             "most cash",

@@ -32,6 +32,12 @@ fn errors(text: &str) -> Vec<&str> {
     text.lines().filter(|l| l.starts_with("::error")).collect()
 }
 
+fn warnings(text: &str) -> Vec<&str> {
+    text.lines()
+        .filter(|l| l.starts_with("::warning"))
+        .collect()
+}
+
 #[test]
 fn a_file_no_baseline_solves_passes() {
     let file = with_launderer("B");
@@ -54,6 +60,8 @@ fn every_ranking_is_printed_with_its_top() {
         format!("{f} day 2: most unique counterparties: C, E"),
         format!("{f} day 3: most foreign currency: D"),
         format!("{f} day 4: most one-off counterparties: E"),
+        format!("{f} day 2: most alerts: A, B, C, D, E"),
+        format!("{f} day 3: most alerts: D"),
     ] {
         assert!(
             text.lines().any(|l| l == line),
@@ -62,7 +70,7 @@ fn every_ranking_is_printed_with_its_top() {
     }
     assert_eq!(
         text.lines().filter(|l| l.contains(" day ")).count(),
-        15,
+        18,
         "{text}"
     );
 }
@@ -130,6 +138,30 @@ fn a_file_that_does_not_load_fails_and_the_rest_are_still_checked() {
         text.contains(&format!("ok   {}", good.path.display())),
         "{text}"
     );
+}
+
+#[test]
+fn most_alerts_on_the_launderer_is_reported_and_does_not_fail() {
+    // Every client has one alert on day 2, so most alerts picks all five; on days 3 and 4 D's
+    // four alerts lead (EXPECTED.md, "Heuristic baselines").
+    let file = with_launderer("D");
+    let (code, text) = run(&[&file.path]);
+    let f = file.path.display().to_string();
+    let warning = |line: &str| format!("::warning file={f}::{line} (reported, not a failure)");
+    assert_eq!(
+        warnings(&text),
+        [
+            warning("day 2: most alerts picks the launderer (D), tied with A, B, C, E"),
+            warning("day 3: most alerts picks the launderer (D)"),
+            warning("day 4: most alerts picks the launderer (D)"),
+        ]
+    );
+    // D still fails on its volume and foreign currency, which do block.
+    assert!(
+        errors(&text).iter().all(|l| !l.contains("most alerts")),
+        "{text}"
+    );
+    assert_eq!(code, Some(1), "{text}");
 }
 
 #[test]

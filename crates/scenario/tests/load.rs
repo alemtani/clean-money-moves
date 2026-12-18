@@ -37,13 +37,13 @@ fn fixture_loads_with_its_hand_checked_contents() {
 
     assert_eq!(s.id.as_str(), "fixture");
     assert_eq!(s.version, 1);
-    assert_eq!(s.format_version, 4);
+    assert_eq!(s.format_version, 5);
     assert_eq!(s.clients.len(), 5);
     assert_eq!(s.accounts.len(), 24);
     assert_eq!(s.transactions.len(), 41);
-    assert_eq!(s.rulebook_version, 1);
-    assert_eq!(s.alerts.len(), 1);
-    assert_eq!(s.alerts[0].updates.len(), 2);
+    assert_eq!(s.rulebook_version, 2);
+    assert_eq!(s.alerts.len(), 10);
+    assert_eq!(s.alerts[0].updates.len(), 5);
     assert_eq!(s.rules.max_sars, 2);
     assert_eq!(s.answer.launderer, ClientId::new("E"));
     assert_eq!(s.answer.cash_out_day, 5);
@@ -65,7 +65,7 @@ fn each_client_carries_its_kyc_cards_expected_activity() {
         s.client(&ClientId::new("D")).unwrap().expected,
         ExpectedActivity {
             daily_in: 500.0,
-            daily_out: 600.0,
+            daily_out: 350.0,
             formats: vec![PaymentFormat::Wire, PaymentFormat::CreditCard],
             counterparties:
                 "Tour operators in Australia, a card settlement company, and schools booking group trips."
@@ -119,11 +119,26 @@ fn transactions_are_in_day_minute_id_order_whatever_the_file_order() {
 fn an_unknown_format_version_is_refused_before_parsing_the_rest() {
     // A future format may have different fields, so the version is checked first.
     let err = load_edited(|v| {
-        v["format_version"] = json!(5);
-        v["a_field_from_format_5"] = json!(true);
+        v["format_version"] = json!(6);
+        v["a_field_from_format_6"] = json!(true);
     })
     .unwrap_err();
-    assert_eq!(err, LoadError::UnsupportedFormat(5));
+    assert_eq!(err, LoadError::UnsupportedFormat(6));
+}
+
+#[test]
+fn format_4_still_loads_while_the_admin_repository_moves_to_format_5() {
+    // Format 5 adds rulebook 2's rules to format 4. A deploy reads the admin repository's files,
+    // so the loader reads both until they're all format 5 (DECISIONS.md, "Contract (M0)").
+    let s = load_edited(|v| {
+        v["format_version"] = json!(4);
+        v["rulebook_version"] = json!(1);
+        let rapid = v["alerts"][8].clone();
+        v["alerts"] = json!([rapid]);
+    })
+    .unwrap();
+    assert_eq!((s.format_version, s.rulebook_version), (4, 1));
+    assert_eq!(s.alerts.len(), 1);
 }
 
 #[test]
@@ -136,7 +151,7 @@ fn the_formats_before_the_decision_batch_are_refused() {
     }
     assert_eq!(
         LoadError::UnsupportedFormat(2).to_string(),
-        "format version 2 isn't supported (supported: [4])"
+        "format version 2 isn't supported (supported: [4, 5])"
     );
 }
 

@@ -85,7 +85,7 @@ word_on_street = "Pays its suppliers abroad in a hurry."
 
 [clients.expected]
 daily_in = 500.0
-daily_out = 500.0
+daily_out = 50.0
 formats = ["ach", "wire"]
 counterparties = "Tea growers in Japan, and cafes buying tea."
 source_of_funds = "Tea sales."
@@ -123,6 +123,8 @@ source_of_funds = "Tea sales."
 18 = "Stock return"
 19 = "Consignment"
 21 = "Software"
+29 = "Rent, unit 4"
+30 = "Paper order 13"
 
 [debrief]
 typology_text = "Gather-scatter: money gathered from several senders, then scattered."

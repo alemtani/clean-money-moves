@@ -84,7 +84,7 @@ fn content_toml_gives_every_section() {
         8
     );
     assert_eq!(c.references[&21], "Software");
-    assert_eq!(c.references.len(), 14);
+    assert_eq!(c.references.len(), 16);
     assert_eq!(c.debrief.decoys.len(), 2);
     assert_eq!(c.debrief.walkthrough[1].day, 4);
     assert_eq!(
@@ -133,7 +133,7 @@ fn a_reference_keyed_by_anything_but_a_row_is_refused() {
 #[test]
 fn the_case_comes_from_content_and_the_players_bank() {
     let (d, s) = joined();
-    assert_eq!(s.format_version, 4);
+    assert_eq!(s.format_version, 5);
     assert_eq!(s.id, ScenarioId::new("synthetic"));
     assert_eq!(s.version, 1);
     assert_eq!(s.case.title, "Five on Synthetic Street");
@@ -251,11 +251,13 @@ fn clients_are_in_letter_order_whatever_the_contents_order() {
 /// The visible rows in the dataset's (day, minute, row) order, which is ID order: row, day,
 /// dataset minute, from, to (`bank/account`, or a client's account at bank 10 by its letter)
 /// and reference.
-const VISIBLE: [(u64, u8, u16, &str, &str, &str); 14] = [
+const VISIBLE: [(u64, u8, u16, &str, &str, &str); 16] = [
     (1, 1, 555, "A", "220/100000020", "Paper order 11"),
     (3, 1, 690, "B", "10/1000000B2", "Move to savings"),
     (4, 1, 720, "E", "3301/100000030", "Tea, first shipment"),
+    (29, 1, 960, "220/100000021", "B", "Rent, unit 4"),
     (0, 2, 480, "A", "220/100000020", "Paper order 12"),
+    (30, 2, 660, "D", "220/100000020", "Paper order 13"),
     (8, 2, 840, "99/100000099", "C", "Cash deposit"),
     (10, 3, 540, "220/100000020", "C", "Card stock"),
     (11, 3, 660, "10/10000000F", "A", "Bread for the studio"),
@@ -541,13 +543,78 @@ fn a_mismatch_says_what_is_missing_and_what_matches_nothing() {
 
 // ---- The join: alerts ------------------------------------------------------------------------
 
+/// An alert update, from dataset rows: its minute is the last row's, through the warp.
+fn update(d: &Disguise, day: u8, rows: &[u64], minute: u16, measured: Measured) -> AlertUpdate {
+    AlertUpdate {
+        day,
+        minute: d.warp.apply(minute),
+        txns: rows.iter().map(|row| d.txns[row].clone()).collect(),
+        measured,
+    }
+}
+
+/// Activity above expected profile, in USD: money in and out against the card's.
+fn profile(money_in: f64, expected_in: f64, money_out: f64, expected_out: f64) -> Measured {
+    Measured::AboveExpectedProfile {
+        money_in_usd: money_in,
+        expected_in_usd: expected_in,
+        money_out_usd: money_out,
+        expected_out_usd: expected_out,
+    }
+}
+
 #[test]
-fn the_synthetic_data_raises_no_alert() {
-    // Rapid movement needs $10,000 in over two days; the most any client gets is C's $3,100 on
-    // days 3 and 4 (rows 10, 13, 14).
-    let (_, s) = joined();
-    assert_eq!(s.rulebook_version, 1);
-    assert_eq!(s.alerts, vec![]);
+fn the_synthetic_data_alerts_every_client_on_its_profile_by_day_2() {
+    // Rulebook 2. Cards in GBP at $1.25: A in $25 / out $12.50, B $375 / $125, C $250 /
+    // $187.50, D $500 / $62.50, E $625 / $62.50; a day breaches above 150% of either. No other
+    // rule fires: no client reaches $10,000 a day, 3 round amounts in 3 days (C's rows 8 and 10
+    // only), 3 similar ones, or 5 counterparties one way.
+    let (d, s) = joined();
+    assert_eq!(s.rulebook_version, 2);
+    let alert = |id: &str, letter: &str, updates| Alert {
+        id: AlertId::new(id),
+        client: client(letter),
+        rule: AlertRule::AboveExpectedProfile,
+        updates,
+    };
+    let (a, b, c, dd, e) = (
+        |i, o| profile(i, 25.0, o, 12.5),
+        |i, o| profile(i, 375.0, o, 125.0),
+        |i, o| profile(i, 250.0, o, 187.5),
+        |i, o| profile(i, 500.0, o, 62.5),
+        |i, o| profile(i, 625.0, o, 62.5),
+    );
+    assert_eq!(
+        s.alerts,
+        vec![
+            // Day 1, in time order: A at 09:15, E at 12:00, B at 16:00.
+            alert(
+                "al_1",
+                "A",
+                vec![
+                    update(&d, 1, &[1], 555, a(0.0, 150.0)),
+                    update(&d, 2, &[0], 480, a(0.0, 150.0)),
+                    // £41 in from Fenwick Bakery: $51.25.
+                    update(&d, 3, &[11], 660, a(51.25, 0.0)),
+                ]
+            ),
+            alert("al_2", "E", vec![update(&d, 1, &[4], 720, e(0.0, 100.0))]),
+            alert("al_3", "B", vec![update(&d, 1, &[29], 960, b(625.0, 0.0))]),
+            // Day 2: D at 11:00, C at 14:00. D's $40 on day 5 is under $93.75.
+            alert("al_4", "D", vec![update(&d, 2, &[30], 660, dd(0.0, 125.0))]),
+            alert(
+                "al_5",
+                "C",
+                vec![
+                    update(&d, 2, &[8], 840, c(3000.0, 0.0)),
+                    update(&d, 3, &[10], 540, c(1000.0, 0.0)),
+                    // Out $60 (row 15) is under $281.25, so only money in.
+                    update(&d, 4, &[13, 14], 600, c(2100.0, 60.0)),
+                    update(&d, 5, &[19, 17, 18], 870, c(0.0, 1950.0)),
+                ]
+            ),
+        ]
+    );
 }
 
 #[test]
@@ -565,25 +632,25 @@ fn the_join_stores_the_alerts_the_rulebook_raises() {
     }
     let d = disguised(&selection, SEED);
     let s = join(&selection, &d, &content()).unwrap();
-    let last = s.transactions.iter().find(|t| t.id == d.txns[&18]).unwrap();
+    let rapid: Vec<&Alert> = s
+        .alerts
+        .iter()
+        .filter(|a| a.rule == AlertRule::RapidMovement)
+        .collect();
+    assert_eq!(rapid.len(), 1);
+    assert_eq!(rapid[0].client, client("C"));
     assert_eq!(
-        s.alerts,
-        vec![Alert {
-            id: AlertId::new("al_1"),
-            client: client("C"),
-            rule: AlertRule::RapidMovement,
-            updates: vec![AlertUpdate {
-                day: 5,
-                // Row 18 is the last in time order: it ties row 17 at 14:30 and comes later.
-                minute: last.minute,
-                txns: [13, 14, 15, 19, 17, 18]
-                    .map(|row| d.txns[&row].clone())
-                    .to_vec(),
-                measured: Measured::RapidMovement {
-                    money_in_usd: 11_100.0,
-                    money_out_usd: 11_010.0,
-                },
-            }],
-        }]
+        rapid[0].updates,
+        // Row 18 is the last in time order: it ties row 17 at 14:30 and comes later.
+        vec![update(
+            &d,
+            5,
+            &[13, 14, 15, 19, 17, 18],
+            870,
+            Measured::RapidMovement {
+                money_in_usd: 11_100.0,
+                money_out_usd: 11_010.0,
+            }
+        )]
     );
 }

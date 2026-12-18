@@ -81,7 +81,7 @@ fn each_clients_accounts_are_its_entitys_accounts_at_the_bank_only() {
 fn visible_transactions_touch_a_client_account_on_days_1_to_k_in_row_order() {
     assert_eq!(
         rows(&selection().transactions),
-        [0, 1, 3, 4, 8, 10, 11, 13, 14, 15, 17, 18, 19, 21]
+        [0, 1, 3, 4, 8, 10, 11, 13, 14, 15, 17, 18, 19, 21, 29, 30]
     );
 }
 
@@ -109,6 +109,8 @@ fn days_count_from_the_first_date_across_the_month_end_and_minutes_from_midnight
             (18, 5, 870),
             (19, 5, 540),
             (21, 5, 1439),
+            (29, 1, 960),
+            (30, 2, 660),
         ]
     );
 }

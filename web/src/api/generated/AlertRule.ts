@@ -3,4 +3,4 @@
 /**
  * A rule of the alert rulebook (PRD §3.8), in rulebook order.
  */
-export type AlertRule = "rapid_movement";
+export type AlertRule = "rapid_movement" | "funnel_in" | "funnel_out" | "above_expected_profile" | "change_from_previous" | "similar_amounts" | "round_amounts" | "foreign_activity";
