@@ -240,13 +240,13 @@ async fn anything_else_prints_the_usage() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_result_that_cant_be_written_is_an_error() {
+async fn stored_results_that_cant_be_read_are_an_error_before_the_call() {
     let (dir, file) = scenarios();
     std::fs::create_dir(dir.path().join("fixture/v1.jev.json")).unwrap();
     let ran = run_check(&file, EVEN).await;
     assert_eq!(ran.status.code(), Some(2));
-    // The stored results are read first, to keep the other check's, so this shows before the call.
-    assert!(stderr(&ran).contains("v1.jev.json"), "{}", stderr(&ran));
+    // The stored results are read first, to keep the other check's part.
+    assert!(stderr(&ran).contains("can't read"), "{}", stderr(&ran));
 }
 
 // ── Reason grading ──────────────────────────────────────────────────────────────────────────
