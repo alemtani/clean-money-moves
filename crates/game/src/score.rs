@@ -1,37 +1,146 @@
 //! The score of an ended game (PRD §3.6, DESIGN.md §6.1): the bracket, set by when and on which
 //! attempt the launderer was caught, and each client's points within it.
+//!
+//! D is the last day the player can act (*k* − 1) and N = D − 1 the number of days they can
+//! decide on, from [`OPENING_DAY`]. A decision on day *d* has r = D − d + 1 days left.
 
-use scenario::Scenario;
+use scenario::{ClientId, OPENING_DAY, Scenario};
 
-use crate::Decided;
-use crate::Game;
-use crate::view::{Bracket, BracketRow, Score};
+use crate::state::last_day;
+use crate::view::{Bracket, BracketRow, ClientPoints, PointsRule, Score};
+use crate::{Decided, DecisionKind, Game, Outcome};
 
-/// Every bracket the scenario has, highest first.
-pub fn brackets(_scenario: &Scenario) -> Vec<BracketRow> {
-    vec![]
+/// Points between one bracket's floor and the next's.
+const BRACKET_WIDTH: u32 = 100;
+
+/// Every bracket the scenario has, highest first: each attempt from the first, and on it each
+/// day from the earliest it can come (a SAR's result arrives the next morning) to D, then not
+/// caught.
+pub fn brackets(scenario: &Scenario) -> Vec<BracketRow> {
+    let last = last_day(scenario);
+    let caught = (1..=scenario.rules.max_sars).flat_map(|attempt| {
+        (OPENING_DAY + attempt - 1..=last).map(move |day| Bracket::Caught { attempt, day })
+    });
+    let ordered: Vec<Bracket> = caught.chain([Bracket::NotCaught]).collect();
+    let below = |i: usize| u32::try_from(ordered.len() - 1 - i).unwrap_or(u32::MAX);
+    ordered
+        .iter()
+        .enumerate()
+        .map(|(i, &bracket)| BracketRow {
+            bracket,
+            floor: below(i) * BRACKET_WIDTH,
+        })
+        .collect()
 }
 
-/// The bracket of an ended game; `None` while it's playing.
-pub fn bracket(_scenario: &Scenario, game: &Game) -> Option<BracketRow> {
-    matches!(game, Game::Ended { .. }).then_some(BracketRow {
-        bracket: Bracket::NotCaught,
-        floor: 0,
+/// The bracket of an ended game; `None` while it's playing. A catch is the game's last SAR, so
+/// its attempt is the number of SARs filed.
+pub fn bracket(scenario: &Scenario, game: &Game) -> Option<BracketRow> {
+    let Game::Ended {
+        outcome,
+        decisions,
+        last_day,
+    } = game
+    else {
+        return None;
+    };
+    let bracket = match outcome {
+        Outcome::Caught => Bracket::Caught {
+            attempt: sars(decisions),
+            day: *last_day,
+        },
+        _ => Bracket::NotCaught,
+    };
+    brackets(scenario)
+        .into_iter()
+        .find(|row| row.bracket == bracket)
+}
+
+/// The score of an ended game, with `credit` giving each graded decision's credit (a close on
+/// an innocent client, or the SAR that caught the launderer); `None` while it's playing.
+/// Score = the bracket's floor + ⌊99 × earned ÷ max⌋.
+pub fn score(scenario: &Scenario, game: &Game, credit: impl Fn(&Decided) -> f64) -> Option<Score> {
+    let floor = bracket(scenario, game)?.floor;
+    let Game::Ended { decisions, .. } = game else {
+        return None;
+    };
+    let n = last_day(scenario) - OPENING_DAY + 1;
+    let clients: Vec<ClientPoints> = scenario
+        .clients
+        .iter()
+        .map(|client| {
+            let decided = decisions.iter().find(|d| d.client == client.id);
+            let (rule, points) = rule_and_points(scenario, n, &client.id, decided, &credit);
+            ClientPoints {
+                client: client.id.clone(),
+                rule,
+                points,
+            }
+        })
+        .collect();
+    let earned: f64 = clients.iter().map(|c| c.points).sum();
+    let max = max_points(scenario, n);
+    // Never above 99 while every credit is at most 1, so never into the next bracket.
+    let bonus = (f64::from(BRACKET_WIDTH - 1) * earned / max).floor() as u32;
+    Some(Score {
+        decision_days: n,
+        clients,
+        earned,
+        max,
+        total: floor + bonus,
     })
 }
 
-/// The score of an ended game, with `credit` giving each graded decision's credit; `None` while
-/// it's playing.
-pub fn score(
-    _scenario: &Scenario,
-    game: &Game,
-    _credit: impl Fn(&Decided) -> f64,
-) -> Option<Score> {
-    matches!(game, Game::Ended { .. }).then_some(Score {
-        decision_days: 0,
-        clients: vec![],
-        earned: 0.0,
-        max: 0.0,
-        total: 0,
-    })
+/// One client's points and PRD §3.6's rule that sets them, from how they were decided, or not.
+fn rule_and_points(
+    scenario: &Scenario,
+    n: u8,
+    client: &ClientId,
+    decided: Option<&Decided>,
+    credit: impl Fn(&Decided) -> f64,
+) -> (PointsRule, f64) {
+    let launderer = *client == scenario.answer.launderer;
+    let days_left = |d: &Decided| last_day(scenario) - d.day + 1;
+    match (launderer, decided) {
+        (false, None) => (PointsRule::OpenInnocent, f64::from(n)),
+        (false, Some(d)) if d.kind == DecisionKind::Close => {
+            let (r, p) = (days_left(d), credit(d));
+            let rule = PointsRule::ClosedInnocent {
+                day: d.day,
+                days_left: r,
+                credit: p,
+            };
+            (rule, f64::from(n) + f64::from(r) * (1.0 + p) / 2.0)
+        }
+        (false, Some(d)) => (PointsRule::SarOnInnocent { day: d.day }, 0.0),
+        (true, None) => (PointsRule::LaundererOpen, 0.0),
+        (true, Some(d)) if d.kind == DecisionKind::Close => {
+            (PointsRule::ClosedLaunderer { day: d.day }, 0.0)
+        }
+        (true, Some(d)) => {
+            let (r, p) = (days_left(d), credit(d));
+            let rule = PointsRule::Caught {
+                day: d.day,
+                days_left: r,
+                credit: p,
+            };
+            (rule, f64::from(r) * p)
+        }
+    }
+}
+
+/// What deciding every client rightly on the opening day, with sure reasons, earns: 2N for each
+/// innocent client and N for the launderer (9N with five clients).
+fn max_points(scenario: &Scenario, n: u8) -> f64 {
+    let innocent = scenario.clients.len().saturating_sub(1);
+    f64::from(n) * (2.0 * innocent as f64 + 1.0)
+}
+
+/// The number of SARs filed.
+fn sars(decisions: &[Decided]) -> u8 {
+    let filed = decisions
+        .iter()
+        .filter(|d| d.kind == DecisionKind::Sar)
+        .count();
+    u8::try_from(filed).unwrap_or(u8::MAX)
 }

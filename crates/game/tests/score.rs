@@ -323,11 +323,21 @@ fn any_plan() -> impl Strategy<Value = Option<(DecisionKind, Day)>> {
     prop::option::weighted(0.7, (kind, 2..=4u8))
 }
 
+/// E's plan: mostly a SAR, so that many games are caught.
+fn any_plan_for_e() -> impl Strategy<Value = Option<(DecisionKind, Day)>> {
+    prop_oneof![
+        6 => (2..=4u8).prop_map(|day| Some((DecisionKind::Sar, day))),
+        1 => (2..=4u8).prop_map(|day| Some((DecisionKind::Close, day))),
+        1 => Just(None),
+    ]
+}
+
 /// An ended game on the fixture from a plan for each client, A to E: each day's batch is what
 /// the plans put on it, a refused batch becomes a day on EDD, and the game is played out with
 /// days on EDD.
 fn any_game() -> impl Strategy<Value = Game> {
-    prop::collection::vec(any_plan(), 5).prop_map(|plans| {
+    (prop::collection::vec(any_plan(), 4), any_plan_for_e()).prop_map(|(mut plans, e)| {
+        plans.push(e);
         let mut game = Game::start();
         for day in 2..=4u8 {
             let batch: Vec<Decision> = ["A", "B", "C", "D", "E"]
@@ -370,6 +380,9 @@ fn scored(game: &Game, credits: &[f64]) -> (Bracket, u32) {
 }
 
 proptest! {
+    // Pairs of games in two given brackets are a few percent of the cases, so run more of them.
+    #![proptest_config(ProptestConfig::with_cases(1024))]
+
     #[test]
     fn any_game_ends_by_day_4(game in any_game()) {
         let ended = matches!(game, Game::Ended { .. });
@@ -425,21 +438,13 @@ proptest! {
         prop_assert!(score.total >= floor && score.total - floor <= 99);
     }
 
-    /// The same plans for A to D, with every decision on them by `first` and at most one SAR,
-    /// before `first`, so both games make them all; E caught on `first`, or on `later`.
+    /// The same plans for A to D in both games: closes by `first`, and at most one SAR, before
+    /// `first`. E is caught on `first` in one game and on `later` in the other.
     #[test]
     fn with_the_same_other_decisions_a_later_catch_changes_only_e_s_points(
-        plans in prop::collection::vec(any_plan(), 4),
-        (first, later) in (2..=3u8).prop_flat_map(|first| (Just(first), first + 1..=4)),
+        (first, later, plans) in same_other_decisions(),
         credits in any_credits(),
     ) {
-        let on_time = |plan: &Option<(DecisionKind, Day)>| match plan {
-            Some((DecisionKind::Close, day)) => *day <= first,
-            Some((DecisionKind::Sar, day)) => *day < first,
-            None => true,
-        };
-        let sars = plans.iter().filter(|p| matches!(p, Some((DecisionKind::Sar, _)))).count();
-        prop_assume!(plans.iter().all(on_time) && sars <= 1);
         let game_caught_on = |catch: Day| {
             let mut actions = Vec::new();
             for day in 2..=catch {
@@ -456,15 +461,35 @@ proptest! {
                 }
                 actions.push(end_day(&batch));
             }
-            replay(fixture(), &actions)
+            replay(fixture(), &actions).expect("every day is legal")
         };
-        let (Ok(early), Ok(late)) = (game_caught_on(first), game_caught_on(later)) else {
-            // At most one wrong SAR comes before the catch, so neither game refuses a day.
-            return Err(TestCaseError::fail("a day was refused"));
-        };
-        let early = score(fixture(), &early, credit_from(&credits)).unwrap();
-        let late = score(fixture(), &late, credit_from(&credits)).unwrap();
+        let early = score(fixture(), &game_caught_on(first), credit_from(&credits)).unwrap();
+        let late = score(fixture(), &game_caught_on(later), credit_from(&credits)).unwrap();
         prop_assert_eq!(&early.clients[..4], &late.clients[..4]);
         prop_assert!(early.clients[4].points >= late.clients[4].points);
     }
+}
+
+type Plan = Option<(DecisionKind, Day)>;
+
+/// A first catch day, a later one, and plans for A to D that both games can make: a close on
+/// any day to `first`, and a SAR on at most one client, on a day before `first`.
+fn same_other_decisions() -> impl Strategy<Value = (Day, Day, Vec<Plan>)> {
+    (2..=3u8).prop_flat_map(|first| {
+        let closes = prop::collection::vec(prop::option::of(2..=first), 4);
+        // A SAR before `first` can only be on day 2, and only when `first` is 3.
+        let wrong_sar = prop::option::of(0..4usize);
+        (Just(first), first + 1..=4, closes, wrong_sar).prop_map(
+            |(first, later, closes, wrong_sar)| {
+                let mut plans: Vec<Plan> = closes
+                    .into_iter()
+                    .map(|day| day.map(|d| (DecisionKind::Close, d)))
+                    .collect();
+                if let Some(client) = wrong_sar.filter(|_| first == 3) {
+                    plans[client] = Some((DecisionKind::Sar, 2));
+                }
+                (first, later, plans)
+            },
+        )
+    })
 }

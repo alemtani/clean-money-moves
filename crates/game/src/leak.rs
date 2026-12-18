@@ -61,6 +61,8 @@ pub enum Leak {
 }
 
 const MARKER: &str = "[leak:";
+/// The debrief's score fields, as JSON keys.
+const SCORE_KEYS: [&str; 3] = ["\"bracket\":", "\"brackets\":", "\"score\":"];
 const OUTCOMES: [Outcome; 5] = [
     Outcome::Caught,
     Outcome::ClosedLaunderer,
@@ -161,7 +163,7 @@ impl LeakScanner {
     }
 }
 
-/// The launderer's role, unless the game ended on them, and the cash-out.
+/// The launderer's role, unless the game ended on them, the cash-out and the score.
 fn word_leaks(json: &str, moment: Moment) -> Vec<Leak> {
     let on_launderer = matches!(
         moment,
@@ -176,6 +178,9 @@ fn word_leaks(json: &str, moment: Moment) -> Vec<Leak> {
     }
     if json.contains("cash_out") {
         leaks.push(Leak::CashOut);
+    }
+    if SCORE_KEYS.iter().any(|key| json.contains(key)) {
+        leaks.push(Leak::Score);
     }
     leaks
 }
