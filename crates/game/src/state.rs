@@ -137,25 +137,7 @@ fn end_day(
         kind: d.decision,
         reason: d.reason,
     }));
-    let today = &decisions[earlier.len()..];
-    let on_launderer = |kind| {
-        today
-            .iter()
-            .any(|d| d.kind == kind && d.client == scenario.answer.launderer)
-    };
-    let outcome = if on_launderer(DecisionKind::Close) {
-        Some(Outcome::ClosedLaunderer)
-    } else if on_launderer(DecisionKind::Sar) {
-        Some(Outcome::Caught)
-    } else if today.iter().any(|d| d.kind == DecisionKind::Sar)
-        && sars_left(&decisions, scenario) == 0
-    {
-        Some(Outcome::OutOfSars)
-    } else if day >= last_day(scenario) {
-        Some(Outcome::MoneyGone)
-    } else {
-        None
-    };
+    let outcome = outcome(day, &decisions[earlier.len()..], &decisions, scenario);
     Ok(match outcome {
         Some(outcome) => ended(outcome, decisions, day),
         None => Game::Playing {
@@ -163,6 +145,34 @@ fn end_day(
             decisions,
         },
     })
+}
+
+/// How the day's batch ends the game, if it does: DESIGN.md §6.1's rows in order. `today` is the
+/// batch as recorded, the tail of `decisions`.
+fn outcome(
+    day: Day,
+    today: &[Decided],
+    decisions: &[Decided],
+    scenario: &Scenario,
+) -> Option<Outcome> {
+    let on_launderer = |kind| {
+        today
+            .iter()
+            .any(|d| d.kind == kind && d.client == scenario.answer.launderer)
+    };
+    if on_launderer(DecisionKind::Close) {
+        Some(Outcome::ClosedLaunderer)
+    } else if on_launderer(DecisionKind::Sar) {
+        Some(Outcome::Caught)
+    } else if today.iter().any(|d| d.kind == DecisionKind::Sar)
+        && sars_left(decisions, scenario) == 0
+    {
+        Some(Outcome::OutOfSars)
+    } else if day >= last_day(scenario) {
+        Some(Outcome::MoneyGone)
+    } else {
+        None
+    }
 }
 
 fn ended(outcome: Outcome, decisions: Vec<Decided>, last_day: Day) -> Game {
