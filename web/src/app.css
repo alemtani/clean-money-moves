@@ -1363,6 +1363,15 @@ tr.alert-detail td {
   .grouped tr.group:hover td {
     background: none;
   }
+  /* So is an alerted card. */
+  .grouped tr.group.alerted {
+    background: rgba(255, 93, 108, 0.1);
+    box-shadow: inset 4px 0 0 var(--red);
+  }
+  .grouped tr.group.alerted td {
+    background: none;
+    box-shadow: none;
+  }
   .grouped tr.group td.count::after {
     content: "×";
   }
