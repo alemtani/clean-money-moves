@@ -787,8 +787,13 @@ tr.alerted {
   cursor: pointer;
 }
 .alert-tag {
+  /* The whole row is the touch target; the tag is a compact mark, like NEW. */
+  min-height: 0;
   margin-left: 8px;
   padding: 0 6px;
+  line-height: 1.6;
+  vertical-align: middle;
+  box-shadow: none;
   font: inherit;
   font-size: 10px;
   font-weight: 700;
@@ -803,6 +808,7 @@ tr.alerted {
 tr.alert-detail td {
   background: var(--raised);
   font-size: 13px;
+  white-space: normal;
 }
 
 /* The counterparty graph (and the debrief's flow graph): plain SVG at its natural size, scrolling
