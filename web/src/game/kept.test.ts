@@ -1,20 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Choices } from "./decisions";
 import { forgetOtherDays, keepChoices, keptChoices } from "./kept";
+import { memoryStorage } from "../memoryStorage";
 
 // The day's unfinished choices, kept on the device per game and day (DESIGN.md §4, "Refresh, quit
 // and come back"). A game's day is its view version: it moves on with every action. The ids are
 // the fixture's (EXPECTED.md): game g_1 opens at version 0, so End day on day 2 makes it 1.
-
-function memoryStorage(initial: Record<string, string> = {}) {
-  const items = new Map(Object.entries(initial));
-  return {
-    items,
-    getItem: (k: string) => items.get(k) ?? null,
-    setItem: (k: string, v: string) => void items.set(k, v),
-    removeItem: (k: string) => void items.delete(k),
-  };
-}
 
 const day2: Choices = {
   A: { kind: "close", reason: "Same supplier, same amounts, both days." },
