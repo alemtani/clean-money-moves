@@ -5,7 +5,7 @@ import type { GameId } from "../api/generated/GameId";
 import type { GameView } from "../api/generated/GameView";
 import { DayView, EndDayButton } from "../game/DayView";
 import { GiveUp } from "../game/GiveUp";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DecisionForm } from "../game/DecisionForm";
 import { Verdict } from "../game/Verdict";
 import { clientName, staleNotice } from "../game/clients";
@@ -18,6 +18,7 @@ import {
   missingReasons,
   sarToday,
 } from "../game/decisions";
+import { forgetOtherDays, keepChoices, keptChoices } from "../game/kept";
 import { useAction } from "../game/useAction";
 import type { Go } from "../route";
 import { LoadError } from "./LoadError";
@@ -54,14 +55,19 @@ function Playing({
   const action = useAction(view, onView, (r) =>
     onOpen(r.route, { replace: true, notice: r.notice }),
   );
-  // The day's choices, cleared whenever the game moves on (a new day, or another tab's action).
-  const [choices, setChoices] = useState<{ version: number; choices: Choices }>({
-    version: view.version,
-    choices: {},
-  });
-  const today = choices.version === view.version ? choices.choices : {};
-  const choose = (client: ClientId, choice: Choice) =>
-    setChoices({ version: view.version, choices: { ...today, [client]: choice } });
+  // The day's choices, kept on the device so a refresh brings them back. Once the game moves on (a
+  // new day, or another tab's action), the old day's are cleared.
+  const [choices, setChoices] = useState<{ version: number; choices: Choices } | null>(null);
+  const today =
+    choices?.version === view.version
+      ? choices.choices
+      : keptChoices(localStorage, view.game_id, view.version);
+  const choose = (client: ClientId, choice: Choice) => {
+    const next = { ...today, [client]: choice };
+    keepChoices(localStorage, view.game_id, view.version, next);
+    setChoices({ version: view.version, choices: next });
+  };
+  useEffect(() => forgetOtherDays(localStorage, view.game_id, view.version), [view.game_id, view.version]);
   const { status } = view;
   // The view is already the other tab's; the notice says this tab's action didn't count.
   const stale = action.problem?.kind === "stale" && (
