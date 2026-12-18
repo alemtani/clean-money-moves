@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiFailure, NetworkFailure, createApiClient, type ClientOptions } from "./client";
 import type { Action } from "./generated/Action";
 import type { GameView } from "./generated/GameView";
+import { memoryStorage } from "../memoryStorage";
 
 // The client passes views through untouched, so a view here only needs the fields it reads.
 function view(version: number, gameId = "g-1"): GameView {
@@ -35,16 +36,6 @@ function stubServer(replies: Reply[]) {
     return new Response(body, { status: reply.status });
   };
   return { fetch: fetch as typeof globalThis.fetch, calls };
-}
-
-function memoryStorage(initial: Record<string, string> = {}) {
-  const items = new Map(Object.entries(initial));
-  return {
-    items,
-    getItem: (k: string) => items.get(k) ?? null,
-    setItem: (k: string, v: string) => void items.set(k, v),
-    removeItem: (k: string) => void items.delete(k),
-  };
 }
 
 const TOKEN_KEY = "ftml.playerToken";
