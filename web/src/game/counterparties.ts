@@ -15,7 +15,13 @@ import {
   withTag,
 } from "../format";
 import type { Detail } from "../graph/GraphCard";
-import { edgeWidth, type GraphEdge, type GraphInput, type GraphNode } from "../graph/layout";
+import {
+  type EdgeTone,
+  edgeWidth,
+  type GraphEdge,
+  type GraphInput,
+  type GraphNode,
+} from "../graph/layout";
 import { clientTransactions } from "./clients";
 
 export type CounterpartyMark = "new" | "active" | "muted";
@@ -111,7 +117,7 @@ function counterpartyNode(
  * format, day and time of one payment, or the count, total, formats and days of repeats, drawn
  * without the formats, which can run wider than the gap. The amount is tagged FX when foreign,
  * with its USD equivalent when not in USD. It's marked alerted when any of its payments is in
- * an alert, even if the counterparty is quiet today. */
+ * an alert, and muted, as any edge, when the counterparty is quiet today. */
 function moneyEdge(
   id: string,
   group: Payment[],
@@ -144,13 +150,18 @@ function moneyEdge(
     label,
     ...(group.length > 1 && { short: repeat(days) }),
     width: edgeWidth(usd),
-    tone: group.some((p) => p.txn.alerts.length > 0)
-      ? "alerted"
-      : marks.get(first.other) === "muted"
-        ? "muted"
-        : "normal",
+    tone: tone(
+      group.some((p) => p.txn.alerts.length > 0),
+      marks.get(first.other) === "muted",
+    ),
     labelAt: below.has(first.other) ? 0.5 : first.into ? 0.3 : 0.7,
   };
+}
+
+/** An edge's tone: red when in an alert, faded when quiet today, or both. */
+function tone(alerted: boolean, quiet: boolean): EdgeTone {
+  if (alerted) return quiet ? "alerted-muted" : "alerted";
+  return quiet ? "muted" : "normal";
 }
 
 /** What moved on the client's side: received when paid in, paid when paid out. */
@@ -207,7 +218,7 @@ function details(
     const other = marks.has(e.from) ? e.from : e.to;
     const seen =
       marks.get(other) === "new" ? "First seen today" : `First seen day ${firstDay.get(other)}`;
-    const alerted = e.tone === "alerted" ? ["In an alert"] : [];
+    const alerted = e.tone === "alerted" || e.tone === "alerted-muted" ? ["In an alert"] : [];
     const lines = [...e.label, `@ ${account(view, other).bank}`, seen, ...alerted];
     const title = `${name.get(e.from)} → ${name.get(e.to)}`;
     out.set(e.id, { heading: "Selected edge", title, lines });

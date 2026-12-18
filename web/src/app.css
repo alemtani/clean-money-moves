@@ -923,7 +923,8 @@ tr.alert-detail td {
   fill: var(--muted);
 }
 .node-muted,
-.edge-muted {
+.edge-muted,
+.edge-alerted-muted {
   opacity: 0.38;
 }
 .badge rect {
@@ -986,7 +987,8 @@ tr.alert-detail td {
 .edge-cashout path {
   stroke: var(--amber);
 }
-.edge-alerted path {
+.edge-alerted path,
+.edge-alerted-muted path {
   stroke: var(--red);
 }
 .arrow-normal path {
@@ -1002,7 +1004,8 @@ tr.alert-detail td {
 .arrow-cashout path {
   fill: var(--amber);
 }
-.arrow-alerted path {
+.arrow-alerted path,
+.arrow-alerted-muted path {
   fill: var(--red);
 }
 .edge-label {

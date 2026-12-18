@@ -1,6 +1,13 @@
 // Layout for a layered graph of boxes and money edges (DECISIONS.md: plain SVG, own layout).
 export type NodeTone = "normal" | "muted" | "hidden" | "client" | "launderer";
-export type EdgeTone = "normal" | "muted" | "hidden" | "laundering" | "cashout" | "alerted";
+export type EdgeTone =
+  | "normal"
+  | "muted"
+  | "hidden"
+  | "laundering"
+  | "cashout"
+  | "alerted"
+  | "alerted-muted";
 export type BadgeTone = "accent" | "red" | "amber";
 
 export type GraphNode = {
