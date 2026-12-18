@@ -109,7 +109,10 @@ export const HOW_TO_PLAY: Point[] = [
   ["Start from the KYC card.", "What the client told the bank to expect. A mismatch is a clue."],
   ["EDD, Close or SAR.", "EDD keeps watching. Close clears, SAR accuses: each needs a reason."],
   ["One SAR a day, two in all.", "The answer comes next morning. Wrong: that client is cleared."],
-  ["Never close the launderer.", "Closing them ends the game that night: they got away."],
+  [
+    "Never close the launderer.",
+    "They get away, and nothing tells you: a close is silent until the game ends.",
+  ],
   ["Alerts are leads, not answers.", "Most are false alarms, and laundering can go unalerted."],
   ["You only see your bank.", "The graph shows who pays and gets paid, through any day you pick."],
   ["The clock is hidden.", "The launderer cashes out at some point, so act early."],
@@ -331,7 +334,6 @@ const DIFFERENCES: Point[] = [
     "real EDD asks the client for documents and explanations. Here every client was escalated " +
       "for a closer look, so you already see all their activity: EDD means watching another day.",
   ],
-  ["Simplified:", "here closing the launderer ends the game at once. A bank might never know."],
   [
     "Simplified:",
     "a real KYC file states expected activity a month. Here it's a day, to fit the game's days.",

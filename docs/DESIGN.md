@@ -32,11 +32,13 @@ At the end of day *d* the day's decisions resolve in this order (PRD §3.4):
 
 | Trigger | Result |
 |---|---|
-| A close on the launderer | Not caught: closed the launderer |
 | A SAR on the launderer, at the end of any day from 2 to k − 1 (here 2–7) | Caught |
 | A second SAR on an innocent client | Not caught: out of SARs |
 | End of day k − 1 (here day 7) with no correct SAR, including a wrong first SAR filed that day | Not caught: the money's gone |
+| No client left open | Not caught: closed the launderer (the only way to get there) |
 | Player gives up | Not caught: gave up |
+
+A close on the launderer ends nothing: the client leaves the tabs like any other close, and play goes on. A real bank that exits a client never learns whether they were laundering, and a close that ended the game would prove every other close innocent. Any ending above that isn't a catch, once the launderer has been closed, is told as **closed the launderer**, so the verdict says what the close did.
 
 *k* is the only timing number; there's no separate game length and no "too late." A SAR can only be filed while a win is still possible.
 
@@ -81,7 +83,8 @@ Each scenario file carries five short verdict lines (caught, closed the laundere
 | Correct first SAR on the last day (day 7) | Caught. The SAR takes effect at the end of day 7; the cash-out is on day 8 (§2.1). |
 | Wrong first SAR on the last day (day 7) | Not caught: the money's gone the next morning. No extra day or attempt. |
 | Ending every day with every client on EDD | After day 7: "the money's gone," debrief. Every innocent client scores half points. |
-| Closing the launderer and filing a SAR on an innocent client the same night | Closed the launderer: it resolves first (§2.1). Both decisions are recorded and scored. |
+| Closing the launderer | Nothing shows: play goes on. The game ends as closed the launderer when it ends without a catch (§2.1). |
+| Closing every client but one | Nothing shows: the last open client may be innocent, since a close says nothing. |
 | A SAR on the launderer and closes on others the same night | Caught. The closes count toward the score. |
 | Two SARs in one day's batch | Rejected (`422`). Nothing is applied. |
 | Two decisions for one client in a batch | Rejected (`422`), including the same client twice in the list. |
@@ -179,12 +182,13 @@ Transitions, with scenario 28 (k = 8, last day 7). The batch is recorded whichev
 
 | From | Action | Condition | To |
 |---|---|---|---|
-| Playing(d) | EndDay(batch) | the batch closes the launderer | Ended(ClosedLaunderer) |
-| | | the batch files a SAR on the launderer | Ended(Caught) |
-| | | the batch files a SAR on an innocent client, now 2 SARs | Ended(OutOfSars) |
-| | | d = 7 | Ended(MoneyGone) |
+| Playing(d) | EndDay(batch) | the batch files a SAR on the launderer | Ended(Caught) |
+| | | the batch files a SAR on an innocent client, now 2 SARs | Ended(OutOfSars)* |
+| | | d = 7, or no client is left open | Ended(MoneyGone)* |
 | | | otherwise | Playing(d+1) |
-| Playing(d) | GiveUp | — | Ended(GaveUp) |
+| Playing(d) | GiveUp | — | Ended(GaveUp)* |
+
+\* Ended(ClosedLaunderer) instead if the launderer was closed on any day so far.
 | Ended | anything | — | rejected (the dev reset is outside the machine) |
 
 **The score** is a pure function in `crates/game`: (scenario, ended game, a credit per graded decision) → the bracket, each client's points and the total (PRD §3.6). The bracket needs no credits, so the debrief shows it at once. The analyst's walkthrough is scored by the same function, with a credit of 1 for each of its reasons.
