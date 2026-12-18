@@ -19,14 +19,14 @@ const opened: AlertUpdateView = {
   day: 3,
   minute: 1020,
   change: "opened",
-  txns: ["t09", "t17", "t20", "t38", "t39", "t27"],
+  txns: ["t17", "t20", "t38", "t39", "t27"],
   rationale: {
     rule: "rapid_movement",
     window_from: 2,
     window_to: 3,
     money_in_usd: 11250,
-    money_out_usd: 9800,
-    share_out: 9800 / 11250,
+    money_out_usd: 9100,
+    share_out: 9100 / 11250,
     min_share_out: 0.8,
     min_money_in_usd: 10000,
   },
@@ -41,8 +41,8 @@ const updated: AlertUpdateView = {
     window_from: 3,
     window_to: 4,
     money_in_usd: 21250,
-    money_out_usd: 18200,
-    share_out: 18200 / 21250,
+    money_out_usd: 17500,
+    share_out: 17500 / 21250,
     min_share_out: 0.8,
     min_money_in_usd: 10000,
   },
@@ -58,10 +58,10 @@ const onDay4: AlertView = { ...onDay3, updates: [opened, updated] };
 describe("rationaleText", () => {
   it("gives the share that went out, of what came in, against the rule", () => {
     expect(rationaleText(opened.rationale)).toBe(
-      "87% of US$11,250.00 received went out within days 2–3 (rule: 80%, with at least US$10,000.00 in)",
+      "81% of US$11,250.00 received went out within days 2–3 (rule: 80%, with at least US$10,000.00 in)",
     );
     expect(rationaleText(updated.rationale)).toBe(
-      "86% of US$21,250.00 received went out within days 3–4 (rule: 80%, with at least US$10,000.00 in)",
+      "82% of US$21,250.00 received went out within days 3–4 (rule: 80%, with at least US$10,000.00 in)",
     );
   });
 
@@ -81,8 +81,8 @@ describe("marker", () => {
 
 describe("alertMeta", () => {
   it("gives the days covered, the last change and the transactions held", () => {
-    expect(alertMeta(onDay3)).toBe("Days 2–3 · opened day 3, 17:00 · 6 transactions");
-    expect(alertMeta(onDay4)).toBe("Days 2–4 · updated day 4, 17:00 · 10 transactions");
+    expect(alertMeta(onDay3)).toBe("Days 2–3 · opened day 3, 17:00 · 5 transactions");
+    expect(alertMeta(onDay4)).toBe("Days 2–4 · updated day 4, 17:00 · 9 transactions");
   });
 
   it("holds every update's transactions, in the order they were added", () => {

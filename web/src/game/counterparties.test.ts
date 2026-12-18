@@ -47,7 +47,7 @@ const FIRST_SEEN: [string, string, number][] = [
 ];
 
 // EXPECTED.md, "Alerts": through day 3, al_1 holds these of D's.
-const AL_1_DAY_3 = ["t09", "t17", "t20", "t38", "t39", "t27"];
+const AL_1_DAY_3 = ["t17", "t20", "t38", "t39", "t27"];
 
 const view = {
   case: fixture.case,
@@ -253,8 +253,8 @@ describe("clientGraph", () => {
   });
 
   it("marks an edge alerted when any of its payments is in an alert, and says so", () => {
-    // Through day 2, al_1 hasn't opened: D's edges are plain. Through day 3 it holds t09, t20 and
-    // t39 to the tours, t17 and t27 from the card company, and t38 from the school.
+    // Through day 2, al_1 hasn't opened: D's edges are plain. Through day 3 it holds t20 and t39
+    // to the tours (not t09, paid before any money came in), t17 and t27 from the card company, and t38 from the school.
     const d3 = clientGraph(view, client("D"), 3);
     expect(d3.input.edges.map((e) => [e.id, e.tone])).toEqual([
       ["acc_d1>acc_x_tours", "alerted"],
