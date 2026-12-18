@@ -8,6 +8,7 @@ import type { Typology } from "../api/generated/Typology";
 import { DebriefFlow } from "../game/DebriefFlow";
 import { TxnTable } from "../game/TxnTable";
 import { SarList } from "../game/SarList";
+import { ScoreCard } from "../game/ScoreCard";
 import { clientName } from "../game/clients";
 import { formatTime } from "../format";
 import type { Go } from "../route";
@@ -54,6 +55,7 @@ export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }
       <p>
         {OUTCOMES[debrief.outcome]} · ended on day {debrief.last_day}
       </p>
+      <ScoreCard view={game} debrief={debrief} />
       <p>
         The launderer was <strong>{launderer}</strong>. The last payment went out at{" "}
         {formatTime(debrief.cash_out.minute)} on day {debrief.cash_out.day}.

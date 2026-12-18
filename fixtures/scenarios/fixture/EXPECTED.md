@@ -181,7 +181,7 @@ Versions: a new game is version 0 on day 2, and each applied action adds 1. So d
 
 ## Scoring: PRD §3.6's worked example
 
-Not computed by any code yet; the scoring slice tests against it. Let D = *k* − 1 = 4, the last day the player can act, and N = D − 1 = 3, the days they can decide on (2, 3 and 4). A decision on day *d* has r = D − d + 1 days left: 3 on day 2, 2 on day 3, 1 on day 4. The most a game can earn, max = 9N = 27.
+Let D = *k* − 1 = 4, the last day the player can act, and N = D − 1 = 3, the days they can decide on (2, 3 and 4). A decision on day *d* has r = D − d + 1 days left: 3 on day 2, 2 on day 3, 1 on day 4. The most a game can earn, max = 9N = 27.
 
 | Bracket | Points |
 |---|---|
@@ -203,6 +203,22 @@ The game:
 | end | A still open | | 3 | N, half points |
 
 Earned = 6 + 4.2 + 0 + 1 + 3 = 14.2 of 27. Bracket "2nd attempt, day 4", floor 100. Score = 100 + ⌊99 × 14.2 ÷ 27⌋ = 100 + ⌊1,405.8 ÷ 27⌋ = 100 + ⌊52.07⌋ = **152**.
+
+One game in each bracket, every credit 1 unless given. An innocent client still open earns N = 3; a SAR on an innocent client 0; the launderer closed or never reported 0.
+
+| Game | Bracket | Earned | Score |
+|---|---|---|---|
+| Day 2: close A, B, C, D and a SAR on E | 1st attempt, day 2 | 4 × (3 + 3 × 2 ÷ 2) + 3 × 1 = 27 | 500 + ⌊99 × 27 ÷ 27⌋ = **599**, the top |
+| Day 2: a SAR on E, nothing else | 1st attempt, day 2 | 4 × 3 + 3 × 1 = 15 | 500 + ⌊55.0⌋ = **555** |
+| Day 3: a SAR on E | 1st attempt, day 3 | 12 + 2 × 1 = 14 | 400 + ⌊51.3⌋ = **451** |
+| Day 4: a SAR on E | 1st attempt, day 4 | 12 + 1 × 1 = 13 | 300 + ⌊47.7⌋ = **347** |
+| Day 2: a SAR on C; day 3: a SAR on E | 2nd attempt, day 3 | 3 × 3 + 2 × 1 = 11 | 200 + ⌊40.3⌋ = **240** |
+| Day 2: a SAR on C; day 4: a SAR on E, its reason p = 0 | 2nd attempt, day 4 | 3 × 3 + 1 × 0 = 9 | 100 + ⌊33.0⌋ = **133** |
+| The worked example with C's p = 1 | 2nd attempt, day 4 | 6 + 5 + 0 + 1 + 3 = 15 | 100 + ⌊55.0⌋ = **155** |
+| Day 2: give up | Not caught | 4 × 3 = 12 | ⌊44.0⌋ = **44** |
+| Day 2: close E, then days on EDD to day 4 | Not caught | 12 | **44** |
+| Day 2: a SAR on C; day 3: a SAR on A | Not caught | 2 × 3 = 6 | ⌊22.0⌋ = **22** |
+| Day 4: close A and B, then the money's gone | Not caught | 2 × (3 + 1 × 2 ÷ 2) + 2 × 3 = 14 | ⌊51.3⌋ = **51** |
 
 ## Leak markers
 
