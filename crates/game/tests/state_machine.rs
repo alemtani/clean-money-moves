@@ -110,44 +110,72 @@ fn day_2_ends_with_everyone_on_edd_or_with_giving_up() {
     );
 }
 
-// ── Row 1: a close on the launderer ─────────────────────────────────────────────────────────
+// ── A close on the launderer: nothing until the end ─────────────────────────────────────────
 
 #[test]
-fn closing_e_on_any_day_closes_the_launderer() {
+fn closing_e_plays_on_like_any_close() {
+    // A close reveals nothing: the game moves to the next day as after closing anyone else.
     assert_eq!(
         play(&[end_day(&[close("E")])]),
-        ended(Outcome::ClosedLaunderer, vec![on(2, &close("E"))], 2)
+        playing(3, vec![on(2, &close("E"))])
     );
     assert_eq!(
-        play(&[edd(), edd(), end_day(&[close("E")])]),
-        ended(Outcome::ClosedLaunderer, vec![on(4, &close("E"))], 4)
+        play(&[end_day(&[sar("C"), close("E")])]),
+        playing(3, vec![on(2, &sar("C")), on(2, &close("E"))])
     );
 }
 
 #[test]
-fn closing_e_and_a_wrong_sar_the_same_night_closes_the_launderer_first() {
-    // DESIGN.md §4: the close resolves first; both decisions are recorded.
-    let batch = [sar("C"), close("E")];
+fn after_closing_e_the_last_day_ends_as_closed_the_launderer() {
+    // Not money gone: the launderer was closed, and the verdict says so.
     assert_eq!(
-        play(&[end_day(&batch)]),
+        play(&[end_day(&[close("E")]), edd(), edd()]),
+        ended(Outcome::ClosedLaunderer, vec![on(2, &close("E"))], 4)
+    );
+}
+
+#[test]
+fn after_closing_e_running_out_of_sars_ends_as_closed_the_launderer() {
+    assert_eq!(
+        play(&[end_day(&[sar("C"), close("E")]), end_day(&[sar("A")])]),
         ended(
             Outcome::ClosedLaunderer,
-            vec![on(2, &sar("C")), on(2, &close("E"))],
+            vec![on(2, &sar("C")), on(2, &close("E")), on(3, &sar("A"))],
+            3
+        )
+    );
+}
+
+#[test]
+fn after_closing_e_giving_up_ends_as_closed_the_launderer() {
+    assert_eq!(
+        play(&[end_day(&[close("E")]), give_up()]),
+        ended(Outcome::ClosedLaunderer, vec![on(2, &close("E"))], 3)
+    );
+}
+
+#[test]
+fn the_game_ends_once_no_client_is_open() {
+    let all = CLIENTS.map(close);
+    assert_eq!(
+        play(&[end_day(&all)]),
+        ended(
+            Outcome::ClosedLaunderer,
+            all.iter().map(|d| on(2, d)).collect(),
             2
         )
     );
-}
-
-#[test]
-fn closing_e_with_the_second_sar_the_same_night_still_closes_the_launderer() {
-    // Row 1 comes before row 3 (out of SARs).
+    // E still open: play goes on; closing E the next day leaves nobody.
+    let four = [close("A"), close("B"), sar("C"), close("D")];
     assert_eq!(
-        play(&[end_day(&[sar("C")]), end_day(&[sar("A"), close("E")])]),
-        ended(
-            Outcome::ClosedLaunderer,
-            vec![on(2, &sar("C")), on(3, &sar("A")), on(3, &close("E"))],
-            3
-        )
+        play(&[end_day(&four)]),
+        playing(3, four.iter().map(|d| on(2, d)).collect())
+    );
+    let mut decided: Vec<Decided> = four.iter().map(|d| on(2, d)).collect();
+    decided.push(on(3, &close("E")));
+    assert_eq!(
+        play(&[end_day(&four), end_day(&[close("E")])]),
+        ended(Outcome::ClosedLaunderer, decided, 3)
     );
 }
 
@@ -401,7 +429,7 @@ fn a_refused_batch_applies_nothing_even_its_launderer_decision() {
 fn any_action_after_the_end_is_rejected() {
     let endings = [
         play(&[end_day(&[sar("E")])]),
-        play(&[end_day(&[close("E")])]),
+        play(&[end_day(&CLIENTS.map(close))]),
         play(&[end_day(&[sar("C")]), end_day(&[sar("A")])]),
         play(&[edd(), edd(), edd()]),
         play(&[give_up()]),
@@ -545,6 +573,21 @@ proptest! {
             for (i, d) in decided.iter().enumerate() {
                 prop_assert!(!decided[..i].iter().any(|e| e.client == d.client));
             }
+        }
+    }
+
+    /// A close says nothing while the game goes on: whatever the player did, a game ends as
+    /// "closed the launderer" exactly when E was closed.
+    #[test]
+    fn a_game_ends_as_closed_the_launderer_exactly_when_e_was_closed(
+        actions in prop::collection::vec(any_action(), 0..8)
+    ) {
+        let (game, _) = apply_all(&actions);
+        if let Game::Ended { outcome, decisions, .. } = &game {
+            let closed_e = decisions
+                .iter()
+                .any(|d| d.client == ClientId::new("E") && d.kind == DecisionKind::Close);
+            prop_assert_eq!(*outcome == Outcome::ClosedLaunderer, closed_e);
         }
     }
 }

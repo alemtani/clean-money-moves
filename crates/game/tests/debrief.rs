@@ -146,17 +146,19 @@ fn a_wrong_sar_on_a_client_with_no_decoy_has_no_note() {
     );
 }
 
-/// Closing E ends the game: no SAR, so the debrief's SAR list is empty.
+/// Closing E plays on to the last day, which ends as closed the launderer: no SAR, so the
+/// debrief's SAR list is empty.
 #[test]
 fn closing_e_closes_the_launderer() {
     assert_eq!(
         ending(&ended(&[
+            decide("E", DecisionKind::Close, "quiet lessons"),
             end_day(),
-            decide("E", DecisionKind::Close, "quiet lessons")
+            end_day()
         ])),
         (
             Outcome::ClosedLaunderer,
-            3,
+            4,
             verdict("Shown the door. [leak:verdict-closed-launderer]"),
             vec![],
         )

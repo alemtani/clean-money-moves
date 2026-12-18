@@ -560,12 +560,16 @@ async fn a_sar_on_e_with_closes_the_same_night_is_caught() {
 }
 
 #[tokio::test]
-async fn closing_e_closes_the_launderer() {
+async fn closing_e_plays_on_to_the_last_day_then_closed_the_launderer() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
     let steps = [end_day(), close("E", "quiet lessons")];
     let view = ok_view(play(&s, &token, &id, &steps).await, 2).await;
-    assert_eq!(view["status"], ended("closed_launderer", 3));
+    assert_eq!(view["status"], playing(4, "sunday", 2));
+    assert_eq!(ids(&view, "clients"), ["A", "B", "C", "D"]);
+    let response = act(&s, &token, &id, "\"v2\"", &key(3), &end_day()).await;
+    let view = ok_view(response, 3).await;
+    assert_eq!(view["status"], ended("closed_launderer", 4));
     assert_eq!(
         view["resolved"],
         json!([resolved(
@@ -579,10 +583,16 @@ async fn closing_e_closes_the_launderer() {
 }
 
 #[tokio::test]
-async fn closing_e_beside_a_wrong_sar_closes_the_launderer_first() {
+async fn closing_every_client_ends_the_game() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let batch = decide(&[("C", "sar", WHY_C), ("E", "close", "why E")]);
+    let batch = decide(&[
+        ("A", "close", "why A"),
+        ("B", "close", "why B"),
+        ("C", "sar", WHY_C),
+        ("D", "close", "why D"),
+        ("E", "close", "why E"),
+    ]);
     let view = ok_view(play(&s, &token, &id, &[batch]).await, 1).await;
     assert_eq!(view["status"], ended("closed_launderer", 2));
     assert_eq!(view["sars"], json!([sar(1, 2, "C", "innocent", WHY_C)]));
