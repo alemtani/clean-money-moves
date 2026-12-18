@@ -147,10 +147,11 @@ fn after_closing_e_running_out_of_sars_ends_as_closed_the_launderer() {
 }
 
 #[test]
-fn after_closing_e_giving_up_ends_as_closed_the_launderer() {
+fn after_closing_e_giving_up_is_still_giving_up() {
+    // The verdict says what the player chose to do.
     assert_eq!(
         play(&[end_day(&[close("E")]), give_up()]),
-        ended(Outcome::ClosedLaunderer, vec![on(2, &close("E"))], 3)
+        ended(Outcome::GaveUp, vec![on(2, &close("E"))], 3)
     );
 }
 
@@ -584,14 +585,16 @@ proptest! {
         }
     }
 
-    /// A close says nothing while the game goes on: whatever the player did, a game ends as
-    /// "closed the launderer" exactly when E was closed.
+    /// A close says nothing while the game goes on: whatever the player did, a game that ends
+    /// on its own (not given up) ends as "closed the launderer" exactly when E was closed.
     #[test]
     fn a_game_ends_as_closed_the_launderer_exactly_when_e_was_closed(
         actions in prop::collection::vec(any_action(), 0..8)
     ) {
         let (game, _) = apply_all(&actions);
-        if let Game::Ended { outcome, decisions, .. } = &game {
+        if let Game::Ended { outcome, decisions, .. } = &game
+            && *outcome != Outcome::GaveUp
+        {
             let closed_e = decisions
                 .iter()
                 .any(|d| d.client == ClientId::new("E") && d.kind == DecisionKind::Close);
