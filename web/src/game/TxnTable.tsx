@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnId } from "../api/generated/TxnId";
@@ -12,6 +12,8 @@ import {
   ownAccountNote,
   usdEquivalent,
 } from "../format";
+import { alertsOf } from "./alerts";
+import { TxnAlerts } from "./ClientAlerts";
 import { type FeedSort, LATEST_FIRST, type SortKey, sortTxns } from "./feed";
 
 const COLUMNS: [SortKey, string][] = [
@@ -29,7 +31,7 @@ const DESCENDING_FIRST = new Set<SortKey>(["day", "paid", "received"]);
 
 /** The given transactions, the latest day first, in time order within a day, or sorted by the
  * column whose heading was tapped; a second tap reverses it. Rows in `laundering` (the
- * debrief's) are marked. */
+ * debrief's) are marked. A row in an alert is red, and a tap on it shows its alerts. */
 export function TxnTable({
   view,
   transactions,
@@ -40,6 +42,12 @@ export function TxnTable({
   laundering?: ReadonlySet<TxnId>;
 }) {
   const [sort, setSort] = useState<FeedSort>(LATEST_FIRST);
+  const [open, setOpen] = useState<ReadonlySet<TxnId>>(new Set());
+  const toggle = (id: TxnId) => {
+    const next = new Set(open);
+    if (!next.delete(id)) next.add(id);
+    setOpen(next);
+  };
   const sorted = sortTxns(view, transactions, sort);
   const pick = (key: SortKey) =>
     setSort(
@@ -70,39 +78,79 @@ export function TxnTable({
         </thead>
         <tbody>
           {sorted.map((t) => (
-            <tr key={t.id} className={laundering?.has(t.id) ? "laundering" : undefined}>
-              <td className="day">{t.day}</td>
-              <td className="time">{formatTime(t.minute)}</td>
-              <td className="from">{accountName(view, t.from)}</td>
-              <Recipient view={view} txn={t} />
-              <Amount
-                side="paid"
-                amount={t.amount_paid}
-                currency={t.currency_paid}
-                usd={t.usd_paid}
-                home={view.case.home_currency}
-              />
-              <Amount
-                side={
-                  t.amount_received === t.amount_paid && t.currency_received === t.currency_paid
-                    ? "received same"
-                    : "received"
-                }
-                amount={t.amount_received}
-                currency={t.currency_received}
-                usd={t.usd_received}
-                home={view.case.home_currency}
-              />
-              <td className="format">{formatPayment(t.format)}</td>
-              <td className="reference">
-                {t.reference}
-                {laundering?.has(t.id) && <span className="sub laundering-tag">Laundering</span>}
-              </td>
-            </tr>
+            <Fragment key={t.id}>
+              <tr
+                className={rowClass(t, laundering)}
+                onClick={t.alerts.length > 0 ? () => toggle(t.id) : undefined}
+              >
+                <td className="day">{t.day}</td>
+                <td className="time">{formatTime(t.minute)}</td>
+                <td className="from">{accountName(view, t.from)}</td>
+                <Recipient view={view} txn={t} />
+                <Amount
+                  side="paid"
+                  amount={t.amount_paid}
+                  currency={t.currency_paid}
+                  usd={t.usd_paid}
+                  home={view.case.home_currency}
+                />
+                <Amount
+                  side={
+                    t.amount_received === t.amount_paid && t.currency_received === t.currency_paid
+                      ? "received same"
+                      : "received"
+                  }
+                  amount={t.amount_received}
+                  currency={t.currency_received}
+                  usd={t.usd_received}
+                  home={view.case.home_currency}
+                />
+                <td className="format">{formatPayment(t.format)}</td>
+                <td className="reference">
+                  {t.reference}
+                  {t.alerts.length > 0 && (
+                    <AlertTag open={open.has(t.id)} onToggle={() => toggle(t.id)} />
+                  )}
+                  {laundering?.has(t.id) && <span className="sub laundering-tag">Laundering</span>}
+                </td>
+              </tr>
+              {open.has(t.id) && (
+                <tr className="alert-detail">
+                  <td colSpan={COLUMNS.length}>
+                    <TxnAlerts alerts={alertsOf(view, t)} />
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+function rowClass(t: TxnView, laundering: ReadonlySet<TxnId> | undefined): string | undefined {
+  const classes = [
+    ...(laundering?.has(t.id) ? ["laundering"] : []),
+    ...(t.alerts.length > 0 ? ["alerted"] : []),
+  ];
+  return classes.length > 0 ? classes.join(" ") : undefined;
+}
+
+/** The word "Alert" on an alerted row, so colour isn't the only mark; it opens the row's
+ * alerts. The row's own tap does the same, so the button stops the tap going on to it. */
+export function AlertTag({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return (
+    <button
+      className="alert-tag"
+      aria-expanded={open}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+    >
+      Alert
+    </button>
   );
 }
 

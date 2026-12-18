@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
+use scenario::alerts::{self, RULEBOOK_VERSION};
 use scenario::{
     Account, AnswerKey, Bank, CaseMeta, ClientId, Day, Decoy, HiddenHop, Holder, LaundererText,
     Rules, Scenario, ScenarioId, Txn, Verdicts, WalkthroughStep,
@@ -15,7 +16,7 @@ use crate::read::read_text;
 use crate::{BankNames, DatasetAccount, Disguise, ExtractError, RawTxn, Selection, home_currency};
 
 /// The scenario format this writes.
-const FORMAT_VERSION: u32 = 3;
+const FORMAT_VERSION: u32 = 4;
 
 /// The game's rules (DECISIONS.md): SARs per game.
 const RULES: Rules = Rules { max_sars: 2 };
@@ -123,7 +124,7 @@ pub fn join(
         .map(|t| txn(t, disguise, &content.references[&t.row]))
         .collect();
     transactions.sort_by(|a, b| a.id.cmp(&b.id));
-    Ok(Scenario {
+    let mut scenario = Scenario {
         format_version: FORMAT_VERSION,
         id: content.id.clone(),
         version: content.version,
@@ -141,9 +142,14 @@ pub fn join(
         accounts: holders.accounts(public, disguise),
         clients,
         transactions,
+        rulebook_version: RULEBOOK_VERSION,
+        // Computed below, from the transactions just joined.
+        alerts: Vec::new(),
         usd_rates: selection.usd_rates.clone(),
         answer: answer_key(selection, disguise, content, hidden_accounts),
-    })
+    };
+    scenario.alerts = alerts::compute(&scenario);
+    Ok(scenario)
 }
 
 /// Every entry `content` needs and has, compared: clients by letter, counterparties (any

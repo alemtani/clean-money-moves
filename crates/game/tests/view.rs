@@ -132,14 +132,23 @@ fn banner(client: &str, result: SarResult) -> Option<SarBanner> {
     })
 }
 
-/// The IDs of the view's transactions, which must be `t01` to `t{last}`.
+/// The IDs of the view's transactions, which must be `t01` to `t{last}` with D's school trip
+/// (`t38`, `t39` on day 3; `t40`, `t41` on day 4) in their places by time (EXPECTED.md,
+/// "Released transactions").
 fn assert_released_through(view: &GameView, last: u8) {
     assert_released_through_except(view, last, &[]);
 }
 
-/// The IDs of the view's transactions, which must be `t01` to `t{last}` less `except`.
+/// As [`assert_released_through`], less `except`.
 fn assert_released_through_except(view: &GameView, last: u8, except: &[u8]) {
-    let expected: Vec<TxnId> = (1..=last)
+    let mut order: Vec<u8> = (1..=last).collect();
+    for (after, trip) in [(23, 38), (26, 39), (32, 40), (33, 41)] {
+        if let Some(i) = order.iter().position(|&n| n == after) {
+            order.insert(i + 1, trip);
+        }
+    }
+    let expected: Vec<TxnId> = order
+        .into_iter()
         .filter(|n| !except.contains(n))
         .map(|n| TxnId::new(format!("t{n:02}")))
         .collect();
@@ -269,7 +278,7 @@ fn day_3_offers_every_client_with_2_sars_left() {
     assert_eq!(v.version, 1);
     assert_eq!(v.banner, None);
     assert_released_through(&v, 28);
-    assert_eq!(v.counterparties.len(), 15);
+    assert_eq!(v.counterparties.len(), 16);
 }
 
 #[test]
@@ -280,7 +289,7 @@ fn day_4_offers_every_client_with_2_sars_left() {
     assert_eq!(v.version, 2);
     assert_eq!(v.banner, None);
     assert_released_through(&v, 35);
-    assert_eq!(v.counterparties.len(), 16);
+    assert_eq!(v.counterparties.len(), 17);
 }
 
 #[test]
@@ -293,7 +302,7 @@ fn ending_days_2_3_and_4_lets_the_money_go() {
     assert_eq!(v.banner, None);
     // Day 5 is the debrief's: an ended view still stops at the last day played.
     assert_released_through(&v, 35);
-    assert_eq!(v.counterparties.len(), 16);
+    assert_eq!(v.counterparties.len(), 17);
 }
 
 // ── Caught ──────────────────────────────────────────────────────────────────────────────────
@@ -358,8 +367,8 @@ fn a_cleared_client_has_no_transactions_facts_or_counterparties_in_the_view() {
     let v = view(&after_wrong_sar_on_c());
     // t01–t28 less C's; C traded with no other client.
     assert_released_through_except(&v, 28, &C_TXNS);
-    // EXPECTED.md's 15 through day 3, less C's four senders b1–b4.
-    assert_eq!(v.counterparties.len(), 11);
+    // EXPECTED.md's 16 through day 3, less C's four senders b1–b4.
+    assert_eq!(v.counterparties.len(), 12);
     for sender in ["acc_x_b1", "acc_x_b2", "acc_x_b3", "acc_x_b4"] {
         assert!(
             !v.counterparties
@@ -433,8 +442,8 @@ fn a_wrong_first_sar_on_day_4_lets_the_money_go_with_no_extra_day() {
     assert_eq!(v.status, ended(Outcome::MoneyGone, 4, MONEY_GONE));
     assert_eq!(v.sars, vec![sar_view(1, 4, "D", SarResult::Innocent)]);
     assert_eq!(open(&v), ids(&["A", "B", "C", "E"]));
-    // D's transactions: t02, t06, t09, t17, t20, t27, t32, t34.
-    assert_released_through_except(&v, 35, &[2, 6, 9, 17, 20, 27, 32, 34]);
+    // D's transactions: t02, t06, t09, t17, t20, t27, t32, t34 and the school trip, t38–t41.
+    assert_released_through_except(&v, 35, &[2, 6, 9, 17, 20, 27, 32, 34, 38, 39, 40, 41]);
     assert_eq!(v.banner, None);
 }
 
@@ -485,8 +494,8 @@ fn a_closed_client_paying_an_open_one_is_still_named() {
     let v = view(&[close("B")]);
     // B's own t03 and t23 go; t24 (B pays A, day 3) stays on A's tab.
     assert_released_through_except(&v, 28, &[3, 23]);
-    // EXPECTED.md's 15 through day 3, less employer and landlord, plus B's account under B's name.
-    assert_eq!(v.counterparties.len(), 14);
+    // EXPECTED.md's 16 through day 3, less employer and landlord, plus B's account under B's name.
+    assert_eq!(v.counterparties.len(), 15);
     assert!(v.counterparties.contains(&CounterpartyView {
         account: AccountId::new("acc_b1"),
         name: ROBIN.into(),

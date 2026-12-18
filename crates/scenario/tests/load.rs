@@ -37,10 +37,13 @@ fn fixture_loads_with_its_hand_checked_contents() {
 
     assert_eq!(s.id.as_str(), "fixture");
     assert_eq!(s.version, 1);
-    assert_eq!(s.format_version, 3);
+    assert_eq!(s.format_version, 4);
     assert_eq!(s.clients.len(), 5);
-    assert_eq!(s.accounts.len(), 23);
-    assert_eq!(s.transactions.len(), 37);
+    assert_eq!(s.accounts.len(), 24);
+    assert_eq!(s.transactions.len(), 41);
+    assert_eq!(s.rulebook_version, 1);
+    assert_eq!(s.alerts.len(), 1);
+    assert_eq!(s.alerts[0].updates.len(), 2);
     assert_eq!(s.rules.max_sars, 2);
     assert_eq!(s.answer.launderer, ClientId::new("E"));
     assert_eq!(s.answer.cash_out_day, 5);
@@ -64,8 +67,10 @@ fn each_client_carries_its_kyc_cards_expected_activity() {
             daily_in: 500.0,
             daily_out: 600.0,
             formats: vec![PaymentFormat::Wire, PaymentFormat::CreditCard],
-            counterparties: "Tour operators in Australia, and a card settlement company.".into(),
-            source_of_funds: "Holiday bookings paid by card.".into(),
+            counterparties:
+                "Tour operators in Australia, a card settlement company, and schools booking group trips."
+                    .into(),
+            source_of_funds: "Holiday bookings paid by card, and school trips paid by bank transfer.".into(),
         }
     );
 }
@@ -93,10 +98,18 @@ fn loading_parses_but_leaves_structural_checks_to_lint() {
 
 #[test]
 fn transactions_are_in_day_minute_id_order_whatever_the_file_order() {
-    // Reversed, the file has t37 first and t26 before t25 (both 12:00 on day 3).
+    // Reversed, the file has t37 first and t26 before t25 (both 12:00 on day 3). t38 to t41,
+    // D's school trip, fall between the others by time; t38 and t23 are both 10:00 on day 3.
     let s = load_edited(|v| v["transactions"].as_array_mut().unwrap().reverse()).unwrap();
     let ids: Vec<&str> = s.transactions.iter().map(|t| t.id.as_str()).collect();
-    let expected: Vec<String> = (1..=37).map(|n| format!("t{n:02}")).collect();
+    let mut expected: Vec<String> = (1..=23).map(|n| format!("t{n:02}")).collect();
+    expected.extend(
+        [
+            "t38", "t24", "t25", "t26", "t39", "t27", "t28", "t29", "t30", "t31", "t32", "t40",
+            "t33", "t41", "t34", "t35", "t36", "t37",
+        ]
+        .map(String::from),
+    );
     assert_eq!(ids, expected);
 }
 
@@ -106,11 +119,11 @@ fn transactions_are_in_day_minute_id_order_whatever_the_file_order() {
 fn an_unknown_format_version_is_refused_before_parsing_the_rest() {
     // A future format may have different fields, so the version is checked first.
     let err = load_edited(|v| {
-        v["format_version"] = json!(4);
-        v["a_field_from_format_4"] = json!(true);
+        v["format_version"] = json!(5);
+        v["a_field_from_format_5"] = json!(true);
     })
     .unwrap_err();
-    assert_eq!(err, LoadError::UnsupportedFormat(4));
+    assert_eq!(err, LoadError::UnsupportedFormat(5));
 }
 
 #[test]
@@ -123,8 +136,22 @@ fn the_formats_before_the_decision_batch_are_refused() {
     }
     assert_eq!(
         LoadError::UnsupportedFormat(2).to_string(),
-        "format version 2 isn't supported (supported: [3])"
+        "format version 2 isn't supported (supported: [4])"
     );
+}
+
+#[test]
+fn format_3_without_alerts_is_refused() {
+    // Format 4 adds the alerts; games on format 3 are wiped, not upgraded (DECISIONS.md,
+    // "Contract (M0)").
+    let err = load_edited(|v| {
+        v["format_version"] = json!(3);
+        let file = v.as_object_mut().unwrap();
+        file.remove("rulebook_version");
+        file.remove("alerts");
+    })
+    .unwrap_err();
+    assert_eq!(err, LoadError::UnsupportedFormat(3));
 }
 
 #[test]

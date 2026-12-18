@@ -7,6 +7,7 @@
 
 use scenario::{BankId, ClientId, Day, Holder, Minute, Scenario, VerdictLine};
 
+use crate::alerts::{alert_views, tag_transactions};
 use crate::state::last_day;
 use crate::view::{
     AccountView, CaseHeader, ClientView, Facts, GameView, ResolvedView, SarBanner, SarView, Status,
@@ -57,10 +58,12 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
         .collect();
     let open: Vec<&ClientId> = clients.iter().map(|c| &c.id).collect();
     let Visible {
-        transactions,
+        mut transactions,
         counterparties,
         facts,
     } = visible_to(scenario, day, &open);
+    let alerts = alert_views(scenario, day, &open);
+    tag_transactions(&mut transactions, &alerts);
     GameView {
         game_id: game_id.clone(),
         version: game.version(),
@@ -70,6 +73,7 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
         banner: banner(game, scenario),
         clients,
         resolved,
+        alerts,
         counterparties,
         transactions,
         facts,

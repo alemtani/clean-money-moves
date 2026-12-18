@@ -12,9 +12,20 @@ use proptest::prelude::*;
 use scenario::money::approx_eq;
 use scenario::{AccountId, ClientId, Day, Scenario, TxnId, Weekday};
 
-/// `t01` to `t{last}`.
-fn txn_range(last: u8) -> Vec<TxnId> {
-    (1..=last).map(|n| TxnId::new(format!("t{n:02}"))).collect()
+/// Every transaction in release order, from EXPECTED.md ("Released transactions"): `t01` to
+/// `t37` with D's school trip, `t38` to `t41`, in their places by time.
+const RELEASE: [&str; 41] = [
+    "t01", "t02", "t03", "t04", "t05", "t06", "t07", // day 1
+    "t08", "t09", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", // day 2
+    "t19", "t20", "t21", "t22", "t23", "t38", "t24", "t25", "t26", "t39", "t27",
+    "t28", // day 3
+    "t29", "t30", "t31", "t32", "t40", "t33", "t41", "t34", "t35", // day 4
+    "t36", "t37", // day 5
+];
+
+/// The first `count` transactions released.
+fn first(count: usize) -> Vec<TxnId> {
+    RELEASE[..count].iter().map(|id| TxnId::new(*id)).collect()
 }
 
 fn released_ids(scenario: &Scenario, day: Day) -> Vec<TxnId> {
@@ -24,28 +35,28 @@ fn released_ids(scenario: &Scenario, day: Day) -> Vec<TxnId> {
 // ── Released transactions ───────────────────────────────────────────────────────────────────
 
 #[test]
-fn through_day_1_the_release_is_t01_to_t07() {
-    assert_eq!(released_ids(fixture(), 1), txn_range(7));
+fn through_day_1_the_release_is_7_transactions() {
+    assert_eq!(released_ids(fixture(), 1), first(7));
 }
 
 #[test]
-fn through_day_2_the_release_is_t01_to_t18() {
-    assert_eq!(released_ids(fixture(), 2), txn_range(18));
+fn through_day_2_the_release_is_18_transactions() {
+    assert_eq!(released_ids(fixture(), 2), first(18));
 }
 
 #[test]
-fn through_day_3_the_release_is_t01_to_t28() {
-    assert_eq!(released_ids(fixture(), 3), txn_range(28));
+fn through_day_3_the_release_is_30_transactions() {
+    assert_eq!(released_ids(fixture(), 3), first(30));
 }
 
 #[test]
-fn through_day_4_the_release_is_t01_to_t35() {
-    assert_eq!(released_ids(fixture(), 4), txn_range(35));
+fn through_day_4_the_release_is_39_transactions() {
+    assert_eq!(released_ids(fixture(), 4), first(39));
 }
 
 #[test]
-fn through_day_5_the_release_is_t01_to_t37() {
-    assert_eq!(released_ids(fixture(), 5), txn_range(37));
+fn through_day_5_the_release_is_41_transactions() {
+    assert_eq!(released_ids(fixture(), 5), first(41));
 }
 
 #[test]
@@ -55,7 +66,7 @@ fn the_visible_transactions_are_the_release() {
         .into_iter()
         .map(|t| t.id)
         .collect();
-    assert_eq!(ids, txn_range(18));
+    assert_eq!(ids, first(18));
 }
 
 #[test]
@@ -110,11 +121,11 @@ fn releasing_from_a_scenario_that_skipped_the_loader_panics_in_debug_builds() {
 
 proptest! {
     /// The file's order doesn't matter: the release is in (day, minute, ID) order. `t25` and
-    /// `t26` are both at 12:00 on day 3; the ID breaks the tie.
+    /// `t26` are both at 12:00 on day 3, `t23` and `t38` both at 10:00; the ID breaks the tie.
     #[test]
     fn the_release_is_in_day_minute_id_order_whatever_the_file_order(order in any_order()) {
         let scenario = reordered(&order);
-        prop_assert_eq!(released_ids(&scenario, 3), txn_range(28));
+        prop_assert_eq!(released_ids(&scenario, 3), first(30));
     }
 
     #[test]
@@ -193,9 +204,9 @@ const DAILY: [(&str, Day, f64, f64, f64); 25] = [
     ("C", 5, 0.0, 0.0, 2500.0),
     ("D", 1, 625.0, 700.0, -75.0),
     ("D", 2, 625.0, 700.0, -150.0),
-    ("D", 3, 625.0, 700.0, -225.0),
-    ("D", 4, 625.0, 700.0, -300.0),
-    ("D", 5, 0.0, 0.0, -300.0),
+    ("D", 3, 10_625.0, 9_100.0, 1_375.0),
+    ("D", 4, 10_625.0, 9_100.0, 2_900.0),
+    ("D", 5, 0.0, 0.0, 2_900.0),
     ("E", 1, 1187.5, 0.0, 1187.5),
     ("E", 2, 2437.5, 0.0, 3625.0),
     ("E", 3, 62.5, 2200.0, 1487.5),
@@ -259,7 +270,7 @@ fn daily_totals_through_day_5() {
 // ── First appearance of each counterparty, per client ───────────────────────────────────────
 
 /// (client, counterparty, first day), from EXPECTED.md, per client in order of first appearance.
-const FIRST_SEEN: [(&str, &str, Day); 19] = [
+const FIRST_SEEN: [(&str, &str, Day); 20] = [
     ("A", "acc_x_flour", 1),
     ("A", "acc_x_cards", 1),
     ("A", "acc_b1", 3),
@@ -272,6 +283,7 @@ const FIRST_SEEN: [(&str, &str, Day); 19] = [
     ("C", "acc_x_b4", 2),
     ("D", "acc_x_tours", 1),
     ("D", "acc_x_holcards", 1),
+    ("D", "acc_x_school", 3),
     ("E", "acc_x_booking", 1),
     ("E", "acc_x_s1", 1),
     ("E", "acc_x_s2", 2),
@@ -336,7 +348,7 @@ fn first_appearances_through_day_5() {
 // ── External counterparties in the view ─────────────────────────────────────────────────────
 
 /// External accounts in order of first appearance, from EXPECTED.md.
-const EXTERNAL: [(&str, Day); 17] = [
+const EXTERNAL: [(&str, Day); 18] = [
     ("acc_x_flour", 1),
     ("acc_x_tours", 1),
     ("acc_x_employer", 1),
@@ -352,6 +364,7 @@ const EXTERNAL: [(&str, Day); 17] = [
     ("acc_x_s3", 2),
     ("acc_x_r1", 3),
     ("acc_x_landlord", 3),
+    ("acc_x_school", 3),
     ("acc_x_r2", 4),
     ("acc_x_r3", 5),
 ];
@@ -385,21 +398,21 @@ fn through_day_2_there_are_13_external_counterparties() {
 }
 
 #[test]
-fn through_day_3_there_are_15_external_counterparties() {
+fn through_day_3_there_are_16_external_counterparties() {
     assert_eq!(got_counterparties(3), expected_counterparties(3));
-    assert_eq!(expected_counterparties(3).len(), 15);
+    assert_eq!(expected_counterparties(3).len(), 16);
 }
 
 #[test]
-fn through_day_4_there_are_16_external_counterparties() {
+fn through_day_4_there_are_17_external_counterparties() {
     assert_eq!(got_counterparties(4), expected_counterparties(4));
-    assert_eq!(expected_counterparties(4).len(), 16);
+    assert_eq!(expected_counterparties(4).len(), 17);
 }
 
 #[test]
-fn through_day_5_there_are_17_external_counterparties() {
+fn through_day_5_there_are_18_external_counterparties() {
     assert_eq!(got_counterparties(5), expected_counterparties(5));
-    assert_eq!(expected_counterparties(5).len(), 17);
+    assert_eq!(expected_counterparties(5).len(), 18);
 }
 
 #[test]

@@ -41,13 +41,15 @@ fn volume_is_the_usd_amount_paid_sent_and_received() {
         [2750.0, 2500.0, 2500.0, 2650.0, 3625.0]
     );
     // Day 3: E's t21 counts once, at £1,800 paid (not €2,000 received); t24 counts for A and B.
+    // D's school trip adds t38's £8,000 = $10,000 in and t39's A$12,000 = $8,400 out.
     assert_eq!(
         scores(Baseline::HighestVolume, 3),
-        [4150.0, 3525.0, 3750.0, 3975.0, 8137.5]
+        [4150.0, 3525.0, 3750.0, 22_375.0, 8137.5]
     );
+    // Day 4: t40 and t41 add the same again to D.
     assert_eq!(
         scores(Baseline::HighestVolume, 4),
-        [5525.0, 3525.0, 3750.0, 5300.0, 11_200.0]
+        [5525.0, 3525.0, 3750.0, 42_100.0, 11_200.0]
     );
 }
 
@@ -61,8 +63,9 @@ fn cash_is_the_volume_paid_in_cash() {
 #[test]
 fn counterparties_are_other_accounts_including_other_clients() {
     let day2 = [2.0, 1.0, 4.0, 2.0, 4.0];
-    let day3 = [3.0, 3.0, 4.0, 2.0, 5.0];
-    let day4 = [3.0, 3.0, 4.0, 2.0, 6.0];
+    // D meets the school (t38) on day 3.
+    let day3 = [3.0, 3.0, 4.0, 3.0, 5.0];
+    let day4 = [3.0, 3.0, 4.0, 3.0, 6.0];
     assert_eq!(scores(Baseline::MostUniqueCounterparties, 2), day2);
     assert_eq!(scores(Baseline::MostUniqueCounterparties, 3), day3);
     assert_eq!(scores(Baseline::MostUniqueCounterparties, 4), day4);
@@ -71,8 +74,9 @@ fn counterparties_are_other_accounts_including_other_clients() {
 #[test]
 fn foreign_counts_transactions_with_a_currency_other_than_home() {
     let day2 = [0.0, 0.0, 0.0, 2.0, 0.0];
-    let day3 = [0.0, 0.0, 0.0, 3.0, 2.0];
-    let day4 = [0.0, 0.0, 0.0, 4.0, 4.0];
+    // D's trip payments in AUD: t39 on day 3, t41 on day 4.
+    let day3 = [0.0, 0.0, 0.0, 4.0, 2.0];
+    let day4 = [0.0, 0.0, 0.0, 6.0, 4.0];
     assert_eq!(scores(Baseline::MostForeignCurrency, 2), day2);
     assert_eq!(scores(Baseline::MostForeignCurrency, 3), day3);
     assert_eq!(scores(Baseline::MostForeignCurrency, 4), day4);
@@ -91,7 +95,7 @@ fn one_off_is_per_counterparty_and_amount_as_in_the_spike() {
     // Card takings pay A £100 on days 1 and 3 but £120 on day 2: t07 and t18 are one-offs on
     // day 2, and t18 stays one on day 3, while t07 and t28 now repeat.
     assert_eq!(one_off_with_t18(120.0, 2), [2.0, 1.0, 4.0, 0.0, 3.0]);
-    assert_eq!(one_off_with_t18(120.0, 3), [2.0, 3.0, 4.0, 0.0, 4.0]);
+    assert_eq!(one_off_with_t18(120.0, 3), [2.0, 3.0, 4.0, 2.0, 4.0]);
     // Amounts are compared to the cent: 40p apart differ, a fraction of a penny doesn't.
     assert_eq!(one_off_with_t18(100.4, 2), [2.0, 1.0, 4.0, 0.0, 3.0]);
     assert_eq!(one_off_with_t18(100.004, 2), [0.0, 1.0, 4.0, 0.0, 3.0]);
@@ -100,7 +104,9 @@ fn one_off_is_per_counterparty_and_amount_as_in_the_spike() {
 #[test]
 fn one_off_counts_transactions_whose_counterparty_and_amount_never_repeat() {
     let day2 = [0.0, 1.0, 4.0, 0.0, 3.0];
-    let day3 = [1.0, 3.0, 4.0, 0.0, 4.0];
+    // D's trip deposit and payment (t38, t39) are one-offs on day 3; the balance on day 4
+    // (t40, t41) repeats both.
+    let day3 = [1.0, 3.0, 4.0, 2.0, 4.0];
     let day4 = [1.0, 3.0, 4.0, 0.0, 5.0];
     assert_eq!(scores(Baseline::MostOneOffCounterparties, 2), day2);
     assert_eq!(scores(Baseline::MostOneOffCounterparties, 3), day3);
@@ -114,7 +120,9 @@ fn top_is_every_client_tied_for_the_highest_score() {
     assert_eq!(top(Baseline::MostUniqueCounterparties, 2), ["C", "E"]);
     assert_eq!(top(Baseline::MostUniqueCounterparties, 3), ["E"]);
     assert_eq!(top(Baseline::MostForeignCurrency, 2), ["D"]);
-    assert_eq!(top(Baseline::MostForeignCurrency, 4), ["D", "E"]);
+    assert_eq!(top(Baseline::HighestVolume, 3), ["D"]);
+    assert_eq!(top(Baseline::MostForeignCurrency, 3), ["D"]);
+    assert_eq!(top(Baseline::MostForeignCurrency, 4), ["D"]);
     assert_eq!(top(Baseline::MostOneOffCounterparties, 2), ["C"]);
     assert_eq!(top(Baseline::MostOneOffCounterparties, 3), ["C", "E"]);
 }

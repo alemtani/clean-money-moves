@@ -22,6 +22,8 @@ export type FeedFilter = {
   /** Matches the currency paid or the currency received. */
   currency: Currency | null;
   counterparty: AccountId | null;
+  /** Only transactions in an alert. */
+  alerted: "alerted" | null;
 };
 
 export const NO_FILTER: FeedFilter = {
@@ -29,6 +31,7 @@ export const NO_FILTER: FeedFilter = {
   format: null,
   currency: null,
   counterparty: null,
+  alerted: null,
 };
 
 /** One counterparty's payments one way on one day of a client. */
@@ -84,7 +87,8 @@ export function filterFeed(client: ClientView, txns: TxnView[], filter: FeedFilt
       (filter.currency === null ||
         filter.currency === t.currency_paid ||
         filter.currency === t.currency_received) &&
-      (filter.counterparty === null || filter.counterparty === counterpartyOf(direction, t))
+      (filter.counterparty === null || filter.counterparty === counterpartyOf(direction, t)) &&
+      (filter.alerted === null || t.alerts.length > 0)
     );
   });
 }

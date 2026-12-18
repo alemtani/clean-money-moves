@@ -5,7 +5,7 @@
 //! crate and raw HTTP bodies from the server. What it looks for depends only on the scenario,
 //! so [`LeakScanner::new`] works it out once and [`LeakScanner::scan`] only searches.
 
-use scenario::{Account, AccountId, Day, Holder, Scenario, TxnId};
+use scenario::{Account, AccountId, AlertId, Day, Holder, Scenario, TxnId};
 
 use crate::build::verdict;
 use crate::{Game, Outcome};
@@ -54,6 +54,8 @@ pub enum Leak {
     FutureTxn(TxnId),
     /// An external account first seen on a later day, or a hidden account.
     FutureAccount(AccountId),
+    /// An alert that opens on a later day.
+    FutureAlert(AlertId),
 }
 
 const MARKER: &str = "[leak:";
@@ -99,6 +101,11 @@ impl LeakScanner {
             .hidden_accounts
             .iter()
             .map(|a| account(a, None));
+        let alerts = scenario.alerts.iter().map(|a| Watched {
+            quoted: quoted(a.id.as_str()),
+            visible_from: a.updates.first().map(|u| u.day),
+            leak: Leak::FutureAlert(a.id.clone()),
+        });
         let verdict_markers = OUTCOMES
             .iter()
             .map(|&outcome| {
@@ -108,7 +115,7 @@ impl LeakScanner {
             })
             .collect();
         LeakScanner {
-            ids: txns.chain(external).chain(hidden).collect(),
+            ids: txns.chain(external).chain(hidden).chain(alerts).collect(),
             verdict_markers,
         }
     }

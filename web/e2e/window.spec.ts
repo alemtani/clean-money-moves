@@ -53,10 +53,11 @@ test("the window moves the chart and table back, across tabs, and back to today"
   await shot(page, "window-day-1", info.project.name);
 
   await page.getByRole("button", { name: "Back to today" }).click();
-  // D through day 3: 6 rows, net −75 × 3 = −225.
+  // D through day 3: 8 rows with the school trip's t38 and t39; net −75 − 75 + 1,525 = 1,375
+  // (EXPECTED.md, daily totals).
   await expect(windowPanel(page)).toContainText("Through day 3 · Saturday");
-  await expect(rows(page)).toHaveCount(6);
-  await expect(chart(page)).toContainText("Net flow since day 1: -$225");
+  await expect(rows(page)).toHaveCount(8);
+  await expect(chart(page)).toContainText("Net flow since day 1: +$1,375");
   await expect(page.getByRole("button", { name: "Back to today" })).toHaveCount(0);
 
   const overflow = await page.evaluate(

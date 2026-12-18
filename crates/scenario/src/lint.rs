@@ -12,10 +12,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::{self, Write as _};
 
+use crate::alerts::{RULEBOOK_VERSION, compute};
 use crate::model::{
-    Account, AccountId, BankId, ClientId, Currency, Day, Holder, Minute, OPENING_DAY, Scenario,
-    Txn, TxnId,
+    Account, AccountId, Alert, AlertId, AlertUpdate, BankId, ClientId, Currency, Day, Holder,
+    Measured, Minute, OPENING_DAY, Scenario, Txn, TxnId,
 };
+use crate::money::approx_eq;
 
 /// An ID of any kind, for problems about IDs.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -101,6 +103,10 @@ pub enum Problem {
     NoLaunderingBeforeCashOut { cash_out_day: Day },
     #[error("{at} contains {found:?}, which looks like a dataset ID")]
     DatasetId { at: String, found: String },
+    #[error("rulebook version {0} is unknown: this lint computes rulebook {RULEBOOK_VERSION}")]
+    UnknownRulebook(u32),
+    #[error("alert {0} isn't what rulebook {RULEBOOK_VERSION} computes from the transactions")]
+    AlertsDiffer(AlertId),
 }
 
 /// Clients per scenario (PRD §3.1).
@@ -134,6 +140,7 @@ const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
     expected_activity,
     laundering_before_cash_out,
     no_dataset_ids,
+    alerts_as_computed,
 ];
 
 /// The scenario with the indexes the rules share, built once.
@@ -620,4 +627,60 @@ fn dataset_hex_ids(text: &str) -> impl Iterator<Item = &str> {
         .filter(|word| {
             word.len() == 9 && word.starts_with("80") && word.chars().all(|c| c.is_ascii_hexdigit())
         })
+}
+
+// ── Alerts ──────────────────────────────────────────────────────────────────────────────────
+
+/// The stored alerts are what the rulebook computes from the transactions (PRD §3.8): each
+/// alert that differs, or is in only one of the two lists, is a problem, named by its ID.
+fn alerts_as_computed(ctx: &Ctx) -> Vec<Problem> {
+    let s = ctx.s;
+    if s.rulebook_version != RULEBOOK_VERSION {
+        return vec![Problem::UnknownRulebook(s.rulebook_version)];
+    }
+    let computed = compute(s);
+    let stored = &s.alerts;
+    let mut differ: Vec<&AlertId> = Vec::new();
+    for i in 0..stored.len().max(computed.len()) {
+        let (a, b) = (stored.get(i), computed.get(i));
+        if a.zip(b).is_some_and(|(a, b)| same_alert(a, b)) {
+            continue;
+        }
+        differ.extend(a.map(|a| &a.id));
+        differ.extend(b.map(|b| &b.id));
+    }
+    let mut seen = HashSet::new();
+    differ
+        .into_iter()
+        .filter(|id| seen.insert(*id))
+        .map(|id| Problem::AlertsDiffer(id.clone()))
+        .collect()
+}
+
+/// Equal, with amounts compared up to rounding.
+fn same_alert(a: &Alert, b: &Alert) -> bool {
+    a.id == b.id
+        && a.client == b.client
+        && a.rule == b.rule
+        && a.updates.len() == b.updates.len()
+        && a.updates
+            .iter()
+            .zip(&b.updates)
+            .all(|(x, y)| same_update(x, y))
+}
+
+fn same_update(a: &AlertUpdate, b: &AlertUpdate) -> bool {
+    let measured = match (&a.measured, &b.measured) {
+        (
+            Measured::RapidMovement {
+                money_in_usd: in_a,
+                money_out_usd: out_a,
+            },
+            Measured::RapidMovement {
+                money_in_usd: in_b,
+                money_out_usd: out_b,
+            },
+        ) => approx_eq(*in_a, *in_b) && approx_eq(*out_a, *out_b),
+    };
+    a.day == b.day && a.minute == b.minute && a.txns == b.txns && measured
 }

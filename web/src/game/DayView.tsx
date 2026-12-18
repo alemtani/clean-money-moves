@@ -4,6 +4,7 @@ import type { ClientId } from "../api/generated/ClientId";
 import type { ClientView } from "../api/generated/ClientView";
 import type { GameView } from "../api/generated/GameView";
 import { capitalise } from "../format";
+import { ClientAlerts } from "./ClientAlerts";
 import { ClientCard } from "./ClientCard";
 import { ClientTabs } from "./ClientTabs";
 import { ResolvedList } from "./ResolvedList";
@@ -70,6 +71,7 @@ export function DayView({
               home={view.case.home_currency}
               actions={decision(client)}
             />
+            <ClientAlerts view={shown} client={client} day={n} />
             <DayWindowControl days={view.facts.days} through={n} today={today} onChange={moveTo} />
             <ClientGraph key={client.id} view={shown} client={client} day={lastDay(shown)} />
             <div className="chart-table">

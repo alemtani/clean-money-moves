@@ -78,12 +78,9 @@ fn a_launderer_at_the_top_fails_alone_or_tied() {
         [
             error("day 2: highest volume picks the launderer (E)"),
             error("day 2: most unique counterparties picks the launderer (E), tied with C"),
-            error("day 3: highest volume picks the launderer (E)"),
             error("day 3: most unique counterparties picks the launderer (E)"),
             error("day 3: most one-off counterparties picks the launderer (E), tied with C"),
-            error("day 4: highest volume picks the launderer (E)"),
             error("day 4: most unique counterparties picks the launderer (E)"),
-            error("day 4: most foreign currency picks the launderer (E), tied with D"),
             error("day 4: most one-off counterparties picks the launderer (E)"),
         ]
     );

@@ -7,7 +7,7 @@ The fixture is PRD §3.6's worked example: five clients A to E, E the launderer,
 ## Setup
 
 - *k* = 5: the game opens at the end of day 2, the player decides at the end of days 2, 3 and 4, and the cash-out (`t36`) is at 00:50 on day 5.
-- Launderer: **E** (Fixture School of Motoring). Decoys: A (cash), C (burst of senders), D (foreign currency). B is a quiet individual.
+- Launderer: **E** (Fixture School of Motoring). Decoys: A (cash), C (burst of senders), D (foreign currency, and a school trip whose money goes straight on to the tour operator: the fixture's one alert). B is a quiet individual.
 - Weekdays: day 1 Thursday, day 2 Friday, day 3 Saturday, day 4 Sunday, day 5 Monday.
 - USD per unit: GBP 1.25, EUR 1.1, AUD 0.7, USD 1.0.
 - Rules from DECISIONS.md "Contract (M0)": money in uses the amount received, money out the amount paid, both in USD. A transaction with both sides in the same client's accounts (`t21`, `t26`, `t29`) counts as neither, and its counterparty isn't a new counterparty. `t24` (B pays A) is money out for B and money in for A.
@@ -30,21 +30,23 @@ The fixture passes every content check:
 
 - 5 clients, A to E, each with a complete KYC card: a payment format at least, daily amounts of at least 0, and text for its usual counterparties and source of funds.
 - 3 decoys (A, C, D), each with a misconception and an explanation; at least 2 are needed.
-- No blank text: every client's description, word on the street and card text, all 37 references, and the names of all 17 public external accounts and the hidden one (`acc_h_u1`).
+- No blank text: every client's description, word on the street and card text, all 41 references, and the names of all 18 public external accounts and the hidden one (`acc_h_u1`).
 - Laundering visible before day *k* = 5: `t05` on day 1, `t15`, `t16` (day 2), `t21`, `t22` (day 3), `t29`, `t30` (day 4). Only `t36` is on day 5.
 - No dataset IDs: no "#" followed by digits in any string, and no nine-hex-digit word starting `80`. The closest is `acc_x_r2`'s routing number `021000000`, which starts `02`.
 
 ## Released transactions
 
+D's school trip, `t38` to `t41`, was added after the rest, so its IDs come last but its transactions fall between the others by time.
+
 | Through day | Transactions | Count |
 |---|---|---|
 | 1 | t01–t07 | 7 |
 | 2 | t01–t18 | 18 |
-| 3 | t01–t28 | 28 |
-| 4 | t01–t35 | 35 |
-| 5 (debrief only) | t01–t37 | 37 |
+| 3 | t01–t28, t38, t39 | 30 |
+| 4 | t01–t35, t38–t41 | 39 |
+| 5 (debrief only) | t01–t41 | 41 |
 
-A new game opens on day 2, so its view holds t01–t18. Same-minute order: `t25` and `t26` are both at 12:00 on day 3; the transaction ID breaks the tie.
+A new game opens on day 2, so its view holds t01–t18. Same-minute order: `t25` and `t26` are both at 12:00 on day 3, and `t23` and `t38` both at 10:00; the transaction ID breaks the tie. Day 3 runs t19–t23, t38, t24–t26, t39, t27, t28; day 4 runs t29–t32, t40, t33, t41, t34, t35.
 
 ## Daily totals (USD)
 
@@ -69,9 +71,9 @@ Net flow is money in minus money out, summed from day 1.
 | C | 5 | 0 | 0 | 2,500 | (debrief only) |
 | D | 1 | 625 | 700 | −75 | in t06 £500; out t02 A$1,000 |
 | D | 2 | 625 | 700 | −150 | in t17; out t09 |
-| D | 3 | 625 | 700 | −225 | in t27; out t20 |
-| D | 4 | 625 | 700 | −300 | in t34; out t32 |
-| D | 5 | 0 | 0 | −300 | (debrief only) |
+| D | 3 | 10,625 | 9,100 | 1,375 | in t27 £500 + t38 £8,000; out t20 A$1,000 + t39 A$12,000 |
+| D | 4 | 10,625 | 9,100 | 2,900 | in t34 £500 + t40 £8,000; out t32 A$1,000 + t41 A$12,000 |
+| D | 5 | 0 | 0 | 2,900 | (debrief only) |
 | E | 1 | 1,187.5 | 0 | 1,187.5 | in t04 £50 + t05 £900 |
 | E | 2 | 2,437.5 | 0 | 3,625 | in t14 £50 + t15 £1,200 + t16 £700 |
 | E | 3 | 62.5 | 2,200 | 1,487.5 | in t25 £50; out t22 €2,000; t21 internal |
@@ -91,6 +93,7 @@ Net flow is money in minus money out, summed from day 1.
 | C | acc_x_b1, acc_x_b2, acc_x_b3, acc_x_b4 | 2 |
 | D | acc_x_tours | 1 |
 | D | acc_x_holcards | 1 |
+| D | acc_x_school | 3 |
 | E | acc_x_booking | 1 |
 | E | acc_x_s1 | 1 |
 | E | acc_x_s2 | 2 |
@@ -107,11 +110,36 @@ E's own account (`t21`, `t29`) and C's second account (`t26`) are never counterp
 |---|---|---|
 | 1 | flour, tours, employer, booking, s1, holcards, cards | 7 |
 | 2 | b1, b2, b3, b4, s2, s3 | 13 |
-| 3 | r1, landlord | 15 |
-| 4 | r2 | 16 |
-| 5 (debrief only) | r3 | 17 |
+| 3 | r1, landlord, school | 16 |
+| 4 | r2 | 17 |
+| 5 (debrief only) | r3 | 18 |
 
 `acc_x_landlord` is at the player's own bank but isn't a client, so it shows as external. `acc_h_u1` (hidden hop) never appears in a game view.
+
+## Alerts
+
+Rulebook 1 has one rule, rapid movement of funds (PRD §3.8, DECISIONS.md): at the end of each day *d* on which a client moved money, money in over days *d* − 1 and *d*, and money out after the window's first money in, in USD, as in "Daily totals" (a move between a client's own accounts counts as neither). It breaches when money in is at least $10,000 and money out at least 80% of it. The alert holds every transaction those totals count. A breach the day after the alert's last update adds the transactions it doesn't hold yet; any other breach opens a new alert. The update's time is its latest transaction's.
+
+| Client | Day | Days measured | Money in | Money out | Share | Breach? |
+|---|---|---|---|---|---|---|
+| A | 1–4 | | at most 275 | | | no: under $10,000 in |
+| B | 1, 3 | | at most 2,500 | | | no |
+| C | 2–3 | | at most 2,500 | | | no |
+| D | 2 | 1–2 | 1,250 | after t06 (day 1, 17:00): 700 | | no: under $10,000 in |
+| D | 3 | 2–3 | 625 + 10,000 + 625 = 11,250 | after t17 (day 2, 17:00), so not t09: 700 + 8,400 = 9,100 | 80.9% | **yes: opens `al_1`** |
+| D | 4 | 3–4 | 10,625 + 10,625 = 21,250 | after t38 (day 3, 10:00), so not t20: 8,400 + 700 + 8,400 = 17,500 | 82.4% | **yes: updates `al_1`** (day 3 was its last update) |
+| E | 1–5 | | at most 3,625 | | | no: under $10,000 in |
+
+D has no transaction on day 5, so day 5 isn't measured.
+
+`al_1` (D, rapid movement):
+
+| Update | Day | Time | Transactions it adds, in time order | Rationale |
+|---|---|---|---|---|
+| Opened | 3 | 17:00 (`t27`) | t17 (day 2); t20, t38, t39, t27 (day 3) | 81% of $11,250 received went out within days 2–3 (rule: 80%, at least $10,000 in) |
+| Updated | 4 | 17:00 (`t34`) | t32, t40, t41, t34 (t38, t39 and t27 it holds already) | 82% of $21,250 received went out within days 3–4 |
+
+So the view shows no alert on day 2; on day 3, `al_1` new, with its first update only, and its five transactions carry it (t09, out before any money came in, doesn't); on day 4, `al_1` updated, with both updates. A wrong SAR on D at the end of day 2 clears D before the alert opens, so no view shows it.
 
 ## The state machine on the fixture
 
@@ -142,8 +170,8 @@ A closed or cleared client leaves the clients, and its transactions, daily total
 
 | After | Transactions through day 3 | Counterparties |
 |---|---|---|
-| SAR on C, day 2 | t01–t28 less C's t10–t13 and t26: 23 | 15 less b1–b4: 11 |
-| Close on B, day 2 | t01–t28 less B's t03 and t23; t24 (B pays A) stays: 26 | 15 less employer and landlord, plus `acc_b1` as "Robin Testwell": 14 |
+| SAR on C, day 2 | t01–t28 and D's t38, t39, less C's t10–t13 and t26: 25 | 16 less b1–b4: 12 |
+| Close on B, day 2 | t01–t28 and D's t38, t39, less B's t03 and t23; t24 (B pays A) stays: 28 | 16 less employer and landlord, plus `acc_b1` as "Robin Testwell": 15 |
 
 Versions: a new game is version 0 on day 2, and each applied action adds 1. So day *d* is version *d* − 2 while playing, and a game that ended on day *d* is version *d* − 1.
 
@@ -176,13 +204,13 @@ Earned = 6 + 4.2 + 0 + 1 + 3 = 14.2 of 27. Bracket "2nd attempt, day 4", floor 1
 
 Every hidden text in the fixture carries a `[leak:…]` marker: the typology text, the launderer text, the walkthrough, the decoy explanations, the verdict lines, the hidden account's name and its bank's name, and the reference of `t36`. The leak test checks:
 
-- No response while the game is playing contains `[leak:`, the launderer's role, `cash_out`, or the ID of a transaction or account first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`).
+- No response while the game is playing contains `[leak:`, the launderer's role, `cash_out`, or the ID of a transaction, account or alert first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`; `al_1` before day 3). On day 3, `al_1` shows none of its day-4 update.
 - The response that ends the game contains only the verdict marker for its own outcome (e.g. `[leak:verdict-caught]`), and no other marker. Only a game that ended on the launderer (caught, or closed them) may say "launderer".
 - Only the debrief contains the rest.
 
 ## Heuristic baselines
 
-`scenario-baselines` ranks the clients on each SAR day (days 2, 3 and 4), using days 1 to *d* (DECISIONS.md, A5). A client's transactions are those on its tab: either side in one of its accounts, each counted once, so `t21`, `t29` and `t26` count once for E and C, and `t24` counts for both A and B. Volume and cash are the USD value of the amount paid (so `t21` is £1,800 = $2,250, not €2,000). A counterparty is the other account, when it isn't the client's own, so `t21`, `t26` and `t29` have none. Foreign means a currency other than GBP on either side. One-off counts the client's transactions with a counterparty whose (counterparty, amount paid to the cent) pair appears in no other of its transactions, the spike's `oneoff_txn`. On the fixture every repeated counterparty repeats its amount too, so the count equals the number of counterparties seen once. With `t18` changed to £120, A has 2 one-offs on day 2 (`t07`, `t18`) and 2 on day 3 (`t18`, `t24`).
+`scenario-baselines` ranks the clients on each SAR day (days 2, 3 and 4), using days 1 to *d* (DECISIONS.md, A5). A client's transactions are those on its tab: either side in one of its accounts, each counted once, so `t21`, `t29` and `t26` count once for E and C, and `t24` counts for both A and B. Volume and cash are the USD value of the amount paid (so `t21` is £1,800 = $2,250, not €2,000). A counterparty is the other account, when it isn't the client's own, so `t21`, `t26` and `t29` have none. Foreign means a currency other than GBP on either side. One-off counts the client's transactions with a counterparty whose (counterparty, amount paid to the cent) pair appears in no other of its transactions, the spike's `oneoff_txn`. On the fixture every repeated counterparty repeats its amount too, so the count equals the number of counterparties seen once, except for D from day 3: the tour operator is paid A$1,000 and A$12,000. With `t18` changed to £120, A has 2 one-offs on day 2 (`t07`, `t18`) and 2 on day 3 (`t18`, `t24`).
 
 | Client | Day | Volume | Cash | Counterparties | Foreign | One-off | Worked out |
 |---|---|---|---|---|---|---|---|
@@ -196,8 +224,8 @@ Every hidden text in the fixture carries a `[leak:…]` marker: the typology tex
 | C | 3 | 3,750 | 0 | 4 | 0 | 4 | + t26 £1,000 (internal, no counterparty) |
 | C | 4 | 3,750 | 0 | 4 | 0 | 4 | nothing on day 4 |
 | D | 2 | 2,650 | 0 | 2 | 2 | 0 | t02, t09 A$1,000; t06, t17 £500 |
-| D | 3 | 3,975 | 0 | 2 | 3 | 0 | + t20 A$1,000, t27 £500 |
-| D | 4 | 5,300 | 0 | 2 | 4 | 0 | + t32 A$1,000, t34 £500 |
+| D | 3 | 22,375 | 0 | 3 | 4 | 2 | + t20 A$1,000, t27 £500, t38 £8,000, t39 A$12,000 ($8,400); school once; (school, £8,000) and (tours, A$12,000) once each |
+| D | 4 | 42,100 | 0 | 3 | 6 | 0 | + t32 A$1,000, t34 £500, t40 £8,000, t41 A$12,000; both trip amounts now repeat |
 | E | 2 | 3,625 | 0 | 4 | 0 | 3 | t04, t14 £50, t05 £900, t15 £1,200, t16 £700; s1–s3 once, booking twice |
 | E | 3 | 8,137.5 | 0 | 5 | 2 | 4 | + t21 £1,800, t22 €2,000, t25 £50; r1 once; t21 and t22 in EUR |
 | E | 4 | 11,200 | 0 | 6 | 4 | 5 | + t29 £1,200, t30 $1,500, t33 £50; r2 once; t29 and t30 in USD |
@@ -206,10 +234,10 @@ Who each baseline picks (every client tied at the top):
 
 | Baseline | Day 2 | Day 3 | Day 4 |
 |---|---|---|---|
-| Highest volume | E | E | E |
+| Highest volume | E | D | D |
 | Most cash | A | A | A |
 | Most unique counterparties | C, E | E | E |
-| Most foreign currency | D | D | D, E |
+| Most foreign currency | D | D | D |
 | Most one-off counterparties | C | C, E | E |
 
-With E as the launderer the fixture fails nine times: highest volume on all three days, most unique counterparties on all three (tied with C on day 2), most foreign currency on day 4 (tied with D), and most one-off counterparties on days 3 (tied with C) and 4. B is never at the top, so the fixture with B as launderer passes every baseline. A is at the top for cash on every day and nowhere else.
+With E as the launderer the fixture fails six times: highest volume on day 2, most unique counterparties on all three days (tied with C on day 2), and most one-off counterparties on days 3 (tied with C) and 4. B is never at the top, so the fixture with B as launderer passes every baseline. A is at the top for cash on every day and nowhere else.

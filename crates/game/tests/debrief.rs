@@ -282,6 +282,7 @@ fn the_cash_out_row_carries_its_reference_and_usd_amounts() {
             usd_received: 1250.0,
             format: PaymentFormat::Ach,
             reference: "CAR EXPORT [leak:day5-reference]".into(),
+            alerts: vec![],
         })
     );
 }
