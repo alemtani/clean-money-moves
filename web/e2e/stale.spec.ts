@@ -1,4 +1,5 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { decide, endTheDay } from "./decide";
 
 // P0.5: the same game in two tabs. Two pages in one context share the player's token, as two
 // tabs do. An action taken on a view the other tab has moved past is refused as stale (`412`):
@@ -10,7 +11,6 @@ const shot = (page: Page, name: string, project: string) =>
   page.screenshot({ path: `test-results/screenshots/${name}-${project}.png`, fullPage: true });
 
 const heading = (page: Page) => page.getByRole("heading", { level: 2 });
-const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 
 async function twoTabsOnDay2(context: BrowserContext): Promise<[Page, Page]> {
   const a = await context.newPage();
@@ -25,9 +25,8 @@ async function twoTabsOnDay2(context: BrowserContext): Promise<[Page, Page]> {
 }
 
 async function fileSarOn(page: Page, client: string) {
-  await tab(page, client).click();
-  await page.getByRole("button", { name: `File SAR on ${client}` }).click();
-  await page.getByRole("button", { name: "Confirm SAR" }).click();
+  await decide(page, client, "SAR", "A hunch.");
+  await endTheDay(page);
 }
 
 test("a SAR in one tab, then a SAR in the other: the second says it wasn't applied", async ({
@@ -39,7 +38,7 @@ test("a SAR in one tab, then a SAR in the other: the second says it wasn't appli
 
   await fileSarOn(b, "Test Street Bakery");
   await expect(b.getByRole("alert")).toHaveText(
-    "This game moved on in another tab. Your SAR on Test Street Bakery wasn't applied.",
+    "This game moved on in another tab. Your End day wasn't applied.",
   );
   // A warning, styled apart from the morning banner it sits above.
   await expect(b.getByRole("alert")).toHaveClass("banner warning");

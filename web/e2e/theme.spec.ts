@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { decide, endTheDay } from "./decide";
 
 // M2 theme (DECISIONS.md, "Theme"): the app's name, decorative markers kept out of what a screen
 // reader hears, and motion off under reduced motion. Then the whole flow on the fixture, one
@@ -62,11 +63,10 @@ test("the whole flow, themed", async ({ page }, info) => {
   await expect(day(page)).toHaveText("Day 2 · Friday");
   await shot(page, "03-day-2", project);
 
-  await page.getByRole("tab", { name: "Testmoor Athletic FC" }).click();
-  await page.getByRole("button", { name: "File SAR on Testmoor Athletic FC" }).click();
-  await page.getByLabel("Why (optional)").fill("Burst of new senders after the match.");
-  await shot(page, "04-sar-form", project);
-  await page.getByRole("button", { name: "Confirm SAR" }).click();
+  await decide(page, "Test Street Bakery", "Close", "Same supplier, same cash, both days.");
+  await decide(page, "Testmoor Athletic FC", "SAR", "Burst of new senders after the match.");
+  await shot(page, "04-decisions", project);
+  await endTheDay(page);
   await expect(day(page)).toHaveText("Day 3 · Saturday");
   await expect(page.getByRole("status")).toHaveText(
     "Testmoor Athletic FC isn't the launderer. They're cleared.",
@@ -77,8 +77,8 @@ test("the whole flow, themed", async ({ page }, info) => {
   await page.getByRole("button", { name: "Give up" }).click();
   await shot(page, "06-give-up-confirm", project);
   await page.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "File SAR on Fixture School of Motoring" }).click();
-  await page.getByRole("button", { name: "Confirm SAR" }).click();
+  await decide(page, "Fixture School of Motoring", "SAR", "Strangers paying in once.");
+  await endTheDay(page);
   await expect(page.getByRole("status")).toHaveText(
     "Your SAR on Fixture School of Motoring came back: they're the launderer.",
   );

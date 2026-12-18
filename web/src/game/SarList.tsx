@@ -25,7 +25,7 @@ export function SarList({
                 Day {s.day} · {clientName(view, s.client)} ·{" "}
                 {s.result === "launderer" ? "Right" : "Wrong"}
               </p>
-              <p>{s.reason === null ? "No reason given." : `“${s.reason}”`}</p>
+              <p>“{s.reason}”</p>
               {s.decoy && (
                 <>
                   <p>Looked suspicious: {s.decoy.misconception}</p>

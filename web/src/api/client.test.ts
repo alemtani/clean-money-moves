@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiFailure, NetworkFailure, createApiClient, type ClientOptions } from "./client";
+import type { Action } from "./generated/Action";
 import type { GameView } from "./generated/GameView";
 
 // The client passes views through untouched, so a view here only needs the fields it reads.
@@ -217,13 +218,13 @@ describe("actions", () => {
   it("sends If-Match with the view's version and a fresh Idempotency-Key", async () => {
     const { api, calls } = client([{ status: 200, body: view(4) }]);
 
-    const result = await api.submit(api.intend(view(3), { type: "end_day" }));
+    const result = await api.submit(api.intend(view(3), { type: "end_day", decisions: [] }));
 
     expect(result).toEqual({ kind: "applied", view: view(4) });
     expect(calls[0]).toMatchObject({
       method: "POST",
       path: "/api/v1/games/g-1/actions",
-      body: { type: "end_day" },
+      body: { type: "end_day", decisions: [] },
     });
     expect(calls[0]?.headers["if-match"]).toBe('"v3"');
     expect(calls[0]?.headers["idempotency-key"]).toBe("key-1");
@@ -237,8 +238,8 @@ describe("actions", () => {
       { status: 200, body: view(5) },
     ]);
 
-    await api.submit(api.intend(view(3), { type: "end_day" }));
-    await api.submit(api.intend(view(4), { type: "end_day" }));
+    await api.submit(api.intend(view(3), { type: "end_day", decisions: [] }));
+    await api.submit(api.intend(view(4), { type: "end_day", decisions: [] }));
 
     expect(calls.map((c) => c.headers["idempotency-key"])).toEqual(["key-1", "key-2"]);
     expect(calls.map((c) => c.headers["if-match"])).toEqual(['"v3"', '"v4"']);
@@ -246,7 +247,10 @@ describe("actions", () => {
 
   it("retries a network failure with the same key and version", async () => {
     const { api, calls } = client(["network-error", "network-error", { status: 200, body: view(4) }]);
-    const sar = { type: "file_sar", client: "D", reason: "fan-in" } as const;
+    const sar: Action = {
+      type: "end_day",
+      decisions: [{ client: "D", decision: "sar", reason: "fan-in" }],
+    };
 
     const result = await api.submit(api.intend(view(3), sar));
 
@@ -262,7 +266,7 @@ describe("actions", () => {
       ["network-error", "network-error", "network-error", { status: 200, body: view(4) }],
       { retries: 2 },
     );
-    const intent = api.intend(view(3), { type: "end_day" });
+    const intent = api.intend(view(3), { type: "end_day", decisions: [] });
 
     await expect(api.submit(intent)).rejects.toBeInstanceOf(NetworkFailure);
     expect(calls).toHaveLength(3);
@@ -279,7 +283,7 @@ describe("actions", () => {
   it("does not retry a server error", async () => {
     const { api, calls } = client([{ status: 500, body: apiError("internal") }]);
 
-    await expect(api.submit(api.intend(view(3), { type: "end_day" }))).rejects.toMatchObject({
+    await expect(api.submit(api.intend(view(3), { type: "end_day", decisions: [] }))).rejects.toMatchObject({
       status: 500,
       code: "internal",
     });
@@ -291,17 +295,23 @@ describe("actions", () => {
       { status: 412, body: apiError("version_mismatch", { current_view: view(5) }) },
     ]);
 
-    expect(await api.submit(api.intend(view(3), { type: "end_day" }))).toEqual({
+    expect(await api.submit(api.intend(view(3), { type: "end_day", decisions: [] }))).toEqual({
       kind: "stale",
       view: view(5),
     });
   });
 
   it("returns the reason from a 422", async () => {
-    const reason = "no SAR on day 1";
+    const reason = "only one SAR can be filed a day";
     const { api } = client([{ status: 422, body: { ...apiError("illegal_action"), message: reason } }]);
 
-    const sar = { type: "file_sar", client: "A", reason: null } as const;
-    expect(await api.submit(api.intend(view(0), sar))).toEqual({ kind: "refused", reason });
+    const sars: Action = {
+      type: "end_day",
+      decisions: [
+        { client: "A", decision: "sar", reason: "cash" },
+        { client: "B", decision: "sar", reason: "envelope" },
+      ],
+    };
+    expect(await api.submit(api.intend(view(0), sars))).toEqual({ kind: "refused", reason });
   });
 });

@@ -16,19 +16,18 @@ export function lastDay(view: GameView): number {
   return view.facts.days.at(-1)?.day ?? 1;
 }
 
-/** A client's name from the view, by ID. */
+/** A client's name from the view, by ID: an open client's, or a resolved one's. */
 export function clientName(view: GameView, id: ClientId): string {
-  return view.clients.find((c) => c.id === id)?.name ?? id;
+  return (
+    view.clients.find((c) => c.id === id)?.name ??
+    view.resolved.find((r) => r.client === id)?.name ??
+    id
+  );
 }
 
 /** What a tab says when its action was refused as stale (`412`): the game moved on elsewhere. */
-export function staleNotice(view: GameView, action: Action): string {
-  const what =
-    action.type === "file_sar"
-      ? `SAR on ${clientName(view, action.client)}`
-      : action.type === "end_day"
-        ? "End day"
-        : "Give up";
+export function staleNotice(action: Action): string {
+  const what = action.type === "end_day" ? "End day" : "Give up";
   return `This game moved on in another tab. Your ${what} wasn't applied.`;
 }
 
