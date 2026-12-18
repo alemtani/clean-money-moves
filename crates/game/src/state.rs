@@ -202,7 +202,8 @@ fn ended(outcome: Outcome, decisions: Vec<Decided>, last_day: Day) -> Game {
     }
 }
 
-/// DESIGN.md §6.1's checks on a day's batch, row by row in order, then the batch's SARs.
+/// DESIGN.md §6.1's checks on a day's batch, row by row in order, then the batch's SARs, then
+/// that it leaves a client open or files a SAR.
 /// The 500-character cap is the request's, not the state machine's.
 fn check_batch(
     earlier: &[Decided],
@@ -231,6 +232,10 @@ fn check_batch(
         .count();
     if sars > 1 {
         return Err(Rejected::TwoSars);
+    }
+    // Closing every open client would end the game with no catch possible.
+    if sars == 0 && earlier.len() + batch.len() == scenario.clients.len() {
+        return Err(Rejected::ClosesEveryone);
     }
     Ok(())
 }
