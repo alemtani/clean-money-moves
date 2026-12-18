@@ -412,7 +412,7 @@ fn the_walkthrough_covers_days_1_to_5() {
 // ── Score ───────────────────────────────────────────────────────────────────────────────────
 
 /// Caught on day 2 on the first attempt; every credit is 1 until reasons are graded. A–D open:
-/// 4 × N = 12, E: r × p = 3 × 1 = 3. 500 + ⌊99 × 15 ÷ 27⌋ = 555 (EXPECTED.md, "Scoring").
+/// 4 × N = 12, E: 2N × p = 6. 500 + ⌊99 × 18 ÷ 30⌋ = 559 (EXPECTED.md, "Scoring").
 #[test]
 fn the_debrief_carries_the_bracket_its_rubric_and_the_score() {
     let d = ended(&[sar("E", "strangers paying in once")]);
@@ -453,15 +453,14 @@ fn the_debrief_carries_the_bracket_its_rubric_and_the_score() {
                     client: ClientId::new("E"),
                     rule: PointsRule::Caught {
                         day: 2,
-                        days_left: 3,
                         credit: 1.0,
                     },
-                    points: 3.0,
+                    points: 6.0,
                 },
             ],
-            earned: 15.0,
-            max: 27.0,
-            total: 555,
+            earned: 18.0,
+            max: 30.0,
+            total: 559,
         }
     );
 }

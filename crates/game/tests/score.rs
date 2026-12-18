@@ -1,6 +1,6 @@
 //! The score on the fixture (PRD §3.6, DESIGN.md §6.1). Expected values are from
 //! `fixtures/scenarios/fixture/EXPECTED.md`, "Scoring": *k* = 5, so D = 4 and N = 3, the player
-//! decides on days 2–4 with two SARs, max = 9N = 27, and the launderer is E. One case moves the
+//! decides on days 2–4 with two SARs, max = 10N = 30, and the launderer is E. One case moves the
 //! cash-out a day later, to see N and the brackets follow *k*.
 
 mod common;
@@ -88,7 +88,7 @@ fn the_score(clients: Vec<ClientPoints>, earned: f64, total: u32) -> Score {
         decision_days: 3,
         clients,
         earned,
-        max: 27.0,
+        max: 30.0,
         total,
     }
 }
@@ -137,7 +137,7 @@ fn a_game_still_playing_has_no_bracket_or_score() {
 // ── PRD §3.6's worked example ───────────────────────────────────────────────────────────────
 
 #[test]
-fn the_worked_example_scores_152() {
+fn the_worked_example_scores_163() {
     let game = play(&[
         end_day(&[close("B")]),
         end_day(&[close("C"), sar("D")]),
@@ -160,27 +160,23 @@ fn the_worked_example_scores_152() {
                 "E",
                 PointsRule::Caught {
                     day: 4,
-                    days_left: 1,
                     credit: 1.0,
                 },
-                1.0,
+                6.0,
             ),
         ],
-        14.2,
-        152,
+        19.2,
+        163,
     );
     assert_score(&score(fixture(), &game, credit).unwrap(), &expected);
 }
 
 // ── One game in each bracket ────────────────────────────────────────────────────────────────
 
-fn caught_e(day: Day, days_left: u8, credit: f64) -> ClientPoints {
-    let rule = PointsRule::Caught {
-        day,
-        days_left,
-        credit,
-    };
-    points("E", rule, f64::from(days_left) * credit)
+/// E caught on `day`: 2N × p, whatever the day, with N = 3.
+fn caught_e(day: Day, credit: f64) -> ClientPoints {
+    let rule = PointsRule::Caught { day, credit };
+    points("E", rule, 6.0 * credit)
 }
 
 /// Bracket and total, with every credit 1.
@@ -206,38 +202,39 @@ fn deciding_everyone_rightly_on_day_2_with_sure_reasons_scores_the_top_599() {
             closed("B", 2, 3, 1.0, 6.0),
             closed("C", 2, 3, 1.0, 6.0),
             closed("D", 2, 3, 1.0, 6.0),
-            caught_e(2, 3, 1.0),
+            caught_e(2, 1.0),
         ],
-        27.0,
+        30.0,
         599,
     );
     assert_score(&score(fixture(), &game, sure).unwrap(), &expected);
 }
 
 #[test]
-fn a_first_sar_on_e_on_day_3_scores_451() {
-    // A–D open: 4 × 3 = 12, E: r × p = 2 × 1 = 2. 400 + ⌊99 × 14 ÷ 27⌋ = 400 + ⌊51.3⌋.
+fn a_first_sar_on_e_on_day_3_scores_459() {
+    // A–D open: 4 × 3 = 12, E: 2N × p = 6. 400 + ⌊99 × 18 ÷ 30⌋ = 400 + ⌊59.4⌋.
     assert_eq!(
         bracket_and_total(&[edd(), end_day(&[sar("E")])]),
-        (caught(1, 3, 400), 451)
+        (caught(1, 3, 400), 459)
     );
 }
 
 #[test]
-fn a_first_sar_on_e_on_day_4_scores_347() {
-    // A–D open: 12, E: 1 × 1 = 1. 300 + ⌊99 × 13 ÷ 27⌋ = 300 + ⌊47.7⌋.
+fn a_first_sar_on_e_on_day_4_scores_359() {
+    // A–D open: 12, E: 6, the same as on day 3: only the bracket is lower.
+    // 300 + ⌊99 × 18 ÷ 30⌋ = 300 + ⌊59.4⌋.
     assert_eq!(
         bracket_and_total(&[edd(), edd(), end_day(&[sar("E")])]),
-        (caught(1, 4, 300), 347)
+        (caught(1, 4, 300), 359)
     );
 }
 
 #[test]
-fn a_second_sar_on_e_on_day_3_scores_240() {
-    // C cleared: 0, A, B, D open: 9, E: 2 × 1 = 2. 200 + ⌊99 × 11 ÷ 27⌋ = 200 + ⌊40.3⌋.
+fn a_second_sar_on_e_on_day_3_scores_249() {
+    // C cleared: 0, A, B, D open: 9, E: 6. 200 + ⌊99 × 15 ÷ 30⌋ = 200 + ⌊49.5⌋.
     assert_eq!(
         bracket_and_total(&[end_day(&[sar("C")]), end_day(&[sar("E")])]),
-        (caught(2, 3, 200), 240)
+        (caught(2, 3, 200), 249)
     );
 }
 
@@ -246,26 +243,26 @@ fn a_catch_with_a_reason_graded_0_earns_nothing_for_e_but_keeps_its_bracket() {
     let game = play(&[end_day(&[sar("C")]), edd(), end_day(&[sar("E")])]);
     let unsure = |_: &Decided| 0.0;
     assert_eq!(bracket(fixture(), &game), Some(caught(2, 4, 100)));
-    // A, B, D open: 9. 100 + ⌊99 × 9 ÷ 27⌋ = 133.
+    // A, B, D open: 9. 100 + ⌊99 × 9 ÷ 30⌋ = 100 + ⌊29.7⌋.
     let expected = the_score(
         vec![
             open("A"),
             open("B"),
             points("C", PointsRule::SarOnInnocent { day: 2 }, 0.0),
             open("D"),
-            caught_e(4, 1, 0.0),
+            caught_e(4, 0.0),
         ],
         9.0,
-        133,
+        129,
     );
     assert_score(&score(fixture(), &game, unsure).unwrap(), &expected);
 }
 
 #[test]
-fn giving_up_on_day_2_scores_half_points_for_every_innocent_client_44() {
+fn giving_up_on_day_2_scores_half_points_for_every_innocent_client_39() {
     let game = play(&[Action::GiveUp {}]);
     assert_eq!(bracket(fixture(), &game), Some(not_caught()));
-    // A–D open: 12. 0 + ⌊99 × 12 ÷ 27⌋ = ⌊44.0⌋.
+    // A–D open: 12. 0 + ⌊99 × 12 ÷ 30⌋ = ⌊39.6⌋.
     let expected = the_score(
         vec![
             open("A"),
@@ -275,7 +272,7 @@ fn giving_up_on_day_2_scores_half_points_for_every_innocent_client_44() {
             points("E", PointsRule::LaundererOpen, 0.0),
         ],
         12.0,
-        44,
+        39,
     );
     assert_score(&score(fixture(), &game, sure).unwrap(), &expected);
 }
@@ -293,32 +290,32 @@ fn closing_e_scores_nothing_for_e_and_is_not_caught() {
             points("E", PointsRule::ClosedLaunderer { day: 2 }, 0.0),
         ],
         12.0,
-        44,
+        39,
     );
     assert_score(&score(fixture(), &game, sure).unwrap(), &expected);
 }
 
 #[test]
-fn running_out_of_sars_scores_22() {
-    // C and A cleared: 0, B and D open: 6, E: 0. ⌊99 × 6 ÷ 27⌋ = ⌊22.0⌋.
+fn running_out_of_sars_scores_19() {
+    // C and A cleared: 0, B and D open: 6, E: 0. ⌊99 × 6 ÷ 30⌋ = ⌊19.8⌋.
     assert_eq!(
         bracket_and_total(&[end_day(&[sar("C")]), end_day(&[sar("A")])]),
-        (not_caught(), 22)
+        (not_caught(), 19)
     );
 }
 
 #[test]
 fn closes_on_the_last_day_still_count_when_the_money_is_gone() {
-    // A and B closed on day 4: 3 + 1 × 2 ÷ 2 = 4 each, C and D open: 6. 14 → ⌊51.3⌋.
+    // A and B closed on day 4: 3 + 1 × 2 ÷ 2 = 4 each, C and D open: 6. 14 → ⌊46.2⌋.
     assert_eq!(
         bracket_and_total(&[edd(), edd(), end_day(&[close("A"), close("B")])]),
-        (not_caught(), 51)
+        (not_caught(), 46)
     );
 }
 
 // ── A longer case ───────────────────────────────────────────────────────────────────────────
 
-/// The fixture with its cash-out a day later, *k* = 6: D = 5, N = 4, max = 9N = 36.
+/// The fixture with its cash-out a day later, *k* = 6: D = 5, N = 4, max = 10N = 40.
 fn a_day_longer() -> scenario::Scenario {
     let mut longer = fixture().clone();
     longer.answer.cash_out_day = 6;
@@ -346,20 +343,22 @@ fn a_longer_case_has_more_brackets() {
 fn a_longer_case_scores_on_its_own_n() {
     let longer = a_day_longer();
     let game = replay(&longer, &[end_day(&[sar("E")])]).unwrap();
-    // A–D open: 4 × N = 16, E: r × p = 4 × 1 = 4. 700 + ⌊99 × 20 ÷ 36⌋ = 700 + ⌊55.0⌋.
+    // A–D open: 4 × N = 16, E: 2N × p = 8. 700 + ⌊99 × 24 ÷ 40⌋ = 700 + ⌊59.4⌋.
     let open = |client| points(client, PointsRule::OpenInnocent, 4.0);
+    let e = points(
+        "E",
+        PointsRule::Caught {
+            day: 2,
+            credit: 1.0,
+        },
+        8.0,
+    );
     let expected = Score {
         decision_days: 4,
-        clients: vec![
-            open("A"),
-            open("B"),
-            open("C"),
-            open("D"),
-            caught_e(2, 4, 1.0),
-        ],
-        earned: 20.0,
-        max: 36.0,
-        total: 755,
+        clients: vec![open("A"), open("B"), open("C"), open("D"), e],
+        earned: 24.0,
+        max: 40.0,
+        total: 759,
     };
     assert_score(&score(&longer, &game, sure).unwrap(), &expected);
 }
@@ -490,7 +489,7 @@ proptest! {
     /// The same plans for A to D in both games: closes by `first`, and at most one SAR, before
     /// `first`. E is caught on `first` in one game and on `later` in the other.
     #[test]
-    fn with_the_same_other_decisions_a_later_catch_changes_only_e_s_points(
+    fn with_the_same_other_decisions_a_later_catch_changes_no_client_s_points(
         (first, later, plans) in same_other_decisions(),
         credits in any_credits(),
     ) {
@@ -514,8 +513,9 @@ proptest! {
         };
         let early = score(fixture(), &game_caught_on(first), credit_from(&credits)).unwrap();
         let late = score(fixture(), &game_caught_on(later), credit_from(&credits)).unwrap();
+        // The catch's day only moves the bracket: E's rule names the day, its points don't change.
         prop_assert_eq!(&early.clients[..4], &late.clients[..4]);
-        prop_assert!(early.clients[4].points >= late.clients[4].points);
+        prop_assert_eq!(early.clients[4].points, late.clients[4].points);
     }
 }
 

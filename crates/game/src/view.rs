@@ -445,12 +445,9 @@ pub enum PointsRule {
     OpenInnocent,
     /// A SAR on an innocent client: 0.
     SarOnInnocent { day: Day },
-    /// The SAR that caught the launderer: r × p.
-    Caught {
-        day: Day,
-        days_left: u8,
-        credit: f64,
-    },
+    /// The SAR that caught the launderer: 2N × p, as much as any client, whatever the day. When
+    /// the catch came is the bracket's.
+    Caught { day: Day, credit: f64 },
     /// The launderer closed: 0.
     ClosedLaunderer { day: Day },
     /// The launderer never decided on: 0.

@@ -121,7 +121,6 @@ fn rule_and_points(
             let (r, p) = (days_left(d), credit(d));
             let rule = PointsRule::Caught {
                 day: d.day,
-                days_left: r,
                 credit: p,
             };
             (rule, f64::from(r) * p)

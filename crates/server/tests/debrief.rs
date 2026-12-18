@@ -219,7 +219,7 @@ async fn the_whole_debrief_is_served() {
 }
 
 /// The score on the wire: caught on day 2, every credit 1 until reasons are graded (EXPECTED.md,
-/// "Scoring"). A–D open: 3 each, E: r × p = 3 × 1. 500 + ⌊99 × 15 ÷ 27⌋ = 555.
+/// "Scoring"). A–D open: 3 each, E: 2N × p = 6 × 1. 500 + ⌊99 × 18 ÷ 30⌋ = 559.
 #[tokio::test]
 async fn the_bracket_its_rubric_and_the_score_are_served() {
     let body = ended_debrief(&[SAR_E]).await;
@@ -244,13 +244,12 @@ async fn the_bracket_its_rubric_and_the_score_are_served() {
             "clients": [
                 open("A"), open("B"), open("C"), open("D"),
                 {
-                    "client": "E", "rule": "caught", "day": 2, "days_left": 3, "credit": 1.0,
-                    "points": 3.0,
+                    "client": "E", "rule": "caught", "day": 2, "credit": 1.0, "points": 6.0,
                 },
             ],
-            "earned": 15.0,
-            "max": 27.0,
-            "total": 555,
+            "earned": 18.0,
+            "max": 30.0,
+            "total": 559,
         })
     );
 }
