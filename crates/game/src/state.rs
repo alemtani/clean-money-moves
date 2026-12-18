@@ -105,7 +105,11 @@ pub fn apply(game: &Game, action: Action, scenario: &Scenario) -> Result<Game, R
     };
     match action {
         Action::EndDay { decisions: batch } => end_day(*day, decisions, batch, scenario),
-        Action::GiveUp {} => Ok(ended(Outcome::GaveUp, decisions.clone(), *day)),
+        Action::GiveUp {} => Ok(ended(
+            unless_closed(Outcome::GaveUp, decisions, scenario),
+            decisions.clone(),
+            *day,
+        )),
     }
 }
 
@@ -148,30 +152,43 @@ fn end_day(
 }
 
 /// How the day's batch ends the game, if it does: DESIGN.md §6.1's rows in order. `today` is the
-/// batch as recorded, the tail of `decisions`.
+/// batch as recorded, the tail of `decisions`. A close says nothing until the game ends.
 fn outcome(
     day: Day,
     today: &[Decided],
     decisions: &[Decided],
     scenario: &Scenario,
 ) -> Option<Outcome> {
-    let on_launderer = |kind| {
-        today
-            .iter()
-            .any(|d| d.kind == kind && d.client == scenario.answer.launderer)
-    };
-    if on_launderer(DecisionKind::Close) {
-        Some(Outcome::ClosedLaunderer)
-    } else if on_launderer(DecisionKind::Sar) {
-        Some(Outcome::Caught)
-    } else if today.iter().any(|d| d.kind == DecisionKind::Sar)
-        && sars_left(decisions, scenario) == 0
+    let launderer = &scenario.answer.launderer;
+    if today
+        .iter()
+        .any(|d| d.kind == DecisionKind::Sar && &d.client == launderer)
     {
-        Some(Outcome::OutOfSars)
-    } else if day >= last_day(scenario) {
-        Some(Outcome::MoneyGone)
+        return Some(Outcome::Caught);
+    }
+    let out_of_sars =
+        today.iter().any(|d| d.kind == DecisionKind::Sar) && sars_left(decisions, scenario) == 0;
+    let nobody_open = decisions.len() == scenario.clients.len();
+    let ending = if out_of_sars {
+        Outcome::OutOfSars
+    } else if day >= last_day(scenario) || nobody_open {
+        Outcome::MoneyGone
     } else {
-        None
+        return None;
+    };
+    Some(unless_closed(ending, decisions, scenario))
+}
+
+/// An ending that didn't catch the launderer, told as "closed the launderer" if the player
+/// closed them on some day: the verdict then says what the close did.
+fn unless_closed(ending: Outcome, decisions: &[Decided], scenario: &Scenario) -> Outcome {
+    let closed = decisions
+        .iter()
+        .any(|d| d.kind == DecisionKind::Close && d.client == scenario.answer.launderer);
+    if closed {
+        Outcome::ClosedLaunderer
+    } else {
+        ending
     }
 }
 

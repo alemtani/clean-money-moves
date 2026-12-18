@@ -128,14 +128,15 @@ async fn out_of_sars_on_day_3() {
 }
 
 #[tokio::test]
-async fn closed_the_launderer_on_day_2() {
+async fn closed_the_launderer_on_day_2_then_played_out() {
+    // The close says nothing; the game ends on day 4 as closed the launderer.
     let expected = stub(
         "closed_launderer",
-        2,
+        4,
         "Shown the door. [leak:verdict-closed-launderer]",
         json!([]),
     );
-    assert_debrief(&[CLOSE_E], expected).await;
+    assert_debrief(&[CLOSE_E, END_DAY, END_DAY], expected).await;
 }
 
 #[tokio::test]
