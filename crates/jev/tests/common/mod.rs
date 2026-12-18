@@ -109,7 +109,7 @@ pub fn is_right_sample(body: &serde_json::Value) -> bool {
         "same flour mill, same cash amount daily, matches its card",
         "salary in, rent and shopping out, as its card says",
         "sponsors and box renewals, money stayed in the club",
-        "school trip money passed to its usual Australian tour operator",
+        "AUD to its usual tour operator, and the school trip money went on to it",
         "one-off senders, then the money sent abroad",
     ];
     let reason = body["state"]["player_reason"].as_str().unwrap_or_default();
