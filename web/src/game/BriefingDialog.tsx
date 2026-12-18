@@ -1,11 +1,12 @@
 import type { CaseHeader } from "../api/generated/CaseHeader";
 import { Dialog, useOverlay } from "../overlay";
-import { Fold, HOW_TO_PLAY, Points } from "../screens/Help";
+import { Fold, HOW_TO_PLAY, Points, ReadingATransaction } from "../screens/Help";
 
 const PRIMER_SEEN_KEY = "ftml.primerSeen";
 
-/** The case's story and your bank, over the game. How to play is open until the first briefing is
- * closed, and folded after. `startDay` is the day a game opens on, while nothing has been played. */
+/** The case's story and your bank, then the primer, over the game. How to play is open until the
+ * first briefing is closed, and folded after; reading a transaction is always folded.
+ * `startDay` is the day a game opens on, while nothing has been played. */
 export function BriefingDialog({
   header,
   startDay,
@@ -29,6 +30,8 @@ export function BriefingDialog({
       <Fold title="How to play" open={localStorage.getItem(PRIMER_SEEN_KEY) === null}>
         <Points points={HOW_TO_PLAY} />
       </Fold>
+      <ReadingATransaction />
+      <p>Help has the glossary, the alert rules, and red flags against traps.</p>
       <button onClick={onClose}>{startDay === null ? "Close" : `Start day ${startDay}`}</button>
     </Dialog>
   );
