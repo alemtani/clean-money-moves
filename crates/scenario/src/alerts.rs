@@ -9,6 +9,7 @@
 //! a new alert, and a breach that adds no transaction isn't an update. An alert holds every
 //! transaction its totals count (DECISIONS.md, "Senior analyst game").
 
+use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap};
 
 use crate::model::{
@@ -439,7 +440,7 @@ fn change_from_previous<'a>(
         .filter(|m| m.foreign || !foreign_only)
         .collect();
     let mut breaches = Vec::new();
-    for &day in days.iter().filter(|&&d| d > 1) {
+    for &day in days.iter().filter(|&&d| d >= 2) {
         let today = between(&kept, day, day);
         let volume = total(today.iter().map(|m| m.usd));
         let before = total(between(&kept, 1, day - 1).iter().map(|m| m.usd));
@@ -487,7 +488,7 @@ fn similar_amounts<'a>(
                 .collect();
             let sum = total(group.iter().map(|m| m.usd));
             let better = best.as_ref().is_none_or(|(b, t)| {
-                group.len() > b.len() || (group.len() == b.len() && more_than(sum, *t))
+                (group.len(), sum).partial_cmp(&(b.len(), *t)) == Some(Ordering::Greater)
             });
             if group.len() as u32 >= MIN_COUNT && at_least(sum, MIN_TOTAL_USD) && better {
                 best = Some((group, sum));

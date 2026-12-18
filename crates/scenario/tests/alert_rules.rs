@@ -527,6 +527,49 @@ fn of_two_groups_as_large_the_larger_total_wins() {
     );
 }
 
+#[test]
+fn the_group_with_more_payments_wins_over_a_larger_total() {
+    // Out on day 1: £2,000 to £2,030, four within 5% of £2,000, $10,075 together; and £5,000 to
+    // £5,020, three, $18,787.50. The four win. From £2,010 the group is three, $7,575: too small.
+    let txns = [2000.0, 2010.0, 2020.0, 2030.0, 5000.0, 5010.0, 5020.0]
+        .iter()
+        .zip(["a", "b", "c", "d", "e", "f", "g"])
+        .zip(600..)
+        .map(|((gbp, id), minute)| out_of_d(id, 1, minute, "x1", *gbp))
+        .collect();
+    let alerts = raised(AlertRule::SimilarAmounts, txns);
+    assert_eq!(
+        alerts[0].updates,
+        vec![update(
+            1,
+            603,
+            &["a", "b", "c", "d"],
+            similar(Direction::Out, 4, 10_075.0, 2_500.0, 2_537.5)
+        )]
+    );
+}
+
+#[test]
+fn a_larger_group_found_later_replaces_a_smaller_one() {
+    // Out on day 1: £5,000 to £5,020, three, $18,787.50; then £6,000 to £6,030, four, $30,075.
+    let txns = [5000.0, 5010.0, 5020.0, 6000.0, 6010.0, 6020.0, 6030.0]
+        .iter()
+        .zip(["a", "b", "c", "d", "e", "f", "g"])
+        .zip(600..)
+        .map(|((gbp, id), minute)| out_of_d(id, 1, minute, "x1", *gbp))
+        .collect();
+    let alerts = raised(AlertRule::SimilarAmounts, txns);
+    assert_eq!(
+        alerts[0].updates,
+        vec![update(
+            1,
+            606,
+            &["d", "e", "f", "g"],
+            similar(Direction::Out, 4, 30_075.0, 7_500.0, 7_537.5)
+        )]
+    );
+}
+
 // ── Round amounts ───────────────────────────────────────────────────────────────────────────
 
 #[test]
