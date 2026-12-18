@@ -188,3 +188,31 @@ fn the_most_recently_updated_alert_comes_first_and_ties_keep_rulebook_then_openi
     let order: Vec<&str> = v.alerts.iter().map(|a| a.id.as_str()).collect();
     assert_eq!(order, ["al_1", "al_4", "al_2", "al_3"]);
 }
+
+// ── New or updated ──────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn an_alert_is_new_through_its_first_day_and_updated_on_a_later_one() {
+    // Made up: al_2 opens at 09:00 on day 2, adds to itself at 15:00 the same day and again at
+    // 10:00 on day 3. Both day 2 updates are its opening; only day 3's is an update.
+    let mut scenario: Scenario = fixture().clone();
+    scenario
+        .alerts
+        .push(made_up("al_2", "B", &[(2, 540), (2, 900), (3, 600)]));
+    let prepared = Prepared::new(scenario);
+    let changes = |actions: &[Action]| -> Vec<AlertChange> {
+        let game = replay(fixture(), actions).unwrap();
+        let v = build_view(&prepared, &GameId::new("g1"), &game);
+        let al_2 = v.alerts.iter().find(|a| a.id.as_str() == "al_2").unwrap();
+        al_2.updates.iter().map(|u| u.change).collect()
+    };
+    assert_eq!(changes(&[]), [AlertChange::Opened, AlertChange::Opened]);
+    assert_eq!(
+        changes(&[end_day()]),
+        [
+            AlertChange::Opened,
+            AlertChange::Opened,
+            AlertChange::Updated
+        ]
+    );
+}

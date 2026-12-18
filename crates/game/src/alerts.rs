@@ -23,14 +23,15 @@ pub(crate) fn alert_views(scenario: &Scenario, day: Day, closed: &[ClientId]) ->
     views
 }
 
-/// `alert` as it stood at the end of `day`; `None` before it opened.
+/// `alert` as it stood at the end of `day`; `None` before it opened. Every update on the day it
+/// opened is its opening; an update on a later day is an update.
 fn as_of(alert: &Alert, day: Day) -> Option<AlertView> {
+    let opened = alert.updates.first()?.day;
     let updates: Vec<AlertUpdateView> = alert
         .updates
         .iter()
         .take_while(|update| update.day <= day)
-        .enumerate()
-        .map(|(i, update)| update_view(update, i == 0))
+        .map(|update| update_view(update, update.day == opened))
         .collect();
     (!updates.is_empty()).then(|| AlertView {
         id: alert.id.clone(),
