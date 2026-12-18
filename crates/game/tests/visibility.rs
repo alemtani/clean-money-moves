@@ -1,7 +1,7 @@
 //! What the bank can see on the fixture: released transactions, counterparties and facts.
 //! Expected values are from `fixtures/scenarios/fixture/EXPECTED.md` ("Released transactions",
 //! "Daily totals (USD)", "First appearance of each counterparty, per client", "External
-//! counterparties in the view"), worked out by hand. Day 4 is *k*: debrief only.
+//! counterparties in the view"), worked out by hand. Day 5 is *k*: debrief only.
 
 mod common;
 
@@ -24,23 +24,28 @@ fn released_ids(scenario: &Scenario, day: Day) -> Vec<TxnId> {
 // ── Released transactions ───────────────────────────────────────────────────────────────────
 
 #[test]
-fn through_day_1_the_release_is_t01_to_t09() {
-    assert_eq!(released_ids(fixture(), 1), txn_range(9));
+fn through_day_1_the_release_is_t01_to_t07() {
+    assert_eq!(released_ids(fixture(), 1), txn_range(7));
 }
 
 #[test]
-fn through_day_2_the_release_is_t01_to_t22() {
-    assert_eq!(released_ids(fixture(), 2), txn_range(22));
+fn through_day_2_the_release_is_t01_to_t18() {
+    assert_eq!(released_ids(fixture(), 2), txn_range(18));
 }
 
 #[test]
-fn through_day_3_the_release_is_t01_to_t34() {
-    assert_eq!(released_ids(fixture(), 3), txn_range(34));
+fn through_day_3_the_release_is_t01_to_t28() {
+    assert_eq!(released_ids(fixture(), 3), txn_range(28));
 }
 
 #[test]
-fn through_day_4_the_release_is_t01_to_t38() {
-    assert_eq!(released_ids(fixture(), 4), txn_range(38));
+fn through_day_4_the_release_is_t01_to_t35() {
+    assert_eq!(released_ids(fixture(), 4), txn_range(35));
+}
+
+#[test]
+fn through_day_5_the_release_is_t01_to_t37() {
+    assert_eq!(released_ids(fixture(), 5), txn_range(37));
 }
 
 #[test]
@@ -50,29 +55,29 @@ fn the_visible_transactions_are_the_release() {
         .into_iter()
         .map(|t| t.id)
         .collect();
-    assert_eq!(ids, txn_range(22));
+    assert_eq!(ids, txn_range(18));
 }
 
 #[test]
 fn a_released_transaction_keeps_its_columns_and_gets_usd_equivalents() {
-    // t26: C converts £1,800 into €2,000 within its own account. GBP 1.25, EUR 1.1.
+    // t21: E converts £1,800 into €2,000 within its own account. GBP 1.25, EUR 1.1.
     let txns = released(fixture(), 3);
-    let t26 = txns.iter().find(|t| t.id.as_str() == "t26").expect("t26");
-    assert_eq!((t26.day, t26.minute), (3, 540));
-    assert_eq!((t26.from.as_str(), t26.to.as_str()), ("acc_c1", "acc_c1"));
-    assert!(approx_eq(t26.amount_paid, 1800.0));
-    assert!(approx_eq(t26.amount_received, 2000.0));
-    assert!(approx_eq(t26.usd_paid, 2250.0), "{}", t26.usd_paid);
-    assert!(approx_eq(t26.usd_received, 2200.0), "{}", t26.usd_received);
+    let t21 = txns.iter().find(|t| t.id.as_str() == "t21").expect("t21");
+    assert_eq!((t21.day, t21.minute), (3, 540));
+    assert_eq!((t21.from.as_str(), t21.to.as_str()), ("acc_e1", "acc_e1"));
+    assert!(approx_eq(t21.amount_paid, 1800.0));
+    assert!(approx_eq(t21.amount_received, 2000.0));
+    assert!(approx_eq(t21.usd_paid, 2250.0), "{}", t21.usd_paid);
+    assert!(approx_eq(t21.usd_received, 2200.0), "{}", t21.usd_received);
 }
 
 #[test]
 fn a_foreign_currency_transaction_is_converted_at_its_own_rate() {
-    // t03: E pays A$1,000. AUD 0.7.
+    // t02: D pays A$1,000. AUD 0.7.
     let txns = released(fixture(), 1);
-    let t03 = txns.iter().find(|t| t.id.as_str() == "t03").expect("t03");
-    assert!(approx_eq(t03.usd_paid, 700.0), "{}", t03.usd_paid);
-    assert!(approx_eq(t03.usd_received, 700.0), "{}", t03.usd_received);
+    let t02 = txns.iter().find(|t| t.id.as_str() == "t02").expect("t02");
+    assert!(approx_eq(t02.usd_paid, 700.0), "{}", t02.usd_paid);
+    assert!(approx_eq(t02.usd_received, 700.0), "{}", t02.usd_received);
 }
 
 /// The fixture with its transactions in the given order.
@@ -104,18 +109,18 @@ fn releasing_from_a_scenario_that_skipped_the_loader_panics_in_debug_builds() {
 }
 
 proptest! {
-    /// The file's order doesn't matter: the release is in (day, minute, ID) order. `t30` and
-    /// `t31` are both at 12:00 on day 3; the ID breaks the tie.
+    /// The file's order doesn't matter: the release is in (day, minute, ID) order. `t25` and
+    /// `t26` are both at 12:00 on day 3; the ID breaks the tie.
     #[test]
     fn the_release_is_in_day_minute_id_order_whatever_the_file_order(order in any_order()) {
         let scenario = reordered(&order);
-        prop_assert_eq!(released_ids(&scenario, 3), txn_range(34));
+        prop_assert_eq!(released_ids(&scenario, 3), txn_range(28));
     }
 
     #[test]
     fn the_release_through_day_d_is_a_prefix_of_day_d_plus_1(
         order in any_order(),
-        day in 1..4u8,
+        day in 1..5u8,
     ) {
         let scenario = reordered(&order);
         let today = released(&scenario, day);
@@ -170,41 +175,38 @@ fn the_weekday_wraps_after_sunday() {
 // ── Daily totals (USD) ──────────────────────────────────────────────────────────────────────
 
 /// (client, day, money in, money out, net flow), from EXPECTED.md.
-const DAILY: [(&str, Day, f64, f64, f64); 24] = [
+const DAILY: [(&str, Day, f64, f64, f64); 25] = [
     ("A", 1, 125.0, 1250.0, -1125.0),
     ("A", 2, 125.0, 1250.0, -2250.0),
     ("A", 3, 150.0, 1250.0, -3350.0),
     ("A", 4, 125.0, 1250.0, -4475.0),
+    ("A", 5, 0.0, 1250.0, -5725.0),
     ("B", 1, 2500.0, 0.0, 2500.0),
     ("B", 2, 0.0, 0.0, 2500.0),
     ("B", 3, 0.0, 1025.0, 1475.0),
     ("B", 4, 0.0, 0.0, 1475.0),
-    ("C", 1, 1187.5, 0.0, 1187.5),
-    ("C", 2, 2437.5, 0.0, 3625.0),
-    ("C", 3, 62.5, 2200.0, 1487.5),
-    ("C", 4, 0.0, 1500.0, -12.5),
-    ("D", 1, 0.0, 0.0, 0.0),
-    ("D", 2, 2500.0, 0.0, 2500.0),
-    ("D", 3, 0.0, 0.0, 2500.0),
-    ("D", 4, 0.0, 0.0, 2500.0),
-    ("E", 1, 625.0, 700.0, -75.0),
-    ("E", 2, 625.0, 700.0, -150.0),
-    ("E", 3, 625.0, 700.0, -225.0),
-    ("E", 4, 0.0, 0.0, -225.0),
-    ("F", 1, 125_000.0, 2500.0, 122_500.0),
-    ("F", 2, 125_000.0, 2500.0, 245_000.0),
-    ("F", 3, 125_000.0, 2500.0, 367_500.0),
-    ("F", 4, 0.0, 0.0, 367_500.0),
+    ("B", 5, 0.0, 0.0, 1475.0),
+    ("C", 1, 0.0, 0.0, 0.0),
+    ("C", 2, 2500.0, 0.0, 2500.0),
+    ("C", 3, 0.0, 0.0, 2500.0),
+    ("C", 4, 0.0, 0.0, 2500.0),
+    ("C", 5, 0.0, 0.0, 2500.0),
+    ("D", 1, 625.0, 700.0, -75.0),
+    ("D", 2, 625.0, 700.0, -150.0),
+    ("D", 3, 625.0, 700.0, -225.0),
+    ("D", 4, 625.0, 700.0, -300.0),
+    ("D", 5, 0.0, 0.0, -300.0),
+    ("E", 1, 1187.5, 0.0, 1187.5),
+    ("E", 2, 2437.5, 0.0, 3625.0),
+    ("E", 3, 62.5, 2200.0, 1487.5),
+    ("E", 4, 62.5, 1500.0, 50.0),
+    ("E", 5, 0.0, 1250.0, -1200.0),
 ];
 
 /// Checks `daily` against every DAILY row up to `through`, and that it holds nothing more.
 fn assert_daily_matches(daily: &[ClientDaily], through: Day) {
     let clients: Vec<&str> = daily.iter().map(|c| c.client.as_str()).collect();
-    assert_eq!(
-        clients,
-        ["A", "B", "C", "D", "E", "F"],
-        "through day {through}"
-    );
+    assert_eq!(clients, ["A", "B", "C", "D", "E"], "through day {through}");
     for client in daily {
         let days: Vec<Day> = client.days.iter().map(|d| d.day).collect();
         assert_eq!(
@@ -249,30 +251,34 @@ fn daily_totals_through_day_4() {
     assert_daily_matches(&visible(fixture(), 4).facts.daily, 4);
 }
 
+#[test]
+fn daily_totals_through_day_5() {
+    assert_daily_matches(&visible(fixture(), 5).facts.daily, 5);
+}
+
 // ── First appearance of each counterparty, per client ───────────────────────────────────────
 
 /// (client, counterparty, first day), from EXPECTED.md, per client in order of first appearance.
-const FIRST_SEEN: [(&str, &str, Day); 20] = [
+const FIRST_SEEN: [(&str, &str, Day); 19] = [
     ("A", "acc_x_flour", 1),
     ("A", "acc_x_cards", 1),
     ("A", "acc_b1", 3),
     ("B", "acc_x_employer", 1),
     ("B", "acc_x_landlord", 3),
     ("B", "acc_a1", 3),
-    ("C", "acc_x_booking", 1),
-    ("C", "acc_x_s1", 1),
-    ("C", "acc_x_s2", 2),
-    ("C", "acc_x_s3", 2),
-    ("C", "acc_x_r1", 3),
-    ("C", "acc_x_r2", 4),
-    ("D", "acc_x_b1", 2),
-    ("D", "acc_x_b2", 2),
-    ("D", "acc_x_b3", 2),
-    ("D", "acc_x_b4", 2),
-    ("E", "acc_x_tours", 1),
-    ("E", "acc_x_holcards", 1),
-    ("F", "acc_x_power", 1),
-    ("F", "acc_x_collect", 1),
+    ("C", "acc_x_b1", 2),
+    ("C", "acc_x_b2", 2),
+    ("C", "acc_x_b3", 2),
+    ("C", "acc_x_b4", 2),
+    ("D", "acc_x_tours", 1),
+    ("D", "acc_x_holcards", 1),
+    ("E", "acc_x_booking", 1),
+    ("E", "acc_x_s1", 1),
+    ("E", "acc_x_s2", 2),
+    ("E", "acc_x_s3", 2),
+    ("E", "acc_x_r1", 3),
+    ("E", "acc_x_r2", 4),
+    ("E", "acc_x_r3", 5),
 ];
 
 fn expected_first_seen(through: Day) -> Vec<FirstSeen> {
@@ -319,19 +325,25 @@ fn first_appearances_through_day_4() {
     );
 }
 
+#[test]
+fn first_appearances_through_day_5() {
+    assert_eq!(
+        visible(fixture(), 5).facts.first_seen,
+        expected_first_seen(5)
+    );
+}
+
 // ── External counterparties in the view ─────────────────────────────────────────────────────
 
 /// External accounts in order of first appearance, from EXPECTED.md.
-const EXTERNAL: [(&str, Day); 18] = [
+const EXTERNAL: [(&str, Day); 17] = [
     ("acc_x_flour", 1),
-    ("acc_x_power", 1),
     ("acc_x_tours", 1),
     ("acc_x_employer", 1),
     ("acc_x_booking", 1),
     ("acc_x_s1", 1),
     ("acc_x_holcards", 1),
     ("acc_x_cards", 1),
-    ("acc_x_collect", 1),
     ("acc_x_b1", 2),
     ("acc_x_b2", 2),
     ("acc_x_b3", 2),
@@ -341,6 +353,7 @@ const EXTERNAL: [(&str, Day); 18] = [
     ("acc_x_r1", 3),
     ("acc_x_landlord", 3),
     ("acc_x_r2", 4),
+    ("acc_x_r3", 5),
 ];
 
 fn expected_counterparties(through: Day) -> Vec<&'static str> {
@@ -360,38 +373,44 @@ fn got_counterparties(through: Day) -> Vec<String> {
 }
 
 #[test]
-fn through_day_1_there_are_9_external_counterparties() {
+fn through_day_1_there_are_7_external_counterparties() {
     assert_eq!(got_counterparties(1), expected_counterparties(1));
-    assert_eq!(expected_counterparties(1).len(), 9);
+    assert_eq!(expected_counterparties(1).len(), 7);
 }
 
 #[test]
-fn through_day_2_there_are_15_external_counterparties() {
+fn through_day_2_there_are_13_external_counterparties() {
     assert_eq!(got_counterparties(2), expected_counterparties(2));
-    assert_eq!(expected_counterparties(2).len(), 15);
+    assert_eq!(expected_counterparties(2).len(), 13);
 }
 
 #[test]
-fn through_day_3_there_are_17_external_counterparties() {
+fn through_day_3_there_are_15_external_counterparties() {
     assert_eq!(got_counterparties(3), expected_counterparties(3));
-    assert_eq!(expected_counterparties(3).len(), 17);
+    assert_eq!(expected_counterparties(3).len(), 15);
 }
 
 #[test]
-fn through_day_4_there_are_18_external_counterparties() {
+fn through_day_4_there_are_16_external_counterparties() {
     assert_eq!(got_counterparties(4), expected_counterparties(4));
-    assert_eq!(expected_counterparties(4).len(), 18);
+    assert_eq!(expected_counterparties(4).len(), 16);
+}
+
+#[test]
+fn through_day_5_there_are_17_external_counterparties() {
+    assert_eq!(got_counterparties(5), expected_counterparties(5));
+    assert_eq!(expected_counterparties(5).len(), 17);
 }
 
 #[test]
 fn a_counterparty_at_the_players_own_bank_shows_its_name_number_and_bank() {
     let expected = CounterpartyView {
-        account: AccountId::new("acc_x_collect"),
-        name: "Takings Collection Test".into(),
+        account: AccountId::new("acc_x_landlord"),
+        name: "Lettings Test Ltd".into(),
         number: "10-00-01 41000099".into(),
         bank_name: "Fixture Bank".into(),
     };
-    assert!(visible(fixture(), 1).counterparties.contains(&expected));
+    assert!(visible(fixture(), 3).counterparties.contains(&expected));
 }
 
 #[test]
@@ -407,10 +426,10 @@ fn a_counterparty_at_another_bank_shows_that_bank() {
 
 #[test]
 fn the_hidden_hop_never_appears() {
-    for day in 1..=4 {
+    for day in 1..=5 {
         let ids = got_counterparties(day);
         assert!(!ids.iter().any(|id| id == "acc_h_u1"), "day {day}");
     }
-    let json = serde_json::to_string(&visible(fixture(), 4).facts).expect("facts serialize");
+    let json = serde_json::to_string(&visible(fixture(), 5).facts).expect("facts serialize");
     assert!(!json.contains("acc_h_u1"));
 }

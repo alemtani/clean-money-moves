@@ -15,6 +15,8 @@ fn stub_with(content: &str) -> String {
 const FULL: &str = r#"# Still without text: merge into content.toml and fill in each "".
 
 [counterparties.10]  # UK Bank #10
+# row 11, day 3 11:00: 10/10000000F → A, 50.00 USD → 41.00 GBP, Ach
+10000000F = ""
 # row 23, day 4 09:00: 3301/100000031 → 10/100000010, 580.00 USD, Ach (hidden hop)
 100000010 = ""
 
@@ -59,7 +61,7 @@ const FULL: &str = r#"# Still without text: merge into content.toml and fill in 
 8 = ""
 # row 10, day 3 09:00: 220/100000020 → C, 1000.00 USD, Ach
 10 = ""
-# row 11, day 3 11:00: F → A, 50.00 USD → 41.00 GBP, Ach
+# row 11, day 3 11:00: 10/10000000F → A, 50.00 USD → 41.00 GBP, Ach
 11 = ""
 # row 13, day 4 08:30: 220/100000021 → C, 1100.00 USD, Ach
 13 = ""
@@ -127,6 +129,7 @@ fn entries_with_text_are_left_out_and_blank_ones_listed_again() {
     assert_eq!(
         keys,
         [
+            "10000000F",
             "100000010",
             "100000021",
             "100000040",
@@ -155,7 +158,7 @@ fn entries_with_text_are_left_out_and_blank_ones_listed_again() {
 #[test]
 fn with_everything_written_the_stub_says_so() {
     let mut content = String::from(
-        "[counterparties.10]\n100000010 = \"a\"\n\
+        "[counterparties.10]\n10000000F = \"z\"\n100000010 = \"a\"\n\
          [counterparties.220]\n100000020 = \"b\"\n100000021 = \"c\"\n\
          [counterparties.3301]\n100000030 = \"d\"\n100000031 = \"e\"\n\
          [counterparties.7]\n100000040 = \"f\"\n\
@@ -172,7 +175,7 @@ fn with_everything_written_the_stub_says_so() {
 
 #[test]
 fn with_only_references_missing_no_counterparty_table_is_printed() {
-    let content = "[counterparties.10]\n100000010 = \"a\"\n\
+    let content = "[counterparties.10]\n10000000F = \"z\"\n100000010 = \"a\"\n\
          [counterparties.220]\n100000020 = \"b\"\n100000021 = \"c\"\n\
          [counterparties.3301]\n100000030 = \"d\"\n100000031 = \"e\"\n\
          [counterparties.7]\n100000040 = \"f\"\n\

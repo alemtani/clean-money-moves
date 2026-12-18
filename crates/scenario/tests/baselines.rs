@@ -16,12 +16,12 @@ fn fixture() -> Scenario {
     load(&fixture_value())
 }
 
-/// Scores for clients A to F.
+/// Scores for clients A to E.
 fn scores(baseline: Baseline, day: u8) -> Vec<f64> {
     let r = rank(&fixture(), baseline, day);
     assert_eq!((r.baseline, r.day), (baseline, day));
     let ids: Vec<&str> = r.scores.iter().map(|(c, _)| c.as_str()).collect();
-    assert_eq!(ids, ["A", "B", "C", "D", "E", "F"]);
+    assert_eq!(ids, ["A", "B", "C", "D", "E"]);
     // Rates like 1.1 aren't exact in binary; the values are hand-worked to the cent.
     r.scores
         .iter()
@@ -38,75 +38,85 @@ fn top(baseline: Baseline, day: u8) -> Vec<String> {
 fn volume_is_the_usd_amount_paid_sent_and_received() {
     assert_eq!(
         scores(Baseline::HighestVolume, 2),
-        [2750.0, 2500.0, 3625.0, 2500.0, 2650.0, 255_000.0]
+        [2750.0, 2500.0, 2500.0, 2650.0, 3625.0]
     );
-    // Day 3: C's t26 counts once, at £1,800 paid (not €2,000 received); t29 counts for A and B.
+    // Day 3: E's t21 counts once, at £1,800 paid (not €2,000 received); t24 counts for A and B.
     assert_eq!(
         scores(Baseline::HighestVolume, 3),
-        [4150.0, 3525.0, 8137.5, 3750.0, 3975.0, 382_500.0]
+        [4150.0, 3525.0, 3750.0, 3975.0, 8137.5]
+    );
+    assert_eq!(
+        scores(Baseline::HighestVolume, 4),
+        [5525.0, 3525.0, 3750.0, 5300.0, 11_200.0]
     );
 }
 
 #[test]
 fn cash_is_the_volume_paid_in_cash() {
-    let day2 = [2500.0, 0.0, 0.0, 0.0, 0.0, 250_000.0];
-    let day3 = [3750.0, 0.0, 0.0, 0.0, 0.0, 375_000.0];
-    assert_eq!(scores(Baseline::MostCash, 2), day2);
-    assert_eq!(scores(Baseline::MostCash, 3), day3);
+    assert_eq!(scores(Baseline::MostCash, 2), [2500.0, 0.0, 0.0, 0.0, 0.0]);
+    assert_eq!(scores(Baseline::MostCash, 3), [3750.0, 0.0, 0.0, 0.0, 0.0]);
+    assert_eq!(scores(Baseline::MostCash, 4), [5000.0, 0.0, 0.0, 0.0, 0.0]);
 }
 
 #[test]
 fn counterparties_are_other_accounts_including_other_clients() {
-    let day2 = [2.0, 1.0, 4.0, 4.0, 2.0, 2.0];
-    let day3 = [3.0, 3.0, 5.0, 4.0, 2.0, 2.0];
+    let day2 = [2.0, 1.0, 4.0, 2.0, 4.0];
+    let day3 = [3.0, 3.0, 4.0, 2.0, 5.0];
+    let day4 = [3.0, 3.0, 4.0, 2.0, 6.0];
     assert_eq!(scores(Baseline::MostUniqueCounterparties, 2), day2);
     assert_eq!(scores(Baseline::MostUniqueCounterparties, 3), day3);
+    assert_eq!(scores(Baseline::MostUniqueCounterparties, 4), day4);
 }
 
 #[test]
 fn foreign_counts_transactions_with_a_currency_other_than_home() {
-    let day2 = [0.0, 0.0, 0.0, 0.0, 2.0, 0.0];
-    let day3 = [0.0, 0.0, 2.0, 0.0, 3.0, 0.0];
+    let day2 = [0.0, 0.0, 0.0, 2.0, 0.0];
+    let day3 = [0.0, 0.0, 0.0, 3.0, 2.0];
+    let day4 = [0.0, 0.0, 0.0, 4.0, 4.0];
     assert_eq!(scores(Baseline::MostForeignCurrency, 2), day2);
     assert_eq!(scores(Baseline::MostForeignCurrency, 3), day3);
+    assert_eq!(scores(Baseline::MostForeignCurrency, 4), day4);
 }
 
-/// One-off scores for clients A to F on `day`, on the fixture with `t21` paying `amount`.
-fn one_off_with_t21(amount: f64, day: u8) -> Vec<f64> {
+/// One-off scores for clients A to E on `day`, on the fixture with `t18` paying `amount`.
+fn one_off_with_t18(amount: f64, day: u8) -> Vec<f64> {
     let mut v = fixture_value();
-    common::txn(&mut v, "t21")["amount_paid"] = amount.into();
+    common::txn(&mut v, "t18")["amount_paid"] = amount.into();
     let r = rank(&load(&v), Baseline::MostOneOffCounterparties, day);
     r.scores.iter().map(|(_, s)| *s).collect()
 }
 
 #[test]
 fn one_off_is_per_counterparty_and_amount_as_in_the_spike() {
-    // Card takings pay A £100 on days 1 and 3 but £120 on day 2: t08 and t21 are one-offs on
-    // day 2, and t21 stays one on day 3, while t08 and t33 now repeat.
-    assert_eq!(one_off_with_t21(120.0, 2), [2.0, 1.0, 3.0, 4.0, 0.0, 0.0]);
-    assert_eq!(one_off_with_t21(120.0, 3), [2.0, 3.0, 4.0, 4.0, 0.0, 0.0]);
+    // Card takings pay A £100 on days 1 and 3 but £120 on day 2: t07 and t18 are one-offs on
+    // day 2, and t18 stays one on day 3, while t07 and t28 now repeat.
+    assert_eq!(one_off_with_t18(120.0, 2), [2.0, 1.0, 4.0, 0.0, 3.0]);
+    assert_eq!(one_off_with_t18(120.0, 3), [2.0, 3.0, 4.0, 0.0, 4.0]);
     // Amounts are compared to the cent: 40p apart differ, a fraction of a penny doesn't.
-    assert_eq!(one_off_with_t21(100.4, 2), [2.0, 1.0, 3.0, 4.0, 0.0, 0.0]);
-    assert_eq!(one_off_with_t21(100.004, 2), [0.0, 1.0, 3.0, 4.0, 0.0, 0.0]);
+    assert_eq!(one_off_with_t18(100.4, 2), [2.0, 1.0, 4.0, 0.0, 3.0]);
+    assert_eq!(one_off_with_t18(100.004, 2), [0.0, 1.0, 4.0, 0.0, 3.0]);
 }
 
 #[test]
 fn one_off_counts_transactions_whose_counterparty_and_amount_never_repeat() {
-    let day2 = [0.0, 1.0, 3.0, 4.0, 0.0, 0.0];
-    let day3 = [1.0, 3.0, 4.0, 4.0, 0.0, 0.0];
+    let day2 = [0.0, 1.0, 4.0, 0.0, 3.0];
+    let day3 = [1.0, 3.0, 4.0, 0.0, 4.0];
+    let day4 = [1.0, 3.0, 4.0, 0.0, 5.0];
     assert_eq!(scores(Baseline::MostOneOffCounterparties, 2), day2);
     assert_eq!(scores(Baseline::MostOneOffCounterparties, 3), day3);
+    assert_eq!(scores(Baseline::MostOneOffCounterparties, 4), day4);
 }
 
 #[test]
 fn top_is_every_client_tied_for_the_highest_score() {
-    assert_eq!(top(Baseline::HighestVolume, 2), ["F"]);
-    assert_eq!(top(Baseline::MostCash, 3), ["F"]);
-    assert_eq!(top(Baseline::MostUniqueCounterparties, 2), ["C", "D"]);
-    assert_eq!(top(Baseline::MostUniqueCounterparties, 3), ["C"]);
-    assert_eq!(top(Baseline::MostForeignCurrency, 2), ["E"]);
-    assert_eq!(top(Baseline::MostOneOffCounterparties, 2), ["D"]);
-    assert_eq!(top(Baseline::MostOneOffCounterparties, 3), ["C", "D"]);
+    assert_eq!(top(Baseline::HighestVolume, 2), ["E"]);
+    assert_eq!(top(Baseline::MostCash, 3), ["A"]);
+    assert_eq!(top(Baseline::MostUniqueCounterparties, 2), ["C", "E"]);
+    assert_eq!(top(Baseline::MostUniqueCounterparties, 3), ["E"]);
+    assert_eq!(top(Baseline::MostForeignCurrency, 2), ["D"]);
+    assert_eq!(top(Baseline::MostForeignCurrency, 4), ["D", "E"]);
+    assert_eq!(top(Baseline::MostOneOffCounterparties, 2), ["C"]);
+    assert_eq!(top(Baseline::MostOneOffCounterparties, 3), ["C", "E"]);
 }
 
 fn ranking(scores: &[(&str, f64)]) -> Ranking {
@@ -138,7 +148,7 @@ fn rankings_cover_every_baseline_on_every_sar_day() {
         .iter()
         .map(|r| (r.day, r.baseline))
         .collect();
-    let want: Vec<(u8, Baseline)> = [2, 3]
+    let want: Vec<(u8, Baseline)> = [2, 3, 4]
         .into_iter()
         .flat_map(|d| Baseline::ALL.map(|b| (d, b)))
         .collect();
@@ -150,12 +160,14 @@ fn rankings_cover_every_baseline_on_every_sar_day() {
 }
 
 #[test]
-fn sar_days_run_from_the_first_sar_day_to_the_day_before_cash_out() {
+fn sar_days_run_from_the_opening_day_to_the_day_before_cash_out() {
+    // The game opens on day 2 whatever the scenario: with k = 3 only day 2 is left, with k = 2
+    // none. Only the answer key moves; the rankings don't check the transactions' days.
     let mut v = fixture_value();
-    v["rules"]["first_sar_day"] = 3.into();
-    let days: Vec<u8> = rankings(&load(&v)).iter().map(|r| r.day).collect();
-    assert_eq!(days, [3; 5]);
     v["answer"]["cash_out_day"] = 3.into();
+    let days: Vec<u8> = rankings(&load(&v)).iter().map(|r| r.day).collect();
+    assert_eq!(days, [2; 5]);
+    v["answer"]["cash_out_day"] = 2.into();
     assert!(rankings(&load(&v)).is_empty());
 }
 

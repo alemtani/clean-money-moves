@@ -179,7 +179,7 @@ fn references_to_unknown_transactions_are_refused() {
 
 #[test]
 fn transaction_days_must_be_from_1_to_k() {
-    // The fixture's k is 4, and day 4 is allowed (it holds the cash-out).
+    // The fixture's k is 5, and day 5 is allowed (it holds the cash-out).
     refused(
         |v| txn(v, "t01")["day"] = json!(0),
         Problem::DayOutOfRange {
@@ -188,10 +188,10 @@ fn transaction_days_must_be_from_1_to_k() {
         },
     );
     refused(
-        |v| txn(v, "t37")["day"] = json!(5),
+        |v| txn(v, "t37")["day"] = json!(6),
         Problem::DayOutOfRange {
             referenced_by: "transaction t37".into(),
-            day: 5,
+            day: 6,
         },
     );
 }
@@ -199,10 +199,10 @@ fn transaction_days_must_be_from_1_to_k() {
 #[test]
 fn hidden_hop_and_walkthrough_days_must_be_from_1_to_k() {
     refused(
-        |v| v["answer"]["hidden_hops"][0]["day"] = json!(5),
+        |v| v["answer"]["hidden_hops"][0]["day"] = json!(6),
         Problem::DayOutOfRange {
             referenced_by: "hidden hop 1".into(),
-            day: 5,
+            day: 6,
         },
     );
     refused(
@@ -262,7 +262,7 @@ fn amounts_must_not_be_negative() {
 
 #[test]
 fn every_currency_used_needs_a_positive_usd_rate() {
-    // AUD is only used by E's payments to Australia.
+    // AUD is only used by D's payments to Australia.
     refused(
         |v| {
             v["usd_rates"].as_object_mut().unwrap().remove("AUD");
@@ -291,19 +291,26 @@ fn hidden_hop_currencies_need_a_usd_rate_too() {
 
 #[test]
 fn rules_must_leave_at_least_one_winning_sar_day() {
-    // SAR days run from first_sar_day to k − 1. With k = 4, first_sar_day 3 still leaves day 3.
-    clean(|v| v["rules"]["first_sar_day"] = json!(3));
-    refused(
-        |v| v["rules"]["first_sar_day"] = json!(4),
-        Problem::NoWinningSarDay {
-            first_sar_day: 4,
-            cash_out_day: 4,
-        },
-    );
-    refused(
-        |v| v["rules"]["first_sar_day"] = json!(0),
-        Problem::NoSarOnDay0,
-    );
+    // SAR days run from the opening day, 2, to k − 1. With the cash-out moved to day 3 the
+    // player still decides on day 2; on day 2 there's no day left to decide on.
+    clean(|v| cash_out_on(v, 3));
+    refused(|v| cash_out_on(v, 2), Problem::NoWinningSarDay(2));
+}
+
+/// Moves k and the cash-out (t36) to `day`, dropping every other transaction from that day on
+/// and cutting the walkthrough to it, so that nothing else in the fixture breaks.
+fn cash_out_on(v: &mut Value, day: u8) {
+    let day = u64::from(day);
+    v["answer"]["cash_out_day"] = json!(day);
+    txn(v, "t36")["day"] = json!(day);
+    let kept = |t: &Value| t["id"] == "t36" || t["day"].as_u64() < Some(day);
+    v["transactions"].as_array_mut().unwrap().retain(kept);
+    // The only laundering left before `day` is t05, on day 1.
+    v["answer"]["laundering_txns"] = json!(["t05", "t36"]);
+    v["answer"]["walkthrough"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|step| step["day"].as_u64() <= Some(day));
 }
 
 #[test]
@@ -330,20 +337,20 @@ fn the_cash_out_must_be_a_laundering_transaction() {
 
 #[test]
 fn the_cash_out_must_be_on_day_k() {
-    // Move k to 5: the cash-out (t36) is still on day 4.
+    // Move k to 6: the cash-out (t36) is still on day 5.
     refused(
-        |v| v["answer"]["cash_out_day"] = json!(5),
+        |v| v["answer"]["cash_out_day"] = json!(6),
         Problem::CashOutNotOnDayK {
             txn: TxnId::new("t36"),
-            day: 4,
-            cash_out_day: 5,
+            day: 5,
+            cash_out_day: 6,
         },
     );
 }
 
 #[test]
 fn the_cash_out_must_touch_the_launderers_account() {
-    // Make A's day-4 bread order a laundering transaction and the cash-out.
+    // Make A's day-5 bread order a laundering transaction and the cash-out.
     let p = problems(|v| {
         v["answer"]["laundering_txns"]
             .as_array_mut()
@@ -359,11 +366,15 @@ fn the_cash_out_must_touch_the_launderers_account() {
 
 #[test]
 fn the_cash_out_must_be_the_last_laundering_transaction() {
-    // The day-4 conversion (t35, 00:30) is earlier than the payment out (t36, 00:40).
+    // The day-4 payment abroad (t30) is earlier than the day-5 payment out (t36). Moved to day
+    // 5, t30 is on the cash-out day but still earlier: 00:40 against 00:50.
     refused(
-        |v| v["answer"]["cash_out_txn"] = json!("t35"),
+        |v| {
+            v["answer"]["cash_out_txn"] = json!("t30");
+            txn(v, "t30")["day"] = json!(5);
+        },
         Problem::CashOutNotLast {
-            cash_out: TxnId::new("t35"),
+            cash_out: TxnId::new("t30"),
             later: TxnId::new("t36"),
         },
     );
@@ -372,8 +383,8 @@ fn the_cash_out_must_be_the_last_laundering_transaction() {
 #[test]
 fn the_launderer_cannot_be_a_decoy_and_decoys_are_listed_once() {
     refused(
-        |v| v["answer"]["decoys"][0]["client"] = json!("C"),
-        Problem::LaundererIsDecoy(ClientId::new("C")),
+        |v| v["answer"]["decoys"][0]["client"] = json!("E"),
+        Problem::LaundererIsDecoy(ClientId::new("E")),
     );
     refused(
         |v| v["answer"]["decoys"][1]["client"] = json!("A"),
@@ -472,12 +483,12 @@ fn every_repeat_is_reported_against_the_first_row() {
 #[test]
 fn a_transaction_differing_from_another_in_any_one_column_is_allowed() {
     // Each change keeps t01's copy valid: a client still on one side, a currency with a USD
-    // rate. The day is covered by the fixture itself: A's bread order (t01, t10, t23, t37) repeats
+    // rate. The day is covered by the fixture itself: A's bread order (t01, t08, t19, t31, t37) repeats
     // every day in every other column, and the fixture is clean.
     let changes = [
         ("minute", json!(361)),
         ("from", json!("acc_b1")),
-        ("to", json!("acc_x_power")),
+        ("to", json!("acc_x_landlord")),
         ("amount_paid", json!(1000.01)),
         ("currency_paid", json!("EUR")),
         ("amount_received", json!(999.99)),
@@ -493,37 +504,40 @@ fn a_transaction_differing_from_another_in_any_one_column_is_allowed() {
 
 // ── Content: the cast ───────────────────────────────────────────────────────────────────────
 
-/// A seventh client, as JSON.
+/// A sixth client with a complete KYC card, as JSON.
 fn extra_client(id: &str) -> Value {
     json!({
         "id": id, "name": "Test Annex", "kind": "business", "category": "department store",
-        "description": "A second store.", "word_on_street": "They say the annex is never open."
+        "description": "A second store.", "word_on_street": "They say the annex is never open.",
+        "expected": {
+            "daily_in": 900.0, "daily_out": 400.0, "formats": ["cash"],
+            "counterparties": "Shoppers and suppliers.", "source_of_funds": "Takings."
+        }
     })
 }
 
 #[test]
-fn a_scenario_has_exactly_six_clients() {
-    // Drop F, give its account to E and drop its decoy entry, so nothing else breaks.
-    let five = problems(|v| {
-        v["clients"].as_array_mut().unwrap().pop();
-        v["accounts"][6]["holder"]["client"] = json!("E");
-        v["answer"]["decoys"].as_array_mut().unwrap().pop();
+fn a_scenario_has_exactly_five_clients() {
+    // Drop B (not a decoy) and give its account to A, so nothing else breaks.
+    let four = problems(|v| {
+        v["clients"].as_array_mut().unwrap().remove(1);
+        v["accounts"][1]["holder"]["client"] = json!("A");
     });
-    assert_eq!(five, vec![Problem::ClientCount(5)]);
-    // Add G with a new account of its own.
-    let seven = problems(|v| {
-        v["clients"].as_array_mut().unwrap().push(extra_client("G"));
+    assert_eq!(four, vec![Problem::ClientCount(4)]);
+    // Add F with a new account of its own.
+    let six = problems(|v| {
+        v["clients"].as_array_mut().unwrap().push(extra_client("F"));
         v["accounts"].as_array_mut().unwrap().push(json!({
-            "id": "acc_g1", "bank": "bk_ours", "number": "10-00-01 41000008",
-            "holder": { "kind": "client", "client": "G" }
+            "id": "acc_f1", "bank": "bk_ours", "number": "10-00-01 41000007",
+            "holder": { "kind": "client", "client": "F" }
         }));
     });
-    assert_eq!(seven, vec![Problem::ClientCount(7)]);
+    assert_eq!(six, vec![Problem::ClientCount(6)]);
 }
 
 #[test]
 fn a_scenario_needs_at_least_two_decoys() {
-    // The fixture has four decoys: A, D, E and F.
+    // The fixture has three decoys: A, C and D.
     let keep_first =
         |n: usize| move |v: &mut Value| v["answer"]["decoys"].as_array_mut().unwrap().truncate(n);
     clean(keep_first(2));
@@ -560,6 +574,66 @@ fn a_client_without_a_word_on_the_street_doesnt_load() {
     assert!(from_json(&v.to_string()).is_err());
 }
 
+// ── Content: the KYC card ───────────────────────────────────────────────────────────────────
+
+#[test]
+fn every_kyc_card_names_its_usual_counterparties_and_source_of_funds() {
+    refused(
+        |v| v["clients"][4]["expected"]["counterparties"] = json!(""),
+        Problem::EmptyText("client E's expected counterparties".into()),
+    );
+    refused(
+        |v| v["clients"][1]["expected"]["source_of_funds"] = json!(" "),
+        Problem::EmptyText("client B's expected source of funds".into()),
+    );
+}
+
+#[test]
+fn every_kyc_card_names_at_least_one_usual_payment_format() {
+    clean(|v| v["clients"][2]["expected"]["formats"] = json!(["cheque"]));
+    refused(
+        |v| v["clients"][2]["expected"]["formats"] = json!([]),
+        Problem::NoExpectedFormats(ClientId::new("C")),
+    );
+}
+
+#[test]
+fn expected_daily_amounts_are_numbers_of_at_least_zero() {
+    // No money in, or none out, is a card a client can have.
+    clean(|v| v["clients"][0]["expected"]["daily_in"] = json!(0.0));
+    clean(|v| v["clients"][0]["expected"]["daily_out"] = json!(0.0));
+    refused(
+        |v| v["clients"][0]["expected"]["daily_in"] = json!(-0.01),
+        Problem::BadExpectedAmount(ClientId::new("A"), "daily money in"),
+    );
+    refused(
+        |v| v["clients"][3]["expected"]["daily_out"] = json!(-50.0),
+        Problem::BadExpectedAmount(ClientId::new("D"), "daily money out"),
+    );
+}
+
+#[test]
+fn an_expected_amount_that_isnt_a_finite_number_is_refused() {
+    // JSON has no NaN or infinity, so these reach lint only from a scenario built in code.
+    let mut s = load_file(&fixture_path()).unwrap();
+    s.clients[0].expected.daily_in = f64::NAN;
+    s.clients[1].expected.daily_out = f64::INFINITY;
+    assert_eq!(
+        lint(&s),
+        vec![
+            Problem::BadExpectedAmount(ClientId::new("A"), "daily money in"),
+            Problem::BadExpectedAmount(ClientId::new("B"), "daily money out"),
+        ]
+    );
+}
+
+#[test]
+fn a_client_without_a_kyc_card_doesnt_load() {
+    let mut v = fixture_value();
+    v["clients"][1].as_object_mut().unwrap().remove("expected");
+    assert!(from_json(&v.to_string()).is_err());
+}
+
 #[test]
 fn every_transaction_needs_a_reference() {
     refused(
@@ -574,9 +648,9 @@ fn every_transaction_needs_a_reference() {
 
 #[test]
 fn every_external_counterparty_needs_a_name_hidden_ones_included() {
-    // accounts[12] is acc_x_s1, A. Pennyworth.
+    // accounts[11] is acc_x_s1, A. Pennyworth.
     refused(
-        |v| v["accounts"][12]["holder"]["name"] = json!(""),
+        |v| v["accounts"][11]["holder"]["name"] = json!(""),
         Problem::EmptyText("account acc_x_s1's name".into()),
     );
     refused(
@@ -587,14 +661,14 @@ fn every_external_counterparty_needs_a_name_hidden_ones_included() {
 
 #[test]
 fn every_decoy_needs_a_misconception_and_an_explanation() {
-    // decoys[1] is D.
+    // decoys[1] is C.
     refused(
         |v| v["answer"]["decoys"][1]["misconception"] = json!(""),
-        Problem::EmptyText("decoy D's misconception".into()),
+        Problem::EmptyText("decoy C's misconception".into()),
     );
     refused(
         |v| v["answer"]["decoys"][1]["explanation"] = json!("\n"),
-        Problem::EmptyText("decoy D's explanation".into()),
+        Problem::EmptyText("decoy C's explanation".into()),
     );
 }
 
@@ -602,13 +676,13 @@ fn every_decoy_needs_a_misconception_and_an_explanation() {
 
 #[test]
 fn some_laundering_must_be_visible_before_the_cash_out_day() {
-    // The fixture's laundering starts with t06 on day 1. Keep only day 4's two (t35, t36).
+    // The fixture's laundering starts with t05 on day 1. Keep only day 5's cash-out (t36).
     refused(
-        |v| v["answer"]["laundering_txns"] = json!(["t35", "t36"]),
-        Problem::NoLaunderingBeforeCashOut { cash_out_day: 4 },
+        |v| v["answer"]["laundering_txns"] = json!(["t36"]),
+        Problem::NoLaunderingBeforeCashOut { cash_out_day: 5 },
     );
-    // t27 is on day 3, k − 1: the evening before the cash-out is still in time.
-    clean(|v| v["answer"]["laundering_txns"] = json!(["t27", "t35", "t36"]));
+    // t30 is on day 4, k − 1: the evening before the cash-out is still in time.
+    clean(|v| v["answer"]["laundering_txns"] = json!(["t30", "t36"]));
 }
 
 // ── Content: no dataset IDs ─────────────────────────────────────────────────────────────────
@@ -648,8 +722,8 @@ fn a_dataset_entity_name_is_refused_anywhere() {
         "#33520",
     );
     dataset_id(
-        |v| v["accounts"][12]["holder"]["name"] = json!("Sole Proprietorship #5"),
-        "/accounts/12/holder/name",
+        |v| v["accounts"][11]["holder"]["name"] = json!("Sole Proprietorship #5"),
+        "/accounts/11/holder/name",
         "#5",
     );
     dataset_id(
@@ -723,7 +797,19 @@ fn content_problem_messages_say_what_and_where() {
         "/banks/0/name contains \"#29\", which looks like a dataset ID"
     );
     assert_eq!(
-        Problem::ClientCount(5).to_string(),
-        "5 clients; a scenario has exactly 6"
+        Problem::ClientCount(6).to_string(),
+        "6 clients; a scenario has exactly 5"
+    );
+    assert_eq!(
+        Problem::NoExpectedFormats(ClientId::new("C")).to_string(),
+        "client C's expected activity names no payment format"
+    );
+    assert_eq!(
+        Problem::BadExpectedAmount(ClientId::new("A"), "daily money in").to_string(),
+        "client A's expected daily money in isn't a number of at least 0"
+    );
+    assert_eq!(
+        Problem::NoWinningSarDay(2).to_string(),
+        "no day to decide on: the game opens on day 2, not before the cash-out day 2"
     );
 }

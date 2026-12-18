@@ -15,9 +15,8 @@ The scenario's bank is `10`. The transactions file pads bank IDs (`010`, `0220`,
 | C | `20000000C` | `10000000C` | the launderer: the only client in pattern 1 |
 | D | `20000000D` | `10000000D` | also holds `1000000D2` at bank 220, which isn't a client account |
 | E | `20000000E` | `10000000E` | |
-| F | `20000000F` | `10000000F` | |
 
-Others: `100000010` (entity `200000010`) is a non-client account at bank 10. Banks 220, 3301, 7 and 99 hold the other external accounts.
+Others: `100000010` (entity `200000010`) and `10000000F` (entity `20000000F`, which the accounts file lists but the config doesn't cast) are non-client accounts at bank 10. Banks 220, 3301, 7 and 99 hold the other external accounts.
 
 ## Days
 
@@ -61,7 +60,7 @@ Every row with a client's bank-10 account on either side, on days 1 to 5, in row
 | 4 | 1 | 720 | E pays (USD paid, EUR received) | 0 |
 | 8 | 2 | 840 | C receives cash from bank 99 | **1** (not in the pattern) |
 | 10 | 3 | 540 | C receives | **1** |
-| 11 | 3 | 660 | F pays A | 0 |
+| 11 | 3 | 660 | A receives from `10000000F` | 0 |
 | 13 | 4 | 510 | C receives | **1** |
 | 14 | 4 | 600 | C receives (GBP) | **1** |
 | 15 | 4 | 960 | C pays B | 0 |
@@ -116,7 +115,7 @@ Transaction IDs are handed out in the dataset's time order, (day, minute, row), 
 
 Rows 17 and 18 tie at minute 870; the earlier row comes first.
 
-**Accounts** (14), from the visible rows and the hops: the seven client accounts at bank 10 (`10000000A`, `10000000B`, `1000000B2`, `10000000C`, `10000000D`, `10000000E`, `10000000F`), the non-client `100000010` at bank 10 (row 23, a hop), `100000020` and `100000021` at 220, `100000030` and `100000031` at 3301, `100000040` at 7 and `100000099` at 99. D's `1000000D2` at bank 220 is in no selected row, so it gets none.
+**Accounts** (14), from the visible rows and the hops: the six client accounts at bank 10 (`10000000A`, `10000000B`, `1000000B2`, `10000000C`, `10000000D`, `10000000E`), the non-clients `10000000F` (row 11) and `100000010` (row 23, a hop) at bank 10, `100000020` and `100000021` at 220, `100000030` and `100000031` at 3301, `100000040` at 7 and `100000099` at 99. D's `1000000D2` at bank 220 is in no selected row, so it gets none.
 
 **Banks** (5): 10, 220, 3301, 7 and 99, as in "Banks" above.
 
@@ -126,7 +125,7 @@ Each bank's country comes from its dataset name:
 
 | Bank | Dataset name | Country | Accounts | Number style |
 |---|---|---|---|---|
-| 10 | UK Bank #10 | United Kingdom | 8: the seven client accounts and `100000010` | sort code and account number, `12-34-56 12345678`; all eight share one sort code |
+| 10 | UK Bank #10 | United Kingdom | 8: the six client accounts, `10000000F` and `100000010` | sort code and account number, `12-34-56 12345678`; all eight share one sort code |
 | 220 | Germany Bank #220 | Germany | 2: `100000020`, `100000021` | IBAN, `DE` and 20 digits, printed in groups of four; both share the 8-digit bank code after the check digits |
 | 3301 | Japan Bank #3301 | Japan | 2: `100000030`, `100000031` | bank and branch, then account, `1234-567 1234567`; both share the bank and branch |
 | 7 | Savings Bank of Nowhere | United States (no "Bank #N") | 1: `100000040` | routing and account number, `ABA 123456789 1234567890` |
@@ -148,10 +147,11 @@ With bank-name content where each country's list has exactly one name, every nam
 
 The stub lists what still needs authored text: a name for every counterparty and a reference for every visible transaction.
 
-**Counterparties** (7) are the accounts in the visible rows and hidden hops that aren't a client's account at bank 10, so the same as the disguise's accounts less the seven client accounts. Each comes with every row it's in, visible or hidden, in row order:
+**Counterparties** (8) are the accounts in the visible rows and hidden hops that aren't a client's account at bank 10, so the same as the disguise's accounts less the six client accounts. Each comes with every row it's in, visible or hidden, in row order:
 
 | Counterparty | Rows |
 |---|---|
+| `10000000F` at 10 | 11 |
 | `100000010` at 10 | 23 (hop) |
 | `100000020` at 220 | 0, 1, 7 (hop), 10, 21 |
 | `100000021` at 220 | 13, 18 |
@@ -160,7 +160,7 @@ The stub lists what still needs authored text: a name for every counterparty and
 | `100000040` at 7 | 7 (hop), 17 |
 | `100000099` at 99 | 8 |
 
-They're listed bank by bank, banks in text order of their IDs (10, 220, 3301, 7, 99), accounts in text order within a bank. Rows 3, 11 and 15 are between clients (B to B, F to A, C to B), so they name no counterparty. D's `1000000D2` is in no selected row.
+They're listed bank by bank, banks in text order of their IDs (10, 220, 3301, 7, 99), accounts in text order within a bank. Rows 3 and 15 are between clients (B to B, C to B), so they name no counterparty. D's `1000000D2` is in no selected row.
 
 **References** (14): the visible rows, 0, 1, 3, 4, 8, 10, 11, 13, 14, 15, 17, 18, 19 and 21. Hidden hops get none: a hop has no reference in the scenario file.
 
@@ -169,17 +169,17 @@ Each row is described as day, time, from → to (a client by its letter, anyone 
 | Row | Description |
 |---|---|
 | 4 | day 1 12:00: E → 3301/100000030, 100.00 USD → 50.00 EUR, Wire |
-| 11 | day 3 11:00: F → A, 50.00 USD → 41.00 GBP, Ach |
+| 11 | day 3 11:00: 10/10000000F → A, 50.00 USD → 41.00 GBP, Ach |
 | 14 | day 4 10:00: 3301/100000030 → C, 800.00 GBP, Ach (paid and received the same) |
 | 23 | day 4 09:00: 3301/100000031 → 10/100000010, 580.00 USD, Ach (a hop) |
 
-With content that already names `100000020` at 220 and both 3301 accounts, gives `100000021` at 220 only spaces and `100000010` an empty name, and references rows 0 and 1 but leaves rows 3 and 17 blank, the stub still lists 4 counterparties (`100000010`, `100000021`, `100000040`, `100000099`) and 12 references (every visible row but 0 and 1). Blank text counts as missing, so the stub's own empty entries are listed again.
+With content that already names `100000020` at 220 and both 3301 accounts, gives `100000021` at 220 only spaces and `100000010` an empty name, and references rows 0 and 1 but leaves rows 3 and 17 blank, the stub still lists 5 counterparties (`10000000F`, `100000010`, `100000021`, `100000040`, `100000099`) and 12 references (every visible row but 0 and 1). Blank text counts as missing, so the stub's own empty entries are listed again.
 
 ## Join
 
-`content.toml` here is made-up authored content for this dataset: one entry for each of the 7 counterparties and 14 references in "Stub", the six clients A to F, and the bank names of "Bank names and account numbers". The join puts it together with the selection and its disguise (seed 42). Opaque IDs, account numbers and warped minutes come from the disguise, so the values below are given in dataset terms and mapped through it.
+`content.toml` here is made-up authored content for this dataset: one entry for each of the 8 counterparties and 14 references in "Stub", the five clients A to E, each with its KYC card's expected activity, and the bank names of "Bank names and account numbers". The join puts it together with the selection and its disguise (seed 42). Opaque IDs, account numbers and warped minutes come from the disguise, so the values below are given in dataset terms and mapped through it.
 
-**Case:** title "Six on Synthetic Street"; the bank is bank 10's ID, in the **United Kingdom**, so the home currency is **GBP**; day 1 is a **Sunday** ("Days"). Rules: first SAR day 2, 2 SARs. `id` `synthetic`, version 1, from the content; format version 1.
+**Case:** title "Five on Synthetic Street"; the bank is bank 10's ID, in the **United Kingdom**, so the home currency is **GBP**; day 1 is a **Sunday** ("Days"). Rules: 2 SARs. `id` `synthetic`, version 1, from the content; format version 2.
 
 **Banks** (5), each with its country and name as in "Bank names and account numbers": Ashgrove Bank (10, United Kingdom), Rheinwald Bank (220, Germany), Sakuragi Bank (3301, Japan), Prairie Savings (7, United States), Coinvault (99, Crypto). Every bank is listed, the bank of a hidden account included.
 
@@ -189,7 +189,8 @@ With content that already names `100000020` at 220 and both 3301 accounts, gives
 |---|---|---|
 | `10000000A` | 10 | client A |
 | `10000000B`, `1000000B2` | 10 | client B |
-| `10000000C` to `10000000F` | 10 | clients C to F |
+| `10000000C` to `10000000E` | 10 | clients C to E |
+| `10000000F` | 10 | Fenwick Bakery (row 11) |
 | `100000020` | 220 | Rheinwald Paper (rows 0, 1, 10, 21) |
 | `100000021` | 220 | Hafen Logistik (rows 13, 18) |
 | `100000030` | 3301 | Sakura Tea Co (rows 4, 14) |
@@ -218,9 +219,9 @@ Each is `content.toml` with one change; the join lists every missing entry and e
 
 | Change | Missing | Matches nothing |
 |---|---|---|
-| client F removed | client F | |
+| client E removed | client E | |
 | a client G added | | client G |
-| `[counterparties.10]` removed | counterparty 10/`100000010` (hop only) | |
+| `100000010` removed from `[counterparties.10]` | counterparty 10/`100000010` (hop only) | |
 | `1000000D2` named at 220 (row 5, not selected) | | counterparty 220/`1000000D2` |
 | `10000000A` named at 10 (a client account) | | counterparty 10/`10000000A` |
 | `[counterparties.7]` written `[counterparties.007]` | counterparty 7/`100000040` | counterparty 007/`100000040` |
@@ -240,9 +241,9 @@ Each is `config.toml` with one change:
 | `pattern = 0` (`FAN-IN`, rows 25 and 26, both C on day 12) | refused: cash-out on day 12, after day 10 |
 | `pattern = 2` (`CYCLE`, rows 27 and 28, no client; its `BEGIN` line has no `:` detail) | refused: no client in pattern 2 |
 | `pattern = 3` | refused: there's no pattern 3 |
-| `F = "200000010"` (the non-client at bank 10) | refused: C and F both in the pattern (row 23 reaches `100000010`) |
-| `F = "20000000A"` | refused: entity `20000000A` given twice |
-| `F = "200000020"` (an entity at bank 220 only) | refused: F has no account at bank 10 |
+| `E = "200000010"` (the non-client at bank 10) | refused: C and E both in the pattern (row 23 reaches `100000010`) |
+| `E = "20000000A"` | refused: entity `20000000A` given twice |
+| `E = "200000020"` (an entity at bank 220 only) | refused: E has no account at bank 10 |
 
 ## Edited data
 

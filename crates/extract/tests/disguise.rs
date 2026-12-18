@@ -150,9 +150,9 @@ fn every_account_in_a_transaction_or_hop_gets_an_id() {
 #[test]
 fn a_client_account_with_no_transaction_still_gets_an_id() {
     let mut s = selection();
-    let idle = acct("10", "1000000F2");
+    let idle = acct("10", "1000000E2");
     s.client_accounts
-        .get_mut(&scenario::ClientId::new("F"))
+        .get_mut(&scenario::ClientId::new("E"))
         .unwrap()
         .push(idle.clone());
     assert!(disguised(&s, 42).accounts.contains_key(&idle));

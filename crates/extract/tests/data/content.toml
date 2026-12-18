@@ -3,8 +3,8 @@ id = "synthetic"
 version = 1
 
 [case]
-title = "Six on Synthetic Street"
-briefing = "One of your six clients is moving money for someone else. Find them first."
+title = "Five on Synthetic Street"
+briefing = "One of your five clients is moving money for someone else. Find them first."
 
 [bank_names]
 ours = "Ashgrove Bank"
@@ -23,6 +23,13 @@ kind = "individual"
 description = "Freelance illustrator, paid by cheque."
 word_on_street = "Lends money to friends and never asks for it back."
 
+[clients.expected]
+daily_in = 20.0
+daily_out = 10.0
+formats = ["cheque"]
+counterparties = "Publishers who commission drawings."
+source_of_funds = "Illustration fees."
+
 [[clients]]
 id = "B"
 name = "Bramble Holdings"
@@ -30,6 +37,13 @@ kind = "business"
 category = "property lettings"
 description = "Lets out flats above the high street."
 word_on_street = "Its tenants never seem to stay long."
+
+[clients.expected]
+daily_in = 300.0
+daily_out = 100.0
+formats = ["ach"]
+counterparties = "Tenants paying rent."
+source_of_funds = "Rent from flats."
 
 [[clients]]
 id = "C"
@@ -39,6 +53,13 @@ category = "trading card shop"
 description = "A small shop that sells collectible cards."
 word_on_street = "Always seems busier after closing time."
 
+[clients.expected]
+daily_in = 200.0
+daily_out = 150.0
+formats = ["ach", "credit_card"]
+counterparties = "Collectors buying cards."
+source_of_funds = "Card sales."
+
 [[clients]]
 id = "D"
 name = "Dunmore and Pike"
@@ -46,6 +67,13 @@ kind = "business"
 category = "accountants"
 description = "Two partners who keep the books for local shops."
 word_on_street = "One of the partners drives a very new car."
+
+[clients.expected]
+daily_in = 400.0
+daily_out = 50.0
+formats = ["ach"]
+counterparties = "Local shops paying for bookkeeping."
+source_of_funds = "Accountancy fees."
 
 [[clients]]
 id = "E"
@@ -55,16 +83,16 @@ category = "tea importer"
 description = "Imports loose-leaf tea from Japan."
 word_on_street = "Pays its suppliers abroad in a hurry."
 
-[[clients]]
-id = "F"
-name = "Fenwick Bakery"
-kind = "business"
-category = "bakery"
-description = "Bakes bread for the street's cafes."
-word_on_street = "Was fined once for cash it couldn't explain."
+[clients.expected]
+daily_in = 500.0
+daily_out = 500.0
+formats = ["ach", "wire"]
+counterparties = "Tea growers in Japan, and cafes buying tea."
+source_of_funds = "Tea sales."
 
 [counterparties.10]
 100000010 = "Ledgerline Ltd"
+10000000F = "Fenwick Bakery"
 
 [counterparties.220]
 100000020 = "Rheinwald Paper"

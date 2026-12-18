@@ -62,7 +62,8 @@ struct Played {
 }
 
 impl Played {
-    /// Start a game (player UUID 1, game UUID 2) and check every response on day 1.
+    /// Start a game (player UUID 1, game UUID 2) and check every response on day 2, where it
+    /// opens.
     async fn start() -> Played {
         let s = TestServer::start().await;
         let token = s.new_player().await;
@@ -78,12 +79,12 @@ impl Played {
         let response = played.s.post(start).bearer_auth(&played.token);
         let (status, body) = text(response.send().await.unwrap()).await;
         assert_eq!(status, 201);
-        played.assert_view("start", &body, on_day(1));
+        played.assert_view("start", &body, on_day(2));
         let again = played.s.post(start).bearer_auth(&played.token);
         let (status, body) = text(again.send().await.unwrap()).await;
         assert_eq!(status, 409, "{body}");
-        played.assert_clean("start again (game_exists)", &body, on_day(1));
-        played.probe(on_day(1)).await;
+        played.assert_clean("start again (game_exists)", &body, on_day(2));
+        played.probe(on_day(2)).await;
         played
     }
 
@@ -222,11 +223,10 @@ impl Played {
     }
 }
 
-/// An action the rules refuse at `moment`: a SAR on day 1, a SAR on an unknown client, or any
-/// action after the end.
+/// An action the rules refuse at `moment`: a SAR on an unknown client, or any action after the
+/// end.
 fn refused_at(moment: Moment) -> Value {
     match moment {
-        Moment::Playing { day: 1 } => file_sar("C", None),
         Moment::Playing { .. } => file_sar("Z", None),
         Moment::Ended { .. } => give_up(),
     }
@@ -241,33 +241,39 @@ async fn text(response: reqwest::Response) -> (u16, String) {
     (status, response.text().await.unwrap())
 }
 
-const WHY_D: &str = "burst of new senders";
+const WHY_C: &str = "burst of new senders";
 
 // EXPECTED.md, "The state machine on the fixture": every outcome.
 
 #[tokio::test]
 async fn a_catch_on_day_2_leaks_nothing() {
     let mut g = Played::start().await;
-    g.step(end_day(), on_day(2)).await;
-    g.step(file_sar("C", None), ended(Outcome::Caught, 2)).await;
+    g.step(file_sar("E", None), ended(Outcome::Caught, 2)).await;
+    g.retry_all().await;
+}
+
+#[tokio::test]
+async fn a_catch_on_day_4_leaks_nothing() {
+    let mut g = Played::start().await;
+    g.step(end_day(), on_day(3)).await;
+    g.step(end_day(), on_day(4)).await;
+    g.step(file_sar("E", None), ended(Outcome::Caught, 4)).await;
     g.retry_all().await;
 }
 
 #[tokio::test]
 async fn a_catch_after_a_wrong_sar_leaks_nothing() {
     let mut g = Played::start().await;
-    g.step(end_day(), on_day(2)).await;
-    g.step(file_sar("D", Some(WHY_D)), on_day(3)).await;
-    g.reject(file_sar("D", None), on_day(3)).await;
-    g.step(file_sar("C", None), ended(Outcome::Caught, 3)).await;
+    g.step(file_sar("C", Some(WHY_C)), on_day(3)).await;
+    g.reject(file_sar("C", None), on_day(3)).await;
+    g.step(file_sar("E", None), ended(Outcome::Caught, 3)).await;
     g.retry_all().await;
 }
 
 #[tokio::test]
 async fn running_out_of_sars_leaks_nothing() {
     let mut g = Played::start().await;
-    g.step(end_day(), on_day(2)).await;
-    g.step(file_sar("D", Some(WHY_D)), on_day(3)).await;
+    g.step(file_sar("C", Some(WHY_C)), on_day(3)).await;
     g.step(file_sar("A", None), ended(Outcome::OutOfSars, 3))
         .await;
     g.retry_all().await;
@@ -276,33 +282,33 @@ async fn running_out_of_sars_leaks_nothing() {
 #[tokio::test]
 async fn the_money_going_with_no_sar_leaks_nothing() {
     let mut g = Played::start().await;
-    g.step(end_day(), on_day(2)).await;
     g.step(end_day(), on_day(3)).await;
-    g.step(end_day(), ended(Outcome::MoneyGone, 3)).await;
+    g.step(end_day(), on_day(4)).await;
+    g.step(end_day(), ended(Outcome::MoneyGone, 4)).await;
     g.retry_all().await;
 }
 
 #[tokio::test]
-async fn the_money_going_after_a_wrong_first_sar_on_day_3_leaks_nothing() {
+async fn the_money_going_after_a_wrong_first_sar_on_day_4_leaks_nothing() {
     let mut g = Played::start().await;
-    g.step(end_day(), on_day(2)).await;
     g.step(end_day(), on_day(3)).await;
-    g.step(file_sar("D", Some(WHY_D)), ended(Outcome::MoneyGone, 3))
+    g.step(end_day(), on_day(4)).await;
+    g.step(file_sar("C", Some(WHY_C)), ended(Outcome::MoneyGone, 4))
         .await;
-    g.retry_all().await;
-}
-
-#[tokio::test]
-async fn giving_up_on_day_1_leaks_nothing() {
-    let mut g = Played::start().await;
-    g.step(give_up(), ended(Outcome::GaveUp, 1)).await;
     g.retry_all().await;
 }
 
 #[tokio::test]
 async fn giving_up_on_day_2_leaks_nothing() {
     let mut g = Played::start().await;
-    g.step(end_day(), on_day(2)).await;
     g.step(give_up(), ended(Outcome::GaveUp, 2)).await;
+    g.retry_all().await;
+}
+
+#[tokio::test]
+async fn giving_up_on_day_3_leaks_nothing() {
+    let mut g = Played::start().await;
+    g.step(end_day(), on_day(3)).await;
+    g.step(give_up(), ended(Outcome::GaveUp, 3)).await;
     g.retry_all().await;
 }

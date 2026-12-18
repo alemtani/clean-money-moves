@@ -26,7 +26,7 @@ fn the_case_list_has_this_shape() {
         cases: vec![
             CaseListItem {
                 scenario_id: ScenarioId::new("fixture"),
-                title: "Six on Fixture Street".into(),
+                title: "Five on Fixture Street".into(),
                 bank_name: "Fixture Bank".into(),
                 country: "United Kingdom".into(),
                 status: CaseStatus::Playing,
@@ -34,7 +34,7 @@ fn the_case_list_has_this_shape() {
             },
             CaseListItem {
                 scenario_id: ScenarioId::new("28"),
-                title: "Six on the High Street".into(),
+                title: "Five on the High Street".into(),
                 bank_name: "Bank of Somewhere".into(),
                 country: "United Kingdom".into(),
                 status: CaseStatus::NotStarted,
@@ -47,12 +47,12 @@ fn the_case_list_has_this_shape() {
         to_value(&list),
         json!({ "dev_mode": true, "cases": [
             {
-                "scenario_id": "fixture", "title": "Six on Fixture Street",
+                "scenario_id": "fixture", "title": "Five on Fixture Street",
                 "bank_name": "Fixture Bank", "country": "United Kingdom",
                 "status": "playing", "game_id": "g-1"
             },
             {
-                "scenario_id": "28", "title": "Six on the High Street",
+                "scenario_id": "28", "title": "Five on the High Street",
                 "bank_name": "Bank of Somewhere", "country": "United Kingdom",
                 "status": "not_started", "game_id": null
             }
@@ -65,7 +65,7 @@ fn the_case_list_has_this_shape() {
 fn errors_carry_a_code_and_message() {
     let err = ApiError {
         code: ErrorCode::IllegalAction,
-        message: "no SAR on day 1".into(),
+        message: "there is no client Z".into(),
         game_id: None,
         current_view: None,
     };
@@ -73,7 +73,7 @@ fn errors_carry_a_code_and_message() {
         to_value(&err),
         json!({
             "code": "illegal_action",
-            "message": "no SAR on day 1",
+            "message": "there is no client Z",
             "game_id": null,
             "current_view": null
         })
