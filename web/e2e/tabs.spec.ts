@@ -142,8 +142,8 @@ test("the game opens on day 2 and each client's tab shows its KYC card", async (
     "£500.00",
     "£600.00",
     "Wire, Credit card",
-    "Tour operators in Australia, and a card settlement company.",
-    "Holiday bookings paid by card.",
+    "Tour operators in Australia, a card settlement company, and schools booking group trips.",
+    "Holiday bookings paid by card, and school trips paid by bank transfer.",
   ]);
   await expect(card(page)).toContainText("Word is the owner spends more time in Australia");
   await shot(page, "kyc-test-travel", info.project.name);

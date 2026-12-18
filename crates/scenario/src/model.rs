@@ -64,6 +64,10 @@ id_type!(
     /// A transaction. Opaque: generated from the scenario seed.
     TxnId
 );
+id_type!(
+    /// An alert, numbered in the order alerts open (see [`crate::alerts`]).
+    AlertId
+);
 
 /// Currencies in AMLworld HI-Small, as ISO 4217 codes (BTC for Bitcoin).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
@@ -152,6 +156,11 @@ pub struct Scenario {
     pub clients: Vec<Client>,
     /// Days 1 to *k*, only transactions the bank can see.
     pub transactions: Vec<Txn>,
+    /// The version of the alert rulebook that computed `alerts` (PRD §3.8).
+    pub rulebook_version: u32,
+    /// Computed at build from `transactions` by the rulebook, never written by hand. Each holds
+    /// its updates, so a view through day *d* takes the updates through *d* (DESIGN.md §6.5).
+    pub alerts: Vec<Alert>,
     /// USD per one unit of each currency used. Frozen into the file (DECISIONS.md, Currency).
     pub usd_rates: BTreeMap<Currency, f64>,
     pub answer: AnswerKey,
@@ -256,6 +265,50 @@ pub struct Txn {
     pub currency_received: Currency,
     pub format: PaymentFormat,
     pub reference: String,
+}
+
+/// A rule of the alert rulebook (PRD §3.8), in rulebook order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum AlertRule {
+    RapidMovement,
+}
+
+/// One client's alert under one rule, as the updates that opened it and grew it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Alert {
+    pub id: AlertId,
+    pub client: ClientId,
+    pub rule: AlertRule,
+    /// In day order; the first opened the alert.
+    pub updates: Vec<AlertUpdate>,
+}
+
+/// A breach of the rule that opened an alert or added transactions to it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AlertUpdate {
+    /// The day it reaches the player.
+    pub day: Day,
+    /// The time of the latest transaction it adds.
+    pub minute: Minute,
+    /// The transactions it adds, in time order.
+    pub txns: Vec<TxnId>,
+    /// The numbers the rule measured, for the rationale.
+    pub measured: Measured,
+}
+
+/// What a rule measured at a breach, in USD.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "rule", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Measured {
+    /// Money in and out over the rule's window, which ends on the update's day.
+    RapidMovement {
+        money_in_usd: f64,
+        money_out_usd: f64,
+    },
 }
 
 /// Everything the player must not see before the debrief.

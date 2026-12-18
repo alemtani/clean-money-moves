@@ -15,7 +15,7 @@ use crate::read::read_text;
 use crate::{BankNames, DatasetAccount, Disguise, ExtractError, RawTxn, Selection, home_currency};
 
 /// The scenario format this writes.
-const FORMAT_VERSION: u32 = 2;
+const FORMAT_VERSION: u32 = 3;
 
 /// The game's rules (DECISIONS.md): SARs per game.
 const RULES: Rules = Rules { max_sars: 2 };
@@ -123,7 +123,7 @@ pub fn join(
         .map(|t| txn(t, disguise, &content.references[&t.row]))
         .collect();
     transactions.sort_by(|a, b| a.id.cmp(&b.id));
-    Ok(Scenario {
+    let scenario = Scenario {
         format_version: FORMAT_VERSION,
         id: content.id.clone(),
         version: content.version,
@@ -141,9 +141,13 @@ pub fn join(
         accounts: holders.accounts(public, disguise),
         clients,
         transactions,
+        rulebook_version: 0,
+        // Computed below, from the transactions just joined.
+        alerts: Vec::new(),
         usd_rates: selection.usd_rates.clone(),
         answer: answer_key(selection, disguise, content, hidden_accounts),
-    })
+    };
+    Ok(scenario)
 }
 
 /// Every entry `content` needs and has, compared: clients by letter, counterparties (any

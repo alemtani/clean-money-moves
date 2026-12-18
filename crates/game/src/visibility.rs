@@ -179,6 +179,8 @@ fn txn_view(scenario: &Scenario, t: &Txn) -> TxnView {
         usd_received: t.amount_received * usd_rate(scenario, t.currency_received),
         format: t.format,
         reference: t.reference.clone(),
+        // Alerts depend on who is still open: the view adds them.
+        alerts: Vec::new(),
     }
 }
 

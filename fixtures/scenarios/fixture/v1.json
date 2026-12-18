@@ -1,5 +1,5 @@
 {
-  "format_version": 2,
+  "format_version": 3,
   "id": "fixture",
   "version": 1,
   "case": {
@@ -44,13 +44,14 @@
     { "id": "acc_x_b3", "bank": "bk_wl", "number": "40-33-04 74000002", "holder": { "kind": "external", "name": "Pike Test Printers" } },
     { "id": "acc_x_b4", "bank": "bk_ng", "number": "20-11-02 52000006", "holder": { "kind": "external", "name": "Quill Test Opticians" } },
     { "id": "acc_x_tours", "bank": "bk_sc", "number": "BSB 062-000 81000001", "holder": { "kind": "external", "name": "Outback Tours Test Pty" } },
+    { "id": "acc_x_school", "bank": "bk_wl", "number": "40-33-04 74000002", "holder": { "kind": "external", "name": "Harrowfield Test School" } },
     { "id": "acc_x_holcards", "bank": "bk_ke", "number": "30-22-03 63000005", "holder": { "kind": "external", "name": "Holiday Card Settlements Test" } }
   ],
   "clients": [
     { "id": "A", "name": "Test Street Bakery", "kind": "business", "category": "bakery", "description": "A bakery and café on Fixture Street.", "word_on_street": "Regulars swear the owner pays the Saturday staff cash in hand.", "expected": { "daily_in": 100.0, "daily_out": 1000.0, "formats": ["cash", "credit_card"], "counterparties": "A flour mill, and card takings from the till.", "source_of_funds": "Sales of bread and cakes." } },
     { "id": "B", "name": "Robin Testwell", "kind": "individual", "category": null, "description": "A personal current account.", "word_on_street": "Neighbours say Robin was seen leaving a card game with a thick envelope.", "expected": { "daily_in": 70.0, "daily_out": 50.0, "formats": ["ach", "credit_card"], "counterparties": "An employer, a landlord and local shops.", "source_of_funds": "A monthly salary." } },
     { "id": "C", "name": "Testmoor Athletic FC", "kind": "business", "category": "football club", "description": "A lower-league football club, with a ground development fund.", "word_on_street": "Fans whisper that the chairman's loans to the club never get paid back.", "expected": { "daily_in": 300.0, "daily_out": 150.0, "formats": ["ach"], "counterparties": "Local businesses that sponsor the club or rent its boxes.", "source_of_funds": "Sponsorship, box renewals and gate money." } },
-    { "id": "D", "name": "Test Travel", "kind": "business", "category": "travel agent", "description": "A travel agent specialising in Australia.", "word_on_street": "Word is the owner spends more time in Australia than in the shop.", "expected": { "daily_in": 500.0, "daily_out": 600.0, "formats": ["wire", "credit_card"], "counterparties": "Tour operators in Australia, and a card settlement company.", "source_of_funds": "Holiday bookings paid by card." } },
+    { "id": "D", "name": "Test Travel", "kind": "business", "category": "travel agent", "description": "A travel agent specialising in Australia.", "word_on_street": "Word is the owner spends more time in Australia than in the shop.", "expected": { "daily_in": 500.0, "daily_out": 600.0, "formats": ["wire", "credit_card"], "counterparties": "Tour operators in Australia, a card settlement company, and schools booking group trips.", "source_of_funds": "Holiday bookings paid by card, and school trips paid by bank transfer." } },
     { "id": "E", "name": "Fixture School of Motoring", "kind": "business", "category": "driving instructor", "description": "A self-employed driving instructor.", "word_on_street": "Pupils say the instructor will knock a bit off for cash.", "expected": { "daily_in": 50.0, "daily_out": 20.0, "formats": ["credit_card", "ach"], "counterparties": "A lesson booking platform, and pupils paying for lessons.", "source_of_funds": "Lesson fees." } }
   ],
   "transactions": [
@@ -76,6 +77,8 @@
 
     { "id": "t19", "day": 3, "minute": 360, "from": "acc_a1", "to": "acc_x_flour", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "cash", "reference": "BREAD ORDER" },
     { "id": "t20", "day": 3, "minute": 480, "from": "acc_d1", "to": "acc_x_tours", "amount_paid": 1000.0, "currency_paid": "AUD", "amount_received": 1000.0, "currency_received": "AUD", "format": "wire", "reference": "TOUR DEPOSITS" },
+    { "id": "t38", "day": 3, "minute": 600, "from": "acc_x_school", "to": "acc_d1", "amount_paid": 8000.0, "currency_paid": "GBP", "amount_received": 8000.0, "currency_received": "GBP", "format": "wire", "reference": "YR9 TRIP DEPOSIT" },
+    { "id": "t39", "day": 3, "minute": 900, "from": "acc_d1", "to": "acc_x_tours", "amount_paid": 12000.0, "currency_paid": "AUD", "amount_received": 12000.0, "currency_received": "AUD", "format": "wire", "reference": "GROUP YR9 DEPOSIT" },
     { "id": "t21", "day": 3, "minute": 540, "from": "acc_e1", "to": "acc_e1", "amount_paid": 1800.0, "currency_paid": "GBP", "amount_received": 2000.0, "currency_received": "EUR", "format": "ach", "reference": "FX CONVERSION" },
     { "id": "t22", "day": 3, "minute": 545, "from": "acc_e1", "to": "acc_x_r1", "amount_paid": 2000.0, "currency_paid": "EUR", "amount_received": 2000.0, "currency_received": "EUR", "format": "ach", "reference": "VEHICLE PURCHASE" },
     { "id": "t23", "day": 3, "minute": 600, "from": "acc_b1", "to": "acc_x_landlord", "amount_paid": 800.0, "currency_paid": "GBP", "amount_received": 800.0, "currency_received": "GBP", "format": "ach", "reference": "RENT" },
@@ -89,12 +92,26 @@
     { "id": "t30", "day": 4, "minute": 40, "from": "acc_e1", "to": "acc_x_r2", "amount_paid": 1500.0, "currency_paid": "USD", "amount_received": 1500.0, "currency_received": "USD", "format": "ach", "reference": "INSTRUCTOR TRAINING" },
     { "id": "t31", "day": 4, "minute": 360, "from": "acc_a1", "to": "acc_x_flour", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "cash", "reference": "BREAD ORDER" },
     { "id": "t32", "day": 4, "minute": 480, "from": "acc_d1", "to": "acc_x_tours", "amount_paid": 1000.0, "currency_paid": "AUD", "amount_received": 1000.0, "currency_received": "AUD", "format": "wire", "reference": "TOUR DEPOSITS" },
+    { "id": "t40", "day": 4, "minute": 600, "from": "acc_x_school", "to": "acc_d1", "amount_paid": 8000.0, "currency_paid": "GBP", "amount_received": 8000.0, "currency_received": "GBP", "format": "wire", "reference": "YR9 TRIP BALANCE" },
+    { "id": "t41", "day": 4, "minute": 900, "from": "acc_d1", "to": "acc_x_tours", "amount_paid": 12000.0, "currency_paid": "AUD", "amount_received": 12000.0, "currency_received": "AUD", "format": "wire", "reference": "GROUP YR9 BALANCE" },
     { "id": "t33", "day": 4, "minute": 720, "from": "acc_x_booking", "to": "acc_e1", "amount_paid": 50.0, "currency_paid": "GBP", "amount_received": 50.0, "currency_received": "GBP", "format": "credit_card", "reference": "LESSONBOOK" },
     { "id": "t34", "day": 4, "minute": 1020, "from": "acc_x_holcards", "to": "acc_d1", "amount_paid": 500.0, "currency_paid": "GBP", "amount_received": 500.0, "currency_received": "GBP", "format": "credit_card", "reference": "CARD SETTLEMENT" },
     { "id": "t35", "day": 4, "minute": 1080, "from": "acc_x_cards", "to": "acc_a1", "amount_paid": 100.0, "currency_paid": "GBP", "amount_received": 100.0, "currency_received": "GBP", "format": "credit_card", "reference": "CARD SETTLEMENT" },
 
     { "id": "t36", "day": 5, "minute": 50, "from": "acc_e1", "to": "acc_x_r3", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "ach", "reference": "CAR EXPORT [leak:day5-reference]" },
     { "id": "t37", "day": 5, "minute": 360, "from": "acc_a1", "to": "acc_x_flour", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "cash", "reference": "BREAD ORDER" }
+  ],
+  "rulebook_version": 1,
+  "alerts": [
+    {
+      "id": "al_1",
+      "client": "D",
+      "rule": "rapid_movement",
+      "updates": [
+        { "day": 3, "minute": 1020, "txns": ["t09", "t17", "t20", "t38", "t39", "t27"], "measured": { "rule": "rapid_movement", "money_in_usd": 11250.0, "money_out_usd": 9800.0 } },
+        { "day": 4, "minute": 1020, "txns": ["t32", "t40", "t41", "t34"], "measured": { "rule": "rapid_movement", "money_in_usd": 21250.0, "money_out_usd": 18200.0 } }
+      ]
+    }
   ],
   "usd_rates": { "AUD": 0.7, "EUR": 1.1, "GBP": 1.25, "USD": 1.0 },
   "answer": {

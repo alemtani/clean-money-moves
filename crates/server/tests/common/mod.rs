@@ -46,9 +46,22 @@ pub async fn status_and_json(response: reqwest::Response) -> (u16, serde_json::V
     (status, response.json().await.unwrap())
 }
 
-/// `t01` to `t<n>`.
+/// `t01` to `t<n>`, with the school trip in place.
 pub fn txns_through(n: usize) -> Vec<String> {
-    (1..=n).map(|i| format!("t{i:02}")).collect()
+    let mut ids: Vec<String> = (1..=n).map(|i| format!("t{i:02}")).collect();
+    // D's school trip (EXPECTED.md, "Released transactions"): t38 and t39 on day 3, t40 and
+    // t41 on day 4, each in its place by time.
+    for (after, id) in [
+        ("t23", "t38"),
+        ("t26", "t39"),
+        ("t32", "t40"),
+        ("t33", "t41"),
+    ] {
+        if let Some(i) = ids.iter().position(|t| t == after) {
+            ids.insert(i + 1, id.to_owned());
+        }
+    }
+    ids
 }
 
 /// A clock that only moves when told to.

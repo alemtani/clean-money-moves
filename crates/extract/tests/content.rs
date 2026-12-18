@@ -11,7 +11,8 @@ use extract::{
     read_content,
 };
 use scenario::{
-    AccountId, ClientId, Currency, Holder, PaymentFormat, Scenario, ScenarioId, Typology, Weekday,
+    AccountId, Alert, AlertId, AlertRule, AlertUpdate, ClientId, Currency, Holder, Measured,
+    PaymentFormat, Scenario, ScenarioId, Typology, Weekday,
 };
 
 /// The config's seed.
@@ -131,7 +132,7 @@ fn a_reference_keyed_by_anything_but_a_row_is_refused() {
 #[test]
 fn the_case_comes_from_content_and_the_players_bank() {
     let (d, s) = joined();
-    assert_eq!(s.format_version, 2);
+    assert_eq!(s.format_version, 3);
     assert_eq!(s.id, ScenarioId::new("synthetic"));
     assert_eq!(s.version, 1);
     assert_eq!(s.case.title, "Five on Synthetic Street");
@@ -534,5 +535,54 @@ fn a_mismatch_says_what_is_missing_and_what_matches_nothing() {
     assert_eq!(
         unmatched_only.to_string(),
         "content: entries that match nothing: client G"
+    );
+}
+
+// ---- The join: alerts ------------------------------------------------------------------------
+
+#[test]
+fn the_synthetic_data_raises_no_alert() {
+    // Rapid movement needs $10,000 in over two days; the most any client gets is C's $3,100 on
+    // days 3 and 4 (rows 10, 13, 14).
+    let (_, s) = joined();
+    assert_eq!(s.rulebook_version, 1);
+    assert_eq!(s.alerts, vec![]);
+}
+
+#[test]
+fn the_join_stores_the_alerts_the_rulebook_raises() {
+    // Row 14 made £8,000 = $10,000 and row 17 $9,700. Day 5 measures days 4 and 5 for C:
+    // $1,100 + $10,000 = $11,100 in (rows 13, 14); $60 + $600 + $9,700 + $650 = $11,010 out
+    // (rows 15, 19, 17, 18), 99%. Days 3 and 4 only reach $12,100 in against $60 out.
+    let mut selection = selection();
+    for t in &mut selection.transactions {
+        match t.row {
+            14 => (t.amount_paid, t.amount_received) = (8000.0, 8000.0),
+            17 => (t.amount_paid, t.amount_received) = (9700.0, 9700.0),
+            _ => {}
+        }
+    }
+    let d = disguised(&selection, SEED);
+    let s = join(&selection, &d, &content()).unwrap();
+    let last = s.transactions.iter().find(|t| t.id == d.txns[&18]).unwrap();
+    assert_eq!(
+        s.alerts,
+        vec![Alert {
+            id: AlertId::new("al_1"),
+            client: client("C"),
+            rule: AlertRule::RapidMovement,
+            updates: vec![AlertUpdate {
+                day: 5,
+                // Row 18 is the last in time order: it ties row 17 at 14:30 and comes later.
+                minute: last.minute,
+                txns: [13, 14, 15, 19, 17, 18]
+                    .map(|row| d.txns[&row].clone())
+                    .to_vec(),
+                measured: Measured::RapidMovement {
+                    money_in_usd: 11_100.0,
+                    money_out_usd: 11_010.0,
+                },
+            }],
+        }]
     );
 }

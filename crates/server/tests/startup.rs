@@ -203,7 +203,7 @@ async fn the_schema_has_the_storage_tables() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 2);
+    assert_eq!(schema_version, 3);
 }
 
 #[tokio::test]
@@ -214,22 +214,22 @@ async fn migrations_run_once() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 2);
+    assert_eq!(schema_version, 3);
 }
 
 #[tokio::test]
 async fn a_database_from_a_newer_server_is_refused() {
     let s = TestServer::start().await;
-    s.db().pragma_update(None, "user_version", 3).unwrap();
+    s.db().pragma_update(None, "user_version", 4).unwrap();
     match s.try_restart().await {
-        Err(StartupError::Db(server::db::DbError::TooNew(3))) => {}
+        Err(StartupError::Db(server::db::DbError::TooNew(4))) => {}
         Err(e) => panic!("wrong error: {e}"),
         Ok(_) => panic!("started on a newer database"),
     }
 }
 
-#[tokio::test]
-async fn migrating_to_five_clients_wipes_games_but_keeps_players() {
+/// A database at schema version `from`, holding one player with one game, restarted.
+async fn migrated_from(from: u32) -> TestServer {
     let s = TestServer::start().await;
     s.new_player().await;
     let player = seq_uuid(1);
@@ -238,17 +238,32 @@ async fn migrating_to_five_clients_wipes_games_but_keeps_players() {
         &player,
         &[r#"{"type":"end_day"}"#],
     ));
-    s.db().pragma_update(None, "user_version", 1).unwrap();
-    let s = s.restart().await;
+    s.db().pragma_update(None, "user_version", from).unwrap();
+    s.restart().await
+}
+
+/// (players, games, actions) in `s`'s database.
+fn counts(s: &TestServer) -> (i64, i64, i64) {
     let count = |table: &str| -> i64 {
         s.db()
             .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
             .unwrap()
     };
-    assert_eq!(
-        (count("players"), count("games"), count("actions")),
-        (1, 0, 0)
-    );
+    (count("players"), count("games"), count("actions"))
+}
+
+#[tokio::test]
+async fn migrating_to_scenario_format_3_wipes_games_but_keeps_players() {
+    // Format 3 adds alerts; until the senior analyst game ships, a format change wipes games
+    // instead of upgrading them (DECISIONS.md, "Contract (M0)").
+    let s = migrated_from(2).await;
+    assert_eq!(counts(&s), (1, 0, 0));
+}
+
+#[tokio::test]
+async fn migrating_to_five_clients_wipes_games_but_keeps_players() {
+    let s = migrated_from(1).await;
+    assert_eq!(counts(&s), (1, 0, 0));
 }
 
 #[tokio::test]

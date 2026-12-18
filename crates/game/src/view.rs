@@ -5,8 +5,9 @@
 //! days, so it can't carry them. Only [`DebriefView`], built once a game has ended, reveals them.
 
 use scenario::{
-    AccountId, ClientId, ClientKind, Currency, Day, ExpectedActivity, LaundererText, Minute,
-    PaymentFormat, ScenarioId, TxnId, Typology, VerdictLine, WalkthroughStep, Weekday,
+    AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, Day, ExpectedActivity,
+    LaundererText, Minute, PaymentFormat, ScenarioId, TxnId, Typology, VerdictLine,
+    WalkthroughStep, Weekday,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -29,6 +30,9 @@ pub struct GameView {
     /// The morning banner: the result of a SAR filed at the end of the previous day.
     pub banner: Option<SarBanner>,
     pub clients: Vec<ClientView>,
+    /// The alerts of clients still open, each as it stood at the end of the view's day, most
+    /// recently updated first, ties in rulebook order.
+    pub alerts: Vec<AlertView>,
     /// External accounts in the released transactions.
     pub counterparties: Vec<CounterpartyView>,
     /// Days 1 to the current day only, in time order.
@@ -138,6 +142,58 @@ pub struct TxnView {
     pub usd_received: f64,
     pub format: PaymentFormat,
     pub reference: String,
+    /// The alerts of open clients it belongs to, through the view's day.
+    pub alerts: Vec<AlertId>,
+}
+
+/// An alert of an open client (PRD §3.8): its updates through the view's day only.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AlertView {
+    pub id: AlertId,
+    pub client: ClientId,
+    pub rule: AlertRule,
+    /// In day order; the first opened it. The last is where the alert stands.
+    pub updates: Vec<AlertUpdateView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AlertUpdateView {
+    pub day: Day,
+    /// The time of the latest transaction it adds.
+    pub minute: Minute,
+    pub change: AlertChange,
+    /// The transactions it adds, in time order.
+    pub txns: Vec<TxnId>,
+    pub rationale: Rationale,
+}
+
+/// Whether an update opened its alert or added to it: on the day of the update, the alert is
+/// "new" or "updated".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum AlertChange {
+    Opened,
+    Updated,
+}
+
+/// What the rule measured at an update, against its thresholds.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "rule", rename_all = "snake_case")]
+#[ts(export)]
+pub enum Rationale {
+    /// `share_out` of `money_in_usd` went out over days `window_from` to `window_to`.
+    RapidMovement {
+        window_from: Day,
+        window_to: Day,
+        money_in_usd: f64,
+        money_out_usd: f64,
+        share_out: f64,
+        min_share_out: f64,
+        min_money_in_usd: f64,
+    },
 }
 
 /// Numbers the server computes from released transactions (DECISIONS.md: the browser only

@@ -95,9 +95,20 @@ fn banner(client: &str, result: SarResult) -> Option<SarBanner> {
     })
 }
 
-/// The IDs of the view's transactions, which must be `t01` to `t{last}`.
+/// The IDs of the view's transactions, which must be `t01` to `t{last}` with D's school trip
+/// (`t38`, `t39` on day 3; `t40`, `t41` on day 4) in their places by time (EXPECTED.md,
+/// "Released transactions").
 fn assert_released_through(view: &GameView, last: u8) {
-    let expected: Vec<TxnId> = (1..=last).map(|n| TxnId::new(format!("t{n:02}"))).collect();
+    let mut expected: Vec<TxnId> = (1..=last).map(|n| TxnId::new(format!("t{n:02}"))).collect();
+    let mut insert = |after: &str, id: &str| {
+        if let Some(i) = expected.iter().position(|t| t.as_str() == after) {
+            expected.insert(i + 1, TxnId::new(id));
+        }
+    };
+    insert("t23", "t38");
+    insert("t26", "t39");
+    insert("t32", "t40");
+    insert("t33", "t41");
     let actual: Vec<TxnId> = view.transactions.iter().map(|t| t.id.clone()).collect();
     assert_eq!(actual, expected);
 }
@@ -219,7 +230,7 @@ fn day_3_offers_every_client_with_2_sars_left() {
     assert_eq!(v.version, 1);
     assert_eq!(v.banner, None);
     assert_released_through(&v, 28);
-    assert_eq!(v.counterparties.len(), 15);
+    assert_eq!(v.counterparties.len(), 16);
 }
 
 #[test]
@@ -229,7 +240,7 @@ fn day_4_offers_every_client_with_2_sars_left() {
     assert_eq!(v.version, 2);
     assert_eq!(v.banner, None);
     assert_released_through(&v, 35);
-    assert_eq!(v.counterparties.len(), 16);
+    assert_eq!(v.counterparties.len(), 17);
 }
 
 #[test]
@@ -242,7 +253,7 @@ fn ending_days_2_3_and_4_lets_the_money_go() {
     assert_eq!(v.banner, None);
     // Day 5 is the debrief's: an ended view still stops at the last day played.
     assert_released_through(&v, 35);
-    assert_eq!(v.counterparties.len(), 16);
+    assert_eq!(v.counterparties.len(), 17);
 }
 
 // ── Caught ──────────────────────────────────────────────────────────────────────────────────

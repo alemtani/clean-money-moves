@@ -48,19 +48,23 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
     let scenario = &prepared.scenario;
     let (day, sars) = game.shown();
     let Visible {
-        transactions,
+        mut transactions,
         counterparties,
         facts,
     } = visible(scenario, day);
+    let cleared = cleared(sars);
+    let alerts = Vec::new();
+    let _ = &mut transactions;
     GameView {
         game_id: game_id.clone(),
         version: game.version(),
         case: prepared.header.clone(),
         status: status(game, scenario, &facts),
         sars: sar_views(sars),
-        cleared: cleared(sars),
+        cleared,
         banner: banner(game),
         clients: prepared.clients.clone(),
+        alerts,
         counterparties,
         transactions,
         facts,

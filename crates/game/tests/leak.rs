@@ -8,7 +8,7 @@ mod common;
 use common::{fixture, view_of};
 use game::leak::{Leak, LeakScanner, Moment};
 use game::{Action, Game, Outcome, apply, replay};
-use scenario::{AccountId, ClientId, TxnId};
+use scenario::{AccountId, AlertId, ClientId, TxnId};
 
 fn scanner() -> LeakScanner {
     LeakScanner::new(fixture())
@@ -199,6 +199,30 @@ fn a_hidden_account_is_always_a_leak() {
 fn a_clients_account_is_never_a_leak() {
     // C's second account is first used on day 3, but it's on C's card from the start.
     assert_eq!(scan(r#"{"a":"acc_c2"}"#, on_day(2)), vec![]);
+}
+
+#[test]
+fn an_alert_opened_on_a_later_day_is_a_leak() {
+    // al_1 opens on day 3 (EXPECTED.md, "Alerts").
+    let json = r#"{"alerts":[{"id":"al_1"}]}"#;
+    assert_eq!(
+        scan(json, on_day(2)),
+        vec![Leak::FutureAlert(AlertId::new("al_1"))]
+    );
+    assert_eq!(scan(json, on_day(3)), vec![]);
+}
+
+#[test]
+fn an_alert_update_on_a_later_day_shows_no_trace_on_the_day_before() {
+    // al_1 is updated on day 4 with t32, t40, t41 and t34, measuring $21,250 in. On day 3 the
+    // view holds the alert as it stood then: none of that, and no "updated" marker.
+    let game = replay(fixture(), &[Action::EndDay {}]).unwrap();
+    let json = serde_json::to_string(&view_of(&game)).unwrap();
+    assert!(json.contains(r#""id":"al_1""#), "{json}");
+    assert_eq!(scanner().scan(&json, on_day(3)), vec![]);
+    for later in [r#""updated""#, "21250", r#""t40""#, r#""t41""#] {
+        assert!(!json.contains(later), "{later} in the day-3 view");
+    }
 }
 
 #[test]

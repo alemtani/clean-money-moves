@@ -82,8 +82,8 @@ async fn starting_a_game_returns_201_with_its_location_etag_and_day_2() {
         view["clients"][3]["expected"],
         json!({
             "daily_in": 500.0, "daily_out": 600.0, "formats": ["wire", "credit_card"],
-            "counterparties": "Tour operators in Australia, and a card settlement company.",
-            "source_of_funds": "Holiday bookings paid by card."
+            "counterparties": "Tour operators in Australia, a card settlement company, and schools booking group trips.",
+            "source_of_funds": "Holiday bookings paid by card, and school trips paid by bank transfer."
         })
     );
 }

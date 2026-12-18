@@ -4,8 +4,8 @@
 use game::view::*;
 use game::{Action, GameId, Outcome, SarResult};
 use scenario::{
-    AccountId, ClientId, ClientKind, Currency, ExpectedActivity, PaymentFormat, ScenarioId, TxnId,
-    VerdictLine, Weekday,
+    AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, ExpectedActivity, PaymentFormat,
+    ScenarioId, TxnId, VerdictLine, Weekday,
 };
 use serde_json::{Value, json};
 
@@ -130,6 +130,26 @@ fn sample_view(status: Status) -> GameView {
             result: SarResult::Innocent,
         }),
         clients: vec![sample_client()],
+        alerts: vec![AlertView {
+            id: AlertId::new("al_1"),
+            client: ClientId::new("B"),
+            rule: AlertRule::RapidMovement,
+            updates: vec![AlertUpdateView {
+                day: 1,
+                minute: 540,
+                change: AlertChange::Opened,
+                txns: vec![TxnId::new("t04")],
+                rationale: Rationale::RapidMovement {
+                    window_from: 1,
+                    window_to: 1,
+                    money_in_usd: 12_500.0,
+                    money_out_usd: 10_000.0,
+                    share_out: 0.8,
+                    min_share_out: 0.8,
+                    min_money_in_usd: 10_000.0,
+                },
+            }],
+        }],
         counterparties: vec![CounterpartyView {
             account: AccountId::new("acc_x_employer"),
             name: "Testco Payroll".into(),
@@ -150,6 +170,7 @@ fn sample_view(status: Status) -> GameView {
             usd_received: 2500.0,
             format: PaymentFormat::Ach,
             reference: "SALARY".into(),
+            alerts: vec![AlertId::new("al_1")],
         }],
         facts: Facts {
             days: vec![DayInfo {
@@ -225,6 +246,27 @@ fn a_playing_view_has_this_shape() {
                     "bank_name": "Fixture Bank"
                 }]
             }],
+            "alerts": [{
+                "id": "al_1",
+                "client": "B",
+                "rule": "rapid_movement",
+                "updates": [{
+                    "day": 1,
+                    "minute": 540,
+                    "change": "opened",
+                    "txns": ["t04"],
+                    "rationale": {
+                        "rule": "rapid_movement",
+                        "window_from": 1,
+                        "window_to": 1,
+                        "money_in_usd": 12500.0,
+                        "money_out_usd": 10000.0,
+                        "share_out": 0.8,
+                        "min_share_out": 0.8,
+                        "min_money_in_usd": 10000.0
+                    }
+                }]
+            }],
             "counterparties": [{
                 "account": "acc_x_employer",
                 "name": "Testco Payroll",
@@ -244,7 +286,8 @@ fn a_playing_view_has_this_shape() {
                 "usd_paid": 2500.0,
                 "usd_received": 2500.0,
                 "format": "ach",
-                "reference": "SALARY"
+                "reference": "SALARY",
+                "alerts": ["al_1"]
             }],
             "facts": {
                 "days": [{ "day": 1, "weekday": "thursday" }],

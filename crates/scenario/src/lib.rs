@@ -3,6 +3,7 @@
 //! A scenario file is the answer key for one case. Real files live in the private admin
 //! repository (DESIGN.md §6.9); this repository's tests use `fixtures/scenarios/fixture/v1.json`.
 
+pub mod alerts;
 pub mod baselines;
 mod lint;
 mod load;
