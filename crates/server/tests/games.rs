@@ -63,15 +63,14 @@ async fn starting_a_game_returns_201_with_its_location_etag_and_day_2() {
             "briefing": "Word is that one of your five clients is moving money for a syndicate. Find them before the money's gone."
         })
     );
-    // EXPECTED.md: the game opens at the end of day 2, a Friday, with 2 SARs to file on any
-    // client.
+    // EXPECTED.md: the game opens at the end of day 2, a Friday, with 2 SARs and every client
+    // open.
     assert_eq!(
         view["status"],
-        json!({ "state": "playing", "day": 2, "weekday": "friday", "sars_left": 2,
-                "sar_candidates": ["A", "B", "C", "D", "E"] })
+        json!({ "state": "playing", "day": 2, "weekday": "friday", "sars_left": 2 })
     );
     assert_eq!(view["sars"], json!([]));
-    assert_eq!(view["cleared"], json!([]));
+    assert_eq!(view["resolved"], json!([]));
     assert_eq!(view["banner"], json!(null));
     assert_eq!(ids(&view["clients"], "id"), ["A", "B", "C", "D", "E"]);
     // Days 1 and 2 only, and the 13 external accounts seen in them.
@@ -224,8 +223,10 @@ async fn reading_a_game_replays_its_stored_actions() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
     // EXPECTED.md: a SAR on C at the end of day 2 leaves the game on day 3 (Saturday), with the
-    // banner "C innocent", 1 SAR left, and candidates A, B, D, E.
-    let actions = [r#"{"type":"file_sar","client":"C","reason":"burst of senders"}"#];
+    // banner "C innocent", 1 SAR left, and A, B, D, E open.
+    let actions = [
+        r#"{"type":"end_day","decisions":[{"client":"C","decision":"sar","reason":"burst of senders"}]}"#,
+    ];
     s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &actions));
     let response = get_game(&s, &token, "g-1").await;
     assert_eq!(response.status(), 200);
@@ -235,19 +236,22 @@ async fn reading_a_game_replays_its_stored_actions() {
     assert_eq!(view["version"], json!(1));
     assert_eq!(
         view["status"],
-        json!({ "state": "playing", "day": 3, "weekday": "saturday", "sars_left": 1,
-                "sar_candidates": ["A", "B", "D", "E"] })
+        json!({ "state": "playing", "day": 3, "weekday": "saturday", "sars_left": 1 })
     );
+    assert_eq!(ids(&view["clients"], "id"), ["A", "B", "D", "E"]);
     assert_eq!(
         view["sars"],
         json!([{ "index": 1, "day": 2, "client": "C", "result": "innocent", "reason": "burst of senders" }])
     );
-    assert_eq!(view["cleared"], json!(["C"]));
+    assert_eq!(ids(&view["resolved"], "client"), ["C"]);
     assert_eq!(
         view["banner"],
         json!({ "client": "C", "result": "innocent" })
     );
-    assert_eq!(ids(&view["transactions"], "id"), txns_through(28));
+    // C's t10–t13 and t26 aren't in the view.
+    let mut expected = txns_through(28);
+    expected.retain(|t| !["t10", "t11", "t12", "t13", "t26"].contains(&t.as_str()));
+    assert_eq!(ids(&view["transactions"], "id"), expected);
 }
 
 #[tokio::test]
@@ -258,7 +262,7 @@ async fn reading_an_ended_game_shows_how_it_ended() {
     s.seed_game(&SeedGame::on_fixture(
         "g-1",
         &seq_uuid(1),
-        &[r#"{"type":"end_day"}"#; 3],
+        &[r#"{"type":"end_day","decisions":[]}"#; 3],
     ));
     let response = get_game(&s, &token, "g-1").await;
     assert_eq!(response.status(), 200);
@@ -274,7 +278,7 @@ async fn reading_an_ended_game_shows_how_it_ended() {
 async fn an_unchanged_game_is_304_on_if_none_match() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
-    let one: &[&str] = &[r#"{"type":"end_day"}"#];
+    let one: &[&str] = &[r#"{"type":"end_day","decisions":[]}"#];
     s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), one));
     for tag in [
         "\"v1\"",
@@ -303,7 +307,7 @@ async fn an_unchanged_game_is_304_on_if_none_match() {
 async fn a_changed_game_is_200_on_if_none_match() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
-    let one: &[&str] = &[r#"{"type":"end_day"}"#];
+    let one: &[&str] = &[r#"{"type":"end_day","decisions":[]}"#];
     s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), one));
     for tag in ["\"v0\"", "W/\"v0\"", "\"v10\"", "\"v1", "v1", "\"V1\"", ""] {
         let response = s

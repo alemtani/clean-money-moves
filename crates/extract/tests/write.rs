@@ -35,7 +35,7 @@ fn the_json_is_pretty_with_a_trailing_newline() {
     let text = std::fs::read_to_string(write_scenario(&dir, &joined_scenario()).unwrap()).unwrap();
     assert!(
         text.starts_with(
-            "{\n  \"format_version\": 3,\n  \"id\": \"synthetic\",\n  \"version\": 1,\n"
+            "{\n  \"format_version\": 4,\n  \"id\": \"synthetic\",\n  \"version\": 1,\n"
         ),
         "{text}"
     );

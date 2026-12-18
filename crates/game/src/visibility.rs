@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use scenario::{Account, AccountId, Currency, Day, Holder, Scenario, Txn, Weekday};
+use scenario::{Account, AccountId, ClientId, Currency, Day, Holder, Scenario, Txn, Weekday};
 
 use crate::view::{ClientDaily, CounterpartyView, DailyTotals, DayInfo, Facts, FirstSeen, TxnView};
 
@@ -20,13 +20,21 @@ pub struct Visible {
     pub facts: Facts,
 }
 
-/// What the bank can see through `day`: one release and one walk over it.
+/// What the bank can see through `day`, every client open: one release and one walk over it.
 pub fn visible(scenario: &Scenario, day: Day) -> Visible {
-    let transactions = released(scenario, day);
-    let mut walk = Walk::new(scenario, day);
-    for txn in &transactions {
-        walk.add(txn);
-    }
+    let every: Vec<&ClientId> = scenario.clients.iter().map(|c| &c.id).collect();
+    visible_to(scenario, day, &every)
+}
+
+/// What the player sees through `day` with only the `open` clients still on tabs (DESIGN.md
+/// §6.5): transactions with a side in an open client's accounts, facts for open clients, and a
+/// resolved client's accounts as counterparties under the client's name.
+pub fn visible_to(scenario: &Scenario, day: Day, open: &[&ClientId]) -> Visible {
+    let mut walk = Walk::new(scenario, day, open);
+    let transactions: Vec<TxnView> = released(scenario, day)
+        .into_iter()
+        .filter(|txn| walk.add(txn))
+        .collect();
     let (counterparties, facts) = walk.finish();
     Visible {
         transactions,
@@ -65,8 +73,10 @@ pub fn released(scenario: &Scenario, day: Day) -> Vec<TxnView> {
 struct Walk<'a> {
     scenario: &'a Scenario,
     day: Day,
-    /// For each client account, its holder's index in `scenario.clients`.
+    /// For each open client's account, its holder's index in `scenario.clients`.
     owners: HashMap<&'a AccountId, usize>,
+    /// Per client, whether it's open.
+    open: Vec<bool>,
     /// Per client, one entry per day.
     daily: Vec<Vec<DailyTotals>>,
     /// Per client, each counterparty the first time it appears.
@@ -78,12 +88,20 @@ struct Walk<'a> {
 }
 
 impl<'a> Walk<'a> {
-    fn new(scenario: &'a Scenario, day: Day) -> Self {
+    fn new(scenario: &'a Scenario, day: Day, open: &[&ClientId]) -> Self {
         let clients = scenario.clients.len();
+        let open: Vec<bool> = scenario
+            .clients
+            .iter()
+            .map(|c| open.contains(&&c.id))
+            .collect();
+        let mut owners = client_owners(scenario);
+        owners.retain(|_, client| open[*client]);
         Walk {
             scenario,
             day,
-            owners: client_owners(scenario),
+            owners,
+            open,
             daily: vec![(1..=day).map(zero_totals).collect(); clients],
             first_seen: vec![Vec::new(); clients],
             met: HashSet::new(),
@@ -92,12 +110,13 @@ impl<'a> Walk<'a> {
         }
     }
 
-    fn add(&mut self, txn: &TxnView) {
+    /// Counts `txn` in; `false` if it has no side in an open client's accounts, so isn't shown.
+    fn add(&mut self, txn: &TxnView) -> bool {
         let from = self.owners.get(&txn.from).copied();
         let to = self.owners.get(&txn.to).copied();
         if from == to {
-            // Internal to one client. (Touching no client at all is refused by lint.)
-            return;
+            // Internal to one open client, or touching none.
+            return from.is_some();
         }
         let day = usize::from(txn.day) - 1;
         if let Some(client) = to {
@@ -108,6 +127,7 @@ impl<'a> Walk<'a> {
             self.daily[client][day].money_out_usd += txn.usd_paid;
             self.meet(client, &txn.to, txn.day);
         }
+        true
     }
 
     fn meet(&mut self, client: usize, account: &AccountId, day: Day) {
@@ -131,13 +151,16 @@ impl<'a> Walk<'a> {
             .order
             .iter()
             .filter_map(|id| accounts.get(id))
-            .filter_map(|account| counterparty_view(scenario, account))
+            .filter_map(|account| counterparty_view(scenario, account, &self.owners))
             .collect();
+        let open = &self.open;
         let daily = scenario
             .clients
             .iter()
             .zip(self.daily)
-            .map(|(client, mut days)| {
+            .enumerate()
+            .filter(|(i, _)| open[*i])
+            .map(|(_, (client, mut days))| {
                 accumulate_net_flow(&mut days);
                 ClientDaily {
                     client: client.id.clone(),
@@ -193,10 +216,19 @@ pub(crate) fn usd_rate(scenario: &Scenario, currency: Currency) -> f64 {
         .unwrap_or(f64::NAN)
 }
 
-/// An external account as the player sees it; `None` for a client's account.
-fn counterparty_view(scenario: &Scenario, account: &Account) -> Option<CounterpartyView> {
-    let Holder::External { name } = &account.holder else {
+/// An account as the player sees it as a counterparty: an external one by its holder's name, a
+/// resolved client's by the client's. `None` for an open client's account, which has its tab.
+fn counterparty_view(
+    scenario: &Scenario,
+    account: &Account,
+    open: &HashMap<&AccountId, usize>,
+) -> Option<CounterpartyView> {
+    if open.contains_key(&account.id) {
         return None;
+    }
+    let name = match &account.holder {
+        Holder::External { name } => name,
+        Holder::Client { client } => &scenario.client(client)?.name,
     };
     let bank = scenario.banks.iter().find(|b| b.id == account.bank);
     Some(CounterpartyView {

@@ -7,19 +7,23 @@ mod common;
 
 use common::{fixture, view_of};
 use game::view::{AlertChange, AlertUpdateView, AlertView, GameView, Rationale};
-use game::{Action, GameId, Prepared, build_view, replay};
+use game::{Action, Decision, DecisionKind, GameId, Prepared, build_view, replay};
 use scenario::{
     Alert, AlertId, AlertRule, AlertUpdate, ClientId, Day, Measured, Minute, Scenario, TxnId,
 };
 
 fn end_day() -> Action {
-    Action::EndDay {}
+    Action::EndDay { decisions: vec![] }
 }
 
+/// End the day with a SAR on `client`.
 fn sar(client: &str) -> Action {
-    Action::FileSar {
-        client: ClientId::new(client),
-        reason: None,
+    Action::EndDay {
+        decisions: vec![Decision {
+            client: ClientId::new(client),
+            decision: DecisionKind::Sar,
+            reason: format!("reason {client}"),
+        }],
     }
 }
 
@@ -139,12 +143,11 @@ fn transactions_in_no_alert_carry_none() {
 // ── Open clients only ───────────────────────────────────────────────────────────────────────
 
 #[test]
-fn a_cleared_client_has_no_alerts_and_its_transactions_carry_none() {
+fn a_cleared_client_has_no_alerts_and_no_transaction_carries_one() {
     // A wrong SAR on D at the end of day 2 clears it before its alert opens.
     let v = view(&[sar("D"), end_day()]);
     assert_eq!(v.alerts, vec![]);
-    assert_eq!(alerts_on(&v, "t39"), Vec::<String>::new());
-    assert_eq!(alerts_on(&v, "t41"), Vec::<String>::new());
+    assert!(v.transactions.iter().all(|t| t.alerts.is_empty()));
 }
 
 // ── Order ───────────────────────────────────────────────────────────────────────────────────

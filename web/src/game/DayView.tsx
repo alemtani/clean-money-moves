@@ -7,6 +7,7 @@ import { capitalise } from "../format";
 import { ClientAlerts } from "./ClientAlerts";
 import { ClientCard } from "./ClientCard";
 import { ClientTabs } from "./ClientTabs";
+import { ResolvedList } from "./ResolvedList";
 import { SarBanner } from "./SarBanner";
 import { ClientGraph } from "./ClientGraph";
 import { clientDaily, lastDay } from "./clients";
@@ -15,19 +16,22 @@ import { MoneyChart } from "./MoneyChart";
 import { ClientFeed, type FeedMode } from "./ClientFeed";
 import { type DayWindow, through, windowView } from "./window";
 
-/** The case header, the day, the actions, the morning banner, the client tabs. `sarAction` gives
- * the open client's File SAR, if it can get one. `open` is the open tab; none, or one the view
- * doesn't have, is the first. */
+/** The case header, the day, the actions, the morning banner, the resolved clients, the open
+ * clients' tabs. `decision` gives an open client's decision for the day, under its card; `marks`
+ * label the tabs with one. `open` is the open tab; none, or one the view doesn't have, is the
+ * first. */
 export function DayView({
   view,
   actions,
-  sarAction,
+  decision,
+  marks,
   open,
   onOpen,
 }: {
   view: GameView;
   actions: ReactNode;
-  sarAction: (client: ClientView) => ReactNode;
+  decision: (client: ClientView) => ReactNode;
+  marks: Partial<Record<ClientId, string>>;
   open: ClientId | undefined;
   onOpen: (client: ClientId) => void;
 }) {
@@ -57,20 +61,15 @@ export function DayView({
       )}
       {actions}
       <SarBanner view={view} />
+      <ResolvedList view={view} />
       {client && (
         <>
-          <ClientTabs
-            clients={view.clients}
-            cleared={view.cleared}
-            open={client.id}
-            onOpen={onOpen}
-          />
+          <ClientTabs clients={view.clients} marks={marks} open={client.id} onOpen={onOpen} />
           <div role="tabpanel" id="client-panel" aria-labelledby={`tab-${client.id}`}>
             <ClientCard
               client={client}
               home={view.case.home_currency}
-              cleared={view.cleared.includes(client.id)}
-              actions={sarAction(client)}
+              actions={decision(client)}
             />
             <ClientAlerts view={shown} client={client} day={n} />
             <DayWindowControl days={view.facts.days} through={n} today={today} onChange={moveTo} />

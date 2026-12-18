@@ -16,6 +16,7 @@ import { useLoaded } from "./useLoaded";
 
 const OUTCOMES: Record<Outcome, string> = {
   caught: "Caught",
+  closed_launderer: "Closed the launderer",
   out_of_sars: "Out of SARs",
   money_gone: "The money's gone",
   gave_up: "Gave up",

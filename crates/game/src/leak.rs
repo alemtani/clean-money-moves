@@ -45,7 +45,8 @@ impl From<&Game> for Moment {
 pub enum Leak {
     /// A `[leak:…]` marker, other than the verdict line's own once the game has ended.
     Marker(String),
-    /// The word "launderer", in any case, which only a caught game may show.
+    /// The word "launderer", in any case, which only a game that ended on the launderer (caught,
+    /// or closed them) may show.
     LaundererRole,
     /// `cash_out`.
     CashOut,
@@ -58,8 +59,9 @@ pub enum Leak {
 }
 
 const MARKER: &str = "[leak:";
-const OUTCOMES: [Outcome; 4] = [
+const OUTCOMES: [Outcome; 5] = [
     Outcome::Caught,
+    Outcome::ClosedLaunderer,
     Outcome::OutOfSars,
     Outcome::MoneyGone,
     Outcome::GaveUp,
@@ -157,17 +159,17 @@ impl LeakScanner {
     }
 }
 
-/// The launderer's role, unless caught, and the cash-out.
+/// The launderer's role, unless the game ended on them, and the cash-out.
 fn word_leaks(json: &str, moment: Moment) -> Vec<Leak> {
-    let caught = matches!(
+    let on_launderer = matches!(
         moment,
         Moment::Ended {
-            outcome: Outcome::Caught,
+            outcome: Outcome::Caught | Outcome::ClosedLaunderer,
             ..
         }
     );
     let mut leaks = Vec::new();
-    if !caught && json.to_lowercase().contains("launderer") {
+    if !on_launderer && json.to_lowercase().contains("launderer") {
         leaks.push(Leak::LaundererRole);
     }
     if json.contains("cash_out") {

@@ -20,7 +20,8 @@ use crate::store::ContentHash;
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_init.sql"),
     include_str!("../migrations/0002_senior_analyst.sql"),
-    include_str!("../migrations/0003_alerts.sql"),
+    include_str!("../migrations/0003_decision_batch.sql"),
+    include_str!("../migrations/0004_alerts.sql"),
 ];
 
 #[derive(Debug, Error)]

@@ -90,12 +90,11 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 ## Senior analyst game (design)
 
-- Closed and cleared clients leave the day view's tabs for a resolved list: name, closed or cleared, the day and the reason given. The morning banner needs the name, and they still appear as counterparties of open clients.
+- Closed and cleared clients leave the day view's tabs for one resolved list: name, the day and the reason given. It has no closed or cleared label, since both mean the client is done. The morning banner needs the name, and they still appear as counterparties of open clients.
 - A day's decisions are one `end_day` action holding a list of (client, decision, reason); a client left out stays on EDD. A list, not an object keyed by client, because a JSON object silently keeps the last of two equal keys; a duplicate client is rejected.
 - The counterparty graph's default is one setting for the whole game, never per client (a client drawn differently would point at itself) or per scenario: collapsed to alerted counterparties only if the shipped alerts show every v1 launderer's pattern by day *k* − 1, otherwise every counterparty. It's measured by running this repository's alert rules on the shipped scenarios locally, never committed, and the rulebook is never tuned toward that coverage.
 - Jev is called from Rust over HTTP through OpenRouter's Decisions API, pinned to a dated snapshot recorded with every result, so no Python runs outside `spike/`. The game's reason criteria and the admin repository's Jev checks may send private scenario content to TypeSafe's API through OpenRouter: a leak there spoils a case, nothing more.
 - Rapid movement of funds looks back over days *d* − 1 and *d* at the end of each day *d*: it fires when money in is at least $10,000 and money out at least 80% of it, in USD, with moves between the client's own accounts counted as neither. A breach on the day after an alert's last update updates that alert with the window's new transactions; any other breach opens a new one, and a day that adds no transaction isn't an update.
-- Until the senior analyst game ships, a change to the scenario format or to stored actions wipes games with a new migration (players are kept) and the loader drops the old format; no upgrade code.
 - Equal suspicion makes one Jev call in the game's client order, not an average over orders, and gates at a confidence of 0.5, which with five clients is a top share of 0.6: lenient on purpose, to catch a clear giveaway (PRD §6).
 
 ## Out of scope (possible extensions)
@@ -137,7 +136,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - **Track C** (the browser displays, never decides; every rule it shows comes from the view):
   - The app keeps its screen in the URL hash, so a refresh returns to the same screen; the open client tab is React state, kept across End day.
   - The day view has five client tabs and no combined tab (PRD §3.7's feed is the five together). A tab holds the client's card and every transaction touching its accounts. The card lists no accounts: those belong in the raw feed's columns.
-  - Each open client's card holds its decision for the day: EDD (the default), Close or SAR, the last two with a reason box. Unfinished decisions are kept in browser storage per game and day, and cleared when the day ends. A closed or cleared client leaves the tabs for the resolved list (name, closed or cleared, day, reason); the morning banner sits above the tabs.
+  - Each open client's card holds its decision for the day: EDD (the default), Close or SAR, the last two with a reason box. Unfinished decisions are kept in browser storage per game and day, and cleared when the day ends. A closed or cleared client leaves the tabs for the resolved list (name, day, reason); the morning banner sits above the tabs.
   - An ended game shows its verdict screen in place of the day view. The debrief has its own route.
   - Give up, after its confirm, also lands on the verdict screen, not straight on the debrief (DESIGN.md §3, functional 5): the scenario's gave-up verdict line is shown like every other ending's.
   - The transaction table shows the latest day first, each day in time order.
@@ -177,6 +176,6 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - Amounts are `f64`, summed in (day, minute, ID) order and compared through `money::approx_eq`. The rate table is approximate anyway.
 - The server holds scenarios in memory behind `ScenarioStore`. It can later load on demand behind the same interface.
 - A transaction with both sides in one client's accounts is shown, but counts as neither money in nor out, and its counterparty isn't new.
-- API types are generated from Rust with `ts-rs`, never written by hand. Stored actions use the API's JSON, so `Action` changes must keep reading old games. One exception: the switch to the senior analyst game wipes the database instead, since nobody plays it seriously yet, and the loader drops the six-client format.
+- API types are generated from Rust with `ts-rs`, never written by hand. Stored actions use the API's JSON, so `Action` changes must keep reading old games. One exception: until the senior analyst game ships, a change to stored actions or the scenario format wipes the games with a new migration (players kept) and the loader drops the formats before it, since nobody plays it seriously yet.
 - Grouping happens in the browser, so the "no transaction dropped" test is a Vitest test.
 - The fixture is hand-written and lives here: it's test data for the code that defines a valid scenario, not an answer key. It passes lint in every CI run, and its expected values are worked out in its `EXPECTED.md`. If it's ever deployed, it goes through the admin repository like any scenario.

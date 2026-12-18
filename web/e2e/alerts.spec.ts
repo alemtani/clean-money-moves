@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { decide, endTheDay } from "./decide";
 
 // Alerts, the first rule end to end (#98): rapid movement of funds on the fixture. Every expected
 // value is worked out by hand in fixtures/scenarios/fixture/EXPECTED.md, "Alerts": D (Test Travel)
@@ -152,14 +153,16 @@ test("on day 4 the alert is updated, and the window shows it as it stood", async
   await expect(alerted(page)).toHaveCount(0);
 });
 
-test("a client cleared by a wrong SAR has no alerts", async ({ page }) => {
+test("a client cleared by a wrong SAR takes its alerts with it", async ({ page }) => {
   await start(page);
-  await tab(page, "Test Travel").click();
-  await page.getByRole("button", { name: "File SAR on Test Travel" }).click();
-  await page.getByRole("button", { name: "Confirm SAR" }).click();
-  // The SAR ends day 2; on day 3 D is cleared, and the alert it would have had is gone.
+  await decide(page, "Test Travel", "SAR", "Money in, straight out.");
+  await endTheDay(page);
+  // The SAR ends day 2; on day 3 D is cleared, so the alert it would have opened isn't shown.
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
-  await expect(page.getByRole("tab", { name: /^Test Travel/ })).toContainText("Cleared");
-  await expect(alerts(page)).toContainText("Alerts · none through day 3");
-  await expect(alerted(page)).toHaveCount(0);
+  await expect(tab(page, "Test Travel")).toHaveCount(0);
+  for (const name of ["Test Street Bakery", "Fixture School of Motoring"]) {
+    await tab(page, name).click();
+    await expect(alerts(page)).toContainText("Alerts · none through day 3");
+    await expect(alerted(page)).toHaveCount(0);
+  }
 });

@@ -61,7 +61,7 @@ async fn a_game_in_play_shows_as_playing_with_its_id() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
     let player = seq_uuid(1);
-    for actions in [&[][..], &[r#"{"type":"end_day"}"#][..]] {
+    for actions in [&[][..], &[r#"{"type":"end_day","decisions":[]}"#][..]] {
         replace_game(&s, &player, actions);
         assert_eq!(
             case_list(&s, &token).await,
@@ -79,7 +79,7 @@ async fn an_ended_game_shows_as_ended() {
     // EXPECTED.md, state machine: give up ends the game at once; three end days take the
     // fixture (k = 4) past its last day, day 3, so the money is gone.
     let give_up: &[&str] = &[r#"{"type":"give_up"}"#];
-    let end_days: &[&str] = &[r#"{"type":"end_day"}"#; 3];
+    let end_days: &[&str] = &[r#"{"type":"end_day","decisions":[]}"#; 3];
     for actions in [give_up, end_days] {
         replace_game(&s, &player, actions);
         assert_eq!(

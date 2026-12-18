@@ -2,7 +2,7 @@
 //! out by hand: it's the contract with the web app, and stored actions are replayed from it.
 
 use game::view::*;
-use game::{Action, GameId, Outcome, SarResult};
+use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult};
 use scenario::{
     AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, ExpectedActivity, PaymentFormat,
     ScenarioId, TxnId, VerdictLine, Weekday,
@@ -18,57 +18,105 @@ fn to_value<T: serde::Serialize>(t: &T) -> Value {
 #[test]
 fn actions_read_the_api_shapes() {
     let parse = |s: &str| serde_json::from_str::<Action>(s).unwrap();
-    assert_eq!(parse(r#"{ "type": "end_day" }"#), Action::EndDay {});
-    assert_eq!(parse(r#"{ "type": "give_up" }"#), Action::GiveUp {});
     assert_eq!(
-        parse(r#"{ "type": "file_sar", "client": "D", "reason": "strangers paying in once" }"#),
-        Action::FileSar {
-            client: ClientId::new("D"),
-            reason: Some("strangers paying in once".into())
-        }
+        parse(r#"{ "type": "end_day", "decisions": [] }"#),
+        Action::EndDay { decisions: vec![] }
     );
-    // The reason is optional, and may be left out or null.
-    let no_reason = Action::FileSar {
-        client: ClientId::new("D"),
-        reason: None,
-    };
-    assert_eq!(parse(r#"{ "type": "file_sar", "client": "D" }"#), no_reason);
+    assert_eq!(parse(r#"{ "type": "give_up" }"#), Action::GiveUp {});
+    // DESIGN.md §6.4's example.
     assert_eq!(
-        parse(r#"{ "type": "file_sar", "client": "D", "reason": null }"#),
-        no_reason
+        parse(
+            r#"{ "type": "end_day", "decisions": [
+                { "client": "A", "decision": "close", "reason": "same supplier both days" },
+                { "client": "E", "decision": "sar", "reason": "strangers paying in once" }
+            ] }"#
+        ),
+        Action::EndDay {
+            decisions: vec![
+                Decision {
+                    client: ClientId::new("A"),
+                    decision: DecisionKind::Close,
+                    reason: "same supplier both days".into(),
+                },
+                Decision {
+                    client: ClientId::new("E"),
+                    decision: DecisionKind::Sar,
+                    reason: "strangers paying in once".into(),
+                },
+            ]
+        }
     );
 }
 
 #[test]
 fn actions_are_stored_in_the_api_shape() {
-    assert_eq!(to_value(&Action::EndDay {}), json!({ "type": "end_day" }));
+    assert_eq!(
+        to_value(&Action::EndDay { decisions: vec![] }),
+        json!({ "type": "end_day", "decisions": [] })
+    );
     assert_eq!(to_value(&Action::GiveUp {}), json!({ "type": "give_up" }));
     assert_eq!(
-        to_value(&Action::FileSar {
-            client: ClientId::new("E"),
-            reason: Some("fan-in".into())
+        to_value(&Action::EndDay {
+            decisions: vec![Decision {
+                client: ClientId::new("E"),
+                decision: DecisionKind::Sar,
+                reason: "fan-in".into(),
+            }]
         }),
-        json!({ "type": "file_sar", "client": "E", "reason": "fan-in" })
+        json!({ "type": "end_day", "decisions": [{ "client": "E", "decision": "sar", "reason": "fan-in" }] })
     );
+}
+
+#[test]
+fn the_old_actions_are_refused() {
+    // DECISIONS.md, "Contract (M0)": games stored before the batch were wiped, not read.
+    let parse = |s: &str| serde_json::from_str::<Action>(s);
+    assert!(parse(r#"{ "type": "end_day" }"#).is_err());
+    assert!(parse(r#"{ "type": "file_sar", "client": "D", "reason": "x" }"#).is_err());
+}
+
+#[test]
+fn a_decision_needs_its_client_kind_and_reason_and_nothing_else() {
+    let parse = |d: &str| {
+        serde_json::from_str::<Action>(&format!(r#"{{ "type": "end_day", "decisions": [{d}] }}"#))
+    };
+    assert!(parse(r#"{ "client": "A", "decision": "close", "reason": "x" }"#).is_ok());
+    assert!(parse(r#"{ "client": "A", "decision": "close" }"#).is_err());
+    assert!(parse(r#"{ "client": "A", "decision": "close", "reason": null }"#).is_err());
+    assert!(parse(r#"{ "client": "A", "reason": "x" }"#).is_err());
+    assert!(parse(r#"{ "decision": "sar", "reason": "x" }"#).is_err());
+    assert!(parse(r#"{ "client": "A", "decision": "edd", "reason": "x" }"#).is_err());
+    assert!(parse(r#"{ "client": "A", "decision": "sar", "reason": "x", "day": 9 }"#).is_err());
 }
 
 #[test]
 fn unknown_actions_and_fields_are_refused() {
     assert!(serde_json::from_str::<Action>(r#"{ "type": "next_day" }"#).is_err());
-    assert!(serde_json::from_str::<Action>(r#"{ "type": "end_day", "day": 9 }"#).is_err());
+    assert!(
+        serde_json::from_str::<Action>(r#"{ "type": "end_day", "decisions": [], "day": 9 }"#)
+            .is_err()
+    );
+    assert!(serde_json::from_str::<Action>(r#"{ "type": "give_up", "day": 9 }"#).is_err());
 }
 
 #[test]
 fn outcomes_and_sar_results_are_snake_case() {
     let outcomes = [
         Outcome::Caught,
+        Outcome::ClosedLaunderer,
         Outcome::OutOfSars,
         Outcome::MoneyGone,
         Outcome::GaveUp,
     ];
     assert_eq!(
         to_value(&outcomes),
-        json!(["caught", "out_of_sars", "money_gone", "gave_up"])
+        json!([
+            "caught",
+            "closed_launderer",
+            "out_of_sars",
+            "money_gone",
+            "gave_up"
+        ])
     );
     assert_eq!(
         to_value(&[SarResult::Innocent, SarResult::Launderer]),
@@ -170,14 +218,19 @@ fn sample_view(status: Status) -> GameView {
             day: 2,
             client: ClientId::new("D"),
             result: SarResult::Innocent,
-            reason: Some("burst".into()),
+            reason: "burst".into(),
         }],
-        cleared: vec![ClientId::new("D")],
         banner: Some(SarBanner {
             client: ClientId::new("D"),
             result: SarResult::Innocent,
         }),
         clients: vec![sample_client()],
+        resolved: vec![ResolvedView {
+            client: ClientId::new("D"),
+            name: "Test Travel".into(),
+            day: 2,
+            reason: "burst".into(),
+        }],
         alerts: vec![sample_alert()],
         counterparties: vec![CounterpartyView {
             account: AccountId::new("acc_x_employer"),
@@ -230,7 +283,6 @@ fn a_playing_view_has_this_shape() {
         day: 2,
         weekday: Weekday::Friday,
         sars_left: 1,
-        sar_candidates: vec![ClientId::new("A"), ClientId::new("B")],
     });
     assert_eq!(
         to_value(&view),
@@ -249,11 +301,9 @@ fn a_playing_view_has_this_shape() {
                 "state": "playing",
                 "day": 2,
                 "weekday": "friday",
-                "sars_left": 1,
-                "sar_candidates": ["A", "B"]
+                "sars_left": 1
             },
             "sars": [{ "index": 1, "day": 2, "client": "D", "result": "innocent", "reason": "burst" }],
-            "cleared": ["D"],
             "banner": { "client": "D", "result": "innocent" },
             "clients": [{
                 "id": "B",
@@ -275,6 +325,7 @@ fn a_playing_view_has_this_shape() {
                     "bank_name": "Fixture Bank"
                 }]
             }],
+            "resolved": [{ "client": "D", "name": "Test Travel", "day": 2, "reason": "burst" }],
             "alerts": [sample_alert_json()],
             "counterparties": [{
                 "account": "acc_x_employer",
@@ -336,7 +387,6 @@ fn a_view_with_no_banner_says_null() {
         day: 1,
         weekday: Weekday::Thursday,
         sars_left: 2,
-        sar_candidates: vec![],
     });
     view.banner = None;
     assert_eq!(to_value(&view)["banner"], Value::Null);

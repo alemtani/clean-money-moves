@@ -8,13 +8,13 @@ use scenario::{Alert, AlertId, AlertUpdate, ClientId, Day, Measured, Scenario, T
 
 use crate::view::{AlertChange, AlertUpdateView, AlertView, Rationale, TxnView};
 
-/// The alerts of clients not in `closed`, with their updates through `day`, most recently
-/// updated first. Ties keep the scenario's order: rulebook order, then the order they opened.
-pub(crate) fn alert_views(scenario: &Scenario, day: Day, closed: &[ClientId]) -> Vec<AlertView> {
+/// The alerts of the `open` clients, with their updates through `day`, most recently updated
+/// first. Ties keep the scenario's order: rulebook order, then the order they opened.
+pub(crate) fn alert_views(scenario: &Scenario, day: Day, open: &[&ClientId]) -> Vec<AlertView> {
     let mut views: Vec<AlertView> = scenario
         .alerts
         .iter()
-        .filter(|alert| !closed.contains(&alert.client))
+        .filter(|alert| open.contains(&&alert.client))
         .filter_map(|alert| as_of(alert, day))
         .collect();
     views.sort_by_key(|view| view.rule);

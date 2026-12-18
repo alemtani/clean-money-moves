@@ -6,26 +6,44 @@
 mod common;
 
 use common::{fixture, view_of};
-use game::view::{AccountView, CaseHeader, ClientView, GameView, SarBanner, SarView, Status};
-use game::{Action, GameId, Outcome, SarResult, replay};
+use game::view::{
+    AccountView, CaseHeader, ClientView, CounterpartyView, GameView, ResolvedView, SarBanner,
+    SarView, Status,
+};
+use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult, replay};
 use scenario::{
     AccountId, ClientId, ClientKind, Currency, Day, ExpectedActivity, PaymentFormat, ScenarioId,
     TxnId, VerdictLine, Weekday,
 };
 
 fn end_day() -> Action {
-    Action::EndDay {}
+    Action::EndDay { decisions: vec![] }
 }
 
 fn give_up() -> Action {
     Action::GiveUp {}
 }
 
-fn sar(client: &str) -> Action {
-    Action::FileSar {
+fn decision(client: &str, decision: DecisionKind) -> Decision {
+    Decision {
         client: ClientId::new(client),
-        reason: None,
+        decision,
+        reason: format!("reason {client}"),
     }
+}
+
+fn decide(decisions: &[Decision]) -> Action {
+    Action::EndDay {
+        decisions: decisions.to_vec(),
+    }
+}
+
+fn sar(client: &str) -> Action {
+    decide(&[decision(client, DecisionKind::Sar)])
+}
+
+fn close(client: &str) -> Action {
+    decide(&[decision(client, DecisionKind::Close)])
 }
 
 fn ids(clients: &[&str]) -> Vec<ClientId> {
@@ -39,14 +57,32 @@ fn view(actions: &[Action]) -> GameView {
     view_of(&replay(fixture(), actions).expect("every action is legal"))
 }
 
-fn playing(day: Day, weekday: Weekday, sars_left: u8, candidates: &[&str]) -> Status {
+fn playing(day: Day, weekday: Weekday, sars_left: u8) -> Status {
     Status::Playing {
         day,
         weekday,
         sars_left,
-        sar_candidates: ids(candidates),
     }
 }
+
+/// The IDs of the view's clients: the open ones.
+fn open(view: &GameView) -> Vec<ClientId> {
+    view.clients.iter().map(|c| c.id.clone()).collect()
+}
+
+fn resolved(client: &str, name: &str, day: Day) -> ResolvedView {
+    ResolvedView {
+        client: ClientId::new(client),
+        name: name.into(),
+        day,
+        reason: format!("reason {client}"),
+    }
+}
+
+const FIXTURE_SCHOOL: &str = "Fixture School of Motoring";
+const BAKERY: &str = "Test Street Bakery";
+const ROBIN: &str = "Robin Testwell";
+const TESTMOOR: &str = "Testmoor Athletic FC";
 
 fn ended(outcome: Outcome, last_day: Day, verdict: &str) -> Status {
     Status::Ended {
@@ -77,6 +113,7 @@ const CAUGHT: &str = "Nicked. [leak:verdict-caught]";
 const OUT_OF_SARS: &str = "Wrong 'un. [leak:verdict-out-of-sars]";
 const MONEY_GONE: &str = "Done a runner. [leak:verdict-money-gone]";
 const GAVE_UP: &str = "Fair enough. [leak:verdict-gave-up]";
+const CLOSED_LAUNDERER: &str = "Shown the door. [leak:verdict-closed-launderer]";
 
 fn sar_view(index: u8, day: Day, client: &str, result: SarResult) -> SarView {
     SarView {
@@ -84,7 +121,7 @@ fn sar_view(index: u8, day: Day, client: &str, result: SarResult) -> SarView {
         day,
         client: ClientId::new(client),
         result,
-        reason: None,
+        reason: format!("reason {client}"),
     }
 }
 
@@ -99,29 +136,39 @@ fn banner(client: &str, result: SarResult) -> Option<SarBanner> {
 /// (`t38`, `t39` on day 3; `t40`, `t41` on day 4) in their places by time (EXPECTED.md,
 /// "Released transactions").
 fn assert_released_through(view: &GameView, last: u8) {
-    let mut expected: Vec<TxnId> = (1..=last).map(|n| TxnId::new(format!("t{n:02}"))).collect();
-    let mut insert = |after: &str, id: &str| {
-        if let Some(i) = expected.iter().position(|t| t.as_str() == after) {
-            expected.insert(i + 1, TxnId::new(id));
+    assert_released_through_except(view, last, &[]);
+}
+
+/// As [`assert_released_through`], less `except`.
+fn assert_released_through_except(view: &GameView, last: u8, except: &[u8]) {
+    let mut order: Vec<u8> = (1..=last).collect();
+    for (after, trip) in [(23, 38), (26, 39), (32, 40), (33, 41)] {
+        if let Some(i) = order.iter().position(|&n| n == after) {
+            order.insert(i + 1, trip);
         }
-    };
-    insert("t23", "t38");
-    insert("t26", "t39");
-    insert("t32", "t40");
-    insert("t33", "t41");
+    }
+    let expected: Vec<TxnId> = order
+        .into_iter()
+        .filter(|n| !except.contains(n))
+        .map(|n| TxnId::new(format!("t{n:02}")))
+        .collect();
     let actual: Vec<TxnId> = view.transactions.iter().map(|t| t.id.clone()).collect();
     assert_eq!(actual, expected);
 }
+
+/// C's transactions: t10–t13 (four senders on day 2) and t26 (internal, day 3).
+const C_TXNS: [u8; 5] = [10, 11, 12, 13, 26];
 
 // ── A new game opens on day 2 ───────────────────────────────────────────────────────────────
 
 #[test]
 fn a_new_game_opens_on_day_2_offering_every_client_with_2_sars_left() {
     let v = view(&[]);
-    assert_eq!(v.status, playing(2, Weekday::Friday, 2, &ALL));
+    assert_eq!(v.status, playing(2, Weekday::Friday, 2));
     assert_eq!(v.version, 0);
+    assert_eq!(open(&v), ids(&ALL));
     assert_eq!(v.sars, vec![]);
-    assert_eq!(v.cleared, vec![]);
+    assert_eq!(v.resolved, vec![]);
     assert_eq!(v.banner, None);
 }
 
@@ -226,7 +273,8 @@ fn a_client_card_has_its_profile_its_kyc_card_and_every_account() {
 #[test]
 fn day_3_offers_every_client_with_2_sars_left() {
     let v = view(&[end_day()]);
-    assert_eq!(v.status, playing(3, Weekday::Saturday, 2, &ALL));
+    assert_eq!(v.status, playing(3, Weekday::Saturday, 2));
+    assert_eq!(open(&v), ids(&ALL));
     assert_eq!(v.version, 1);
     assert_eq!(v.banner, None);
     assert_released_through(&v, 28);
@@ -236,7 +284,8 @@ fn day_3_offers_every_client_with_2_sars_left() {
 #[test]
 fn day_4_offers_every_client_with_2_sars_left() {
     let v = view(&[end_day(), end_day()]);
-    assert_eq!(v.status, playing(4, Weekday::Sunday, 2, &ALL));
+    assert_eq!(v.status, playing(4, Weekday::Sunday, 2));
+    assert_eq!(open(&v), ids(&ALL));
     assert_eq!(v.version, 2);
     assert_eq!(v.banner, None);
     assert_released_through(&v, 35);
@@ -249,7 +298,7 @@ fn ending_days_2_3_and_4_lets_the_money_go() {
     assert_eq!(v.status, ended(Outcome::MoneyGone, 4, MONEY_GONE));
     assert_eq!(v.version, 3);
     assert_eq!(v.sars, vec![]);
-    assert_eq!(v.cleared, vec![]);
+    assert_eq!(v.resolved, vec![]);
     assert_eq!(v.banner, None);
     // Day 5 is the debrief's: an ended view still stops at the last day played.
     assert_released_through(&v, 35);
@@ -264,7 +313,9 @@ fn a_sar_on_e_at_the_end_of_day_2_catches_them() {
     assert_eq!(v.status, ended(Outcome::Caught, 2, CAUGHT));
     assert_eq!(v.version, 1);
     assert_eq!(v.sars, vec![sar_view(1, 2, "E", SarResult::Launderer)]);
-    assert_eq!(v.cleared, vec![]);
+    // A SAR on the launderer resolves nobody: E stays among the clients.
+    assert_eq!(v.resolved, vec![]);
+    assert_eq!(open(&v), ids(&ALL));
     assert_eq!(v.banner, None);
     assert_released_through(&v, 18);
 }
@@ -274,21 +325,18 @@ fn a_sar_on_e_at_the_end_of_day_4_catches_them_just_in_time() {
     let v = view(&[end_day(), end_day(), sar("E")]);
     assert_eq!(v.status, caught_just_in_time());
     assert_eq!(v.sars, vec![sar_view(1, 4, "E", SarResult::Launderer)]);
-    assert_eq!(v.cleared, vec![]);
+    assert_eq!(v.resolved, vec![]);
     assert_released_through(&v, 35);
 }
 
 #[test]
 fn a_sar_view_keeps_its_reason() {
-    let with_reason = Action::FileSar {
-        client: ClientId::new("E"),
-        reason: Some("strangers paying in once".into()),
+    let with_reason = Decision {
+        reason: "strangers paying in once".into(),
+        ..decision("E", DecisionKind::Sar)
     };
-    let v = view(&[with_reason]);
-    assert_eq!(
-        v.sars[0].reason.as_deref(),
-        Some("strangers paying in once")
-    );
+    let v = view(&[decide(&[with_reason])]);
+    assert_eq!(v.sars[0].reason, "strangers paying in once");
 }
 
 // ── A wrong SAR on C at the end of day 2 ────────────────────────────────────────────────────
@@ -306,15 +354,32 @@ fn then(actions: &[Action]) -> Vec<Action> {
 #[test]
 fn a_wrong_sar_on_c_shows_the_banner_on_day_3_with_1_sar_left() {
     let v = view(&after_wrong_sar_on_c());
-    assert_eq!(
-        v.status,
-        playing(3, Weekday::Saturday, 1, &["A", "B", "D", "E"])
-    );
+    assert_eq!(v.status, playing(3, Weekday::Saturday, 1));
     assert_eq!(v.version, 1);
     assert_eq!(v.banner, banner("C", SarResult::Innocent));
-    assert_eq!(v.cleared, ids(&["C"]));
+    assert_eq!(open(&v), ids(&["A", "B", "D", "E"]));
+    assert_eq!(v.resolved, vec![resolved("C", TESTMOOR, 2)]);
     assert_eq!(v.sars, vec![sar_view(1, 2, "C", SarResult::Innocent)]);
-    assert_released_through(&v, 28);
+}
+
+#[test]
+fn a_cleared_client_has_no_transactions_facts_or_counterparties_in_the_view() {
+    let v = view(&after_wrong_sar_on_c());
+    // t01–t28 less C's; C traded with no other client.
+    assert_released_through_except(&v, 28, &C_TXNS);
+    // EXPECTED.md's 16 through day 3, less C's four senders b1–b4.
+    assert_eq!(v.counterparties.len(), 12);
+    for sender in ["acc_x_b1", "acc_x_b2", "acc_x_b3", "acc_x_b4"] {
+        assert!(
+            !v.counterparties
+                .iter()
+                .any(|c| c.account.as_str() == sender),
+            "{sender}"
+        );
+    }
+    let daily: Vec<ClientId> = v.facts.daily.iter().map(|d| d.client.clone()).collect();
+    assert_eq!(daily, ids(&["A", "B", "D", "E"]));
+    assert!(v.facts.first_seen.iter().all(|f| f.client.as_str() != "C"));
 }
 
 #[test]
@@ -329,7 +394,10 @@ fn then_a_sar_on_a_runs_out_of_sars() {
             sar_view(2, 3, "A", SarResult::Innocent),
         ]
     );
-    assert_eq!(v.cleared, ids(&["C", "A"]));
+    assert_eq!(
+        v.resolved,
+        vec![resolved("C", TESTMOOR, 2), resolved("A", BAKERY, 3)]
+    );
     assert_eq!(v.banner, None);
 }
 
@@ -345,7 +413,7 @@ fn then_a_sar_on_e_catches_them() {
             sar_view(2, 3, "E", SarResult::Launderer),
         ]
     );
-    assert_eq!(v.cleared, ids(&["C"]));
+    assert_eq!(v.resolved, vec![resolved("C", TESTMOOR, 2)]);
     assert_eq!(v.banner, None);
 }
 
@@ -353,11 +421,8 @@ fn then_a_sar_on_e_catches_them() {
 fn then_the_banner_is_gone_the_morning_after_next() {
     let v = view(&then(&[end_day()]));
     assert_eq!(v.banner, None);
-    assert_eq!(v.cleared, ids(&["C"]));
-    assert_eq!(
-        v.status,
-        playing(4, Weekday::Sunday, 1, &["A", "B", "D", "E"])
-    );
+    assert_eq!(open(&v), ids(&["A", "B", "D", "E"]));
+    assert_eq!(v.status, playing(4, Weekday::Sunday, 1));
 }
 
 #[test]
@@ -365,7 +430,7 @@ fn then_ending_days_3_and_4_lets_the_money_go() {
     let v = view(&then(&[end_day(), end_day()]));
     assert_eq!(v.status, ended(Outcome::MoneyGone, 4, MONEY_GONE));
     assert_eq!(v.sars, vec![sar_view(1, 2, "C", SarResult::Innocent)]);
-    assert_eq!(v.cleared, ids(&["C"]));
+    assert_eq!(open(&v), ids(&["A", "B", "D", "E"]));
     assert_eq!(v.banner, None);
 }
 
@@ -376,9 +441,10 @@ fn a_wrong_first_sar_on_day_4_lets_the_money_go_with_no_extra_day() {
     let v = view(&[end_day(), end_day(), sar("D")]);
     assert_eq!(v.status, ended(Outcome::MoneyGone, 4, MONEY_GONE));
     assert_eq!(v.sars, vec![sar_view(1, 4, "D", SarResult::Innocent)]);
-    assert_eq!(v.cleared, ids(&["D"]));
+    assert_eq!(open(&v), ids(&["A", "B", "C", "E"]));
+    // D's transactions: t02, t06, t09, t17, t20, t27, t32, t34 and the school trip, t38–t41.
+    assert_released_through_except(&v, 35, &[2, 6, 9, 17, 20, 27, 32, 34, 38, 39, 40, 41]);
     assert_eq!(v.banner, None);
-    assert_released_through(&v, 35);
 }
 
 // ── Give up ─────────────────────────────────────────────────────────────────────────────────
@@ -406,6 +472,97 @@ fn giving_up_ends_the_game_on_that_day() {
 fn giving_up_after_a_wrong_sar_keeps_it_cleared_and_drops_the_banner() {
     let v = view(&then(&[give_up()]));
     assert_eq!(v.status, ended(Outcome::GaveUp, 3, GAVE_UP));
-    assert_eq!(v.cleared, ids(&["C"]));
+    assert_eq!(v.resolved, vec![resolved("C", TESTMOOR, 2)]);
     assert_eq!(v.banner, None);
+}
+
+// ── Closes ──────────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn a_close_moves_the_client_to_the_resolved_list_and_uses_no_sar() {
+    let v = view(&[close("B")]);
+    assert_eq!(v.status, playing(3, Weekday::Saturday, 2));
+    assert_eq!(open(&v), ids(&["A", "C", "D", "E"]));
+    assert_eq!(v.resolved, vec![resolved("B", ROBIN, 2)]);
+    assert_eq!(v.sars, vec![]);
+    // A close has no result to tell in the morning.
+    assert_eq!(v.banner, None);
+}
+
+#[test]
+fn a_closed_client_paying_an_open_one_is_still_named() {
+    let v = view(&[close("B")]);
+    // B's own t03 and t23 go; t24 (B pays A, day 3) stays on A's tab.
+    assert_released_through_except(&v, 28, &[3, 23]);
+    // EXPECTED.md's 16 through day 3, less employer and landlord, plus B's account under B's name.
+    assert_eq!(v.counterparties.len(), 15);
+    assert!(v.counterparties.contains(&CounterpartyView {
+        account: AccountId::new("acc_b1"),
+        name: ROBIN.into(),
+        number: "10-00-01 41000002".into(),
+        bank_name: "Fixture Bank".into(),
+    }));
+    // A still met B on day 3.
+    assert!(
+        v.facts
+            .first_seen
+            .iter()
+            .any(|f| f.client.as_str() == "A" && f.counterparty.as_str() == "acc_b1" && f.day == 3)
+    );
+}
+
+#[test]
+fn an_open_clients_account_is_never_a_counterparty() {
+    // With B open, t24 shows B's account on B's tab, not as a counterparty.
+    let v = view(&[end_day()]);
+    assert!(
+        !v.counterparties
+            .iter()
+            .any(|c| c.account.as_str() == "acc_b1")
+    );
+}
+
+#[test]
+fn closes_and_a_sar_the_same_night_resolve_in_batch_order() {
+    let v = view(&[decide(&[
+        decision("D", DecisionKind::Close),
+        decision("C", DecisionKind::Sar),
+        decision("A", DecisionKind::Close),
+    ])]);
+    assert_eq!(open(&v), ids(&["B", "E"]));
+    assert_eq!(
+        v.resolved,
+        vec![
+            resolved("D", "Test Travel", 2),
+            resolved("C", TESTMOOR, 2),
+            resolved("A", BAKERY, 2),
+        ]
+    );
+    assert_eq!(v.banner, banner("C", SarResult::Innocent));
+}
+
+#[test]
+fn closing_e_closes_the_launderer() {
+    let v = view(&[end_day(), close("E")]);
+    assert_eq!(
+        v.status,
+        ended(Outcome::ClosedLaunderer, 3, CLOSED_LAUNDERER)
+    );
+    assert_eq!(v.version, 2);
+    assert_eq!(v.resolved, vec![resolved("E", FIXTURE_SCHOOL, 3)]);
+    assert_eq!(v.sars, vec![]);
+}
+
+#[test]
+fn closing_e_beside_a_wrong_sar_closes_the_launderer() {
+    let v = view(&[decide(&[
+        decision("C", DecisionKind::Sar),
+        decision("E", DecisionKind::Close),
+    ])]);
+    assert_eq!(
+        v.status,
+        ended(Outcome::ClosedLaunderer, 2, CLOSED_LAUNDERER)
+    );
+    assert_eq!(v.sars, vec![sar_view(1, 2, "C", SarResult::Innocent)]);
+    assert_eq!(open(&v), ids(&["A", "B", "D"]));
 }

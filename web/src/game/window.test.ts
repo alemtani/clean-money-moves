@@ -5,7 +5,7 @@ import { through, windowView } from "./window";
 // Clients C and D of the fixture (v1.json) through day 3, with only the fields windowView reads.
 // The alerts are made up: C's opened on day 2 and updated on day 3, D's opened on day 3.
 const totals = (day: number) => ({ day, money_in_usd: 0, money_out_usd: 0, net_flow_usd: 0 });
-const status = { state: "playing", day: 3, weekday: "saturday", sars_left: 2, sar_candidates: [] };
+const status = { state: "playing", day: 3, weekday: "saturday", sars_left: 2 };
 const view = {
   status,
   counterparties: ["acc_x_booking", "acc_x_s1", "acc_x_s2", "acc_x_r1", "acc_x_b1"].map(

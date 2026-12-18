@@ -1,11 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
+import { decide, endTheDay } from "./decide";
 
 // The deterministic debrief (PRD §3.6), after catching the launderer at the end of day 2.
 // Expected values are worked out by hand from fixtures/scenarios/fixture/EXPECTED.md and v1.json:
 // the launderer is E, Fixture School of Motoring; the cash-out is t36 at 00:50 on day 5; E's
 // transactions through day 5 are t04, t05, t14, t15, t16, t21, t22, t25, t29, t30, t33 and t36,
 // of which t05, t15, t16, t21, t22, t29, t30 and t36 are laundering. A right SAR explains no decoys: a decoy is
-// explained only under a wrong SAR on it (sars.spec.ts).
+// explained only under a wrong SAR on it (decisions.spec.ts).
 
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({
@@ -21,10 +22,8 @@ async function catchEOnDay2(page: Page) {
   await page.getByRole("button", { name: "Start" }).click();
   await page.getByRole("button", { name: "Start day 2" }).click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
-  await page.getByRole("tab", { name: "Fixture School of Motoring" }).click();
-  await page.getByRole("button", { name: "File SAR on Fixture School of Motoring" }).click();
-  await page.getByLabel("Why (optional)").fill("Strangers paying in once.");
-  await page.getByRole("button", { name: "Confirm SAR" }).click();
+  await decide(page, "Fixture School of Motoring", "SAR", "Strangers paying in once.");
+  await endTheDay(page);
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Nicked. [leak:verdict-caught]");
   await page.getByRole("link", { name: "See the debrief" }).click();
 }

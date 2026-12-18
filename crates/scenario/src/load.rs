@@ -8,10 +8,11 @@ use thiserror::Error;
 
 use crate::model::Scenario;
 
-/// Every format version this loader can read. Old versions stay readable once the senior analyst
-/// game ships: games are pinned to the scenario version they started on. Until then a format
-/// change wipes stored games and drops the old format (DECISIONS.md, "Contract (M0)").
-pub const SUPPORTED_FORMAT_VERSIONS: &[u32] = &[3];
+/// Every format version this loader can read. Old versions stay readable: games are pinned to
+/// the scenario version they started on. The exception is the switch to the senior analyst
+/// game: until it ships, a format change wipes the games and drops the formats before it
+/// (DECISIONS.md, "Contract (M0)").
+pub const SUPPORTED_FORMAT_VERSIONS: &[u32] = &[4];
 
 #[derive(Debug, Error, PartialEq)]
 pub enum LoadError {
@@ -39,7 +40,7 @@ pub fn from_json(json: &str) -> Result<Scenario, LoadError> {
     if !SUPPORTED_FORMAT_VERSIONS.contains(&probe.format_version) {
         return Err(LoadError::UnsupportedFormat(probe.format_version));
     }
-    // Only format 3 is read.
+    // Only format 4 is read.
     let mut scenario: Scenario = serde_json::from_str(json).map_err(parse)?;
     scenario
         .transactions

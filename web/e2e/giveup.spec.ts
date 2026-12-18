@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { decide, endTheDay } from "./decide";
 
 // Give up (DESIGN.md §3, functional 5): at any point in play, after a confirm, the game ends as
 // gave up. Expected values by hand from fixtures/scenarios/fixture/EXPECTED.md ("Give up on any
@@ -53,9 +54,8 @@ test("giving up on day 2 asks first; cancel keeps playing", async ({ page }, inf
 
 test("giving up on the last day, after a wrong SAR", async ({ page }, info) => {
   await openTheGame(page);
-  await page.getByRole("tab", { name: "Testmoor Athletic FC" }).click();
-  await page.getByRole("button", { name: "File SAR on Testmoor Athletic FC" }).click();
-  await page.getByRole("button", { name: "Confirm SAR" }).click();
+  await decide(page, "Testmoor Athletic FC", "SAR", "Many senders in one day.");
+  await endTheDay(page);
   await expect(heading(page)).toHaveText("Day 3 · Saturday");
   await expect(page.getByText("1 SAR left")).toBeVisible();
   await page.getByRole("button", { name: "End day" }).click();
