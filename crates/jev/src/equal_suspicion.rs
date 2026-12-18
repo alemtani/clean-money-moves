@@ -23,6 +23,9 @@ pub const QUESTION: &str = "launderer";
 /// A confidence at or above this fails the check.
 pub const THRESHOLD: f64 = 0.5;
 
+/// The two highest probabilities together at or above this fail the check.
+pub const TOP_TWO_LIMIT: f64 = 0.6;
+
 /// What Jev reads.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct State {
@@ -172,6 +175,10 @@ pub enum VerifyError {
     Stale,
     #[error("the equal-suspicion check failed: confidence {0:.2} is at least {THRESHOLD}")]
     Failed(f64),
+    #[error(
+        "the equal-suspicion check failed: the two most suspected clients hold {0:.2} together, at least {TOP_TWO_LIMIT}"
+    )]
+    TwoStandOut(f64),
 }
 
 /// Check a stored result without calling a model: it must be for exactly the request the check
@@ -345,14 +352,46 @@ mod tests {
     }
 
     // Verify recomputes the confidence from the stored probabilities, whatever `passed` says.
+    // A top share of 0.4 over five is a confidence of (5 × 0.4 − 1) ÷ 4 = 0.25.
     #[test]
-    fn a_stored_result_at_confidence_one_half_or_more_fails() {
-        let at = [("A", 0.1), ("B", 0.1), ("C", 0.1), ("D", 0.1), ("E", 0.6)];
+    fn a_stored_result_at_confidence_one_quarter_or_more_fails() {
+        let at = [
+            ("A", 0.15),
+            ("B", 0.15),
+            ("C", 0.15),
+            ("D", 0.15),
+            ("E", 0.4),
+        ];
         assert_eq!(
             verify(&fixture(), MODEL, &stored(&at)),
-            Err(VerifyError::Failed(0.5))
+            Err(VerifyError::Failed(0.25))
         );
-        let below = [("A", 0.1), ("B", 0.1), ("C", 0.1), ("D", 0.15), ("E", 0.55)];
+        let below = [
+            ("A", 0.16),
+            ("B", 0.16),
+            ("C", 0.16),
+            ("D", 0.16),
+            ("E", 0.36),
+        ];
+        assert_eq!(verify(&fixture(), MODEL, &stored(&below)), Ok(()));
+    }
+
+    // Two front-runners: neither stands far enough above an even split to fail on its own
+    // (top 0.3, confidence 0.125), but together they hold 0.6, so one of them is the answer.
+    #[test]
+    fn a_stored_result_whose_top_two_hold_six_tenths_or_more_fails() {
+        let at = [("A", 0.1), ("B", 0.1), ("C", 0.2), ("D", 0.3), ("E", 0.3)];
+        assert_eq!(
+            verify(&fixture(), MODEL, &stored(&at)),
+            Err(VerifyError::TwoStandOut(0.6))
+        );
+        let below = [
+            ("A", 0.12),
+            ("B", 0.13),
+            ("C", 0.2),
+            ("D", 0.27),
+            ("E", 0.28),
+        ];
         assert_eq!(verify(&fixture(), MODEL, &stored(&below)), Ok(()));
     }
 

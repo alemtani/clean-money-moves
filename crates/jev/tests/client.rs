@@ -63,15 +63,27 @@ async fn a_clear_favourite_fails() {
     assert!((result.confidence - 0.875).abs() < 1e-12);
 }
 
-// The boundary: 0.6 over five is a confidence of exactly 0.5, which fails.
+// The boundary: 0.4 over five is a confidence of exactly 0.25, which fails.
 #[tokio::test]
-async fn a_confidence_of_exactly_one_half_fails() {
-    let p = [0.1, 0.1, 0.1, 0.1, 0.6];
+async fn a_confidence_of_exactly_one_quarter_fails() {
+    let p = [0.15, 0.15, 0.15, 0.15, 0.4];
     let s = stub(200, choice_reply(SNAPSHOT, p), Duration::ZERO).await;
     let result = equal_suspicion::run(&client(&s.url), &fixture(), MODEL)
         .await
         .unwrap();
-    assert_eq!((result.confidence, result.passed), (0.5, false));
+    assert_eq!((result.confidence, result.passed), (0.25, false));
+}
+
+// Two front-runners holding 0.6 together fail, though the top one alone (confidence 0.125)
+// wouldn't.
+#[tokio::test]
+async fn two_front_runners_fail_together() {
+    let p = [0.1, 0.1, 0.2, 0.3, 0.3];
+    let s = stub(200, choice_reply(SNAPSHOT, p), Duration::ZERO).await;
+    let result = equal_suspicion::run(&client(&s.url), &fixture(), MODEL)
+        .await
+        .unwrap();
+    assert_eq!((result.confidence, result.passed), (0.125, false));
 }
 
 #[tokio::test]
