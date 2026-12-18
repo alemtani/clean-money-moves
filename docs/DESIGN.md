@@ -303,7 +303,7 @@ Players inactive for 180 days are deleted with their games (a default; there's n
 
 A failed stage offers a retry, at most 3 per stage per game. Neither stage can change the outcome or the bracket, and the score never changes once stored.
 
-**Grading.** One Jev request per graded decision, in parallel, to OpenRouter's Decisions API (`POST https://openrouter.ai/api/v1/decisions`, Bearer key kept on the server) over plain HTTPS from Rust (`reqwest`), with the model pinned to a dated snapshot (`typesafe/jev-<version>-<date>`), stored with each credit. Sending private scenario content to TypeSafe's API through OpenRouter is allowed (DECISIONS.md).
+**Grading.** One Jev request per graded decision, in parallel, to OpenRouter's Decisions API (`POST https://openrouter.ai/api/alpha/decisions`, in alpha, Bearer key kept on the server) over plain HTTPS from Rust (`reqwest`), with the model pinned to a dated snapshot (`typesafe/jev-<version>-<date>`), stored with each credit. Sending private scenario content to TypeSafe's API through OpenRouter is allowed (DECISIONS.md).
 
 ```json
 {
