@@ -56,7 +56,7 @@ fn build_writes_a_scenario_that_loads_passes_lint_and_holds_the_expected_values(
 
     assert_eq!(
         (s.format_version, &s.id, s.version),
-        (4, &ScenarioId::new("synthetic"), 1)
+        (5, &ScenarioId::new("synthetic"), 1)
     );
     assert_eq!(s.case.title, "Five on Synthetic Street");
     assert_eq!(s.case.bank, d.banks["10"]);
