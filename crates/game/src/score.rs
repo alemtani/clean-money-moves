@@ -6,7 +6,7 @@
 
 use scenario::{ClientId, OPENING_DAY, Scenario};
 
-use crate::state::last_day;
+use crate::state::{last_day, sars_filed};
 use crate::view::{Bracket, BracketRow, ClientPoints, PointsRule, Score};
 use crate::{Decided, DecisionKind, Game, Outcome};
 
@@ -46,7 +46,7 @@ pub fn bracket(scenario: &Scenario, game: &Game) -> Option<BracketRow> {
     };
     let bracket = match outcome {
         Outcome::Caught => Bracket::Caught {
-            attempt: sars(decisions),
+            attempt: sars_filed(decisions),
             day: *last_day,
         },
         _ => Bracket::NotCaught,
@@ -134,13 +134,4 @@ fn rule_and_points(
 fn max_points(scenario: &Scenario, n: u8) -> f64 {
     let innocent = scenario.clients.len().saturating_sub(1);
     f64::from(n) * (2.0 * innocent as f64 + 1.0)
-}
-
-/// The number of SARs filed.
-fn sars(decisions: &[Decided]) -> u8 {
-    let filed = decisions
-        .iter()
-        .filter(|d| d.kind == DecisionKind::Sar)
-        .count();
-    u8::try_from(filed).unwrap_or(u8::MAX)
 }
