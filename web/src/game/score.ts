@@ -26,7 +26,7 @@ export function bracketRange(row: BracketRow): string {
 }
 
 /** What the client's decision was and the rule that scored it, with its numbers: N is the days
- * the player could decide on, r the days left after the decision, p the reason's credit. */
+ * the player could decide on, r the days left after a close, p the reason's credit. */
 export function pointsRule(c: ClientPoints, n: number): string {
   switch (c.rule) {
     case "closed_innocent":
@@ -39,7 +39,7 @@ export function pointsRule(c: ClientPoints, n: number): string {
     case "sar_on_innocent":
       return `SAR on day ${c.day}, innocent: 0`;
     case "caught":
-      return `SAR on day ${c.day} caught them: r × p = ${c.days_left} × ${num(c.credit)}`;
+      return `SAR on day ${c.day} caught them: 2N × p = 2 × ${n} × ${num(c.credit)}`;
     case "closed_launderer":
       return `Closed on day ${c.day}, the launderer: 0`;
     case "launderer_open":
@@ -47,7 +47,7 @@ export function pointsRule(c: ClientPoints, n: number): string {
   }
 }
 
-/** The total, worked out: "100 + ⌊99 × 14.2 ÷ 27⌋ = 152". */
+/** The total, worked out: "100 + ⌊99 × 19.2 ÷ 30⌋ = 163". */
 export function totalSum(score: Score, bracket: BracketRow): string {
   return `${bracket.floor} + ⌊99 × ${num(score.earned)} ÷ ${num(score.max)}⌋ = ${score.total}`;
 }

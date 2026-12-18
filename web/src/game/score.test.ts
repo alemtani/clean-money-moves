@@ -5,9 +5,9 @@ import type { PointsRule } from "../api/generated/PointsRule";
 import type { Score } from "../api/generated/Score";
 import { bracketName, bracketRange, num, pointsRule, totalSum } from "./score";
 
-// PRD §3.6's worked example on the fixture (EXPECTED.md, "Scoring"): N = 3, max = 27; B closed
+// PRD §3.6's worked example on the fixture (EXPECTED.md, "Scoring"): N = 3, max = 30; B closed
 // on day 2 (p = 1), C closed on day 3 (p = 0.2), a wrong SAR on D on day 3, E caught on day 4,
-// A still open. Earned 14.2, bracket "2nd attempt, day 4", score 152.
+// A still open. Earned 19.2, bracket "2nd attempt, day 4", score 163.
 
 const secondOnDay4: BracketRow = { bracket: { kind: "caught", attempt: 2, day: 4 }, floor: 100 };
 
@@ -48,8 +48,8 @@ describe("pointsRule", () => {
     expect(rule({ rule: "sar_on_innocent", day: 3, points: 0 })).toBe(
       "SAR on day 3, innocent: 0",
     );
-    expect(rule({ rule: "caught", day: 4, days_left: 1, credit: 1, points: 1 })).toBe(
-      "SAR on day 4 caught them: r × p = 1 × 1",
+    expect(rule({ rule: "caught", day: 4, credit: 1, points: 6 })).toBe(
+      "SAR on day 4 caught them: 2N × p = 2 × 3 × 1",
     );
     expect(rule({ rule: "closed_launderer", day: 2, points: 0 })).toBe(
       "Closed on day 2, the launderer: 0",
@@ -60,7 +60,7 @@ describe("pointsRule", () => {
 
 describe("totalSum", () => {
   it("works the total out from the bracket's floor", () => {
-    const score = { earned: 14.2, max: 27, total: 152 } as Score;
-    expect(totalSum(score, secondOnDay4)).toBe("100 + ⌊99 × 14.2 ÷ 27⌋ = 152");
+    const score = { earned: 19.2, max: 30, total: 163 } as Score;
+    expect(totalSum(score, secondOnDay4)).toBe("100 + ⌊99 × 19.2 ÷ 30⌋ = 163");
   });
 });

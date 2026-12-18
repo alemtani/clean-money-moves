@@ -117,20 +117,20 @@ fn rule_and_points(
         (true, Some(d)) if d.kind == DecisionKind::Close => {
             (PointsRule::ClosedLaunderer { day: d.day }, 0.0)
         }
+        // The catch's day is already the bracket: the reason is worth as much as any client.
         (true, Some(d)) => {
-            let (r, p) = (days_left(d), credit(d));
+            let p = credit(d);
             let rule = PointsRule::Caught {
                 day: d.day,
                 credit: p,
             };
-            (rule, f64::from(r) * p)
+            (rule, 2.0 * f64::from(n) * p)
         }
     }
 }
 
-/// What deciding every client rightly on the opening day, with sure reasons, earns: 2N for each
-/// innocent client and N for the launderer (9N with five clients).
+/// What deciding every client rightly on the opening day, with sure reasons, earns: 2N for
+/// each client, the launderer's reason included (10N with five clients).
 fn max_points(scenario: &Scenario, n: u8) -> f64 {
-    let innocent = scenario.clients.len().saturating_sub(1);
-    f64::from(n) * (2.0 * innocent as f64 + 1.0)
+    2.0 * f64::from(n) * scenario.clients.len() as f64
 }

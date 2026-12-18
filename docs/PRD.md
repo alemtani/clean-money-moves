@@ -108,13 +108,13 @@ whatever the player did with the other clients.
   - **closed: N + r × (1 + p) ÷ 2.** The earlier and the better the reason, the more. The most is 2N, for a close on day 2 with a reason Jev is sure of.
   - **still open at the end: N**, half points. Not knowing is better than being wrong, and any close beats leaving the case open.
   - **a SAR on them: 0.**
-- the launderer: **r × p** for the reason on the SAR that catches them. The catch itself is already the bracket.
+- the launderer: **2N × p** for the reason on the SAR that catches them, as much as any other client, whatever the day. When the catch came is already the bracket, so the day doesn't count twice.
 
-Score = bracket floor + ⌊99 × earned ÷ max⌋, where *max* = 9N, what deciding every client rightly on day 2 with sure reasons earns. The bonus never exceeds 99, so it never reaches the next bracket.
+Score = bracket floor + ⌊99 × earned ÷ max⌋, where *max* = 10N, what deciding every client rightly on day 2 with sure reasons earns (2N for each of the five clients). The bonus never exceeds 99, so it never reaches the next bracket.
 
 Reasons are graded once, at game end, and the credits are stored with the game, so the score never changes afterwards.
 
-**Example: a scenario where the player can act on days 2, 3 and 4** (*k* = 5, so N = 3, r = 3, 2, 1, and max = 9 × 3 = 27):
+**Example: a scenario where the player can act on days 2, 3 and 4** (*k* = 5, so N = 3, r = 3, 2, 1, and max = 10 × 3 = 30):
 
 | Bracket | Points |
 |---|---|
@@ -129,10 +129,10 @@ A game with clients A to E, where E is the launderer:
 
 - Day 2: the player closes B (innocent) with a reason Jev grades p = 1: 3 + 3 × 2 ÷ 2 = **6**.
 - Day 3: they close C (innocent) with a weak reason, p = 0.2: 3 + 2 × 1.2 ÷ 2 = **4.2**. They file a SAR on D, who is innocent: **0**, and one SAR is used.
-- Day 4: they file a SAR on E with a reason graded p = 1: bracket "2nd attempt, day 4", and the reason earns 1 × 1 = **1**.
+- Day 4: they file a SAR on E with a reason graded p = 1: bracket "2nd attempt, day 4", and the reason earns 2 × 3 × 1 = **6**.
 - A is still open at the end: **3**.
 
-Earned = 14.2 of 27, so the score is 100 + ⌊99 × 14.2 ÷ 27⌋ = **152**.
+Earned = 19.2 of 30, so the score is 100 + ⌊99 × 19.2 ÷ 30⌋ = **163**.
 
 Scores compare only within a scenario. Ranking scores across players is out of scope (§9).
 

@@ -181,7 +181,7 @@ Versions: a new game is version 0 on day 2, and each applied action adds 1. So d
 
 ## Scoring: PRD §3.6's worked example
 
-Let D = *k* − 1 = 4, the last day the player can act, and N = D − 1 = 3, the days they can decide on (2, 3 and 4). A decision on day *d* has r = D − d + 1 days left: 3 on day 2, 2 on day 3, 1 on day 4. The most a game can earn, max = 9N = 27.
+Let D = *k* − 1 = 4, the last day the player can act, and N = D − 1 = 3, the days they can decide on (2, 3 and 4). A decision on day *d* has r = D − d + 1 days left: 3 on day 2, 2 on day 3, 1 on day 4. The launderer's reason earns 2N × p on any day. The most a game can earn, max = 10N = 30.
 
 | Bracket | Points |
 |---|---|
@@ -199,26 +199,27 @@ The game:
 | 2 | close B (innocent) | 1 | 6 | N + r × (1 + p) ÷ 2 = 3 + 3 × 2 ÷ 2 |
 | 3 | close C (innocent) | 0.2 | 4.2 | 3 + 2 × 1.2 ÷ 2 |
 | 3 | SAR on D (innocent): one SAR used | | 0 | |
-| 4 | SAR on E (the launderer): caught, 2nd attempt, day 4 | 1 | 1 | r × p = 1 × 1 |
+| 4 | SAR on E (the launderer): caught, 2nd attempt, day 4 | 1 | 6 | 2N × p = 6 × 1 |
 | end | A still open | | 3 | N, half points |
 
-Earned = 6 + 4.2 + 0 + 1 + 3 = 14.2 of 27. Bracket "2nd attempt, day 4", floor 100. Score = 100 + ⌊99 × 14.2 ÷ 27⌋ = 100 + ⌊1,405.8 ÷ 27⌋ = 100 + ⌊52.07⌋ = **152**.
+Earned = 6 + 4.2 + 0 + 6 + 3 = 19.2 of 30. Bracket "2nd attempt, day 4", floor 100. Score = 100 + ⌊99 × 19.2 ÷ 30⌋ = 100 + ⌊1,900.8 ÷ 30⌋ = 100 + ⌊63.36⌋ = **163**.
 
 One game in each bracket, every credit 1 unless given. An innocent client still open earns N = 3; a SAR on an innocent client 0; the launderer closed or never reported 0.
 
 | Game | Bracket | Earned | Score |
 |---|---|---|---|
-| Day 2: close A, B, C, D and a SAR on E | 1st attempt, day 2 | 4 × (3 + 3 × 2 ÷ 2) + 3 × 1 = 27 | 500 + ⌊99 × 27 ÷ 27⌋ = **599**, the top |
-| Day 2: a SAR on E, nothing else | 1st attempt, day 2 | 4 × 3 + 3 × 1 = 15 | 500 + ⌊55.0⌋ = **555** |
-| Day 3: a SAR on E | 1st attempt, day 3 | 12 + 2 × 1 = 14 | 400 + ⌊51.3⌋ = **451** |
-| Day 4: a SAR on E | 1st attempt, day 4 | 12 + 1 × 1 = 13 | 300 + ⌊47.7⌋ = **347** |
-| Day 2: a SAR on C; day 3: a SAR on E | 2nd attempt, day 3 | 3 × 3 + 2 × 1 = 11 | 200 + ⌊40.3⌋ = **240** |
-| Day 2: a SAR on C; day 4: a SAR on E, its reason p = 0 | 2nd attempt, day 4 | 3 × 3 + 1 × 0 = 9 | 100 + ⌊33.0⌋ = **133** |
-| The worked example with C's p = 1 | 2nd attempt, day 4 | 6 + 5 + 0 + 1 + 3 = 15 | 100 + ⌊55.0⌋ = **155** |
-| Day 2: give up | Not caught | 4 × 3 = 12 | ⌊44.0⌋ = **44** |
-| Day 2: close E, then days on EDD to day 4 | Not caught | 12 | **44** |
-| Day 2: a SAR on C; day 3: a SAR on A | Not caught | 2 × 3 = 6 | ⌊22.0⌋ = **22** |
-| Day 4: close A and B, then the money's gone | Not caught | 2 × (3 + 1 × 2 ÷ 2) + 2 × 3 = 14 | ⌊51.3⌋ = **51** |
+| Day 2: close A, B, C, D and a SAR on E | 1st attempt, day 2 | 4 × (3 + 3 × 2 ÷ 2) + 6 = 30 | 500 + ⌊99 × 30 ÷ 30⌋ = **599**, the top |
+| Day 2: a SAR on E, nothing else | 1st attempt, day 2 | 4 × 3 + 6 = 18 | 500 + ⌊59.4⌋ = **559** |
+| Day 3: a SAR on E | 1st attempt, day 3 | 18 | 400 + ⌊59.4⌋ = **459** |
+| Day 4: a SAR on E | 1st attempt, day 4 | 18 | 300 + ⌊59.4⌋ = **359** |
+| Day 2: a SAR on C; day 3: a SAR on E | 2nd attempt, day 3 | 3 × 3 + 6 = 15 | 200 + ⌊49.5⌋ = **249** |
+| Day 2: a SAR on C; day 4: a SAR on E, its reason p = 0 | 2nd attempt, day 4 | 3 × 3 + 0 = 9 | 100 + ⌊29.7⌋ = **129** |
+| The worked example with C's p = 1 | 2nd attempt, day 4 | 6 + 5 + 0 + 6 + 3 = 20 | 100 + ⌊66.0⌋ = **166** |
+| Day 2: give up | Not caught | 4 × 3 = 12 | ⌊39.6⌋ = **39** |
+| Day 2: close E, then days on EDD to day 4 | Not caught | 12 | **39** |
+| Day 2: a SAR on C; day 3: a SAR on A | Not caught | 2 × 3 = 6 | ⌊19.8⌋ = **19** |
+| Day 4: close A and B, then the money's gone | Not caught | 2 × (3 + 1 × 2 ÷ 2) + 2 × 3 = 14 | ⌊46.2⌋ = **46** |
+| *k* = 6 (the cash-out a day later, N = 4, max 40): day 2, a SAR on E | 1st attempt, day 2 of 8 brackets, floor 700 | 4 × 4 + 8 = 24 | 700 + ⌊59.4⌋ = **759** |
 
 ## Leak markers
 
