@@ -61,21 +61,25 @@ fn preconditions(headers: &HeaderMap) -> Result<Preconditions, ApiErrorResponse>
     }
 }
 
-/// The longest SAR reason, in characters (DESIGN.md §4: huge or hostile reason text).
+/// The longest reason for a close or a SAR, in characters (DESIGN.md §4: huge or hostile
+/// reason text).
 const MAX_REASON_CHARS: usize = 500;
 
-/// `400` for a SAR reason over [`MAX_REASON_CHARS`]. It's refused, not cut, so what's stored is
+/// `400` for a reason over [`MAX_REASON_CHARS`]. It's refused, not cut, so what's stored is
 /// what the player wrote; checked at the request, so a lower cap later never breaks a replay.
-fn check_reason(action: &Action) -> Result<(), ApiErrorResponse> {
-    match action {
-        Action::FileSar {
-            reason: Some(reason),
-            ..
-        } if reason.chars().count() > MAX_REASON_CHARS => Err(ApiErrorResponse::bad_request(
-            format!("a SAR reason is at most {MAX_REASON_CHARS} characters"),
-        )),
-        _ => Ok(()),
+fn check_reasons(action: &Action) -> Result<(), ApiErrorResponse> {
+    let Action::EndDay { decisions } = action else {
+        return Ok(());
+    };
+    if decisions
+        .iter()
+        .any(|d| d.reason.chars().count() > MAX_REASON_CHARS)
+    {
+        return Err(ApiErrorResponse::bad_request(format!(
+            "a reason is at most {MAX_REASON_CHARS} characters"
+        )));
     }
+    Ok(())
 }
 
 /// Act on a game. The headers and body are checked before the database is touched; the rest
@@ -91,7 +95,7 @@ pub async fn post_action(
     // axum's own rejection is plain text, and `422` for JSON of the wrong shape; `422` here
     // means the rules refused the action.
     let Json(action) = body.map_err(|e| ApiErrorResponse::bad_request(e.body_text()))?;
-    check_reason(&action)?;
+    check_reasons(&action)?;
     let store = Arc::clone(&state.scenarios);
     let now = state.deps.clock.now_ms();
     let stored = state

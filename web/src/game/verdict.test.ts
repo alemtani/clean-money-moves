@@ -5,7 +5,7 @@ import { endingSar, nearMiss } from "./verdict";
 
 // Fixture games (EXPECTED.md, "The state machine on the fixture"): k = 4, play runs days 1 to 3.
 const sar = (index: number, day: number, client: string, result: SarView["result"]) =>
-  ({ index, day, client, result, reason: null }) as SarView;
+  ({ index, day, client, result, reason: "why" }) as SarView;
 const ended = (last_day: number, sars: SarView[], due_out: number | null = null) =>
   ({ status: { state: "ended", last_day, due_out }, sars }) as unknown as GameView;
 

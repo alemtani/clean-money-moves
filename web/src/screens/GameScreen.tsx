@@ -5,9 +5,18 @@ import type { GameId } from "../api/generated/GameId";
 import type { GameView } from "../api/generated/GameView";
 import { DayView, EndDayButton } from "../game/DayView";
 import { GiveUp } from "../game/GiveUp";
-import { SarForm } from "../game/SarForm";
+import { useState } from "react";
+import { DecisionForm } from "../game/DecisionForm";
 import { Verdict } from "../game/Verdict";
-import { staleNotice } from "../game/clients";
+import { clientName, staleNotice } from "../game/clients";
+import {
+  batch,
+  type Choice,
+  type Choices,
+  EDD,
+  missingReasons,
+  sarToday,
+} from "../game/decisions";
 import { useAction } from "../game/useAction";
 import type { Go } from "../route";
 import { LoadError } from "./LoadError";
@@ -44,21 +53,41 @@ function Playing({
   const action = useAction(view, onView, (r) =>
     onOpen(r.route, { replace: true, notice: r.notice }),
   );
+  // The day's choices, cleared whenever the game moves on (a new day, or another tab's action).
+  const [choices, setChoices] = useState<{ version: number; choices: Choices }>({
+    version: view.version,
+    choices: {},
+  });
+  const today = choices.version === view.version ? choices.choices : {};
+  const choose = (client: ClientId, choice: Choice) =>
+    setChoices({ version: view.version, choices: { ...today, [client]: choice } });
   const { status } = view;
   // The view is already the other tab's; the notice says this tab's action didn't count.
   const stale = action.problem?.kind === "stale" && (
     <p role="alert" className="banner warning">
-      {staleNotice(view, action.problem.action)}
+      {staleNotice(action.problem.action)}
     </p>
   );
   if (status.state === "ended")
     return <Verdict view={view} verdict={status.verdict} notice={stale} />;
+  const missing = missingReasons(view, today);
+  const sar = sarToday(view, today);
   const actions = (
     <>
       <div className="inline-row">
-        <EndDayButton onEndDay={() => action.run({ type: "end_day" })} disabled={action.pending} />
+        <EndDayButton
+          onEndDay={() => action.run({ type: "end_day", decisions: batch(view, today) })}
+          disabled={action.pending || missing.length > 0}
+        />
         <GiveUp onGiveUp={() => action.run({ type: "give_up" })} pending={action.pending} />
       </div>
+      <DaySummary view={view} choices={today} />
+      {missing.length > 0 && (
+        <p className="hint">
+          Add a reason for {missing.map((id) => clientName(view, id)).join(" and ")} to end the
+          day.
+        </p>
+      )}
       {stale}
       {action.problem?.kind === "refused" && <p role="alert">{action.problem.reason}</p>}
       {action.problem?.kind === "failed" && (
@@ -74,16 +103,18 @@ function Playing({
       )}
     </>
   );
-  // Only the clients the view names as SAR candidates get the form: none cleared.
-  const sarAction = (client: ClientView) =>
-    status.sar_candidates.includes(client.id) && (
-      <SarForm
-        key={client.id}
-        client={client}
-        pending={action.pending}
-        onFile={(reason) => action.run({ type: "file_sar", client: client.id, reason })}
-      />
-    );
+  const decision = (client: ClientView) => (
+    <DecisionForm
+      key={client.id}
+      client={client}
+      choice={today[client.id] ?? EDD}
+      onChoice={(choice) => choose(client.id, choice)}
+      sarElsewhere={sar !== null && sar !== client.id ? clientName(view, sar) : null}
+    />
+  );
+  const marks = Object.fromEntries(
+    batch(view, today).map((d) => [d.client, d.decision === "sar" ? "SAR" : "Close"]),
+  );
   // The open tab is in the URL, replaced rather than added, so Back doesn't step through tabs.
   const openClient = (client: ClientId) =>
     onOpen({ screen: "game", gameId: view.game_id, client }, { replace: true });
@@ -91,9 +122,24 @@ function Playing({
     <DayView
       view={view}
       actions={actions}
-      sarAction={sarAction}
+      decision={decision}
+      marks={marks}
       open={openId}
       onOpen={openClient}
     />
+  );
+}
+
+/** What End day will send: each close and SAR chosen so far, or every client on EDD. */
+function DaySummary({ view, choices }: { view: GameView; choices: Choices }) {
+  const decided = batch(view, choices);
+  return (
+    <p className="day-summary">
+      {decided.length === 0
+        ? "Everyone stays on EDD tonight."
+        : `Tonight: ${decided
+            .map((d) => `${d.decision === "sar" ? "SAR on" : "close"} ${clientName(view, d.client)}`)
+            .join(", ")}.`}
+    </p>
   );
 }

@@ -1,5 +1,5 @@
 //! The debrief of an ended game (PRD §3.6, DESIGN.md §6.7): the deterministic part, built from
-//! the scenario's answer key and the game's SARs. Everything hidden during play is revealed here.
+//! the scenario's answer key and the game's decisions. Everything hidden during play is revealed here.
 
 use std::collections::HashSet;
 
@@ -11,13 +11,13 @@ use crate::view::{
     FlowRole, TxnView,
 };
 use crate::visibility::usd_rate;
-use crate::{Game, GameId, Prepared, Sar, SarResult, Visible, visible};
+use crate::{Decided, Game, GameId, Prepared, SarResult, Visible, visible};
 
 /// The debrief of an ended game; `None` while it's playing.
 pub fn build_debrief(prepared: &Prepared, game_id: &GameId, game: &Game) -> Option<DebriefView> {
     let Game::Ended {
         outcome,
-        sars,
+        decisions,
         last_day,
     } = game
     else {
@@ -52,7 +52,7 @@ pub fn build_debrief(prepared: &Prepared, game_id: &GameId, game: &Game) -> Opti
         counterparties,
         laundering_txns: answer.laundering_txns.iter().cloned().collect(),
         walkthrough: answer.walkthrough.clone(),
-        sars: debrief_sars(scenario, sars),
+        sars: debrief_sars(scenario, decisions),
     })
 }
 
@@ -84,8 +84,8 @@ fn launderers_part(
 }
 
 /// The SARs, each wrong one on a decoy with that decoy's note.
-fn debrief_sars(scenario: &Scenario, sars: &[Sar]) -> Vec<DebriefSar> {
-    sar_views(sars)
+fn debrief_sars(scenario: &Scenario, decisions: &[Decided]) -> Vec<DebriefSar> {
+    sar_views(scenario, decisions)
         .into_iter()
         .map(|sar| {
             let decoy = match sar.result {

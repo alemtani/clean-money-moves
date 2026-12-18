@@ -24,14 +24,17 @@ pub struct GameView {
     pub status: Status,
     /// SARs filed so far, in order.
     pub sars: Vec<SarView>,
-    /// Clients cleared by a wrong SAR. They can't get another.
-    pub cleared: Vec<ClientId>,
     /// The morning banner: the result of a SAR filed at the end of the previous day.
     pub banner: Option<SarBanner>,
+    /// The open clients: the ones that can still be decided on. Each has a tab.
     pub clients: Vec<ClientView>,
-    /// External accounts in the released transactions.
+    /// Clients closed, or cleared by a wrong SAR, in the order they were decided. No tab.
+    pub resolved: Vec<ResolvedView>,
+    /// The other accounts in the released transactions: external ones, and resolved clients'
+    /// accounts under the client's name.
     pub counterparties: Vec<CounterpartyView>,
-    /// Days 1 to the current day only, in time order.
+    /// Days 1 to the current day only, in time order, each with a side in an open client's
+    /// accounts.
     pub transactions: Vec<TxnView>,
     pub facts: Facts,
 }
@@ -51,13 +54,11 @@ pub struct CaseHeader {
 #[serde(tag = "state", rename_all = "snake_case")]
 #[ts(export)]
 pub enum Status {
-    /// `sar_candidates` are the clients a SAR can be filed on today. The server decides, the
-    /// app only offers them.
+    /// Every client in `clients` can be decided on today; at most one SAR a day.
     Playing {
         day: Day,
         weekday: Weekday,
         sars_left: u8,
-        sar_candidates: Vec<ClientId>,
     },
     /// `due_out` is the near miss (DESIGN.md §2.1): on a catch on the last day of play, the
     /// time the launderer's last payment was due out the next morning. `None` otherwise.
@@ -78,7 +79,18 @@ pub struct SarView {
     pub day: Day,
     pub client: ClientId,
     pub result: SarResult,
-    pub reason: Option<String>,
+    pub reason: String,
+}
+
+/// A client that has left the tabs: closed, or taken off by a SAR that found nothing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ResolvedView {
+    pub client: ClientId,
+    pub name: String,
+    /// The day it was decided, at the end of that day.
+    pub day: Day,
+    pub reason: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

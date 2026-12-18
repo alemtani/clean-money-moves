@@ -1,0 +1,221 @@
+import { expect, type Page, test } from "@playwright/test";
+import { choice, decide, endTheDay, reasonBox } from "./decide";
+
+// The day's decisions (DESIGN.md §2, §6.1): each open client's card holds EDD, Close or SAR, End
+// day sends them as one batch, and every outcome's verdict screen and debrief. Expected values are
+// worked out by hand from fixtures/scenarios/fixture/EXPECTED.md ("The state machine on the
+// fixture") and v1.json: the launderer is E, Fixture School of Motoring; A is Test Street Bakery,
+// B is Robin Testwell, C is Testmoor Athletic FC, D is Test Travel; the game opens at the end of
+// day 2 and the last day of play is 4 (k = 5); two SARs; the verdict lines are the fixture's
+// `answer.verdicts`.
+
+const E = "Fixture School of Motoring";
+const A = "Test Street Bakery";
+const B = "Robin Testwell";
+const C = "Testmoor Athletic FC";
+
+const shot = (page: Page, name: string, project: string) =>
+  page.screenshot({
+    path: `test-results/screenshots/${name}-${project}.png`,
+    fullPage: true,
+    animations: "disabled", // rows fade in; capture them settled
+  });
+
+const tab = (page: Page, name: string) => page.getByRole("tab", { name });
+const tabs = (page: Page) => page.getByRole("tab");
+const heading = (page: Page) => page.getByRole("heading", { level: 2 });
+const endDayButton = (page: Page) => page.getByRole("button", { name: "End day" });
+const sars = (page: Page) => page.getByRole("list", { name: "Your SARs" }).getByRole("listitem");
+const resolved = (page: Page) => page.getByRole("list", { name: "Resolved" }).getByRole("listitem");
+// The verdict screen's line on the SAR that ended the game, the first status on the page.
+const endingSar = (page: Page) => page.getByRole("status");
+
+async function openTheGame(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await expect(heading(page)).toHaveText("Day 2 · Friday");
+}
+
+async function endDay(page: Page, nextDay: string) {
+  await endTheDay(page);
+  await expect(heading(page)).toHaveText(nextDay);
+}
+
+test("caught: a SAR on the launderer and a close, the same night", async ({ page }, info) => {
+  await openTheGame(page);
+  // Every client starts on EDD.
+  await tab(page, A).click();
+  await expect(choice(page, A, "EDD")).toBeChecked();
+  await expect(page.getByText("Everyone stays on EDD tonight.")).toBeVisible();
+
+  await decide(page, A, "Close", "Same supplier, same amounts, both days.");
+  await decide(page, E, "SAR", "Strangers paying in once, from different banks.");
+  await expect(page.getByText(`Tonight: close ${A}, SAR on ${E}.`)).toBeVisible();
+  // The tabs say what each client will get.
+  await expect(tab(page, A)).toContainText("· Close");
+  await expect(tab(page, E)).toContainText("· SAR");
+  await shot(page, "decisions-day-2", info.project.name);
+  await endTheDay(page);
+
+  await expect(heading(page)).toHaveText("Nicked. [leak:verdict-caught]");
+  await expect(endingSar(page)).toHaveText(`Your SAR on ${E} came back: they're the launderer.`);
+  await expect(sars(page)).toHaveCount(1);
+  await expect(sars(page).first()).toContainText(`Day 2 · ${E} · Right`);
+  await expect(resolved(page)).toHaveCount(1);
+  await expect(resolved(page).first()).toContainText(`Day 2 · ${A}`);
+  await expect(resolved(page).first()).toContainText("Same supplier, same amounts, both days.");
+  await expect(endDayButton(page)).toHaveCount(0);
+  // Not the last day of play: no near miss.
+  await expect(page.getByText("close of business")).toHaveCount(0);
+  await shot(page, "verdict-caught", info.project.name);
+
+  await page.getByRole("link", { name: "See the debrief" }).click();
+  await expect(page.getByText("Caught · ended on day 2")).toBeVisible();
+  await expect(sars(page).first()).toContainText("Strangers paying in once, from different banks.");
+});
+
+test("caught on the last day (k - 1 = 4): the near miss", async ({ page }, info) => {
+  await openTheGame(page);
+  await endDay(page, "Day 3 · Saturday");
+  await endDay(page, "Day 4 · Sunday");
+  await decide(page, E, "SAR", "Money in from strangers, out abroad.");
+  await endTheDay(page);
+
+  await expect(heading(page)).toHaveText("Nicked. [leak:verdict-caught]");
+  // The cash-out t36 is at 00:50 on day 5.
+  await expect(
+    page.getByText(
+      "Your SAR went in at close of business on day 4. The last payment was due out at 00:50.",
+    ),
+  ).toBeVisible();
+  await shot(page, "verdict-near-miss", info.project.name);
+});
+
+test("closed_launderer: closing E ends the game", async ({ page }, info) => {
+  await openTheGame(page);
+  await endDay(page, "Day 3 · Saturday");
+  await decide(page, E, "Close", "Lesson fees, nothing more.");
+  await endTheDay(page);
+
+  await expect(heading(page)).toHaveText("Shown the door. [leak:verdict-closed-launderer]");
+  // No SAR ended it, so no line on one.
+  await expect(endingSar(page)).toHaveCount(0);
+  await expect(page.getByText("You filed no SARs.")).toBeVisible();
+  await expect(resolved(page)).toHaveCount(1);
+  await expect(resolved(page).first()).toContainText(`Day 3 · ${E}`);
+  await shot(page, "verdict-closed-launderer", info.project.name);
+
+  await page.getByRole("link", { name: "See the debrief" }).click();
+  await expect(page.getByText("Closed the launderer · ended on day 3")).toBeVisible();
+  await expect(page.getByText(`The launderer was ${E}.`)).toBeVisible();
+  await shot(page, "debrief-closed-launderer", info.project.name);
+});
+
+test("a close takes the client off the tabs into the resolved list", async ({ page }, info) => {
+  await openTheGame(page);
+  await expect(tabs(page)).toHaveCount(5);
+  await decide(page, B, "Close", "Salary in, rent out, as the card says.");
+  await endDay(page, "Day 3 · Saturday");
+
+  await expect(tabs(page)).toHaveCount(4);
+  await expect(tab(page, B)).toHaveCount(0);
+  await expect(resolved(page)).toHaveCount(1);
+  await expect(resolved(page).first()).toContainText(`Day 2 · ${B}`);
+  await expect(resolved(page).first()).toContainText("Salary in, rent out, as the card says.");
+  // A close has no result to tell: no morning banner, both SARs left.
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByText("2 SARs left")).toBeVisible();
+  // The day's choices start over: every open client is on EDD.
+  await expect(page.getByText("Everyone stays on EDD tonight.")).toBeVisible();
+  await shot(page, "resolved-closed", info.project.name);
+});
+
+test("out_of_sars: two wrong SARs, with the banner and the cleared client", async ({ page }, info) => {
+  await openTheGame(page);
+
+  // A Close or SAR needs a reason before the day can end.
+  await decide(page, C, "SAR");
+  await expect(endDayButton(page)).toBeDisabled();
+  await expect(page.getByText(`Add a reason for ${C} to end the day.`)).toBeVisible();
+  // One SAR a day: another client can't get one too.
+  await tab(page, A).click();
+  await expect(choice(page, A, "SAR")).toBeDisabled();
+  await expect(page.getByText(`One SAR a day: today's is on ${C}.`)).toBeVisible();
+  await shot(page, "one-sar-a-day", info.project.name);
+  // Spaces aren't a reason.
+  await tab(page, C).click();
+  await reasonBox(page, "SAR").fill("   ");
+  await expect(endDayButton(page)).toBeDisabled();
+  await reasonBox(page, "SAR").fill("Many senders in one day.");
+  await endDay(page, "Day 3 · Saturday");
+
+  await expect(page.getByText("1 SAR left")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText(`${C} isn't the launderer. They're cleared.`);
+  await expect(tab(page, C)).toHaveCount(0);
+  await expect(resolved(page).first()).toContainText(`Day 2 · ${C}`);
+  await shot(page, "banner-cleared", info.project.name);
+
+  await decide(page, A, "SAR", "Lots of cash.");
+  await endTheDay(page);
+  await expect(heading(page)).toHaveText("Wrong 'un. [leak:verdict-out-of-sars]");
+  await expect(endingSar(page)).toHaveText(`Your SAR on ${A} came back clean.`);
+  await expect(sars(page)).toHaveCount(2);
+  await expect(sars(page).nth(0)).toContainText(`Day 2 · ${C} · Wrong`);
+  await expect(sars(page).nth(1)).toContainText(`Day 3 · ${A} · Wrong`);
+  await shot(page, "verdict-out-of-sars", info.project.name);
+
+  await page.getByRole("link", { name: "See the debrief" }).click();
+  await expect(page.getByText("Out of SARs · ended on day 3")).toBeVisible();
+  await expect(sars(page)).toHaveCount(2);
+  await expect(sars(page).nth(0)).toContainText("Many senders in one day.");
+  // Each wrong SAR on a decoy explains it (v1.json's decoys C and A).
+  await expect(page.getByText("Looked suspicious:")).toHaveCount(2);
+});
+
+test("money_gone: a first, wrong SAR on the last day (k - 1 = 4)", async ({ page }, info) => {
+  await openTheGame(page);
+  await endDay(page, "Day 3 · Saturday");
+  await endDay(page, "Day 4 · Sunday");
+  await expect(page.getByText("2 SARs left")).toBeVisible();
+
+  // No extra day after a wrong SAR on day 4: the cash-out is on day 5.
+  await decide(page, C, "SAR", "Many senders in one day.");
+  await endTheDay(page);
+  await expect(heading(page)).toHaveText("Done a runner. [leak:verdict-money-gone]");
+  // The morning banner never comes, so the verdict screen says what the SAR found.
+  await expect(endingSar(page)).toHaveText(`Your SAR on ${C} came back clean.`);
+  await expect(sars(page).first()).toContainText(`Day 4 · ${C} · Wrong`);
+  await shot(page, "verdict-money-gone", info.project.name);
+
+  await page.getByRole("link", { name: "See the debrief" }).click();
+  await expect(page.getByText("The money's gone · ended on day 4")).toBeVisible();
+  await expect(page.getByText(`The launderer was ${E}.`)).toBeVisible();
+  await shot(page, "debrief-money-gone", info.project.name);
+});
+
+test("money_gone: every client on EDD to the end", async ({ page }) => {
+  await openTheGame(page);
+  await endDay(page, "Day 3 · Saturday");
+  await endDay(page, "Day 4 · Sunday");
+  await endTheDay(page);
+  await expect(heading(page)).toHaveText("Done a runner. [leak:verdict-money-gone]");
+  await expect(endingSar(page)).toHaveCount(0);
+  await expect(page.getByText("You filed no SARs.")).toBeVisible();
+});
+
+test("the reason box stops at 500 characters, and is kept between Close and SAR", async ({
+  page,
+}) => {
+  await openTheGame(page);
+  await decide(page, A, "Close");
+  await reasonBox(page, "Close").fill("x".repeat(501));
+  await expect(reasonBox(page, "Close")).toHaveValue("x".repeat(500));
+  await expect(page.getByText("500/500")).toBeVisible();
+  await choice(page, A, "SAR").check();
+  await expect(reasonBox(page, "SAR")).toHaveValue("x".repeat(500));
+  // Back to EDD: no reason box, and End day sends nothing for A.
+  await choice(page, A, "EDD").check();
+  await expect(page.getByLabel(/^Why /)).toHaveCount(0);
+  await expect(page.getByText("Everyone stays on EDD tonight.")).toBeVisible();
+});
