@@ -32,14 +32,26 @@ pub fn window_start(day: Day, days: Day) -> Day {
     day.saturating_sub(days - 1).max(1)
 }
 
+/// A rule: every alert it raises on one client, given every client's money in and out, with IDs
+/// left blank for [`compute`] to number.
+type Rule = fn(&ClientId, &[Movement]) -> Vec<Alert>;
+
+/// The rulebook, in rule order ([`AlertRule`]'s order).
+const RULES: &[Rule] = &[rapid_movement];
+
 /// Every alert the current rulebook raises on `scenario`'s transactions, numbered in the order
 /// they open: by day, then time, then client.
 pub fn compute(scenario: &Scenario) -> Vec<Alert> {
     let movements = movements(scenario);
-    let mut alerts: Vec<Alert> = scenario
-        .clients
+    let mut alerts: Vec<Alert> = RULES
         .iter()
-        .flat_map(|client| rapid_movement(&client.id, &movements))
+        .flat_map(|rule| {
+            let movements = &movements;
+            scenario
+                .clients
+                .iter()
+                .flat_map(move |client| rule(&client.id, movements))
+        })
         .collect();
     alerts.sort_by(|a, b| opened(a).cmp(&opened(b)));
     for (n, alert) in (1..).zip(&mut alerts) {
