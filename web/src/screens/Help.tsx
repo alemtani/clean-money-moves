@@ -82,28 +82,38 @@ function GettingStarted() {
   return (
     <>
       <p>
-        You're a banker with five clients. One is laundering money for a syndicate. Find them before
-        the money's gone.
+        You're the senior analyst. Five clients have been escalated to you, and one of them is
+        laundering money for a syndicate. Find them before the money's gone.
       </p>
       <Fold title="How to play" open>
         <Points points={HOW_TO_PLAY} />
       </Fold>
-      <Fold title="Reading a transaction">
-        <ExampleTransaction />
-        <Points points={READING} />
-      </Fold>
+      <ReadingATransaction />
     </>
   );
 }
 
+/** The example transaction and what each of its fields means, folded. */
+export function ReadingATransaction() {
+  return (
+    <Fold title="Reading a transaction">
+      <ExampleTransaction />
+      <Points points={READING} />
+    </Fold>
+  );
+}
+
 export const HOW_TO_PLAY: Point[] = [
+  ["You're the senior analyst.", "Five clients were escalated to you. One is laundering money."],
   ["One day at a time.", "The case opens at the end of day 2. Read each tab, then press End day."],
   ["Start from the KYC card.", "What the client told the bank to expect. A mismatch is a clue."],
-  ["You only see your bank.", "Payments at other banks are out of sight, as at a real bank."],
-  ["File a SAR to accuse.", "One a day, two in all. Add why you think so."],
-  ["The answer comes next morning.", "Wrong, and that client is cleared and you lose a SAR."],
+  ["EDD, Close or SAR.", "EDD keeps watching. Close clears, SAR accuses: each needs a reason."],
+  ["One SAR a day, two in all.", "The answer comes next morning. Wrong: that client is cleared."],
+  ["Never close the launderer.", "Closing them ends the game that night: they got away."],
+  ["Alerts are leads, not answers.", "Most are false alarms, and laundering can go unalerted."],
+  ["You only see your bank.", "The graph shows who pays and gets paid, through any day you pick."],
   ["The clock is hidden.", "The launderer cashes out at some point, so act early."],
-  ["The debrief teaches.", "Win or lose: who it was, the whole money trail, and feedback."],
+  ["The score.", "Catch the launderer early, on your first SAR. Close the rest early, rightly."],
 ];
 
 const READING: Point[] = [
@@ -173,7 +183,7 @@ function Strategy() {
 }
 
 const RED_FLAGS: Point[] = [
-  ["A change against their own normal.", "Compare a client with their earlier days."],
+  ["A change against their own normal.", "Compare a client with their earlier days and card."],
   ["One-off counterparties.", "New payers who pay once and never return, from many banks."],
   ["Money that moves on.", "What comes in soon goes out again, and little stays."],
   ["It lasts.", "The change carries on over several days, not a one-day spike."],
@@ -186,12 +196,16 @@ const TRAPS: Point[] = [
   ["A one-day burst of new senders.", "A ticket sale or fundraiser. Does it carry on?"],
   ["Foreign currency.", "Importers and travel firms pay abroad as a matter of course."],
   ["Rumours.", "Word on the street is reputation, not evidence. Every client has some."],
+  ["An alert.", "A lead, not a verdict: most are false alarms. Do the card or history explain it?"],
+  ["No alerts.", "A quiet client isn't a clean one: laundering can go unalerted."],
 ];
 
 const TIPS: Point[] = [
   ["Day 1 is a baseline.", "Everyone is new, so nothing can stand out yet."],
   ["Watch the weekday.", "Some businesses trade seven days a week, some shut at weekends."],
-  ["Give a reason.", "Say what changed and since when: the debrief gives feedback on it."],
+  ["Close for a reason.", "Say what explains the activity, not that it looks quiet."],
+  ["SAR for a reason.", "Say what changed, since when, and where the money went."],
+  ["Early and right.", "An early close scores more, with a right reason: the debrief grades it."],
 ];
 
 function LearnMore() {
@@ -199,6 +213,13 @@ function LearnMore() {
     <>
       <Fold title="Glossary">
         <Points points={GLOSSARY} />
+      </Fold>
+      <Fold title="Alert rules">
+        <p>
+          The bank runs the same rules on every client in every case. Each alert states what it
+          measured against the rule's threshold. Ordinary businesses set them off every day.
+        </p>
+        <Points points={ALERT_RULES} />
       </Fold>
       <Fold title="Payment formats">
         <Points points={FORMATS} />
@@ -219,11 +240,61 @@ function LearnMore() {
 
 const GLOSSARY: Point[] = [
   ["AML.", "Anti-money laundering."],
+  ["KYC.", "Know your customer: who a client is, and the activity they told the bank to expect."],
+  ["Alert.", "A lead from the bank's monitoring, raised when a rule's threshold is passed."],
+  [
+    "CDD.",
+    "Customer due diligence: the checks a bank runs on every client. Who they are, where their " +
+      "money comes from and what activity to expect. The KYC card is its record.",
+  ],
+  [
+    "EDD.",
+    "Enhanced due diligence: a closer look at a client who seems higher risk. The bank asks for " +
+      "more, such as documents, the source of funds or what a payment was for, and watches the " +
+      "account closely. Here, keeping the case open to watch another day.",
+  ],
+  ["Close.", "Ending a client's case as innocent, with a reason."],
   ["SAR.", 'Suspicious activity report. Here, filing one means "this client is the launderer".'],
   ["Cleared.", "A client a SAR showed to be innocent."],
+  ["Launderer.", "The one client in five whose activity includes laundering."],
   ["Cash-out.", "When the launderer's scheme completes and the money is gone."],
+  ["Bracket.", "Your score's band, set by when, and on which SAR, you catch the launderer."],
   ["Counterparty.", "The other side of a payment."],
   ["Word on the street.", "A rumour about a client's reputation. Not evidence."],
+];
+
+// What each rule measures and why banks run it. The thresholds live with the rules and show on each
+// alert, so none is repeated here.
+const ALERT_RULES: Point[] = [
+  [
+    "Rapid movement of funds.",
+    "Most of the money in goes out again within days. A launderer's account is a stop on the way.",
+  ],
+  [
+    "Funnel in.",
+    "Many senders within a few days, most of them new. Money gathered from many sources.",
+  ],
+  [
+    "Funnel out.",
+    "Many recipients within a few days, most of them new. Money spread out to blur its trail.",
+  ],
+  [
+    "Activity above expected profile.",
+    "A day's money in or out well above the KYC card. The card is the client's word on normal.",
+  ],
+  [
+    "Change from previous activity.",
+    "A day's volume several times the client's average so far. A sudden change is worth a look.",
+  ],
+  [
+    "Same or similar amounts.",
+    "Several payments of nearly the same size within days. One sum can be broken into pieces.",
+  ],
+  ["Round amounts.", "Several payments in whole thousands within days. Real bills rarely are."],
+  [
+    "Foreign activity.",
+    "A day's foreign-currency volume several times the usual. Borders hide money's trail.",
+  ],
 ];
 
 const FORMATS: Point[] = [
@@ -243,6 +314,8 @@ const PATTERNS: Point[] = [
   ["Scatter-gather.", "Money is split across many accounts, then gathered into one."],
   ["Cycle.", "Money goes round several accounts and comes back to where it started."],
   ["Stack.", "Money passes through layer after layer of accounts."],
+  ["Bipartite.", "One group of accounts pays another group, many to many."],
+  ["Random.", "Money hops from account to account with no fixed shape."],
 ];
 
 const DIFFERENCES: Point[] = [
@@ -253,6 +326,12 @@ const DIFFERENCES: Point[] = [
   ],
   ["Simplified:", "a bank rarely hears back on a SAR. Here you learn the next morning."],
   ["Simplified:", "here exactly one of five is laundering. In real life, often none is."],
+  [
+    "Simplified:",
+    "real EDD asks the client for documents and explanations. Here every client was escalated " +
+      "for a closer look, so you already see all their activity: EDD means watching another day.",
+  ],
+  ["Simplified:", "here closing the launderer ends the game at once. A bank might never know."],
   [
     "Simplified:",
     "a real KYC file states expected activity a month. Here it's a day, to fit the game's days.",

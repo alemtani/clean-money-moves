@@ -48,21 +48,54 @@ test("the menu leads to each page", async ({ page }, info) => {
     "Traps: suspicious-looking, often innocent",
     "Tips",
   ]);
+  await help(page).getByText("Traps: suspicious-looking, often innocent").click();
+  await expect(help(page).getByText("An alert.", { exact: true })).toBeVisible();
+  await expect(help(page).getByText("No alerts.")).toBeVisible();
+  await help(page).getByText("Tips", { exact: true }).click();
+  await expect(help(page).getByText("Close for a reason.")).toBeVisible();
   await shot(page, "help-strategy", info.project.name);
 
   await openPage(page, "Learn more");
   await expect(sections(page)).toHaveText([
     "Glossary",
+    "Alert rules",
     "Payment formats",
     "Laundering patterns",
     "How this differs from a real bank",
     "Future extensions",
   ]);
+  await help(page).getByText("Glossary").click();
+  await expect(help(page).getByText("CDD.")).toBeVisible();
+  await expect(help(page).getByText("EDD.")).toBeVisible();
+  await help(page).getByText("EDD.").scrollIntoViewIfNeeded();
+  await shot(page, "help-glossary", info.project.name);
+  await help(page).getByText("Alert rules").click();
+  for (const rule of [
+    "Rapid movement of funds.",
+    "Funnel in.",
+    "Funnel out.",
+    "Activity above expected profile.",
+    "Change from previous activity.",
+    "Same or similar amounts.",
+    "Round amounts.",
+    "Foreign activity.",
+  ]) {
+    await expect(help(page).getByText(rule)).toBeVisible();
+  }
+  await help(page).getByText("Rapid movement of funds.").scrollIntoViewIfNeeded();
+  await shot(page, "help-alert-rules", info.project.name);
+  await help(page).getByText("Payment formats").click();
+  await expect(help(page).getByText("Reinvestment.")).toBeVisible();
+  await help(page).getByText("Laundering patterns").click();
+  await expect(help(page).getByText("Bipartite.")).toBeVisible();
   await help(page).getByText("Future extensions").click();
   await expect(help(page).getByText("Cash reports.")).toBeVisible();
   // Daily expected activity is a stated simplification.
   await help(page).getByText("How this differs from a real bank").click();
   await expect(help(page).getByText(/a real KYC file states expected activity a month/)).toBeVisible();
+  await expect(help(page).getByText(/real EDD asks the client for documents and explanations/)).toBeVisible();
+  await help(page).getByText(/real EDD asks the client/).scrollIntoViewIfNeeded();
+  await shot(page, "help-real-bank", info.project.name);
 
   await openPage(page, "Acknowledgments");
   await expect(

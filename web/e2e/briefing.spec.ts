@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// The briefing is a pop-up over day 2, where the game opens, with How to play open the first time, and reopens from the
-// case line on any day.
+// The briefing is a pop-up over day 2, where the game opens, with the primer (How to play) open the first time, and
+// reopens from the case line on any day.
 
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({ path: `test-results/screenshots/${name}-${project}.png` });
@@ -23,9 +23,33 @@ test("starting a case opens the briefing over day 2, with How to play open", asy
     briefing(page).getByRole("heading", { name: "Five on Fixture Street" }),
   ).toBeVisible();
   await expect(briefing(page)).toContainText("Your bank: Fixture Bank (United Kingdom)");
-  await expect(briefing(page).getByText("One day at a time.")).toBeVisible();
   await expect(page).toHaveURL(/#\/games\/[^/]+$/);
+  await expect(briefing(page).locator("summary")).toHaveText([
+    "How to play",
+    "Reading a transaction",
+  ]);
+  for (const point of [
+    "You're the senior analyst.",
+    "One day at a time.",
+    "EDD, Close or SAR.",
+    "One SAR a day, two in all.",
+    "Never close the launderer.",
+    "Alerts are leads, not answers.",
+    "You only see your bank.",
+    "The score.",
+  ]) {
+    await expect(briefing(page).getByText(point)).toBeVisible();
+  }
+  await expect(briefing(page)).toContainText("Help has the glossary, the alert rules");
   await shot(page, "briefing-first", info.project.name);
+
+  // The primer ends on a sample transaction, folded until tapped.
+  const example = briefing(page).getByRole("table", { name: "Example transaction" });
+  await expect(example).toBeHidden();
+  await briefing(page).getByText("Reading a transaction").click();
+  await expect(example).toBeVisible();
+  await expect(briefing(page).getByText("Reference.")).toBeVisible();
+  await shot(page, "briefing-reading", info.project.name);
 
   await briefing(page).getByRole("button", { name: "Start day 2" }).click();
   await expect(briefing(page)).toBeHidden();
