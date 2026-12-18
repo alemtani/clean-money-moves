@@ -10,11 +10,12 @@ use common::{TestServer, error_body, status_and_json};
 use reqwest::Response;
 use serde_json::{Value, json};
 
-const END_DAY: &str = r#"{"type":"end_day"}"#;
+const END_DAY: &str = r#"{"type":"end_day","decisions":[]}"#;
 const GIVE_UP: &str = r#"{"type":"give_up"}"#;
-const SAR_E: &str = r#"{"type":"file_sar","client":"E","reason":"strangers pay in once"}"#;
-const SAR_C: &str = r#"{"type":"file_sar","client":"C","reason":"burst of new senders"}"#;
-const SAR_A: &str = r#"{"type":"file_sar","client":"A"}"#;
+const SAR_E: &str = r#"{"type":"end_day","decisions":[{"client":"E","decision":"sar","reason":"strangers pay in once"}]}"#;
+const SAR_C: &str = r#"{"type":"end_day","decisions":[{"client":"C","decision":"sar","reason":"burst of new senders"}]}"#;
+const SAR_A: &str = r#"{"type":"end_day","decisions":[{"client":"A","decision":"sar","reason":"cash"}]}"#;
+const CLOSE_E: &str = r#"{"type":"end_day","decisions":[{"client":"E","decision":"close","reason":"quiet"}]}"#;
 
 async fn debrief(s: &TestServer, token: &str, id: &str) -> Response {
     s.get_as(&format!("/api/v1/games/{id}/debrief"), token)
@@ -24,7 +25,7 @@ async fn debrief(s: &TestServer, token: &str, id: &str) -> Response {
 }
 
 /// A debrief SAR: the SAR's fields, and its decoy's note (`null` unless a wrong SAR on a decoy).
-fn sar(index: u8, day: u8, client: &str, result: &str, reason: Option<&str>) -> Value {
+fn sar(index: u8, day: u8, client: &str, result: &str, reason: &str) -> Value {
     json!({
         "index": index, "day": day, "client": client, "result": result, "reason": reason,
         "decoy": null,
@@ -95,7 +96,7 @@ async fn a_game_still_playing_has_no_debrief_yet() {
 
 #[tokio::test]
 async fn caught_on_day_2() {
-    let sars = json!([sar(1, 2, "E", "launderer", Some("strangers pay in once"))]);
+    let sars = json!([sar(1, 2, "E", "launderer", "strangers pay in once")]);
     let expected = stub("caught", 2, "Nicked. [leak:verdict-caught]", sars);
     assert_debrief(&[SAR_E], expected).await;
 }
@@ -105,12 +106,12 @@ async fn out_of_sars_on_day_3() {
     // v1.json's decoy notes for C and A.
     let sars = json!([
         with_note(
-            sar(1, 2, "C", "innocent", Some("burst of new senders")),
+            sar(1, 2, "C", "innocent", "burst of new senders"),
             "Many senders in a day means fan-in.",
             "One day of renewals, and the money stayed put. [leak:decoy-C]",
         ),
         with_note(
-            sar(2, 3, "A", "innocent", None),
+            sar(2, 3, "A", "innocent", "cash"),
             "Lots of cash means suspicious.",
             "The same cash payment to the same supplier every day. [leak:decoy-A]",
         ),
@@ -122,6 +123,17 @@ async fn out_of_sars_on_day_3() {
         sars,
     );
     assert_debrief(&[SAR_C, SAR_A], expected).await;
+}
+
+#[tokio::test]
+async fn closed_the_launderer_on_day_2() {
+    let expected = stub(
+        "closed_launderer",
+        2,
+        "Shown the door. [leak:verdict-closed-launderer]",
+        json!([]),
+    );
+    assert_debrief(&[CLOSE_E], expected).await;
 }
 
 #[tokio::test]

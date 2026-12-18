@@ -12,7 +12,7 @@ mod common;
 
 use std::path::Path;
 
-use common::actions::{act, actions_path, end_day, file_sar, give_up, key};
+use common::actions::{act, actions_path, close, decide, end_day, file_sar, give_up, key};
 use common::{TestServer, seq_uuid};
 use game::Outcome;
 use game::leak::{LeakScanner, Moment};
@@ -30,6 +30,7 @@ fn ended(outcome: Outcome, last_day: u8) -> Moment {
 fn verdict_marker(outcome: Outcome) -> &'static str {
     match outcome {
         Outcome::Caught => "[leak:verdict-caught]",
+        Outcome::ClosedLaunderer => "[leak:verdict-closed-launderer]",
         Outcome::OutOfSars => "[leak:verdict-out-of-sars]",
         Outcome::MoneyGone => "[leak:verdict-money-gone]",
         Outcome::GaveUp => "[leak:verdict-gave-up]",
@@ -223,11 +224,11 @@ impl Played {
     }
 }
 
-/// An action the rules refuse at `moment`: a SAR on an unknown client, or any action after the
-/// end.
+/// An action the rules refuse at `moment`: a batch with a decision on an unknown client, or any
+/// action after the end.
 fn refused_at(moment: Moment) -> Value {
     match moment {
-        Moment::Playing { .. } => file_sar("Z", None),
+        Moment::Playing { .. } => file_sar("Z", "why Z"),
         Moment::Ended { .. } => give_up(),
     }
 }
@@ -248,7 +249,7 @@ const WHY_C: &str = "burst of new senders";
 #[tokio::test]
 async fn a_catch_on_day_2_leaks_nothing() {
     let mut g = Played::start().await;
-    g.step(file_sar("E", None), ended(Outcome::Caught, 2)).await;
+    g.step(file_sar("E", "why E"), ended(Outcome::Caught, 2)).await;
     g.retry_all().await;
 }
 
@@ -257,24 +258,24 @@ async fn a_catch_on_day_4_leaks_nothing() {
     let mut g = Played::start().await;
     g.step(end_day(), on_day(3)).await;
     g.step(end_day(), on_day(4)).await;
-    g.step(file_sar("E", None), ended(Outcome::Caught, 4)).await;
+    g.step(file_sar("E", "why E"), ended(Outcome::Caught, 4)).await;
     g.retry_all().await;
 }
 
 #[tokio::test]
 async fn a_catch_after_a_wrong_sar_leaks_nothing() {
     let mut g = Played::start().await;
-    g.step(file_sar("C", Some(WHY_C)), on_day(3)).await;
-    g.reject(file_sar("C", None), on_day(3)).await;
-    g.step(file_sar("E", None), ended(Outcome::Caught, 3)).await;
+    g.step(file_sar("C", WHY_C), on_day(3)).await;
+    g.reject(file_sar("C", "why C"), on_day(3)).await;
+    g.step(file_sar("E", "why E"), ended(Outcome::Caught, 3)).await;
     g.retry_all().await;
 }
 
 #[tokio::test]
 async fn running_out_of_sars_leaks_nothing() {
     let mut g = Played::start().await;
-    g.step(file_sar("C", Some(WHY_C)), on_day(3)).await;
-    g.step(file_sar("A", None), ended(Outcome::OutOfSars, 3))
+    g.step(file_sar("C", WHY_C), on_day(3)).await;
+    g.step(file_sar("A", "why A"), ended(Outcome::OutOfSars, 3))
         .await;
     g.retry_all().await;
 }
@@ -293,8 +294,24 @@ async fn the_money_going_after_a_wrong_first_sar_on_day_4_leaks_nothing() {
     let mut g = Played::start().await;
     g.step(end_day(), on_day(3)).await;
     g.step(end_day(), on_day(4)).await;
-    g.step(file_sar("C", Some(WHY_C)), ended(Outcome::MoneyGone, 4))
+    g.step(file_sar("C", WHY_C), ended(Outcome::MoneyGone, 4))
         .await;
+    g.retry_all().await;
+}
+
+#[tokio::test]
+async fn closing_the_launderer_leaks_nothing() {
+    let mut g = Played::start().await;
+    g.step(close("B", "salary in"), on_day(3)).await;
+    g.reject(close("B", "again"), on_day(3)).await;
+    g.reject(decide(&[("A", "sar", "a"), ("D", "sar", "d")]), on_day(3))
+        .await;
+    g.reject(decide(&[("A", "close", " ")]), on_day(3)).await;
+    g.step(
+        decide(&[("C", "sar", WHY_C), ("E", "close", "quiet")]),
+        ended(Outcome::ClosedLaunderer, 3),
+    )
+    .await;
     g.retry_all().await;
 }
 

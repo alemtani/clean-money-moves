@@ -1,4 +1,4 @@
-//! The state machine on the fixture (DESIGN.md §6.1). Expected values are from
+//! The state machine on the fixture (DESIGN.md §6.1, §4). Expected values are from
 //! `fixtures/scenarios/fixture/EXPECTED.md`, "The state machine on the fixture": *k* = 5, so the
 //! game opens at the end of day 2 and the player decides on days 2–4, with two SARs, and the
 //! launderer is E.
@@ -6,31 +6,48 @@
 mod common;
 
 use common::fixture;
-use game::{Action, Game, Outcome, Rejected, Sar, SarResult, apply, replay};
+use game::{Action, Decided, Decision, DecisionKind, Game, Outcome, Rejected, apply, replay};
 use proptest::prelude::*;
 use scenario::{ClientId, Day};
 
-fn end_day() -> Action {
-    Action::EndDay {}
+fn close(client: &str) -> Decision {
+    Decision {
+        client: ClientId::new(client),
+        decision: DecisionKind::Close,
+        reason: format!("close {client}"),
+    }
+}
+
+fn sar(client: &str) -> Decision {
+    Decision {
+        client: ClientId::new(client),
+        decision: DecisionKind::Sar,
+        reason: format!("sar {client}"),
+    }
+}
+
+fn end_day(decisions: &[Decision]) -> Action {
+    Action::EndDay {
+        decisions: decisions.to_vec(),
+    }
+}
+
+/// End the day with every client on EDD.
+fn edd() -> Action {
+    end_day(&[])
 }
 
 fn give_up() -> Action {
     Action::GiveUp {}
 }
 
-fn sar(client: &str) -> Action {
-    Action::FileSar {
-        client: ClientId::new(client),
-        reason: None,
-    }
-}
-
-fn filed(day: Day, client: &str, result: SarResult) -> Sar {
-    Sar {
+/// `decision`, as recorded at the end of `day`.
+fn on(day: Day, decision: &Decision) -> Decided {
+    Decided {
         day,
-        client: ClientId::new(client),
-        reason: None,
-        result,
+        client: decision.client.clone(),
+        kind: decision.decision,
+        reason: decision.reason.clone(),
     }
 }
 
@@ -39,14 +56,14 @@ fn play(actions: &[Action]) -> Game {
     replay(fixture(), actions).expect("every action is legal")
 }
 
-fn playing(day: Day, sars: Vec<Sar>) -> Game {
-    Game::Playing { day, sars }
+fn playing(day: Day, decisions: Vec<Decided>) -> Game {
+    Game::Playing { day, decisions }
 }
 
-fn ended(outcome: Outcome, sars: Vec<Sar>, last_day: Day) -> Game {
+fn ended(outcome: Outcome, decisions: Vec<Decided>, last_day: Day) -> Game {
     Game::Ended {
         outcome,
-        sars,
+        decisions,
         last_day,
     }
 }
@@ -56,27 +73,30 @@ const CLIENTS: [&str; 5] = ["A", "B", "C", "D", "E"];
 // ── Opening on day 2 ────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn a_new_game_opens_on_day_2_with_no_sars_at_version_0() {
+fn a_new_game_opens_on_day_2_with_no_decisions_at_version_0() {
     let game = Game::start();
     assert_eq!(game, playing(2, vec![]));
     assert_eq!(game.version(), 0);
+    assert_eq!(game.sars_left(fixture()), 2);
     assert_eq!(play(&[]), game);
 }
 
 #[test]
-fn on_day_2_a_sar_can_be_filed_on_any_client() {
+fn on_day_2_any_client_can_be_closed_or_get_a_sar() {
     for client in CLIENTS {
-        assert!(
-            apply(&Game::start(), sar(client), fixture()).is_ok(),
-            "SAR on {client} on day 2"
-        );
+        for decision in [close(client), sar(client)] {
+            assert!(
+                apply(&Game::start(), end_day(&[decision.clone()]), fixture()).is_ok(),
+                "{decision:?} on day 2"
+            );
+        }
     }
 }
 
 #[test]
-fn day_2_allows_end_day_and_give_up() {
+fn day_2_ends_with_everyone_on_edd_or_with_giving_up() {
     assert_eq!(
-        apply(&Game::start(), end_day(), fixture()),
+        apply(&Game::start(), edd(), fixture()),
         Ok(playing(3, vec![]))
     );
     assert_eq!(
@@ -85,152 +105,188 @@ fn day_2_allows_end_day_and_give_up() {
     );
 }
 
-// ── Caught ──────────────────────────────────────────────────────────────────────────────────
+// ── Row 1: a close on the launderer ─────────────────────────────────────────────────────────
 
 #[test]
-fn a_sar_on_e_at_the_end_of_day_2_catches_them() {
+fn closing_e_on_any_day_closes_the_launderer() {
     assert_eq!(
-        play(&[sar("E")]),
+        play(&[end_day(&[close("E")])]),
+        ended(Outcome::ClosedLaunderer, vec![on(2, &close("E"))], 2)
+    );
+    assert_eq!(
+        play(&[edd(), edd(), end_day(&[close("E")])]),
+        ended(Outcome::ClosedLaunderer, vec![on(4, &close("E"))], 4)
+    );
+}
+
+#[test]
+fn closing_e_and_a_wrong_sar_the_same_night_closes_the_launderer_first() {
+    // DESIGN.md §4: the close resolves first; both decisions are recorded.
+    let batch = [sar("C"), close("E")];
+    assert_eq!(
+        play(&[end_day(&batch)]),
         ended(
-            Outcome::Caught,
-            vec![filed(2, "E", SarResult::Launderer)],
+            Outcome::ClosedLaunderer,
+            vec![on(2, &sar("C")), on(2, &close("E"))],
             2
         )
     );
 }
 
 #[test]
-fn a_sar_on_e_at_the_end_of_day_3_catches_them() {
+fn closing_e_with_the_second_sar_the_same_night_still_closes_the_launderer() {
+    // Row 1 comes before row 3 (out of SARs).
     assert_eq!(
-        play(&[end_day(), sar("E")]),
+        play(&[end_day(&[sar("C")]), end_day(&[sar("A"), close("E")])]),
         ended(
-            Outcome::Caught,
-            vec![filed(3, "E", SarResult::Launderer)],
+            Outcome::ClosedLaunderer,
+            vec![on(2, &sar("C")), on(3, &sar("A")), on(3, &close("E"))],
             3
         )
     );
 }
 
+// ── Row 2: a SAR on the launderer ───────────────────────────────────────────────────────────
+
 #[test]
-fn a_sar_on_e_at_the_end_of_day_4_the_last_day_catches_them() {
+fn a_sar_on_e_at_the_end_of_day_2_3_or_4_catches_them() {
     assert_eq!(
-        play(&[end_day(), end_day(), sar("E")]),
+        play(&[end_day(&[sar("E")])]),
+        ended(Outcome::Caught, vec![on(2, &sar("E"))], 2)
+    );
+    assert_eq!(
+        play(&[edd(), end_day(&[sar("E")])]),
+        ended(Outcome::Caught, vec![on(3, &sar("E"))], 3)
+    );
+    // Day 4 is the last day of play: the SAR lands before the cash-out on day 5.
+    assert_eq!(
+        play(&[edd(), edd(), end_day(&[sar("E")])]),
+        ended(Outcome::Caught, vec![on(4, &sar("E"))], 4)
+    );
+}
+
+#[test]
+fn a_sar_on_e_with_closes_on_others_catches_them_and_keeps_the_closes() {
+    let batch = [close("A"), sar("E"), close("D")];
+    assert_eq!(
+        play(&[end_day(&batch)]),
         ended(
             Outcome::Caught,
-            vec![filed(4, "E", SarResult::Launderer)],
-            4
+            vec![on(2, &close("A")), on(2, &sar("E")), on(2, &close("D"))],
+            2
         )
     );
 }
 
 #[test]
-fn the_sar_keeps_its_reason() {
-    let with_reason = Action::FileSar {
-        client: ClientId::new("E"),
-        reason: Some("strangers paying in once".into()),
+fn the_decision_keeps_its_reason() {
+    let reasoned = Decision {
+        reason: "strangers paying in once".into(),
+        ..sar("E")
     };
-    let Game::Ended { sars, .. } = play(&[with_reason]) else {
+    let Game::Ended { decisions, .. } = play(&[end_day(&[reasoned])]) else {
         panic!("a SAR on E ends the game");
     };
-    assert_eq!(sars[0].reason.as_deref(), Some("strangers paying in once"));
+    assert_eq!(decisions[0].reason, "strangers paying in once");
 }
 
-// ── A wrong SAR on C at the end of day 2 ────────────────────────────────────────────────────
+// ── Row 3: the second SAR on an innocent client ─────────────────────────────────────────────
 
 fn after_wrong_sar_on_c() -> Game {
-    play(&[sar("C")])
+    play(&[end_day(&[sar("C")])])
 }
 
 #[test]
-fn a_wrong_sar_on_c_moves_to_day_3_with_c_innocent() {
-    // One SAR filed of two: one left. The banner is the last SAR's result.
-    assert_eq!(
-        after_wrong_sar_on_c(),
-        playing(3, vec![filed(2, "C", SarResult::Innocent)])
-    );
-}
-
-#[test]
-fn after_c_is_cleared_the_candidates_are_a_b_d_e() {
+fn a_wrong_sar_on_c_moves_to_day_3_with_one_sar_left() {
     let game = after_wrong_sar_on_c();
-    assert_eq!(
-        apply(&game, sar("C"), fixture()),
-        Err(Rejected::ClientCleared(ClientId::new("C")))
-    );
-    for client in ["A", "B", "D", "E"] {
-        assert!(
-            apply(&game, sar(client), fixture()).is_ok(),
-            "{client} is a candidate"
-        );
-    }
+    assert_eq!(game, playing(3, vec![on(2, &sar("C"))]));
+    assert_eq!(game.sars_left(fixture()), 1);
 }
 
 #[test]
 fn then_a_sar_on_a_runs_out_of_sars() {
     assert_eq!(
-        apply(&after_wrong_sar_on_c(), sar("A"), fixture()),
+        apply(&after_wrong_sar_on_c(), end_day(&[sar("A")]), fixture()),
         Ok(ended(
             Outcome::OutOfSars,
-            vec![
-                filed(2, "C", SarResult::Innocent),
-                filed(3, "A", SarResult::Innocent)
-            ],
+            vec![on(2, &sar("C")), on(3, &sar("A"))],
             3
         ))
+    );
+}
+
+#[test]
+fn out_of_sars_on_the_last_day_is_out_of_sars_not_money_gone() {
+    // Row 3 comes before row 4.
+    assert_eq!(
+        play(&[end_day(&[sar("C")]), edd(), end_day(&[sar("A")])]),
+        ended(
+            Outcome::OutOfSars,
+            vec![on(2, &sar("C")), on(4, &sar("A"))],
+            4
+        )
     );
 }
 
 #[test]
 fn then_a_sar_on_e_catches_them() {
     assert_eq!(
-        apply(&after_wrong_sar_on_c(), sar("E"), fixture()),
+        apply(&after_wrong_sar_on_c(), end_day(&[sar("E")]), fixture()),
         Ok(ended(
             Outcome::Caught,
-            vec![
-                filed(2, "C", SarResult::Innocent),
-                filed(3, "E", SarResult::Launderer)
-            ],
+            vec![on(2, &sar("C")), on(3, &sar("E"))],
             3
         ))
     );
 }
 
+// ── Row 4: the last day ends ────────────────────────────────────────────────────────────────
+
 #[test]
-fn then_ending_days_3_and_4_lets_the_money_go() {
-    let day_4 = apply(&after_wrong_sar_on_c(), end_day(), fixture()).unwrap();
-    assert_eq!(day_4, playing(4, vec![filed(2, "C", SarResult::Innocent)]));
+fn ending_days_2_3_and_4_on_edd_lets_the_money_go() {
+    assert_eq!(play(&[edd()]), playing(3, vec![]));
+    assert_eq!(play(&[edd(), edd()]), playing(4, vec![]));
     assert_eq!(
-        apply(&day_4, end_day(), fixture()),
-        Ok(ended(
-            Outcome::MoneyGone,
-            vec![filed(2, "C", SarResult::Innocent)],
-            4
-        ))
+        play(&[edd(), edd(), edd()]),
+        ended(Outcome::MoneyGone, vec![], 4)
     );
 }
-
-// ── Money gone ──────────────────────────────────────────────────────────────────────────────
 
 #[test]
 fn a_wrong_first_sar_on_day_4_lets_the_money_go_with_no_extra_day() {
     assert_eq!(
-        play(&[end_day(), end_day(), sar("D")]),
+        play(&[edd(), edd(), end_day(&[sar("D")])]),
+        ended(Outcome::MoneyGone, vec![on(4, &sar("D"))], 4)
+    );
+}
+
+#[test]
+fn closes_on_innocent_clients_on_the_last_day_let_the_money_go() {
+    let batch = [close("A"), close("B")];
+    assert_eq!(
+        play(&[edd(), edd(), end_day(&batch)]),
         ended(
             Outcome::MoneyGone,
-            vec![filed(4, "D", SarResult::Innocent)],
+            vec![on(4, &close("A")), on(4, &close("B"))],
             4
         )
     );
 }
 
+// ── Row 5: otherwise, the next day ──────────────────────────────────────────────────────────
+
 #[test]
-fn ending_days_2_3_and_4_with_no_sar_lets_the_money_go() {
-    assert_eq!(play(&[end_day()]), playing(3, vec![]));
-    assert_eq!(play(&[end_day(), end_day()]), playing(4, vec![]));
+fn closes_on_innocent_clients_move_to_the_next_day() {
+    let game = play(&[end_day(&[close("A"), close("B")]), end_day(&[close("D")])]);
     assert_eq!(
-        play(&[end_day(), end_day(), end_day()]),
-        ended(Outcome::MoneyGone, vec![], 4)
+        game,
+        playing(
+            4,
+            vec![on(2, &close("A")), on(2, &close("B")), on(3, &close("D"))]
+        )
     );
+    // A close uses no SAR.
+    assert_eq!(game.sars_left(fixture()), 2);
 }
 
 // ── Give up ─────────────────────────────────────────────────────────────────────────────────
@@ -239,39 +295,114 @@ fn ending_days_2_3_and_4_with_no_sar_lets_the_money_go() {
 fn giving_up_ends_the_game_on_that_day() {
     assert_eq!(play(&[give_up()]), ended(Outcome::GaveUp, vec![], 2));
     assert_eq!(
-        play(&[end_day(), give_up()]),
-        ended(Outcome::GaveUp, vec![], 3)
-    );
-    assert_eq!(
-        play(&[end_day(), end_day(), give_up()]),
+        play(&[edd(), edd(), give_up()]),
         ended(Outcome::GaveUp, vec![], 4)
     );
     assert_eq!(
-        play(&[sar("C"), give_up()]),
-        ended(Outcome::GaveUp, vec![filed(2, "C", SarResult::Innocent)], 3)
+        play(&[end_day(&[sar("C"), close("A")]), give_up()]),
+        ended(
+            Outcome::GaveUp,
+            vec![on(2, &sar("C")), on(2, &close("A"))],
+            3
+        )
     );
 }
 
-// ── Rejected ────────────────────────────────────────────────────────────────────────────────
+// ── Batch checks: the whole batch is refused ────────────────────────────────────────────────
+
+fn refused(game: &Game, batch: &[Decision]) -> Rejected {
+    apply(game, end_day(batch), fixture()).expect_err("the batch is refused")
+}
 
 #[test]
-fn a_sar_on_an_unknown_client_is_rejected() {
+fn a_decision_on_an_unknown_client_is_refused() {
     assert_eq!(
-        apply(&Game::start(), sar("Z"), fixture()),
-        Err(Rejected::UnknownClient(ClientId::new("Z")))
+        refused(&Game::start(), &[close("A"), close("Z")]),
+        Rejected::UnknownClient(ClientId::new("Z"))
     );
+}
+
+#[test]
+fn a_decision_on_a_cleared_client_is_refused() {
+    let game = after_wrong_sar_on_c();
+    assert_eq!(
+        refused(&game, &[close("C")]),
+        Rejected::Resolved(ClientId::new("C"))
+    );
+    assert_eq!(
+        refused(&game, &[close("A"), sar("C")]),
+        Rejected::Resolved(ClientId::new("C"))
+    );
+}
+
+#[test]
+fn a_decision_on_a_closed_client_is_refused() {
+    let game = play(&[end_day(&[close("B")])]);
+    for decision in [close("B"), sar("B")] {
+        assert_eq!(
+            refused(&game, &[decision]),
+            Rejected::Resolved(ClientId::new("B"))
+        );
+    }
+}
+
+#[test]
+fn two_decisions_for_one_client_are_refused() {
+    assert_eq!(
+        refused(&Game::start(), &[close("A"), sar("A")]),
+        Rejected::Twice(ClientId::new("A"))
+    );
+    assert_eq!(
+        refused(&Game::start(), &[close("A"), close("B"), close("A")]),
+        Rejected::Twice(ClientId::new("A"))
+    );
+}
+
+#[test]
+fn two_sars_in_one_batch_are_refused() {
+    assert_eq!(
+        refused(&Game::start(), &[sar("A"), close("B"), sar("E")]),
+        Rejected::TwoSars
+    );
+}
+
+#[test]
+fn a_blank_reason_is_refused() {
+    for reason in ["", " ", "  \t\n "] {
+        let blank = Decision {
+            reason: reason.into(),
+            ..close("D")
+        };
+        assert_eq!(
+            refused(&Game::start(), &[close("A"), blank]),
+            Rejected::BlankReason(ClientId::new("D")),
+            "{reason:?}"
+        );
+    }
+}
+
+#[test]
+fn a_refused_batch_applies_nothing_even_its_launderer_decision() {
+    // The SAR on E would catch them, but the batch also has two SARs.
+    let game = Game::start();
+    assert_eq!(
+        apply(&game, end_day(&[sar("E"), sar("A")]), fixture()),
+        Err(Rejected::TwoSars)
+    );
+    assert_eq!(game, playing(2, vec![]));
 }
 
 #[test]
 fn any_action_after_the_end_is_rejected() {
     let endings = [
-        play(&[sar("E")]),
-        play(&[sar("C"), sar("A")]),
-        play(&[end_day(), end_day(), end_day()]),
+        play(&[end_day(&[sar("E")])]),
+        play(&[end_day(&[close("E")])]),
+        play(&[end_day(&[sar("C")]), end_day(&[sar("A")])]),
+        play(&[edd(), edd(), edd()]),
         play(&[give_up()]),
     ];
     for game in endings {
-        for action in [end_day(), give_up(), sar("E"), sar("B"), sar("Z")] {
+        for action in [edd(), give_up(), end_day(&[sar("B")]), end_day(&[close("Z")])] {
             assert_eq!(
                 apply(&game, action.clone(), fixture()),
                 Err(Rejected::GameEnded),
@@ -284,11 +415,11 @@ fn any_action_after_the_end_is_rejected() {
 #[test]
 fn replay_stops_at_the_first_rejected_action() {
     assert_eq!(
-        replay(fixture(), &[end_day(), sar("Z"), end_day()]),
+        replay(fixture(), &[edd(), end_day(&[close("Z")]), edd()]),
         Err(Rejected::UnknownClient(ClientId::new("Z")))
     );
     assert_eq!(
-        replay(fixture(), &[give_up(), end_day()]),
+        replay(fixture(), &[give_up(), edd()]),
         Err(Rejected::GameEnded)
     );
 }
@@ -298,35 +429,41 @@ fn replay_stops_at_the_first_rejected_action() {
 #[test]
 fn each_applied_action_adds_1_to_the_version() {
     // EXPECTED.md: a new game is version 0 on day 2; each applied action adds 1.
-    let cases: [(&[Action], u32); 9] = [
-        (&[end_day()], 1),
-        (&[give_up()], 1),
-        (&[sar("E")], 1),
-        (&[end_day(), give_up()], 2),
-        (&[end_day(), sar("E")], 2),
-        (&[sar("C")], 1),
-        (&[sar("C"), sar("A")], 2),
-        (&[sar("C"), give_up()], 2),
-        (&[end_day(), end_day(), end_day()], 3),
+    let cases: [(Vec<Action>, u32); 8] = [
+        (vec![edd()], 1),
+        (vec![give_up()], 1),
+        (vec![end_day(&[sar("E")])], 1),
+        (vec![end_day(&[close("E")])], 1),
+        (vec![edd(), give_up()], 2),
+        (vec![end_day(&[sar("C")]), end_day(&[sar("A")])], 2),
+        (vec![end_day(&[close("A"), sar("C")]), give_up()], 2),
+        (vec![edd(), edd(), edd()], 3),
     ];
     for (actions, version) in cases {
-        assert_eq!(play(actions).version(), version, "{actions:?}");
+        assert_eq!(play(&actions).version(), version, "{actions:?}");
     }
 }
 
 // ── Properties ──────────────────────────────────────────────────────────────────────────────
 
-/// Any action, legal or not: every client, an unknown one, with and without a reason.
-fn any_action() -> impl Strategy<Value = Action> {
+/// Any decision, legal or not: every client and an unknown one, a close or a SAR, a reason that
+/// may be blank.
+fn any_decision() -> impl Strategy<Value = Decision> {
     let client = prop::sample::select(vec!["A", "B", "C", "D", "E", "Z"]);
-    let reason = prop::option::of("[a-z ]{0,12}");
+    let kind = prop::sample::select(vec![DecisionKind::Close, DecisionKind::Sar]);
+    (client, kind, "[a-z ]{0,6}").prop_map(|(c, decision, reason)| Decision {
+        client: ClientId::new(c),
+        decision,
+        reason,
+    })
+}
+
+/// Any action: a batch of up to three decisions, or giving up.
+fn any_action() -> impl Strategy<Value = Action> {
     prop_oneof![
-        3 => Just(Action::EndDay {}),
+        6 => prop::collection::vec(any_decision(), 0..3)
+            .prop_map(|decisions| Action::EndDay { decisions }),
         1 => Just(Action::GiveUp {}),
-        3 => (client, reason).prop_map(|(c, reason)| Action::FileSar {
-            client: ClientId::new(c),
-            reason,
-        }),
     ]
 }
 
@@ -343,10 +480,16 @@ fn apply_all(actions: &[Action]) -> (Game, Vec<Action>) {
     (game, accepted)
 }
 
+fn decisions(game: &Game) -> &[Decided] {
+    match game {
+        Game::Playing { decisions, .. } | Game::Ended { decisions, .. } => decisions,
+    }
+}
+
 proptest! {
     #[test]
     fn replaying_the_accepted_actions_gives_the_same_state(
-        actions in prop::collection::vec(any_action(), 0..12)
+        actions in prop::collection::vec(any_action(), 0..8)
     ) {
         let (game, accepted) = apply_all(&actions);
         prop_assert_eq!(replay(fixture(), &accepted), Ok(game));
@@ -354,7 +497,7 @@ proptest! {
 
     #[test]
     fn an_ended_game_stays_ended(
-        actions in prop::collection::vec(any_action(), 0..12),
+        actions in prop::collection::vec(any_action(), 0..8),
         more in any_action(),
     ) {
         let (game, _) = apply_all(&actions);
@@ -365,9 +508,33 @@ proptest! {
 
     #[test]
     fn the_version_is_the_number_of_actions_applied(
-        actions in prop::collection::vec(any_action(), 0..12)
+        actions in prop::collection::vec(any_action(), 0..8)
     ) {
         let (game, accepted) = apply_all(&actions);
         prop_assert_eq!(game.version() as usize, accepted.len());
+    }
+
+    /// Any run of legal batches ends by day k − 1 = 4, uses at most 2 SARs, and decides each
+    /// client at most once.
+    #[test]
+    fn legal_batches_end_by_the_last_day_with_at_most_two_sars_and_one_decision_a_client(
+        batches in prop::collection::vec(prop::collection::vec(any_decision(), 0..3), 3)
+    ) {
+        let actions: Vec<Action> =
+            batches.into_iter().map(|decisions| Action::EndDay { decisions }).collect();
+        let (game, _) = apply_all(&actions);
+        let mut legal = actions.clone();
+        legal.extend([edd(), edd(), edd()]);
+        let (game_after, _) = apply_all(&legal);
+        let ends_by_day_4 = matches!(game_after, Game::Ended { last_day, .. } if last_day <= 4);
+        prop_assert!(ends_by_day_4);
+        for game in [game, game_after] {
+            let decided = decisions(&game);
+            let sars = decided.iter().filter(|d| d.kind == DecisionKind::Sar).count();
+            prop_assert!(sars <= 2);
+            for (i, d) in decided.iter().enumerate() {
+                prop_assert!(!decided[..i].iter().any(|e| e.client == d.client));
+            }
+        }
     }
 }

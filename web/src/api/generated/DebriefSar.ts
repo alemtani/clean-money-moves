@@ -14,4 +14,4 @@ index: number,
 /**
  * The day it was filed, at the end of that day.
  */
-day: number, client: ClientId, result: SarResult, reason: string | null, };
+day: number, client: ClientId, result: SarResult, reason: string, };

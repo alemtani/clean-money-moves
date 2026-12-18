@@ -37,7 +37,7 @@ fn fixture_loads_with_its_hand_checked_contents() {
 
     assert_eq!(s.id.as_str(), "fixture");
     assert_eq!(s.version, 1);
-    assert_eq!(s.format_version, 2);
+    assert_eq!(s.format_version, 3);
     assert_eq!(s.clients.len(), 5);
     assert_eq!(s.accounts.len(), 23);
     assert_eq!(s.transactions.len(), 37);
@@ -106,22 +106,37 @@ fn transactions_are_in_day_minute_id_order_whatever_the_file_order() {
 fn an_unknown_format_version_is_refused_before_parsing_the_rest() {
     // A future format may have different fields, so the version is checked first.
     let err = load_edited(|v| {
-        v["format_version"] = json!(3);
-        v["a_field_from_format_3"] = json!(true);
+        v["format_version"] = json!(4);
+        v["a_field_from_format_4"] = json!(true);
     })
     .unwrap_err();
-    assert_eq!(err, LoadError::UnsupportedFormat(3));
+    assert_eq!(err, LoadError::UnsupportedFormat(4));
 }
 
 #[test]
-fn the_six_client_format_1_is_refused() {
-    // The switch to the senior analyst game drops format 1 (DECISIONS.md, "Contract (M0)").
-    let err = load_edited(|v| v["format_version"] = json!(1)).unwrap_err();
-    assert_eq!(err, LoadError::UnsupportedFormat(1));
+fn the_formats_before_the_decision_batch_are_refused() {
+    // Until the senior analyst game ships, a format change drops the formats before it
+    // (DECISIONS.md, "Contract (M0)"): format 1 (six clients), format 2 (no closed-launderer line).
+    for old in [1, 2] {
+        let err = load_edited(|v| v["format_version"] = json!(old)).unwrap_err();
+        assert_eq!(err, LoadError::UnsupportedFormat(old));
+    }
     assert_eq!(
-        err.to_string(),
-        "format version 1 isn't supported (supported: [2])"
+        LoadError::UnsupportedFormat(2).to_string(),
+        "format version 2 isn't supported (supported: [3])"
     );
+}
+
+#[test]
+fn a_file_without_the_closed_launderer_verdict_is_a_parse_error() {
+    let err = load_edited(|v| {
+        v["answer"]["verdicts"]
+            .as_object_mut()
+            .unwrap()
+            .remove("closed_launderer");
+    })
+    .unwrap_err();
+    assert!(matches!(err, LoadError::Parse(_)), "{err:?}");
 }
 
 #[test]

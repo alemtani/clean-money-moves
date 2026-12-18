@@ -12,21 +12,30 @@ use game::view::{
     CashOut, DebriefSar, DebriefView, DecoyNote, FlowEdge, FlowGraph, FlowNode, FlowRole, SarView,
     TxnView,
 };
-use game::{Action, GameId, Outcome, SarResult, build_debrief, replay};
+use game::{
+    Action, Decision, DecisionKind, GameId, Outcome, SarResult, build_debrief, replay,
+};
 use scenario::{
     AccountId, ClientId, Currency, Day, LaundererText, PaymentFormat, TxnId, Typology, VerdictLine,
     WalkthroughStep,
 };
 
 fn end_day() -> Action {
-    Action::EndDay {}
+    Action::EndDay { decisions: vec![] }
 }
 
-fn sar(client: &str, reason: Option<&str>) -> Action {
-    Action::FileSar {
-        client: ClientId::new(client),
-        reason: reason.map(String::from),
+fn decide(client: &str, decision: DecisionKind, reason: &str) -> Action {
+    Action::EndDay {
+        decisions: vec![Decision {
+            client: ClientId::new(client),
+            decision,
+            reason: reason.into(),
+        }],
     }
+}
+
+fn sar(client: &str, reason: &str) -> Action {
+    decide(client, DecisionKind::Sar, reason)
 }
 
 fn debrief(actions: &[Action]) -> Option<DebriefView> {
@@ -50,7 +59,7 @@ fn sar_view(
     day: Day,
     client: &str,
     result: SarResult,
-    reason: Option<&str>,
+    reason: &str,
 ) -> DebriefSar {
     DebriefSar {
         sar: SarView {
@@ -58,7 +67,7 @@ fn sar_view(
             day,
             client: ClientId::new(client),
             result,
-            reason: reason.map(String::from),
+            reason: reason.into(),
         },
         decoy: None,
     }
@@ -89,12 +98,12 @@ fn txn_ids(ids: &[&str]) -> Vec<TxnId> {
 #[test]
 fn there_is_no_debrief_while_the_game_is_playing() {
     assert_eq!(debrief(&[]), None);
-    assert_eq!(debrief(&[sar("C", None)]), None);
+    assert_eq!(debrief(&[sar("C", "burst")]), None);
 }
 
 #[test]
 fn a_sar_on_e_on_day_2_is_caught() {
-    let reason = Some("strangers paying in once");
+    let reason = "strangers paying in once";
     assert_eq!(
         ending(&ended(&[sar("E", reason)])),
         (
@@ -109,7 +118,7 @@ fn a_sar_on_e_on_day_2_is_caught() {
 #[test]
 fn two_wrong_sars_run_out_of_sars() {
     assert_eq!(
-        ending(&ended(&[sar("C", Some("burst")), sar("A", None)])),
+        ending(&ended(&[sar("C", "burst"), sar("A", "cash")])),
         (
             Outcome::OutOfSars,
             3,
@@ -117,12 +126,12 @@ fn two_wrong_sars_run_out_of_sars() {
             // Both are decoys, so each wrong SAR carries its note.
             vec![
                 with_note(
-                    sar_view(1, 2, "C", SarResult::Innocent, Some("burst")),
+                    sar_view(1, 2, "C", SarResult::Innocent, "burst"),
                     "Many senders in a day means fan-in.",
                     "One day of renewals, and the money stayed put. [leak:decoy-C]",
                 ),
                 with_note(
-                    sar_view(2, 3, "A", SarResult::Innocent, None),
+                    sar_view(2, 3, "A", SarResult::Innocent, "cash"),
                     "Lots of cash means suspicious.",
                     "The same cash payment to the same supplier every day. [leak:decoy-A]",
                 ),
@@ -135,12 +144,26 @@ fn two_wrong_sars_run_out_of_sars() {
 #[test]
 fn a_wrong_sar_on_a_client_with_no_decoy_has_no_note() {
     assert_eq!(
-        ending(&ended(&[sar("B", None), end_day(), end_day()])),
+        ending(&ended(&[sar("B", "card game"), end_day(), end_day()])),
         (
             Outcome::MoneyGone,
             4,
             verdict("Done a runner. [leak:verdict-money-gone]"),
-            vec![sar_view(1, 2, "B", SarResult::Innocent, None)],
+            vec![sar_view(1, 2, "B", SarResult::Innocent, "card game")],
+        )
+    );
+}
+
+/// Closing E ends the game: no SAR, so the debrief's SAR list is empty.
+#[test]
+fn closing_e_closes_the_launderer() {
+    assert_eq!(
+        ending(&ended(&[end_day(), decide("E", DecisionKind::Close, "quiet lessons")])),
+        (
+            Outcome::ClosedLaunderer,
+            3,
+            verdict("Shown the door. [leak:verdict-closed-launderer]"),
+            vec![],
         )
     );
 }

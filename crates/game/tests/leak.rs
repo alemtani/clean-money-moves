@@ -7,7 +7,7 @@ mod common;
 
 use common::{fixture, view_of};
 use game::leak::{Leak, LeakScanner, Moment};
-use game::{Action, Game, Outcome, apply, replay};
+use game::{Action, Decision, DecisionKind, Game, Outcome, apply, replay};
 use scenario::{AccountId, ClientId, TxnId};
 
 fn scanner() -> LeakScanner {
@@ -33,7 +33,7 @@ fn a_game_gives_its_moment() {
     assert_eq!(Moment::from(&Game::start()), on_day(2));
     let caught = Game::Ended {
         outcome: Outcome::Caught,
-        sars: vec![],
+        decisions: vec![],
         last_day: 2,
     };
     assert_eq!(Moment::from(&caught), ended(Outcome::Caught, 2));
@@ -110,14 +110,20 @@ fn an_ended_response_may_not_carry_other_hidden_text() {
 // ── The launderer and the cash-out ──────────────────────────────────────────────────────────
 
 #[test]
-fn the_launderer_role_is_a_leak_unless_caught() {
+fn the_launderer_role_is_a_leak_unless_the_game_ended_on_them() {
     let json = r#"{"result":"launderer"}"#;
     assert_eq!(scan(json, on_day(2)), vec![Leak::LaundererRole]);
-    assert_eq!(
-        scan(json, ended(Outcome::MoneyGone, 3)),
-        vec![Leak::LaundererRole]
-    );
+    for outcome in [Outcome::OutOfSars, Outcome::MoneyGone, Outcome::GaveUp] {
+        assert_eq!(
+            scan(json, ended(outcome, 3)),
+            vec![Leak::LaundererRole],
+            "{outcome:?}"
+        );
+    }
     assert_eq!(scan(json, ended(Outcome::Caught, 3)), vec![]);
+    // The outcome's own name says it.
+    let closed = r#"{"outcome":"closed_launderer"}"#;
+    assert_eq!(scan(closed, ended(Outcome::ClosedLaunderer, 3)), vec![]);
 }
 
 #[test]
@@ -219,13 +225,26 @@ fn every_kind_of_leak_is_reported_together() {
 // ── Every path through the state machine ────────────────────────────────────────────────────
 
 fn every_action() -> Vec<Action> {
-    let mut actions = vec![Action::EndDay {}, Action::GiveUp {}];
+    let decision = |client: &str, decision| Decision {
+        client: ClientId::new(client),
+        decision,
+        reason: "a reason".into(),
+    };
+    let mut actions = vec![Action::EndDay { decisions: vec![] }, Action::GiveUp {}];
     for client in ["A", "B", "C", "D", "E"] {
-        actions.push(Action::FileSar {
-            client: ClientId::new(client),
-            reason: Some("a reason".into()),
-        });
+        for kind in [DecisionKind::Close, DecisionKind::Sar] {
+            actions.push(Action::EndDay {
+                decisions: vec![decision(client, kind)],
+            });
+        }
     }
+    // Same-night pairs: a close beside a SAR (DESIGN.md §4).
+    actions.push(Action::EndDay {
+        decisions: vec![decision("A", DecisionKind::Close), decision("C", DecisionKind::Sar)],
+    });
+    actions.push(Action::EndDay {
+        decisions: vec![decision("C", DecisionKind::Sar), decision("E", DecisionKind::Close)],
+    });
     actions
 }
 
@@ -257,14 +276,25 @@ fn no_view_on_any_path_leaks() {
     }
 }
 
+fn edd() -> Action {
+    Action::EndDay { decisions: vec![] }
+}
+
 #[test]
 fn an_ended_view_carries_its_verdict_marker() {
     // The scan above allows the verdict marker; check it's really there, so the allowance is used.
     for (actions, marker) in [
         (vec![Action::GiveUp {}], "[leak:verdict-gave-up]"),
+        (vec![edd(), edd(), edd()], "[leak:verdict-money-gone]"),
         (
-            vec![Action::EndDay {}, Action::EndDay {}, Action::EndDay {}],
-            "[leak:verdict-money-gone]",
+            vec![Action::EndDay {
+                decisions: vec![Decision {
+                    client: ClientId::new("E"),
+                    decision: DecisionKind::Close,
+                    reason: "quiet".into(),
+                }],
+            }],
+            "[leak:verdict-closed-launderer]",
         ),
     ] {
         let game = replay(fixture(), &actions).unwrap();

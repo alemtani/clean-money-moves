@@ -1,16 +1,18 @@
 //! Building the game view (DESIGN.md §6.5) from a game and its scenario.
 //!
 //! Work that depends only on the scenario (the case header, the client cards) is done once, in
-//! [`Prepared::new`]. Each request does only what depends on the game: one [`visible`] call for
-//! the day, and the status, SARs, banner and cleared clients from the state.
+//! [`Prepared::new`]. Each request does only what depends on the game: one [`visible_to`] call
+//! for the day and the open clients, and the status, SARs, banner and resolved clients from the
+//! state.
 
 use scenario::{BankId, ClientId, Day, Holder, Minute, Scenario, VerdictLine};
 
 use crate::state::last_day;
 use crate::view::{
-    AccountView, CaseHeader, ClientView, Facts, GameView, SarBanner, SarView, Status,
+    AccountView, CaseHeader, ClientView, Facts, GameView, Resolution, ResolvedView, SarBanner,
+    SarView, Status,
 };
-use crate::{Game, GameId, Outcome, Sar, SarResult, Visible, visible};
+use crate::{Decided, DecisionKind, Game, GameId, Outcome, SarResult, Visible, visible_to};
 
 /// A scenario with the parts of the view that depend only on it, built once per scenario
 /// version. The server keeps one per loaded scenario.
@@ -46,21 +48,29 @@ impl Prepared {
 /// last day played and the verdict line for the outcome; the rest is the debrief's.
 pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameView {
     let scenario = &prepared.scenario;
-    let (day, sars) = game.shown();
+    let (day, decisions) = game.shown();
+    let resolved: Vec<ResolvedView> = Vec::new();
+    let clients: Vec<ClientView> = prepared
+        .clients
+        .iter()
+        .filter(|_| true)
+        .cloned()
+        .collect();
+    let open: Vec<&ClientId> = clients.iter().map(|c| &c.id).collect();
     let Visible {
         transactions,
         counterparties,
         facts,
-    } = visible(scenario, day);
+    } = visible_to(scenario, day, &open);
     GameView {
         game_id: game_id.clone(),
         version: game.version(),
         case: prepared.header.clone(),
         status: status(game, scenario, &facts),
-        sars: sar_views(sars),
-        cleared: cleared(sars),
-        banner: banner(game),
-        clients: prepared.clients.clone(),
+        sars: sar_views(scenario, decisions),
+        banner: banner(game, scenario),
+        clients,
+        resolved,
         counterparties,
         transactions,
         facts,
@@ -76,7 +86,6 @@ fn status(game: &Game, scenario: &Scenario, facts: &Facts) -> Status {
             // `visible` worked out every day's weekday, through today: today's is the last.
             weekday: facts.days[facts.days.len() - 1].weekday,
             sars_left: game.sars_left(scenario),
-            sar_candidates: game.sar_candidates(scenario),
         },
         Game::Ended {
             outcome, last_day, ..
@@ -112,44 +121,63 @@ pub(crate) fn verdict(scenario: &Scenario, outcome: Outcome) -> &VerdictLine {
     let verdicts = &scenario.answer.verdicts;
     match outcome {
         Outcome::Caught => &verdicts.caught,
+        Outcome::ClosedLaunderer => &verdicts.closed_launderer,
         Outcome::OutOfSars => &verdicts.out_of_sars,
         Outcome::MoneyGone => &verdicts.money_gone,
         Outcome::GaveUp => &verdicts.gave_up,
     }
 }
 
-pub(crate) fn sar_views(sars: &[Sar]) -> Vec<SarView> {
+/// The SARs among the decisions, in filing order, with their results.
+pub(crate) fn sar_views(scenario: &Scenario, decisions: &[Decided]) -> Vec<SarView> {
     (1..)
-        .zip(sars)
-        .map(|(index, sar)| SarView {
+        .zip(decisions.iter().filter_map(|d| Some((d, d.sar_result(scenario)?))))
+        .map(|(index, (d, result))| SarView {
             index,
-            day: sar.day,
-            client: sar.client.clone(),
-            result: sar.result,
-            reason: sar.reason.clone(),
+            day: d.day,
+            client: d.client.clone(),
+            result,
+            reason: d.reason.clone(),
         })
         .collect()
 }
 
-/// Clients a wrong SAR cleared, in filing order.
-fn cleared(sars: &[Sar]) -> Vec<ClientId> {
-    sars.iter()
-        .filter(|sar| sar.result == SarResult::Innocent)
-        .map(|sar| sar.client.clone())
+/// Clients closed, or cleared by a wrong SAR, in decision order. A SAR on the launderer ends the
+/// game without resolving its client; a close on the launderer resolves it like any other.
+fn resolved(scenario: &Scenario, decisions: &[Decided]) -> Vec<ResolvedView> {
+    decisions
+        .iter()
+        .filter_map(|d| {
+            let resolution = match d.sar_result(scenario) {
+                None => Resolution::Closed,
+                Some(SarResult::Innocent) => Resolution::Cleared,
+                Some(SarResult::Launderer) => return None,
+            };
+            Some(ResolvedView {
+                client: d.client.clone(),
+                name: scenario.client(&d.client)?.name.clone(),
+                resolution,
+                day: d.day,
+                reason: d.reason.clone(),
+            })
+        })
         .collect()
 }
 
 /// The result of a SAR filed at the end of the previous day, while the game is playing.
-fn banner(game: &Game) -> Option<SarBanner> {
-    let Game::Playing { day, sars } = game else {
+fn banner(game: &Game, scenario: &Scenario) -> Option<SarBanner> {
+    let Game::Playing { day, decisions } = game else {
         return None;
     };
     let yesterday: Day = day - 1;
-    sars.last()
-        .filter(|sar| sar.day == yesterday)
-        .map(|sar| SarBanner {
-            client: sar.client.clone(),
-            result: sar.result,
+    decisions
+        .iter()
+        .filter(|d| d.day == yesterday && d.kind == DecisionKind::Sar)
+        .find_map(|d| {
+            Some(SarBanner {
+                client: d.client.clone(),
+                result: d.sar_result(scenario)?,
+            })
         })
 }
 
