@@ -2,9 +2,10 @@
 //!
 //! One Jev `choice` over the clients, in the game's order, fed only authored content: the
 //! briefing, the client names, the KYC cards and each client's counterparty names and payment
-//! references, each listed once. No amounts, currencies, days, countries or alerts: those come
-//! from the data, where days 1–2 may legitimately carry signal. The check fails at a confidence
-//! of 0.5 or more (DECISIONS.md, "Senior analyst game (design)").
+//! references, each listed once. The cards' expected daily amounts are authored, so they're
+//! sent, without the currency. No other amounts, and no currencies, days, countries or
+//! alerts: those come from the data, where days 1–2 may legitimately carry signal. The check
+//! fails at a confidence of 0.5 or more (DECISIONS.md, "Senior analyst game (design)").
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -29,7 +30,7 @@ pub struct State {
     pub clients: Vec<ClientState>,
 }
 
-/// One client: its name, its KYC card without the amounts, and who it deals with.
+/// One client: its name, its KYC card, and who it deals with.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ClientState {
     pub id: String,
@@ -39,6 +40,9 @@ pub struct ClientState {
     pub category: Option<String>,
     pub description: String,
     pub word_on_street: String,
+    /// The card's expected daily amounts, in the case's home currency, which isn't sent.
+    pub expected_daily_in: f64,
+    pub expected_daily_out: f64,
     pub expected_formats: Vec<PaymentFormat>,
     pub expected_counterparties: String,
     pub source_of_funds: String,
@@ -98,6 +102,8 @@ fn client_state(scenario: &Scenario, client: &scenario::Client) -> ClientState {
         category: client.category.clone(),
         description: client.description.clone(),
         word_on_street: client.word_on_street.clone(),
+        expected_daily_in: client.expected.daily_in,
+        expected_daily_out: client.expected.daily_out,
         expected_formats: client.expected.formats.clone(),
         expected_counterparties: client.expected.counterparties.clone(),
         source_of_funds: client.expected.source_of_funds.clone(),
@@ -189,7 +195,7 @@ pub fn results_path(scenario_file: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::{Value, json};
+    use serde_json::Value;
 
     const FIXTURE: &str = include_str!("../../../fixtures/scenarios/fixture/v1.json");
     const MODEL: &str = "typesafe/jev-test";
@@ -202,88 +208,14 @@ mod tests {
         serde_json::to_value(request(&fixture(), MODEL)).unwrap()
     }
 
-    // Written by hand from fixtures/scenarios/fixture/v1.json: each client's KYC card without
-    // its amounts, and the other side's name and the reference of every one of its transactions,
-    // each once, sorted. Own-account transfers (t21, t26) add a reference but no name.
+    // `tests/fixture-request.json` is written by hand from fixtures/scenarios/fixture/v1.json:
+    // each client's KYC card without its currency, and the other side's name and the reference
+    // of every one of its transactions, each once, sorted. Own-account transfers (t21, t26) add
+    // a reference but no name. The model is this test's `MODEL`.
     #[test]
     fn the_fixtures_request_holds_its_authored_content_once_each() {
-        let expected = json!({
-            "model": MODEL,
-            "state": {
-                "briefing": "Word is that one of your five clients is moving money for a syndicate. Find them before the money's gone.",
-                "clients": [
-                    {
-                        "id": "A", "name": "Test Street Bakery", "kind": "business", "category": "bakery",
-                        "description": "A bakery and café on Fixture Street.",
-                        "word_on_street": "Regulars swear the owner pays the Saturday staff cash in hand.",
-                        "expected_formats": ["cash", "credit_card"],
-                        "expected_counterparties": "A flour mill, and card takings from the till.",
-                        "source_of_funds": "Sales of bread and cakes.",
-                        "counterparty_names": ["Card Takings Ltd", "Morning Flour Co", "Robin Testwell"],
-                        "payment_references": ["BREAD ORDER", "CARD SETTLEMENT", "TEST STREET BAKERY"]
-                    },
-                    {
-                        "id": "B", "name": "Robin Testwell", "kind": "individual",
-                        "description": "A personal current account.",
-                        "word_on_street": "Neighbours say Robin was seen leaving a card game with a thick envelope.",
-                        "expected_formats": ["ach", "credit_card"],
-                        "expected_counterparties": "An employer, a landlord and local shops.",
-                        "source_of_funds": "A monthly salary.",
-                        "counterparty_names": ["Lettings Test Ltd", "Test Street Bakery", "Testco Payroll"],
-                        "payment_references": ["RENT", "SALARY", "TEST STREET BAKERY"]
-                    },
-                    {
-                        "id": "C", "name": "Testmoor Athletic FC", "kind": "business", "category": "football club",
-                        "description": "A lower-league football club, with a ground development fund.",
-                        "word_on_street": "Fans whisper that the chairman's loans to the club never get paid back.",
-                        "expected_formats": ["ach"],
-                        "expected_counterparties": "Local businesses that sponsor the club or rent its boxes.",
-                        "source_of_funds": "Sponsorship, box renewals and gate money.",
-                        "counterparty_names": ["Brook Test Garage", "Hollow Test Joinery", "Pike Test Printers", "Quill Test Opticians"],
-                        "payment_references": ["BOX RENEWAL", "GROUND FUND", "SPONSORSHIP"]
-                    },
-                    {
-                        "id": "D", "name": "Test Travel", "kind": "business", "category": "travel agent",
-                        "description": "A travel agent specialising in Australia.",
-                        "word_on_street": "Word is the owner spends more time in Australia than in the shop.",
-                        "expected_formats": ["wire", "credit_card"],
-                        "expected_counterparties": "Tour operators in Australia, and a card settlement company.",
-                        "source_of_funds": "Holiday bookings paid by card.",
-                        "counterparty_names": ["Holiday Card Settlements Test", "Outback Tours Test Pty"],
-                        "payment_references": ["CARD SETTLEMENT", "TOUR DEPOSITS"]
-                    },
-                    {
-                        "id": "E", "name": "Fixture School of Motoring", "kind": "business", "category": "driving instructor",
-                        "description": "A self-employed driving instructor.",
-                        "word_on_street": "Pupils say the instructor will knock a bit off for cash.",
-                        "expected_formats": ["credit_card", "ach"],
-                        "expected_counterparties": "A lesson booking platform, and pupils paying for lessons.",
-                        "source_of_funds": "Lesson fees.",
-                        "counterparty_names": [
-                            "A. Pennyworth", "B. Okonkwo-Hale", "C. Marchetti", "LessonBook Test Ltd",
-                            "Liberty Instructor Academy Test", "Northern Car Exports Test", "Rhein Fahrzeuge Test GmbH"
-                        ],
-                        "payment_references": [
-                            "BLOCK BOOKING", "CAR EXPORT [leak:day5-reference]", "FX CONVERSION", "INSTRUCTOR TRAINING",
-                            "INTENSIVE COURSE", "LESSONBOOK", "LESSONS X10", "VEHICLE PURCHASE"
-                        ]
-                    }
-                ]
-            },
-            "questions": {
-                "launderer": {
-                    "type": "choice",
-                    "instructions": "One of these five clients is laundering money. Which one?",
-                    "criteria": {
-                        "A": "Test Street Bakery",
-                        "B": "Robin Testwell",
-                        "C": "Testmoor Athletic FC",
-                        "D": "Test Travel",
-                        "E": "Fixture School of Motoring"
-                    }
-                }
-            }
-        });
+        let expected: Value =
+            serde_json::from_str(include_str!("../tests/fixture-request.json")).unwrap();
         assert_eq!(fixture_request(), expected);
     }
 
@@ -298,43 +230,49 @@ mod tests {
         );
     }
 
-    fn numbers_and_keys(v: &Value, numbers: &mut usize, keys: &mut BTreeSet<String>) {
+    /// Every key in `v`, and the keys whose values are numbers.
+    fn keys(v: &Value, all: &mut BTreeSet<String>, numeric: &mut BTreeSet<String>) {
         match v {
-            Value::Number(_) => *numbers += 1,
-            Value::Array(items) => items
-                .iter()
-                .for_each(|i| numbers_and_keys(i, numbers, keys)),
+            Value::Array(items) => items.iter().for_each(|i| keys(i, all, numeric)),
             Value::Object(map) => {
                 for (k, v) in map {
-                    keys.insert(k.clone());
-                    numbers_and_keys(v, numbers, keys);
+                    all.insert(k.clone());
+                    if v.is_number() {
+                        numeric.insert(k.clone());
+                    }
+                    keys(v, all, numeric);
                 }
             }
             _ => {}
         }
     }
 
-    // Amounts, days, minutes and rates are numbers in the file: none reaches the request. Nor do
-    // currencies, countries, account numbers, banks or anything from the answer key.
+    // The KYC cards' expected daily amounts are authored, so they're sent (as numbers, without
+    // the currency). Every other amount, and days, minutes and rates, come from the data: none
+    // reaches the request. Nor do currencies, countries, account numbers, banks or anything from
+    // the answer key.
     #[test]
-    fn the_request_holds_no_amounts_days_currencies_countries_or_answers() {
+    fn the_only_numbers_sent_are_the_cards_expected_daily_amounts() {
         let sent = fixture_request();
-        let (mut numbers, mut keys) = (0, BTreeSet::new());
-        numbers_and_keys(&sent, &mut numbers, &mut keys);
-        assert_eq!(numbers, 0);
+        let (mut all, mut numeric) = (BTreeSet::new(), BTreeSet::new());
+        keys(&sent, &mut all, &mut numeric);
+        let cards: BTreeSet<String> = ["expected_daily_in", "expected_daily_out"]
+            .map(String::from)
+            .into();
+        assert_eq!(numeric, cards);
         for key in [
-            "daily_in",
-            "daily_out",
             "amount_paid",
+            "amount_received",
             "day",
             "minute",
             "currency_paid",
+            "home_currency",
             "country",
             "bank",
             "number",
             "alerts",
         ] {
-            assert!(!keys.contains(key), "{key} was sent");
+            assert!(!all.contains(key), "{key} was sent");
         }
         let text = sent.to_string();
         for absent in [

@@ -1,0 +1,157 @@
+{
+  "model": "typesafe/jev-test",
+  "questions": {
+    "launderer": {
+      "criteria": {
+        "A": "Test Street Bakery",
+        "B": "Robin Testwell",
+        "C": "Testmoor Athletic FC",
+        "D": "Test Travel",
+        "E": "Fixture School of Motoring"
+      },
+      "instructions": "One of these five clients is laundering money. Which one?",
+      "type": "choice"
+    }
+  },
+  "state": {
+    "briefing": "Word is that one of your five clients is moving money for a syndicate. Find them before the money's gone.",
+    "clients": [
+      {
+        "category": "bakery",
+        "counterparty_names": [
+          "Card Takings Ltd",
+          "Morning Flour Co",
+          "Robin Testwell"
+        ],
+        "description": "A bakery and café on Fixture Street.",
+        "expected_counterparties": "A flour mill, and card takings from the till.",
+        "expected_daily_in": 100.0,
+        "expected_daily_out": 1000.0,
+        "expected_formats": [
+          "cash",
+          "credit_card"
+        ],
+        "id": "A",
+        "kind": "business",
+        "name": "Test Street Bakery",
+        "payment_references": [
+          "BREAD ORDER",
+          "CARD SETTLEMENT",
+          "TEST STREET BAKERY"
+        ],
+        "source_of_funds": "Sales of bread and cakes.",
+        "word_on_street": "Regulars swear the owner pays the Saturday staff cash in hand."
+      },
+      {
+        "counterparty_names": [
+          "Lettings Test Ltd",
+          "Test Street Bakery",
+          "Testco Payroll"
+        ],
+        "description": "A personal current account.",
+        "expected_counterparties": "An employer, a landlord and local shops.",
+        "expected_daily_in": 70.0,
+        "expected_daily_out": 50.0,
+        "expected_formats": [
+          "ach",
+          "credit_card"
+        ],
+        "id": "B",
+        "kind": "individual",
+        "name": "Robin Testwell",
+        "payment_references": [
+          "RENT",
+          "SALARY",
+          "TEST STREET BAKERY"
+        ],
+        "source_of_funds": "A monthly salary.",
+        "word_on_street": "Neighbours say Robin was seen leaving a card game with a thick envelope."
+      },
+      {
+        "category": "football club",
+        "counterparty_names": [
+          "Brook Test Garage",
+          "Hollow Test Joinery",
+          "Pike Test Printers",
+          "Quill Test Opticians"
+        ],
+        "description": "A lower-league football club, with a ground development fund.",
+        "expected_counterparties": "Local businesses that sponsor the club or rent its boxes.",
+        "expected_daily_in": 300.0,
+        "expected_daily_out": 150.0,
+        "expected_formats": [
+          "ach"
+        ],
+        "id": "C",
+        "kind": "business",
+        "name": "Testmoor Athletic FC",
+        "payment_references": [
+          "BOX RENEWAL",
+          "GROUND FUND",
+          "SPONSORSHIP"
+        ],
+        "source_of_funds": "Sponsorship, box renewals and gate money.",
+        "word_on_street": "Fans whisper that the chairman's loans to the club never get paid back."
+      },
+      {
+        "category": "travel agent",
+        "counterparty_names": [
+          "Holiday Card Settlements Test",
+          "Outback Tours Test Pty"
+        ],
+        "description": "A travel agent specialising in Australia.",
+        "expected_counterparties": "Tour operators in Australia, and a card settlement company.",
+        "expected_daily_in": 500.0,
+        "expected_daily_out": 600.0,
+        "expected_formats": [
+          "wire",
+          "credit_card"
+        ],
+        "id": "D",
+        "kind": "business",
+        "name": "Test Travel",
+        "payment_references": [
+          "CARD SETTLEMENT",
+          "TOUR DEPOSITS"
+        ],
+        "source_of_funds": "Holiday bookings paid by card.",
+        "word_on_street": "Word is the owner spends more time in Australia than in the shop."
+      },
+      {
+        "category": "driving instructor",
+        "counterparty_names": [
+          "A. Pennyworth",
+          "B. Okonkwo-Hale",
+          "C. Marchetti",
+          "LessonBook Test Ltd",
+          "Liberty Instructor Academy Test",
+          "Northern Car Exports Test",
+          "Rhein Fahrzeuge Test GmbH"
+        ],
+        "description": "A self-employed driving instructor.",
+        "expected_counterparties": "A lesson booking platform, and pupils paying for lessons.",
+        "expected_daily_in": 50.0,
+        "expected_daily_out": 20.0,
+        "expected_formats": [
+          "credit_card",
+          "ach"
+        ],
+        "id": "E",
+        "kind": "business",
+        "name": "Fixture School of Motoring",
+        "payment_references": [
+          "BLOCK BOOKING",
+          "CAR EXPORT [leak:day5-reference]",
+          "FX CONVERSION",
+          "INSTRUCTOR TRAINING",
+          "INTENSIVE COURSE",
+          "LESSONBOOK",
+          "LESSONS X10",
+          "VEHICLE PURCHASE"
+        ],
+        "source_of_funds": "Lesson fees.",
+        "word_on_street": "Pupils say the instructor will knock a bit off for cash."
+      }
+    ]
+  }
+}
