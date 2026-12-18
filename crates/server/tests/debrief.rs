@@ -175,6 +175,8 @@ async fn the_whole_debrief_is_served() {
     assert_eq!(
         keys,
         [
+            "bracket",
+            "brackets",
             "cash_out",
             "counterparties",
             "flow",
@@ -186,6 +188,7 @@ async fn the_whole_debrief_is_served() {
             "laundering_txns",
             "outcome",
             "sars",
+            "score",
             "typology",
             "typology_text",
             "verdict",
@@ -213,6 +216,43 @@ async fn the_whole_debrief_is_served() {
         })
     );
     assert_eq!(body["walkthrough"].as_array().unwrap().len(), 5);
+}
+
+/// The score on the wire: caught on day 2, every credit 1 until reasons are graded (EXPECTED.md,
+/// "Scoring"). A–D open: 3 each, E: r × p = 3 × 1. 500 + ⌊99 × 15 ÷ 27⌋ = 555.
+#[tokio::test]
+async fn the_bracket_its_rubric_and_the_score_are_served() {
+    let body = ended_debrief(&[SAR_E]).await;
+    let caught = |attempt: u8, day: u8, floor: u32| json!({ "bracket": { "kind": "caught", "attempt": attempt, "day": day }, "floor": floor });
+    assert_eq!(body["bracket"], caught(1, 2, 500));
+    assert_eq!(
+        body["brackets"],
+        json!([
+            caught(1, 2, 500),
+            caught(1, 3, 400),
+            caught(1, 4, 300),
+            caught(2, 3, 200),
+            caught(2, 4, 100),
+            { "bracket": { "kind": "not_caught" }, "floor": 0 },
+        ])
+    );
+    let open = |client: &str| json!({ "client": client, "rule": "open_innocent", "points": 3.0 });
+    assert_eq!(
+        body["score"],
+        json!({
+            "decision_days": 3,
+            "clients": [
+                open("A"), open("B"), open("C"), open("D"),
+                {
+                    "client": "E", "rule": "caught", "day": 2, "days_left": 3, "credit": 1.0,
+                    "points": 3.0,
+                },
+            ],
+            "earned": 15.0,
+            "max": 27.0,
+            "total": 555,
+        })
+    );
 }
 
 #[tokio::test]

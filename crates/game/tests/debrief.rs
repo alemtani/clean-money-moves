@@ -9,8 +9,8 @@ mod common;
 
 use common::{fixture, prepared};
 use game::view::{
-    CashOut, DebriefSar, DebriefView, DecoyNote, FlowEdge, FlowGraph, FlowNode, FlowRole, SarView,
-    TxnView,
+    Bracket, BracketRow, CashOut, ClientPoints, DebriefSar, DebriefView, DecoyNote, FlowEdge,
+    FlowGraph, FlowNode, FlowRole, PointsRule, SarView, Score, TxnView,
 };
 use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult, build_debrief, replay};
 use scenario::{
@@ -406,5 +406,62 @@ fn the_walkthrough_covers_days_1_to_5() {
                 "Cash-out: pounds go to a new recipient at 00:50. [leak:walkthrough-5]"
             ),
         ]
+    );
+}
+
+// ── Score ───────────────────────────────────────────────────────────────────────────────────
+
+/// Caught on day 2 on the first attempt; every credit is 1 until reasons are graded. A–D open:
+/// 4 × N = 12, E: r × p = 3 × 1 = 3. 500 + ⌊99 × 15 ÷ 27⌋ = 555 (EXPECTED.md, "Scoring").
+#[test]
+fn the_debrief_carries_the_bracket_its_rubric_and_the_score() {
+    let d = ended(&[sar("E", "strangers paying in once")]);
+    let caught = |attempt, day, floor| BracketRow {
+        bracket: Bracket::Caught { attempt, day },
+        floor,
+    };
+    assert_eq!(d.bracket, caught(1, 2, 500));
+    assert_eq!(
+        d.brackets,
+        vec![
+            caught(1, 2, 500),
+            caught(1, 3, 400),
+            caught(1, 4, 300),
+            caught(2, 3, 200),
+            caught(2, 4, 100),
+            BracketRow {
+                bracket: Bracket::NotCaught,
+                floor: 0,
+            },
+        ]
+    );
+    let open = |client: &str| ClientPoints {
+        client: ClientId::new(client),
+        rule: PointsRule::OpenInnocent,
+        points: 3.0,
+    };
+    assert_eq!(
+        d.score,
+        Score {
+            decision_days: 3,
+            clients: vec![
+                open("A"),
+                open("B"),
+                open("C"),
+                open("D"),
+                ClientPoints {
+                    client: ClientId::new("E"),
+                    rule: PointsRule::Caught {
+                        day: 2,
+                        days_left: 3,
+                        credit: 1.0,
+                    },
+                    points: 3.0,
+                },
+            ],
+            earned: 15.0,
+            max: 27.0,
+            total: 555,
+        }
     );
 }

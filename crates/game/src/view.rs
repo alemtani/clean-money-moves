@@ -277,6 +277,11 @@ pub struct DebriefView {
     pub flow: FlowGraph,
     pub walkthrough: Vec<WalkthroughStep>,
     pub sars: Vec<DebriefSar>,
+    /// The game's bracket: when, and on which attempt, the launderer was caught.
+    pub bracket: BracketRow,
+    /// Every bracket the scenario has, highest first: the rubric that set `bracket`.
+    pub brackets: Vec<BracketRow>,
+    pub score: Score,
 }
 
 /// A SAR in the debrief, with its decoy's note when it was a wrong SAR on a decoy.
@@ -376,4 +381,78 @@ pub enum Reasoning {
     Sound,
     PartlySound,
     Unsound,
+}
+
+// ── Score ───────────────────────────────────────────────────────────────────────────────────
+
+/// A score band (PRD §3.6), set by when, and on which attempt, the launderer was caught.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export)]
+pub enum Bracket {
+    /// The SAR that caught the launderer was the player's `attempt`-th, filed at the end of `day`.
+    Caught { attempt: u8, day: Day },
+    /// Closed the launderer, out of SARs, the money's gone, or gave up.
+    NotCaught,
+}
+
+/// A bracket and the points it spans: `floor` to `floor` + 99.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BracketRow {
+    pub bracket: Bracket,
+    pub floor: u32,
+}
+
+/// The points within the bracket (PRD §3.6): each client's, and the total.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Score {
+    /// N: the number of days the player could decide on. Also an innocent client's half points.
+    pub decision_days: u8,
+    /// Every client, in the scenario's order.
+    pub clients: Vec<ClientPoints>,
+    pub earned: f64,
+    /// What deciding every client rightly on the opening day, with sure reasons, earns.
+    pub max: f64,
+    /// The bracket's floor + ⌊99 × earned ÷ max⌋.
+    pub total: u32,
+}
+
+/// One client's points and the rule that set them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ClientPoints {
+    pub client: ClientId,
+    #[serde(flatten)]
+    pub rule: PointsRule,
+    pub points: f64,
+}
+
+/// Which of PRD §3.6's rules scored a client. `days_left` is r = D − d + 1, and `credit` is the
+/// reason's credit p, from 0 to 1.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "rule", rename_all = "snake_case")]
+#[ts(export)]
+pub enum PointsRule {
+    /// An innocent client closed: N + r × (1 + p) ÷ 2.
+    ClosedInnocent {
+        day: Day,
+        days_left: u8,
+        credit: f64,
+    },
+    /// An innocent client still open at the end: N, half points.
+    OpenInnocent,
+    /// A SAR on an innocent client: 0.
+    SarOnInnocent { day: Day },
+    /// The SAR that caught the launderer: r × p.
+    Caught {
+        day: Day,
+        days_left: u8,
+        credit: f64,
+    },
+    /// The launderer closed: 0.
+    ClosedLaunderer { day: Day },
+    /// The launderer never decided on: 0.
+    LaundererOpen,
 }

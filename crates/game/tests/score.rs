@@ -1,0 +1,470 @@
+//! The score on the fixture (PRD §3.6, DESIGN.md §6.1). Expected values are from
+//! `fixtures/scenarios/fixture/EXPECTED.md`, "Scoring": *k* = 5, so D = 4 and N = 3, the player
+//! decides on days 2–4 with two SARs, max = 9N = 27, and the launderer is E.
+
+mod common;
+
+use common::fixture;
+use game::view::{Bracket, BracketRow, ClientPoints, PointsRule, Score};
+use game::{
+    Action, Decided, Decision, DecisionKind, Game, apply, bracket, brackets, replay, score,
+};
+use proptest::prelude::*;
+use scenario::{ClientId, Day};
+
+fn decision(client: &str, decision: DecisionKind) -> Decision {
+    Decision {
+        client: ClientId::new(client),
+        decision,
+        reason: format!("{decision:?} {client}"),
+    }
+}
+
+fn close(client: &str) -> Decision {
+    decision(client, DecisionKind::Close)
+}
+
+fn sar(client: &str) -> Decision {
+    decision(client, DecisionKind::Sar)
+}
+
+fn end_day(decisions: &[Decision]) -> Action {
+    Action::EndDay {
+        decisions: decisions.to_vec(),
+    }
+}
+
+fn edd() -> Action {
+    end_day(&[])
+}
+
+fn play(actions: &[Action]) -> Game {
+    replay(fixture(), actions).expect("every action is legal")
+}
+
+/// Every graded decision's credit is 1.
+fn sure(_: &Decided) -> f64 {
+    1.0
+}
+
+fn caught(attempt: u8, day: Day, floor: u32) -> BracketRow {
+    BracketRow {
+        bracket: Bracket::Caught { attempt, day },
+        floor,
+    }
+}
+
+fn not_caught() -> BracketRow {
+    BracketRow {
+        bracket: Bracket::NotCaught,
+        floor: 0,
+    }
+}
+
+fn points(client: &str, rule: PointsRule, points: f64) -> ClientPoints {
+    ClientPoints {
+        client: ClientId::new(client),
+        rule,
+        points,
+    }
+}
+
+fn open(client: &str) -> ClientPoints {
+    points(client, PointsRule::OpenInnocent, 3.0)
+}
+
+fn closed(client: &str, day: Day, days_left: u8, credit: f64, earns: f64) -> ClientPoints {
+    let rule = PointsRule::ClosedInnocent {
+        day,
+        days_left,
+        credit,
+    };
+    points(client, rule, earns)
+}
+
+fn the_score(clients: Vec<ClientPoints>, earned: f64, total: u32) -> Score {
+    Score {
+        decision_days: 3,
+        clients,
+        earned,
+        max: 27.0,
+        total,
+    }
+}
+
+/// `actual` equals `expected`, with points and credits within rounding.
+fn assert_score(actual: &Score, expected: &Score) {
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    let rounded = |s: &Score| {
+        let mut s = s.clone();
+        s.earned = (s.earned * 1e6).round() / 1e6;
+        for c in &mut s.clients {
+            c.points = (c.points * 1e6).round() / 1e6;
+        }
+        s
+    };
+    assert!(
+        near(actual.earned, expected.earned) && rounded(actual) == rounded(expected),
+        "{actual:#?}\nwas expected to be\n{expected:#?}"
+    );
+}
+
+// ── Brackets ────────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn the_fixture_has_six_brackets_100_points_apart_highest_first() {
+    assert_eq!(
+        brackets(fixture()),
+        vec![
+            caught(1, 2, 500),
+            caught(1, 3, 400),
+            caught(1, 4, 300),
+            caught(2, 3, 200),
+            caught(2, 4, 100),
+            not_caught(),
+        ]
+    );
+}
+
+#[test]
+fn a_game_still_playing_has_no_bracket_or_score() {
+    let game = play(&[end_day(&[close("A")])]);
+    assert_eq!(bracket(fixture(), &game), None);
+    assert_eq!(score(fixture(), &game, sure), None);
+}
+
+// ── PRD §3.6's worked example ───────────────────────────────────────────────────────────────
+
+#[test]
+fn the_worked_example_scores_152() {
+    let game = play(&[
+        end_day(&[close("B")]),
+        end_day(&[close("C"), sar("D")]),
+        end_day(&[sar("E")]),
+    ]);
+    let credit = |d: &Decided| match d.client.as_str() {
+        "B" => 1.0,
+        "C" => 0.2,
+        "E" => 1.0,
+        other => panic!("{other} has no graded decision"),
+    };
+    assert_eq!(bracket(fixture(), &game), Some(caught(2, 4, 100)));
+    let expected = the_score(
+        vec![
+            open("A"),
+            closed("B", 2, 3, 1.0, 6.0),
+            closed("C", 3, 2, 0.2, 4.2),
+            points("D", PointsRule::SarOnInnocent { day: 3 }, 0.0),
+            points(
+                "E",
+                PointsRule::Caught {
+                    day: 4,
+                    days_left: 1,
+                    credit: 1.0,
+                },
+                1.0,
+            ),
+        ],
+        14.2,
+        152,
+    );
+    assert_score(&score(fixture(), &game, credit).unwrap(), &expected);
+}
+
+// ── One game in each bracket ────────────────────────────────────────────────────────────────
+
+fn caught_e(day: Day, days_left: u8, credit: f64) -> ClientPoints {
+    let rule = PointsRule::Caught {
+        day,
+        days_left,
+        credit,
+    };
+    points("E", rule, f64::from(days_left) * credit)
+}
+
+/// Bracket and total, with every credit 1.
+fn bracket_and_total(actions: &[Action]) -> (BracketRow, u32) {
+    let game = play(actions);
+    let total = score(fixture(), &game, sure).unwrap().total;
+    (bracket(fixture(), &game).unwrap(), total)
+}
+
+#[test]
+fn deciding_everyone_rightly_on_day_2_with_sure_reasons_scores_the_top_599() {
+    let game = play(&[end_day(&[
+        close("A"),
+        close("B"),
+        close("C"),
+        close("D"),
+        sar("E"),
+    ])]);
+    assert_eq!(bracket(fixture(), &game), Some(caught(1, 2, 500)));
+    let expected = the_score(
+        vec![
+            closed("A", 2, 3, 1.0, 6.0),
+            closed("B", 2, 3, 1.0, 6.0),
+            closed("C", 2, 3, 1.0, 6.0),
+            closed("D", 2, 3, 1.0, 6.0),
+            caught_e(2, 3, 1.0),
+        ],
+        27.0,
+        599,
+    );
+    assert_score(&score(fixture(), &game, sure).unwrap(), &expected);
+}
+
+#[test]
+fn a_first_sar_on_e_on_day_3_scores_451() {
+    // A–D open: 4 × 3 = 12, E: r × p = 2 × 1 = 2. 400 + ⌊99 × 14 ÷ 27⌋ = 400 + ⌊51.3⌋.
+    assert_eq!(
+        bracket_and_total(&[edd(), end_day(&[sar("E")])]),
+        (caught(1, 3, 400), 451)
+    );
+}
+
+#[test]
+fn a_first_sar_on_e_on_day_4_scores_347() {
+    // A–D open: 12, E: 1 × 1 = 1. 300 + ⌊99 × 13 ÷ 27⌋ = 300 + ⌊47.7⌋.
+    assert_eq!(
+        bracket_and_total(&[edd(), edd(), end_day(&[sar("E")])]),
+        (caught(1, 4, 300), 347)
+    );
+}
+
+#[test]
+fn a_second_sar_on_e_on_day_3_scores_240() {
+    // C cleared: 0, A, B, D open: 9, E: 2 × 1 = 2. 200 + ⌊99 × 11 ÷ 27⌋ = 200 + ⌊40.3⌋.
+    assert_eq!(
+        bracket_and_total(&[end_day(&[sar("C")]), end_day(&[sar("E")])]),
+        (caught(2, 3, 200), 240)
+    );
+}
+
+#[test]
+fn a_catch_with_a_reason_graded_0_earns_nothing_for_e_but_keeps_its_bracket() {
+    let game = play(&[end_day(&[sar("C")]), edd(), end_day(&[sar("E")])]);
+    let unsure = |_: &Decided| 0.0;
+    assert_eq!(bracket(fixture(), &game), Some(caught(2, 4, 100)));
+    // A, B, D open: 9. 100 + ⌊99 × 9 ÷ 27⌋ = 133.
+    let expected = the_score(
+        vec![
+            open("A"),
+            open("B"),
+            points("C", PointsRule::SarOnInnocent { day: 2 }, 0.0),
+            open("D"),
+            caught_e(4, 1, 0.0),
+        ],
+        9.0,
+        133,
+    );
+    assert_score(&score(fixture(), &game, unsure).unwrap(), &expected);
+}
+
+#[test]
+fn giving_up_on_day_2_scores_half_points_for_every_innocent_client_44() {
+    let game = play(&[Action::GiveUp {}]);
+    assert_eq!(bracket(fixture(), &game), Some(not_caught()));
+    // A–D open: 12. 0 + ⌊99 × 12 ÷ 27⌋ = ⌊44.0⌋.
+    let expected = the_score(
+        vec![
+            open("A"),
+            open("B"),
+            open("C"),
+            open("D"),
+            points("E", PointsRule::LaundererOpen, 0.0),
+        ],
+        12.0,
+        44,
+    );
+    assert_score(&score(fixture(), &game, sure).unwrap(), &expected);
+}
+
+#[test]
+fn closing_e_scores_nothing_for_e_and_is_not_caught() {
+    let game = play(&[end_day(&[close("E")]), edd(), edd()]);
+    assert_eq!(bracket(fixture(), &game), Some(not_caught()));
+    let expected = the_score(
+        vec![
+            open("A"),
+            open("B"),
+            open("C"),
+            open("D"),
+            points("E", PointsRule::ClosedLaunderer { day: 2 }, 0.0),
+        ],
+        12.0,
+        44,
+    );
+    assert_score(&score(fixture(), &game, sure).unwrap(), &expected);
+}
+
+#[test]
+fn running_out_of_sars_scores_22() {
+    // C and A cleared: 0, B and D open: 6, E: 0. ⌊99 × 6 ÷ 27⌋ = ⌊22.0⌋.
+    assert_eq!(
+        bracket_and_total(&[end_day(&[sar("C")]), end_day(&[sar("A")])]),
+        (not_caught(), 22)
+    );
+}
+
+#[test]
+fn closes_on_the_last_day_still_count_when_the_money_is_gone() {
+    // A and B closed on day 4: 3 + 1 × 2 ÷ 2 = 4 each, C and D open: 6. 14 → ⌊51.3⌋.
+    assert_eq!(
+        bracket_and_total(&[edd(), edd(), end_day(&[close("A"), close("B")])]),
+        (not_caught(), 51)
+    );
+}
+
+// ── Properties ──────────────────────────────────────────────────────────────────────────────
+
+/// What the player does with one client: nothing, or a close or a SAR on a day from 2 to 4.
+fn any_plan() -> impl Strategy<Value = Option<(DecisionKind, Day)>> {
+    let kind = prop::sample::select(vec![DecisionKind::Close, DecisionKind::Sar]);
+    prop::option::weighted(0.7, (kind, 2..=4u8))
+}
+
+/// An ended game on the fixture from a plan for each client, A to E: each day's batch is what
+/// the plans put on it, a refused batch becomes a day on EDD, and the game is played out with
+/// days on EDD.
+fn any_game() -> impl Strategy<Value = Game> {
+    prop::collection::vec(any_plan(), 5).prop_map(|plans| {
+        let mut game = Game::start();
+        for day in 2..=4u8 {
+            let batch: Vec<Decision> = ["A", "B", "C", "D", "E"]
+                .iter()
+                .zip(&plans)
+                .filter_map(|(client, plan)| match plan {
+                    Some((kind, on)) if *on == day => Some(decision(client, *kind)),
+                    _ => None,
+                })
+                .collect();
+            game = apply(&game, end_day(&batch), fixture())
+                .or_else(|_| apply(&game, edd(), fixture()))
+                .unwrap_or(game);
+        }
+        game
+    })
+}
+
+/// A credit from 0 to 1 for each client, A to E.
+fn any_credits() -> impl Strategy<Value = Vec<f64>> {
+    prop::collection::vec(0.0..=1.0f64, 5)
+}
+
+fn credit_from(credits: &[f64]) -> impl Fn(&Decided) -> f64 + '_ {
+    |d| {
+        let i = ["A", "B", "C", "D", "E"]
+            .iter()
+            .position(|c| *c == d.client.as_str())
+            .unwrap();
+        credits[i]
+    }
+}
+
+fn scored(game: &Game, credits: &[f64]) -> (Bracket, u32) {
+    let bracket = bracket(fixture(), game)
+        .expect("the game has ended")
+        .bracket;
+    let total = score(fixture(), game, credit_from(credits)).unwrap().total;
+    (bracket, total)
+}
+
+proptest! {
+    #[test]
+    fn any_game_ends_by_day_4(game in any_game()) {
+        let ended = matches!(game, Game::Ended { .. });
+        prop_assert!(ended);
+    }
+
+    #[test]
+    fn any_catch_beats_any_game_without_one(
+        a in any_game(), ca in any_credits(), b in any_game(), cb in any_credits(),
+    ) {
+        let (bracket_a, total_a) = scored(&a, &ca);
+        let (bracket_b, total_b) = scored(&b, &cb);
+        if matches!(bracket_a, Bracket::Caught { .. }) && bracket_b == Bracket::NotCaught {
+            prop_assert!(total_a > total_b, "{total_a} ≤ {total_b}");
+        }
+    }
+
+    #[test]
+    fn a_first_attempt_beats_a_second(
+        a in any_game(), ca in any_credits(), b in any_game(), cb in any_credits(),
+    ) {
+        let (bracket_a, total_a) = scored(&a, &ca);
+        let (bracket_b, total_b) = scored(&b, &cb);
+        if matches!(bracket_a, Bracket::Caught { attempt: 1, .. })
+            && matches!(bracket_b, Bracket::Caught { attempt: 2, .. })
+        {
+            prop_assert!(total_a > total_b, "{total_a} ≤ {total_b}");
+        }
+    }
+
+    #[test]
+    fn an_earlier_catch_beats_a_later_one_on_the_same_attempt(
+        a in any_game(), ca in any_credits(), b in any_game(), cb in any_credits(),
+    ) {
+        let (bracket_a, total_a) = scored(&a, &ca);
+        let (bracket_b, total_b) = scored(&b, &cb);
+        if let (
+            Bracket::Caught { attempt: attempt_a, day: day_a },
+            Bracket::Caught { attempt: attempt_b, day: day_b },
+        ) = (bracket_a, bracket_b)
+            && attempt_a == attempt_b
+            && day_a < day_b
+        {
+            prop_assert!(total_a > total_b, "{total_a} ≤ {total_b}");
+        }
+    }
+
+    #[test]
+    fn the_bonus_never_exceeds_99(game in any_game(), credits in any_credits()) {
+        let floor = bracket(fixture(), &game).unwrap().floor;
+        let score = score(fixture(), &game, credit_from(&credits)).unwrap();
+        prop_assert!(score.earned <= score.max);
+        prop_assert!(score.total >= floor && score.total - floor <= 99);
+    }
+
+    /// The same plans for A to D, with every decision on them by `first` and at most one SAR,
+    /// before `first`, so both games make them all; E caught on `first`, or on `later`.
+    #[test]
+    fn with_the_same_other_decisions_a_later_catch_changes_only_e_s_points(
+        plans in prop::collection::vec(any_plan(), 4),
+        (first, later) in (2..=3u8).prop_flat_map(|first| (Just(first), first + 1..=4)),
+        credits in any_credits(),
+    ) {
+        let on_time = |plan: &Option<(DecisionKind, Day)>| match plan {
+            Some((DecisionKind::Close, day)) => *day <= first,
+            Some((DecisionKind::Sar, day)) => *day < first,
+            None => true,
+        };
+        let sars = plans.iter().filter(|p| matches!(p, Some((DecisionKind::Sar, _)))).count();
+        prop_assume!(plans.iter().all(on_time) && sars <= 1);
+        let game_caught_on = |catch: Day| {
+            let mut actions = Vec::new();
+            for day in 2..=catch {
+                let mut batch: Vec<Decision> = ["A", "B", "C", "D"]
+                    .iter()
+                    .zip(&plans)
+                    .filter_map(|(client, plan)| match plan {
+                        Some((kind, on)) if *on == day => Some(decision(client, *kind)),
+                        _ => None,
+                    })
+                    .collect();
+                if day == catch {
+                    batch.push(sar("E"));
+                }
+                actions.push(end_day(&batch));
+            }
+            replay(fixture(), &actions)
+        };
+        let (Ok(early), Ok(late)) = (game_caught_on(first), game_caught_on(later)) else {
+            // At most one wrong SAR comes before the catch, so neither game refuses a day.
+            return Err(TestCaseError::fail("a day was refused"));
+        };
+        let early = score(fixture(), &early, credit_from(&credits)).unwrap();
+        let late = score(fixture(), &late, credit_from(&credits)).unwrap();
+        prop_assert_eq!(&early.clients[..4], &late.clients[..4]);
+        prop_assert!(early.clients[4].points >= late.clients[4].points);
+    }
+}

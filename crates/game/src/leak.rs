@@ -56,6 +56,8 @@ pub enum Leak {
     FutureAccount(AccountId),
     /// An alert that opens on a later day.
     FutureAlert(AlertId),
+    /// A bracket or a score, which only the debrief shows.
+    Score,
 }
 
 const MARKER: &str = "[leak:";
