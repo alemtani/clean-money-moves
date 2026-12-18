@@ -905,3 +905,118 @@ fn alert_problem_messages_say_what_and_where() {
         "rulebook version 2 is unknown: this lint computes rulebook 1"
     );
 }
+
+// ── Content: reason criteria (format 5) ─────────────────────────────────────────────────────
+
+/// The fixture's reason entries, A to E in that order.
+fn reasons(v: &mut Value) -> &mut Vec<Value> {
+    v["answer"]["reasons"].as_array_mut().unwrap()
+}
+
+#[test]
+fn every_client_needs_reason_criteria() {
+    refused(
+        |v| {
+            reasons(v).remove(1);
+        },
+        Problem::NoReasonCriteria(ClientId::new("B")),
+    );
+    assert_eq!(
+        problems(|v| reasons(v).clear()),
+        ["A", "B", "C", "D", "E"].map(|c| Problem::NoReasonCriteria(ClientId::new(c)))
+    );
+}
+
+#[test]
+fn a_client_has_one_reason_entry_and_it_names_a_known_client() {
+    refused(
+        |v| {
+            let again = reasons(v)[2].clone();
+            reasons(v).push(again);
+        },
+        Problem::DuplicateReasonCriteria(ClientId::new("C")),
+    );
+    refused(
+        |v| {
+            let mut extra = reasons(v)[2].clone();
+            extra["client"] = json!("Z");
+            reasons(v).push(extra);
+        },
+        Problem::Unknown {
+            referenced_by: "reason criteria".into(),
+            id: Id::Client(ClientId::new("Z")),
+        },
+    );
+}
+
+#[test]
+fn reason_criteria_need_a_criterion_and_a_misconception() {
+    refused(
+        |v| reasons(v)[0]["criteria"] = json!([]),
+        Problem::NoCriteria(ClientId::new("A")),
+    );
+    refused(
+        |v| reasons(v)[4]["misconceptions"] = json!([]),
+        Problem::NoMisconceptions(ClientId::new("E")),
+    );
+}
+
+#[test]
+fn reason_criteria_text_is_never_blank() {
+    refused(
+        |v| reasons(v)[0]["criteria"][1] = json!(" "),
+        Problem::EmptyText("client A's criterion 2".into()),
+    );
+    refused(
+        |v| reasons(v)[3]["misconceptions"][0] = json!(""),
+        Problem::EmptyText("client D's misconception 1".into()),
+    );
+    refused(
+        |v| reasons(v)[1]["model_answer"] = json!("\t"),
+        Problem::EmptyText("client B's model answer".into()),
+    );
+    refused(
+        |v| reasons(v)[2]["samples"]["vague"][0] = json!(""),
+        Problem::EmptyText("client C's vague sample 1".into()),
+    );
+}
+
+#[test]
+fn every_client_has_a_sample_reason_of_every_kind() {
+    for (kind, name) in [
+        ("right", "right"),
+        ("short_right", "short right"),
+        ("misconception", "misconception"),
+        ("vague", "vague"),
+        ("wrong", "wrong"),
+    ] {
+        refused(
+            |v| reasons(v)[3]["samples"][kind] = json!([]),
+            Problem::NoSamples(ClientId::new("D"), name),
+        );
+    }
+    clean(|v| {
+        let more = json!(["seems fine", "nothing to see"]);
+        reasons(v)[3]["samples"]["vague"] = more;
+    });
+}
+
+// The game's reasons are capped at 500 characters, so a longer sample tests nothing it can see.
+#[test]
+fn a_sample_reason_is_at_most_500_characters() {
+    clean(|v| reasons(v)[0]["samples"]["wrong"][0] = json!("é".repeat(500)));
+    refused(
+        |v| reasons(v)[0]["samples"]["wrong"][0] = json!("é".repeat(501)),
+        Problem::SampleTooLong(ClientId::new("A"), "wrong"),
+    );
+}
+
+// A format 4 file has no reason criteria, and none are asked of it while both formats are
+// deployed (DECISIONS.md, "Contract (M0)").
+#[test]
+fn a_format_4_file_needs_no_reason_criteria() {
+    clean(|v| {
+        v["format_version"] = json!(4);
+        reasons(v).clear();
+    });
+}
