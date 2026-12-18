@@ -1,6 +1,7 @@
 //! The score on the fixture (PRD §3.6, DESIGN.md §6.1). Expected values are from
 //! `fixtures/scenarios/fixture/EXPECTED.md`, "Scoring": *k* = 5, so D = 4 and N = 3, the player
-//! decides on days 2–4 with two SARs, max = 9N = 27, and the launderer is E.
+//! decides on days 2–4 with two SARs, max = 9N = 27, and the launderer is E. One case moves the
+//! cash-out a day later, to see N and the brackets follow *k*.
 
 mod common;
 
@@ -313,6 +314,54 @@ fn closes_on_the_last_day_still_count_when_the_money_is_gone() {
         bracket_and_total(&[edd(), edd(), end_day(&[close("A"), close("B")])]),
         (not_caught(), 51)
     );
+}
+
+// ── A longer case ───────────────────────────────────────────────────────────────────────────
+
+/// The fixture with its cash-out a day later, *k* = 6: D = 5, N = 4, max = 9N = 36.
+fn a_day_longer() -> scenario::Scenario {
+    let mut longer = fixture().clone();
+    longer.answer.cash_out_day = 6;
+    longer
+}
+
+#[test]
+fn a_longer_case_has_more_brackets() {
+    assert_eq!(
+        brackets(&a_day_longer()),
+        vec![
+            caught(1, 2, 700),
+            caught(1, 3, 600),
+            caught(1, 4, 500),
+            caught(1, 5, 400),
+            caught(2, 3, 300),
+            caught(2, 4, 200),
+            caught(2, 5, 100),
+            not_caught(),
+        ]
+    );
+}
+
+#[test]
+fn a_longer_case_scores_on_its_own_n() {
+    let longer = a_day_longer();
+    let game = replay(&longer, &[end_day(&[sar("E")])]).unwrap();
+    // A–D open: 4 × N = 16, E: r × p = 4 × 1 = 4. 700 + ⌊99 × 20 ÷ 36⌋ = 700 + ⌊55.0⌋.
+    let open = |client| points(client, PointsRule::OpenInnocent, 4.0);
+    let expected = Score {
+        decision_days: 4,
+        clients: vec![
+            open("A"),
+            open("B"),
+            open("C"),
+            open("D"),
+            caught_e(2, 4, 1.0),
+        ],
+        earned: 20.0,
+        max: 36.0,
+        total: 755,
+    };
+    assert_score(&score(&longer, &game, sure).unwrap(), &expected);
 }
 
 // ── Properties ──────────────────────────────────────────────────────────────────────────────
