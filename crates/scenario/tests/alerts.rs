@@ -183,9 +183,10 @@ fn money_out_counts_from_the_first_money_in_of_the_window() {
 }
 
 #[test]
-fn the_alert_holds_the_money_in_and_the_first_payments_out_that_reach_80_percent() {
+fn the_alert_holds_every_payment_the_totals_count() {
     // $10,000 in at 10:00; out $5,000 at 11:40, $3,750 at 13:20, $2,500 at 15:00: $11,250 out.
-    // 80% is $8,000, reached by the second payment, so the third isn't in the alert.
+    // Like a real alert, it lists everything the totals were built from, not only what reaches
+    // 80%.
     let alerts = alerts_on(vec![
         into_d("i1", 1, 600, 8000.0),
         out_of_d("o1", 1, 700, 4000.0),
@@ -197,7 +198,13 @@ fn the_alert_holds_the_money_in_and_the_first_payments_out_that_reach_80_percent
         vec![alert(
             "al_1",
             "D",
-            vec![update(1, 800, &["i1", "o1", "o2"], 10_000.0, 11_250.0)]
+            vec![update(
+                1,
+                900,
+                &["i1", "o1", "o2", "o3"],
+                10_000.0,
+                11_250.0
+            )]
         )]
     );
 }
@@ -273,25 +280,6 @@ fn a_day_without_payments_adds_no_update() {
     ]);
     assert_eq!(alerts.len(), 1);
     assert_eq!(alerts[0].updates.len(), 1);
-}
-
-#[test]
-fn a_breach_that_adds_no_transaction_is_no_update() {
-    // Day 1 breaches with i1 and o1. Day 2's £100 out still breaches days 1 and 2 ($10,000 in,
-    // $10,125 out), but 80% was reached at o1, so it adds nothing: still one update.
-    let alerts = alerts_on(vec![
-        into_d("i1", 1, 600, 8000.0),
-        out_of_d("o1", 1, 900, 8000.0),
-        out_of_d("o2", 2, 300, 100.0),
-    ]);
-    assert_eq!(
-        alerts,
-        vec![alert(
-            "al_1",
-            "D",
-            vec![update(1, 900, &["i1", "o1"], 10_000.0, 10_000.0)]
-        )]
-    );
 }
 
 #[test]
