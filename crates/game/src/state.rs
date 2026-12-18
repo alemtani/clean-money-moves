@@ -107,11 +107,7 @@ pub fn apply(game: &Game, action: Action, scenario: &Scenario) -> Result<Game, R
     };
     match action {
         Action::EndDay { decisions: batch } => end_day(*day, decisions, batch, scenario),
-        Action::GiveUp {} => Ok(ended(
-            unless_closed(Outcome::GaveUp, decisions, scenario),
-            decisions.clone(),
-            *day,
-        )),
+        Action::GiveUp {} => Ok(ended(Outcome::GaveUp, decisions.clone(), *day)),
     }
 }
 
@@ -181,7 +177,7 @@ fn outcome(
     Some(unless_closed(ending, decisions, scenario))
 }
 
-/// An ending that didn't catch the launderer, told as "closed the launderer" if the player
+/// An ending that didn't catch the launderer, other than giving up, told as "closed the launderer" if the player
 /// closed them on some day: the verdict then says what the close did.
 fn unless_closed(ending: Outcome, decisions: &[Decided], scenario: &Scenario) -> Outcome {
     let closed = decisions

@@ -36,9 +36,9 @@ At the end of day *d* the day's decisions resolve in this order (PRD §3.4):
 | A second SAR on an innocent client | Not caught: out of SARs |
 | End of day k − 1 (here day 7) with no correct SAR, including a wrong first SAR filed that day | Not caught: the money's gone |
 | No client left open, after a wrong SAR on the last one | Not caught: closed the launderer (the only way to get there) |
-| Player gives up | Not caught: gave up |
+| Player gives up | Not caught: gave up, even after closing the launderer |
 
-A close on the launderer ends nothing: the client leaves the tabs like any other close, and play goes on. A real bank that exits a client never learns whether they were laundering, and a close that ended the game would prove every other close innocent. Any ending above that isn't a catch, once the launderer has been closed, is told as **closed the launderer**, so the verdict says what the close did.
+A close on the launderer ends nothing: the client leaves the tabs like any other close, and play goes on. A real bank that exits a client never learns whether they were laundering, and a close that ended the game would prove every other close innocent. Any ending above that isn't a catch or giving up, once the launderer has been closed, is told as **closed the launderer**, so the verdict says what the close did.
 
 *k* is the only timing number; there's no separate game length and no "too late." A SAR can only be filed while a win is still possible.
 
@@ -187,7 +187,7 @@ Transitions, with scenario 28 (k = 8, last day 7). The batch is recorded whichev
 | | | the batch files a SAR on an innocent client, now 2 SARs | Ended(OutOfSars)* |
 | | | d = 7, or no client is left open (a wrong SAR on the last one) | Ended(MoneyGone)* |
 | | | otherwise | Playing(d+1) |
-| Playing(d) | GiveUp | — | Ended(GaveUp)* |
+| Playing(d) | GiveUp | — | Ended(GaveUp) |
 
 \* Ended(ClosedLaunderer) instead if the launderer was closed on any day so far.
 | Ended | anything | — | rejected (the dev reset is outside the machine) |

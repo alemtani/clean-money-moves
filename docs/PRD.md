@@ -78,7 +78,7 @@ At the end of day *d* the finalized decisions resolve in this order:
 2. A SAR on an innocent client → that client is cleared. If it was the second SAR → the game ends: **out of SARs**.
 3. If *d* = *k* − 1, or no client is left open → the game ends the next morning: **money gone**. Otherwise the game moves to day *d* + 1.
 
-A close resolves nothing on its own. If the launderer was closed on any day, a game that ends without a catch (out of SARs, money gone or gave up) ends as **closed the launderer** instead.
+A close resolves nothing on its own. If the launderer was closed on any day, a game that ends without a catch (out of SARs or money gone) ends as **closed the launderer** instead. Giving up stays **gave up**: the verdict says what the player chose.
 
 The player can **give up** at any time, which ends the game. Every ending goes to the debrief.
 
@@ -231,7 +231,7 @@ End on a sample transaction with a callout of each field, and point to the info 
 5. Closed clients and clients cleared by a wrong SAR get no new history.
 6. The launderer cashes out on day *k*, which is hidden. The last day you can decide is *k* − 1.
 7. All transactions are legal and go through. You can't block or deny anything.
-8. The game ends when you catch the launderer (won), run out of SARs, give up, leave no client open, or reach the morning of day *k* (the money's gone). If you closed the launderer, it ends as closed the launderer, which you learn only then.
+8. The game ends when you catch the launderer (won), run out of SARs, give up, leave no client open, or reach the morning of day *k* (the money's gone). If you closed the launderer, it ends as closed the launderer, unless you gave up; you learn it only then.
 9. The score: the catch (attempt and day) sets a bracket; the decisions and reasons on every client set the score within it (§3.6).
 
 ## 4. Scenario data: from AMLworld to a playable case

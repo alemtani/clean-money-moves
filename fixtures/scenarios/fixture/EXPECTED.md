@@ -155,7 +155,7 @@ Each day ends with one batch of decisions: a close or a SAR on any open client, 
 | Close on E at the end of day 2, then EDD on days 3 and 4 | Ended: closed the launderer, last day 4 (not money gone) |
 | Close on E with a SAR on C at the end of day 2 | Playing day 3, banner "C innocent", 1 SAR left, A, B, D open |
 | …then a SAR on A at the end of day 3 | Ended: closed the launderer (not out of SARs), last day 3 |
-| Close on E at the end of day 2, then give up | Ended: closed the launderer (not gave up), last day 3 |
+| Close on E at the end of day 2, then give up | Ended: gave up, last day 3 |
 | Close A, B, D, E with a SAR on C at the end of day 2 | Ended: closed the launderer on day 2: no client is left open |
 | Close on B at the end of day 2 | Playing day 3, 2 SARs left, A, C, D, E open, B resolved (closed, day 2), no banner |
 | SAR on C at the end of day 2 | Playing day 3, banner "C innocent", 1 SAR left, A, B, D, E open, C resolved (cleared, day 2) |
