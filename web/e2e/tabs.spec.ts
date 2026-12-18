@@ -68,6 +68,7 @@ test("each tab narrows the table to its client, on day 2 and day 3", async ({ pa
 });
 
 const kyc = (page: Page) => card(page).getByRole("definition");
+const expected = (page: Page) => card(page).getByText("Expected activity", { exact: true });
 
 test("the game opens on day 2 and each client's tab shows its KYC card", async ({ page }, info) => {
   await openTheGame(page);
@@ -75,8 +76,12 @@ test("the game opens on day 2 and each client's tab shows its KYC card", async (
   await expect(rows(page).first()).toContainText("206:00Test Street Bakery"); // t08
   await expect(rows(page).last()).toContainText("118:00Card Takings Ltd"); // t07
 
-  // EXPECTED.md, "Client cards": kind, category and accounts, then the expected activity a day.
+  // EXPECTED.md, "Client cards": kind, category and accounts, then the expected activity a day,
+  // folded until tapped and open from then on, across tabs.
   await expect(card(page)).toContainText("Business · bakery · 1 account");
+  await expect(kyc(page).first()).toBeHidden();
+  await shot(page, "kyc-folded", info.project.name);
+  await expected(page).click();
   await expect(kyc(page)).toHaveText([
     "£100.00",
     "£1,000.00",

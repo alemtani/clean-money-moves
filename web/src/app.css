@@ -276,11 +276,20 @@ li p {
 .client-card strong {
   color: var(--amber);
 }
-/* Expected activity: label and value on one line, wrapping to two on a narrow screen. */
-.client-card .expected {
+/* Expected activity, folded until tapped: label and value on one line, wrapping to two on a
+   narrow screen. */
+.client-card details.expected {
+  margin: 8px 0;
+}
+.client-card details.expected summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 4px 0;
+}
+.client-card .expected dl {
   display: grid;
   gap: 4px;
-  margin: 10px 0;
+  margin: 6px 0 10px;
   padding: 8px 12px;
   border-left: 2px solid var(--line);
 }
