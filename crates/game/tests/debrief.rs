@@ -12,9 +12,7 @@ use game::view::{
     CashOut, DebriefSar, DebriefView, DecoyNote, FlowEdge, FlowGraph, FlowNode, FlowRole, SarView,
     TxnView,
 };
-use game::{
-    Action, Decision, DecisionKind, GameId, Outcome, SarResult, build_debrief, replay,
-};
+use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult, build_debrief, replay};
 use scenario::{
     AccountId, ClientId, Currency, Day, LaundererText, PaymentFormat, TxnId, Typology, VerdictLine,
     WalkthroughStep,
@@ -54,13 +52,7 @@ fn verdict(text: &str) -> VerdictLine {
     }
 }
 
-fn sar_view(
-    index: u8,
-    day: Day,
-    client: &str,
-    result: SarResult,
-    reason: &str,
-) -> DebriefSar {
+fn sar_view(index: u8, day: Day, client: &str, result: SarResult, reason: &str) -> DebriefSar {
     DebriefSar {
         sar: SarView {
             index,
@@ -158,7 +150,10 @@ fn a_wrong_sar_on_a_client_with_no_decoy_has_no_note() {
 #[test]
 fn closing_e_closes_the_launderer() {
     assert_eq!(
-        ending(&ended(&[end_day(), decide("E", DecisionKind::Close, "quiet lessons")])),
+        ending(&ended(&[
+            end_day(),
+            decide("E", DecisionKind::Close, "quiet lessons")
+        ])),
         (
             Outcome::ClosedLaunderer,
             3,

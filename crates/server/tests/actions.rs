@@ -440,15 +440,7 @@ async fn a_reason_is_at_most_500_characters() {
     let (token, id) = player_with_game(&s).await;
     // Characters, not bytes: "é" is two bytes in UTF-8.
     for too_long in ["é".repeat(501), "a".repeat(501)] {
-        let response = act(
-            &s,
-            &token,
-            &id,
-            "\"v0\"",
-            K1,
-            &file_sar("E", &too_long),
-        )
-        .await;
+        let response = act(&s, &token, &id, "\"v0\"", K1, &file_sar("E", &too_long)).await;
         assert_eq!(response.status(), 400);
         assert_eq!(
             response.json::<Value>().await.unwrap(),
@@ -457,15 +449,7 @@ async fn a_reason_is_at_most_500_characters() {
     }
     assert_eq!(action_count(&s), 0);
     let longest = "é".repeat(500);
-    let response = act(
-        &s,
-        &token,
-        &id,
-        "\"v0\"",
-        K1,
-        &file_sar("E", &longest),
-    )
-    .await;
+    let response = act(&s, &token, &id, "\"v0\"", K1, &file_sar("E", &longest)).await;
     assert_eq!(response.status(), 200);
     let view: Value = response.json().await.unwrap();
     assert_eq!(view["sars"][0]["reason"], json!(longest));
@@ -519,7 +503,12 @@ fn ids(view: &Value, list: &str) -> Vec<String> {
         .as_array()
         .unwrap()
         .iter()
-        .map(|c| c[if list == "clients" { "id" } else { "client" }].as_str().unwrap().to_owned())
+        .map(|c| {
+            c[if list == "clients" { "id" } else { "client" }]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
         .collect()
 }
 
@@ -579,7 +568,13 @@ async fn closing_e_closes_the_launderer() {
     assert_eq!(view["status"], ended("closed_launderer", 3));
     assert_eq!(
         view["resolved"],
-        json!([resolved("E", "Fixture School of Motoring", "closed", 3, "quiet lessons")])
+        json!([resolved(
+            "E",
+            "Fixture School of Motoring",
+            "closed",
+            3,
+            "quiet lessons"
+        )])
     );
     assert_eq!(view["sars"], json!([]));
 }

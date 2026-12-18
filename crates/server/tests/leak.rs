@@ -249,7 +249,8 @@ const WHY_C: &str = "burst of new senders";
 #[tokio::test]
 async fn a_catch_on_day_2_leaks_nothing() {
     let mut g = Played::start().await;
-    g.step(file_sar("E", "why E"), ended(Outcome::Caught, 2)).await;
+    g.step(file_sar("E", "why E"), ended(Outcome::Caught, 2))
+        .await;
     g.retry_all().await;
 }
 
@@ -258,7 +259,8 @@ async fn a_catch_on_day_4_leaks_nothing() {
     let mut g = Played::start().await;
     g.step(end_day(), on_day(3)).await;
     g.step(end_day(), on_day(4)).await;
-    g.step(file_sar("E", "why E"), ended(Outcome::Caught, 4)).await;
+    g.step(file_sar("E", "why E"), ended(Outcome::Caught, 4))
+        .await;
     g.retry_all().await;
 }
 
@@ -267,7 +269,8 @@ async fn a_catch_after_a_wrong_sar_leaks_nothing() {
     let mut g = Played::start().await;
     g.step(file_sar("C", WHY_C), on_day(3)).await;
     g.reject(file_sar("C", "why C"), on_day(3)).await;
-    g.step(file_sar("E", "why E"), ended(Outcome::Caught, 3)).await;
+    g.step(file_sar("E", "why E"), ended(Outcome::Caught, 3))
+        .await;
     g.retry_all().await;
 }
 

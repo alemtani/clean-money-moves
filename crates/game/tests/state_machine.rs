@@ -86,7 +86,12 @@ fn on_day_2_any_client_can_be_closed_or_get_a_sar() {
     for client in CLIENTS {
         for decision in [close(client), sar(client)] {
             assert!(
-                apply(&Game::start(), end_day(&[decision.clone()]), fixture()).is_ok(),
+                apply(
+                    &Game::start(),
+                    end_day(std::slice::from_ref(&decision)),
+                    fixture()
+                )
+                .is_ok(),
                 "{decision:?} on day 2"
             );
         }
@@ -402,7 +407,12 @@ fn any_action_after_the_end_is_rejected() {
         play(&[give_up()]),
     ];
     for game in endings {
-        for action in [edd(), give_up(), end_day(&[sar("B")]), end_day(&[close("Z")])] {
+        for action in [
+            edd(),
+            give_up(),
+            end_day(&[sar("B")]),
+            end_day(&[close("Z")]),
+        ] {
             assert_eq!(
                 apply(&game, action.clone(), fixture()),
                 Err(Rejected::GameEnded),

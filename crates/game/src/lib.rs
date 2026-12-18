@@ -41,7 +41,9 @@ impl GameId {
 pub enum Action {
     /// The day's decisions as one batch; a client left out stays on EDD (DESIGN.md §6.1). An
     /// empty batch leaves every client on EDD.
-    EndDay { decisions: Vec<Decision> },
+    EndDay {
+        decisions: Vec<Decision>,
+    },
     // `{}` rather than a unit variant: serde ignores `deny_unknown_fields` on unit variants of an
     // internally tagged enum, so `{ "type": "give_up", "day": 9 }` would be accepted.
     GiveUp {},

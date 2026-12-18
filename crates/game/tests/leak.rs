@@ -240,10 +240,16 @@ fn every_action() -> Vec<Action> {
     }
     // Same-night pairs: a close beside a SAR (DESIGN.md §4).
     actions.push(Action::EndDay {
-        decisions: vec![decision("A", DecisionKind::Close), decision("C", DecisionKind::Sar)],
+        decisions: vec![
+            decision("A", DecisionKind::Close),
+            decision("C", DecisionKind::Sar),
+        ],
     });
     actions.push(Action::EndDay {
-        decisions: vec![decision("C", DecisionKind::Sar), decision("E", DecisionKind::Close)],
+        decisions: vec![
+            decision("C", DecisionKind::Sar),
+            decision("E", DecisionKind::Close),
+        ],
     });
     actions
 }

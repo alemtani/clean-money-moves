@@ -14,8 +14,10 @@ const END_DAY: &str = r#"{"type":"end_day","decisions":[]}"#;
 const GIVE_UP: &str = r#"{"type":"give_up"}"#;
 const SAR_E: &str = r#"{"type":"end_day","decisions":[{"client":"E","decision":"sar","reason":"strangers pay in once"}]}"#;
 const SAR_C: &str = r#"{"type":"end_day","decisions":[{"client":"C","decision":"sar","reason":"burst of new senders"}]}"#;
-const SAR_A: &str = r#"{"type":"end_day","decisions":[{"client":"A","decision":"sar","reason":"cash"}]}"#;
-const CLOSE_E: &str = r#"{"type":"end_day","decisions":[{"client":"E","decision":"close","reason":"quiet"}]}"#;
+const SAR_A: &str =
+    r#"{"type":"end_day","decisions":[{"client":"A","decision":"sar","reason":"cash"}]}"#;
+const CLOSE_E: &str =
+    r#"{"type":"end_day","decisions":[{"client":"E","decision":"close","reason":"quiet"}]}"#;
 
 async fn debrief(s: &TestServer, token: &str, id: &str) -> Response {
     s.get_as(&format!("/api/v1/games/{id}/debrief"), token)

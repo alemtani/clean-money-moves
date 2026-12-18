@@ -131,7 +131,11 @@ pub(crate) fn verdict(scenario: &Scenario, outcome: Outcome) -> &VerdictLine {
 /// The SARs among the decisions, in filing order, with their results.
 pub(crate) fn sar_views(scenario: &Scenario, decisions: &[Decided]) -> Vec<SarView> {
     (1..)
-        .zip(decisions.iter().filter_map(|d| Some((d, d.sar_result(scenario)?))))
+        .zip(
+            decisions
+                .iter()
+                .filter_map(|d| Some((d, d.sar_result(scenario)?))),
+        )
         .map(|(index, (d, result))| SarView {
             index,
             day: d.day,

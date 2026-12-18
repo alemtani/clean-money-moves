@@ -366,7 +366,9 @@ fn a_cleared_client_has_no_transactions_facts_or_counterparties_in_the_view() {
     assert_eq!(v.counterparties.len(), 11);
     for sender in ["acc_x_b1", "acc_x_b2", "acc_x_b3", "acc_x_b4"] {
         assert!(
-            !v.counterparties.iter().any(|c| c.account.as_str() == sender),
+            !v.counterparties
+                .iter()
+                .any(|c| c.account.as_str() == sender),
             "{sender}"
         );
     }
