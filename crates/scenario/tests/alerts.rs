@@ -276,6 +276,25 @@ fn a_day_without_payments_adds_no_update() {
 }
 
 #[test]
+fn a_breach_that_adds_no_transaction_is_no_update() {
+    // Day 1 breaches with i1 and o1. Day 2's £100 out still breaches days 1 and 2 ($10,000 in,
+    // $10,125 out), but 80% was reached at o1, so it adds nothing: still one update.
+    let alerts = alerts_on(vec![
+        into_d("i1", 1, 600, 8000.0),
+        out_of_d("o1", 1, 900, 8000.0),
+        out_of_d("o2", 2, 300, 100.0),
+    ]);
+    assert_eq!(
+        alerts,
+        vec![alert(
+            "al_1",
+            "D",
+            vec![update(1, 900, &["i1", "o1"], 10_000.0, 10_000.0)]
+        )]
+    );
+}
+
+#[test]
 fn a_breach_after_a_day_without_one_opens_a_new_alert() {
     // Day 1 breaches. Day 2 brings £20,000 in and nothing out, so days 1 and 2 are $35,000 in
     // and $10,000 out: no breach. Day 3 measures days 2 and 3: $25,000 in, £20,000 = $25,000

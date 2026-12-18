@@ -553,8 +553,9 @@ fn the_synthetic_data_raises_no_alert() {
 #[test]
 fn the_join_stores_the_alerts_the_rulebook_raises() {
     // Row 14 made £8,000 = $10,000 and row 17 $9,700. Day 5 measures days 4 and 5 for C:
-    // $1,100 + $10,000 = $11,100 in (rows 13, 14); $60 + $600 + $9,700 + $650 = $11,010 out
-    // (rows 15, 19, 17, 18), 99%. Days 3 and 4 only reach $12,100 in against $60 out.
+    // $1,100 + $10,000 = $11,100 in (rows 13, 14); after them, $60 + $600 + $9,700 + $650 =
+    // $11,010 out (rows 15, 19, 17, 18), 99%. 80% is $8,880, reached at row 17, so row 18 isn't
+    // in the alert. Days 3 and 4 only reach $12,100 in against $60 out.
     let mut selection = selection();
     for t in &mut selection.transactions {
         match t.row {
@@ -565,7 +566,7 @@ fn the_join_stores_the_alerts_the_rulebook_raises() {
     }
     let d = disguised(&selection, SEED);
     let s = join(&selection, &d, &content()).unwrap();
-    let last = s.transactions.iter().find(|t| t.id == d.txns[&18]).unwrap();
+    let last = s.transactions.iter().find(|t| t.id == d.txns[&17]).unwrap();
     assert_eq!(
         s.alerts,
         vec![Alert {
@@ -574,9 +575,9 @@ fn the_join_stores_the_alerts_the_rulebook_raises() {
             rule: AlertRule::RapidMovement,
             updates: vec![AlertUpdate {
                 day: 5,
-                // Row 18 is the last in time order: it ties row 17 at 14:30 and comes later.
+                // Row 17 is the last the alert holds.
                 minute: last.minute,
-                txns: [13, 14, 15, 19, 17, 18]
+                txns: [13, 14, 15, 19, 17]
                     .map(|row| d.txns[&row].clone())
                     .to_vec(),
                 measured: Measured::RapidMovement {

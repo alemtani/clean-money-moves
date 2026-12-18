@@ -70,6 +70,8 @@ fn opened(alert: &Alert) -> (Day, Minute, &ClientId) {
 struct Movement<'a> {
     client: &'a ClientId,
     txn: &'a Txn,
+    /// Money in, or else money out.
+    inbound: bool,
     in_usd: f64,
     out_usd: f64,
 }
@@ -104,6 +106,7 @@ fn movements(scenario: &Scenario) -> Vec<Movement<'_>> {
             out.push(Movement {
                 client,
                 txn,
+                inbound: true,
                 in_usd,
                 out_usd: 0.0,
             });
@@ -113,6 +116,7 @@ fn movements(scenario: &Scenario) -> Vec<Movement<'_>> {
             out.push(Movement {
                 client,
                 txn,
+                inbound: false,
                 in_usd: 0.0,
                 out_usd,
             });
@@ -121,9 +125,10 @@ fn movements(scenario: &Scenario) -> Vec<Movement<'_>> {
     out
 }
 
-/// `client`'s rapid movement alerts. Measured at the end of each day the client moved money; a
-/// breach the day after an update adds that day's transactions to the alert, any other breach
-/// opens a new one. IDs are left blank for [`compute`] to number.
+/// `client`'s rapid movement alerts. Measured at the end of each day the client moved money:
+/// money in over the window, and money out after the window's first money in. A breach the day
+/// after an update adds the transactions the alert doesn't hold yet; any other breach opens a new
+/// one. IDs are left blank for [`compute`] to number.
 fn rapid_movement(client: &ClientId, movements: &[Movement]) -> Vec<Alert> {
     use rapid_movement::{MIN_MONEY_IN_USD, MIN_SHARE_OUT, WINDOW_DAYS};
     let mine: Vec<&Movement> = movements.iter().filter(|m| m.client == client).collect();
@@ -132,9 +137,11 @@ fn rapid_movement(client: &ClientId, movements: &[Movement]) -> Vec<Alert> {
     let mut alerts: Vec<Alert> = Vec::new();
     for day in days {
         let from = window_start(day, WINDOW_DAYS);
-        let window: Vec<&&Movement> = mine
+        let window: Vec<&Movement> = mine
             .iter()
+            .copied()
             .filter(|m| (from..=day).contains(&m.txn.day))
+            .skip_while(|m| !m.inbound)
             .collect();
         let money_in: f64 = window.iter().map(|m| m.in_usd).sum();
         let money_out: f64 = window.iter().map(|m| m.out_usd).sum();
@@ -149,13 +156,14 @@ fn rapid_movement(client: &ClientId, movements: &[Movement]) -> Vec<Alert> {
             .as_ref()
             .map(|a| a.updates.iter().flat_map(|u| u.txns.clone()).collect())
             .unwrap_or_default();
-        let mut txns: Vec<&Txn> = window.iter().map(|m| m.txn).collect();
-        txns.dedup_by(|a, b| a.id == b.id);
+        let mut txns = evidence(&window, MIN_SHARE_OUT * money_in);
         txns.retain(|t| !known.contains(&t.id));
+        let Some(latest) = txns.last() else {
+            continue; // Nothing new: not an update.
+        };
         let update = AlertUpdate {
             day,
-            // In time order, so the last is the latest: on `day`, which moved money.
-            minute: txns.last().map_or(0, |t| t.minute),
+            minute: latest.minute,
             txns: txns.iter().map(|t| t.id.clone()).collect(),
             measured: Measured::RapidMovement {
                 money_in_usd: money_in,
@@ -173,6 +181,22 @@ fn rapid_movement(client: &ClientId, movements: &[Movement]) -> Vec<Alert> {
         }
     }
     alerts
+}
+
+/// What a breach shows, in time order: every payment in of the `window`, and its payments out,
+/// from the first, until they reach `enough`.
+fn evidence<'a>(window: &[&'a Movement], enough: f64) -> Vec<&'a Txn> {
+    let mut out = 0.0;
+    let mut txns = Vec::new();
+    for m in window {
+        if m.inbound {
+            txns.push(m.txn);
+        } else if !at_least(out, enough) {
+            out += m.out_usd;
+            txns.push(m.txn);
+        }
+    }
+    txns
 }
 
 /// `value` ≥ `threshold`, where a value off only by rounding counts as equal.
