@@ -526,17 +526,18 @@ fn expected_activity(ctx: &Ctx) -> Vec<Problem> {
     let mut p = Vec::new();
     for c in &ctx.s.clients {
         let e = &c.expected;
-        if e.formats.is_empty() {
-            p.push(Problem::NoExpectedFormats(c.id.clone()));
-        }
+        p.extend(unless(!e.formats.is_empty(), || {
+            Problem::NoExpectedFormats(c.id.clone())
+        }));
         for (amount, what) in [
             (e.daily_in, "daily money in"),
             (e.daily_out, "daily money out"),
         ] {
-            // `!(a >= 0)` and not `a < 0`, so NaN is refused too.
-            if !(amount >= 0.0 && amount.is_finite()) {
-                p.push(Problem::BadExpectedAmount(c.id.clone(), what));
-            }
+            // A comparison with NaN is false, so NaN is refused too.
+            let ok = amount >= 0.0 && amount.is_finite();
+            p.extend(unless(ok, || {
+                Problem::BadExpectedAmount(c.id.clone(), what)
+            }));
         }
     }
     p
