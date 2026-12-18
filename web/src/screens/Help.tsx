@@ -107,7 +107,7 @@ export const HOW_TO_PLAY: Point[] = [
   ["You're the senior analyst.", "Five clients were escalated to you. One is laundering money."],
   ["One day at a time.", "The case opens at the end of day 2. Read each tab, then press End day."],
   ["Start from the KYC card.", "What the client told the bank to expect. A mismatch is a clue."],
-  ["EDD, Close or SAR.", "EDD waits a day. Close clears, SAR accuses: each needs a reason."],
+  ["EDD, Close or SAR.", "EDD keeps watching. Close clears, SAR accuses: each needs a reason."],
   ["One SAR a day, two in all.", "The answer comes next morning. Wrong: that client is cleared."],
   ["Never close the launderer.", "Closing them ends the game that night: they got away."],
   ["Alerts are leads, not answers.", "Most are false alarms, and laundering can go unalerted."],
@@ -242,7 +242,17 @@ const GLOSSARY: Point[] = [
   ["AML.", "Anti-money laundering."],
   ["KYC.", "Know your customer: who a client is, and the activity they told the bank to expect."],
   ["Alert.", "A lead from the bank's monitoring, raised when a rule's threshold is passed."],
-  ["EDD.", "Enhanced due diligence. Here, keeping a client's case open to watch another day."],
+  [
+    "CDD.",
+    "Customer due diligence: the checks a bank runs on every client. Who they are, where their " +
+      "money comes from and what activity to expect. The KYC card is its record.",
+  ],
+  [
+    "EDD.",
+    "Enhanced due diligence: a closer look at a client who seems higher risk. The bank asks for " +
+      "more, such as documents, the source of funds or what a payment was for, and watches the " +
+      "account closely. Here, keeping the case open to watch another day.",
+  ],
   ["Close.", "Ending a client's case as innocent, with a reason."],
   ["SAR.", 'Suspicious activity report. Here, filing one means "this client is the launderer".'],
   ["Cleared.", "A client a SAR showed to be innocent."],
@@ -316,7 +326,11 @@ const DIFFERENCES: Point[] = [
   ],
   ["Simplified:", "a bank rarely hears back on a SAR. Here you learn the next morning."],
   ["Simplified:", "here exactly one of five is laundering. In real life, often none is."],
-  ["Simplified:", "real EDD asks the client for documents. Here it waits one more day."],
+  [
+    "Simplified:",
+    "real EDD asks the client for documents and explanations. Here every client was escalated " +
+      "for a closer look, so you already see all their activity: EDD means watching another day.",
+  ],
   ["Simplified:", "here closing the launderer ends the game at once. A bank might never know."],
   [
     "Simplified:",

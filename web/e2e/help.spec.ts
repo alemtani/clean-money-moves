@@ -65,7 +65,10 @@ test("the menu leads to each page", async ({ page }, info) => {
     "Future extensions",
   ]);
   await help(page).getByText("Glossary").click();
+  await expect(help(page).getByText("CDD.")).toBeVisible();
   await expect(help(page).getByText("EDD.")).toBeVisible();
+  await help(page).getByText("EDD.").scrollIntoViewIfNeeded();
+  await shot(page, "help-glossary", info.project.name);
   await help(page).getByText("Alert rules").click();
   for (const rule of [
     "Rapid movement of funds.",
@@ -90,7 +93,9 @@ test("the menu leads to each page", async ({ page }, info) => {
   // Daily expected activity is a stated simplification.
   await help(page).getByText("How this differs from a real bank").click();
   await expect(help(page).getByText(/a real KYC file states expected activity a month/)).toBeVisible();
-  await expect(help(page).getByText(/real EDD asks the client for documents/)).toBeVisible();
+  await expect(help(page).getByText(/real EDD asks the client for documents and explanations/)).toBeVisible();
+  await help(page).getByText(/real EDD asks the client/).scrollIntoViewIfNeeded();
+  await shot(page, "help-real-bank", info.project.name);
 
   await openPage(page, "Acknowledgments");
   await expect(
