@@ -317,13 +317,17 @@ fn an_ended_view_carries_its_verdict_marker() {
         (vec![Action::GiveUp {}], "[leak:verdict-gave-up]"),
         (vec![edd(), edd(), edd()], "[leak:verdict-money-gone]"),
         (
-            vec![Action::EndDay {
-                decisions: vec![Decision {
-                    client: ClientId::new("E"),
-                    decision: DecisionKind::Close,
-                    reason: "quiet".into(),
-                }],
-            }],
+            vec![
+                Action::EndDay {
+                    decisions: vec![Decision {
+                        client: ClientId::new("E"),
+                        decision: DecisionKind::Close,
+                        reason: "quiet".into(),
+                    }],
+                },
+                edd(),
+                edd(),
+            ],
             "[leak:verdict-closed-launderer]",
         ),
     ] {

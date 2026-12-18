@@ -312,9 +312,10 @@ async fn closing_the_launderer_leaks_nothing() {
     g.reject(decide(&[("A", "close", " ")]), on_day(3)).await;
     g.step(
         decide(&[("C", "sar", WHY_C), ("E", "close", "quiet")]),
-        ended(Outcome::ClosedLaunderer, 3),
+        on_day(4),
     )
     .await;
+    g.step(end_day(), ended(Outcome::ClosedLaunderer, 4)).await;
     g.retry_all().await;
 }
 

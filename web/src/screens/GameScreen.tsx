@@ -11,6 +11,7 @@ import { Verdict } from "../game/Verdict";
 import { clientName, staleNotice } from "../game/clients";
 import {
   batch,
+  closesEveryone,
   type Choice,
   type Choices,
   EDD,
@@ -72,12 +73,13 @@ function Playing({
     return <Verdict view={view} verdict={status.verdict} notice={stale} />;
   const missing = missingReasons(view, today);
   const sar = sarToday(view, today);
+  const everyone = closesEveryone(view, today);
   const actions = (
     <>
       <div className="inline-row">
         <EndDayButton
           onEndDay={() => action.run({ type: "end_day", decisions: batch(view, today) })}
-          disabled={action.pending || missing.length > 0}
+          disabled={action.pending || missing.length > 0 || everyone}
         />
         <GiveUp onGiveUp={() => action.run({ type: "give_up" })} pending={action.pending} />
       </div>
@@ -86,6 +88,12 @@ function Playing({
         <p className="hint">
           Add a reason for {missing.map((id) => clientName(view, id)).join(" and ")} to end the
           day.
+        </p>
+      )}
+      {everyone && (
+        <p className="hint">
+          You can't close every client: that ends the game with no catch. Keep one open, or file a
+          SAR.
         </p>
       )}
       {stale}

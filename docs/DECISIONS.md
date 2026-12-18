@@ -102,7 +102,6 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 - A SAR propagating to other banks that deal with the client, which would make the non-hub typologies playable.
 - Per-country cash rules (US CTR, Germany's proof of origin for cash over €10,000, Japan's ID checks) and structuring as a typology, or a scenario-specific threshold shown only where a client's cash clearly structures.
-- Revealing a closed launderer only at the end, as a harder mode that makes the player work every client.
 - A player feedback form; it returns as case ratings in a case library (DESIGN.md §9).
 
 ## Architecture (design step 3)

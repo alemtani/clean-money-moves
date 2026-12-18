@@ -92,10 +92,16 @@ test("caught on the last day (k - 1 = 4): the near miss", async ({ page }, info)
   await shot(page, "verdict-near-miss", info.project.name);
 });
 
-test("closed_launderer: closing E ends the game", async ({ page }, info) => {
+test("closed_launderer: closing E says nothing until the game ends", async ({ page }, info) => {
   await openTheGame(page);
   await endDay(page, "Day 3 · Saturday");
   await decide(page, E, "Close", "Lesson fees, nothing more.");
+  // A close reveals nothing: the game goes on to day 4 as after any close.
+  await endDay(page, "Day 4 · Sunday");
+  await expect(tabs(page)).toHaveCount(4);
+  await expect(resolved(page).first()).toContainText(`Day 3 · ${E}`);
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await shot(page, "closed-launderer-plays-on", info.project.name);
   await endTheDay(page);
 
   await expect(heading(page)).toHaveText("Shown the door. [leak:verdict-closed-launderer]");
@@ -107,9 +113,21 @@ test("closed_launderer: closing E ends the game", async ({ page }, info) => {
   await shot(page, "verdict-closed-launderer", info.project.name);
 
   await page.getByRole("link", { name: "See the debrief" }).click();
-  await expect(page.getByText("Closed the launderer · ended on day 3")).toBeVisible();
+  await expect(page.getByText("Closed the launderer · ended on day 4")).toBeVisible();
   await expect(page.getByText(`The launderer was ${E}.`)).toBeVisible();
   await shot(page, "debrief-closed-launderer", info.project.name);
+});
+
+test("a day can't close every open client", async ({ page }, info) => {
+  await openTheGame(page);
+  for (const client of [A, B, C, "Test Travel", E]) await decide(page, client, "Close", "Done.");
+  await expect(endDayButton(page)).toBeDisabled();
+  await expect(page.getByText("You can't close every client")).toBeVisible();
+  await shot(page, "closes-everyone", info.project.name);
+  // A SAR on one of them instead: End day is back.
+  await decide(page, C, "SAR", "Gate money straight back out.");
+  await expect(endDayButton(page)).toBeEnabled();
+  await expect(page.getByText("You can't close every client")).toHaveCount(0);
 });
 
 test("a close takes the client off the tabs into the resolved list", async ({ page }, info) => {

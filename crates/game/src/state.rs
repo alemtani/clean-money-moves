@@ -42,6 +42,8 @@ pub enum Rejected {
     Twice(ClientId),
     #[error("only one SAR can be filed a day")]
     TwoSars,
+    #[error("a day can't close every open client: keep one open or file a SAR")]
+    ClosesEveryone,
     #[error("the decision on client {0} needs a reason")]
     BlankReason(ClientId),
     #[error("the game has ended")]
@@ -148,25 +150,33 @@ fn end_day(
 }
 
 /// How the day's batch ends the game, if it does: DESIGN.md §6.1's rows in order. `today` is the
-/// batch as recorded, the tail of `decisions`.
+/// batch as recorded, the tail of `decisions`. A close says nothing until the game ends, and then
+/// the verdict says what it did.
 fn outcome(
     day: Day,
     today: &[Decided],
     decisions: &[Decided],
     scenario: &Scenario,
 ) -> Option<Outcome> {
+    let launderer = &scenario.answer.launderer;
     let on_launderer = |kind| {
-        today
+        decisions
             .iter()
-            .any(|d| d.kind == kind && d.client == scenario.answer.launderer)
+            .any(|d| d.kind == kind && &d.client == launderer)
     };
-    if on_launderer(DecisionKind::Close) {
-        Some(Outcome::ClosedLaunderer)
-    } else if on_launderer(DecisionKind::Sar) {
-        Some(Outcome::Caught)
-    } else if today.iter().any(|d| d.kind == DecisionKind::Sar)
-        && sars_left(decisions, scenario) == 0
+    if on_launderer(DecisionKind::Sar) {
+        return Some(Outcome::Caught);
+    }
+    let out_of_sars =
+        today.iter().any(|d| d.kind == DecisionKind::Sar) && sars_left(decisions, scenario) == 0;
+    // Nobody is left open only after a wrong SAR on the last open client, since a day can't
+    // close them all: the launderer was closed on an earlier day.
+    let nobody_open = decisions.len() == scenario.clients.len();
+    if on_launderer(DecisionKind::Close)
+        && (out_of_sars || nobody_open || day >= last_day(scenario))
     {
+        Some(Outcome::ClosedLaunderer)
+    } else if out_of_sars {
         Some(Outcome::OutOfSars)
     } else if day >= last_day(scenario) {
         Some(Outcome::MoneyGone)
@@ -183,7 +193,8 @@ fn ended(outcome: Outcome, decisions: Vec<Decided>, last_day: Day) -> Game {
     }
 }
 
-/// DESIGN.md §6.1's checks on a day's batch, row by row in order, then the batch's SARs.
+/// DESIGN.md §6.1's checks on a day's batch, row by row in order, then the batch's SARs, then
+/// that it leaves a client open or files a SAR.
 /// The 500-character cap is the request's, not the state machine's.
 fn check_batch(
     earlier: &[Decided],
@@ -212,6 +223,10 @@ fn check_batch(
         .count();
     if sars > 1 {
         return Err(Rejected::TwoSars);
+    }
+    // Closing every open client would end the game with no catch possible.
+    if sars == 0 && earlier.len() + batch.len() == scenario.clients.len() {
+        return Err(Rejected::ClosesEveryone);
     }
     Ok(())
 }

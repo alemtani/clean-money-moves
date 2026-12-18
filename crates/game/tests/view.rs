@@ -542,27 +542,48 @@ fn closes_and_a_sar_the_same_night_resolve_in_batch_order() {
 }
 
 #[test]
-fn closing_e_closes_the_launderer() {
+fn closing_e_plays_on_like_any_close() {
+    // A close reveals nothing: E leaves the tabs as an innocent client would.
     let v = view(&[end_day(), close("E")]);
+    assert_eq!(v.status, playing(4, Weekday::Sunday, 2));
+    assert_eq!(v.version, 2);
+    assert_eq!(open(&v), ids(&["A", "B", "C", "D"]));
+    assert_eq!(v.resolved, vec![resolved("E", FIXTURE_SCHOOL, 3)]);
+    assert_eq!(v.banner, None);
+}
+
+#[test]
+fn after_closing_e_the_last_day_ends_as_closed_the_launderer() {
+    let v = view(&[close("E"), end_day(), end_day()]);
     assert_eq!(
         v.status,
-        ended(Outcome::ClosedLaunderer, 3, CLOSED_LAUNDERER)
+        ended(Outcome::ClosedLaunderer, 4, CLOSED_LAUNDERER)
     );
-    assert_eq!(v.version, 2);
-    assert_eq!(v.resolved, vec![resolved("E", FIXTURE_SCHOOL, 3)]);
+    assert_eq!(v.version, 3);
+    assert_eq!(v.resolved, vec![resolved("E", FIXTURE_SCHOOL, 2)]);
     assert_eq!(v.sars, vec![]);
 }
 
 #[test]
-fn closing_e_beside_a_wrong_sar_closes_the_launderer() {
-    let v = view(&[decide(&[
+fn closing_e_beside_a_wrong_sar_plays_on_until_the_sars_run_out() {
+    let batch = decide(&[
         decision("C", DecisionKind::Sar),
         decision("E", DecisionKind::Close),
-    ])]);
+    ]);
+    let v = view(std::slice::from_ref(&batch));
+    assert_eq!(v.status, playing(3, Weekday::Saturday, 1));
+    assert_eq!(v.banner, banner("C", SarResult::Innocent));
+    assert_eq!(open(&v), ids(&["A", "B", "D"]));
+    let v = view(&[batch, sar("A")]);
     assert_eq!(
         v.status,
-        ended(Outcome::ClosedLaunderer, 2, CLOSED_LAUNDERER)
+        ended(Outcome::ClosedLaunderer, 3, CLOSED_LAUNDERER)
     );
-    assert_eq!(v.sars, vec![sar_view(1, 2, "C", SarResult::Innocent)]);
-    assert_eq!(open(&v), ids(&["A", "B", "D"]));
+    assert_eq!(
+        v.sars,
+        vec![
+            sar_view(1, 2, "C", SarResult::Innocent),
+            sar_view(2, 3, "A", SarResult::Innocent)
+        ]
+    );
 }

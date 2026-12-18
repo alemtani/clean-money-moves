@@ -51,12 +51,12 @@ The game moves **one day at a time**. There's no real-time clock, because every 
 For every open client, each day:
 
 - **EDD (the default; no reason needed).** Keep monitoring. EDD is simplified to "wait and see whether the activity continues": the client stays open and the next day adds to their history. There are no requests for information or documents. A client the player doesn't act on stays on EDD, so ending a day takes no extra clicks.
-- **Close, with a reason.** The player judges the client innocent. A closed client's history stops: no new days, transactions or alerts. **Closing the launderer ends the game that night: failed.** This is a deliberate simplification (a harder mode that reveals it only at the end is out of scope, §9).
+- **Close, with a reason.** The player judges the client innocent. A closed client's history stops: no new days, transactions or alerts. **A close reveals nothing:** closing the launderer doesn't end the game, and the player learns what the close did only when the game ends, which then ends as failed (closed the launderer). A real bank that exits a client never learns whether they were laundering.
 - **SAR, with a reason.** The player judges the client to be the launderer. The result arrives the next morning and is binary:
   - **Launderer** → caught. The game ends.
   - **Innocent** → the client is cleared, scores nothing, and their history stops. If that was the second SAR, the game ends: out of SARs.
 
-Limits: any number of closes per day, **at most one SAR per day** and **two SARs per game**.
+Limits: any number of closes per day, as long as one client stays open or the day files a SAR (closing them all would forfeit the game); **at most one SAR per day** and **two SARs per game**.
 
 **Reasons** are short free text, written by the player. A few words are enough if they get the idea across ("money in goes straight back out"); full sentences aren't needed. Free text keeps the decoys' lesson: a reason can sound convincing and still be wrong ("high volume", "lots of cash", "no alerts"), and a list of options would give the right ones away. Nothing during the game reads a reason. At game end Jev grades each one against the scenario's criteria for that client (§3.6), and the debrief's feedback discusses them (§3.9).
 
@@ -69,15 +69,17 @@ Each client's case:
 | From | Decision (end of day) | To |
 |---|---|---|
 | Open | EDD | Open, and the next day adds to their history and alerts |
-| Open | Close + reason | Closed; history stops. If it's the launderer, the game ends (failed) |
+| Open | Close + reason | Closed; history stops. Nothing shows if it's the launderer: the game ends failed when it ends |
 | Open | SAR + reason | Launderer: caught, the game ends (won). Innocent: cleared, 0 points, history stops, one SAR used |
 
 At the end of day *d* the finalized decisions resolve in this order:
 
-1. A close on the launderer → the game ends: **closed the launderer**.
-2. A SAR on the launderer → the game ends: **caught** (first or second attempt).
-3. A SAR on an innocent client → that client is cleared. If it was the second SAR → the game ends: **out of SARs**.
+1. A SAR on the launderer → the game ends: **caught** (first or second attempt).
+2. A SAR on an innocent client → that client is cleared. If it was the second SAR → the game ends: **out of SARs**.
+3. If no client is left open → the game ends: **closed the launderer** (only a wrong SAR on the last open client gets there, since a day can't close them all).
 4. If *d* = *k* − 1 → the game ends the next morning: **money gone**. Otherwise the game moves to day *d* + 1.
+
+A close resolves nothing on its own. If the launderer was closed on any day, a game that ends without a catch (out of SARs or money gone) ends as **closed the launderer** instead. Giving up stays **gave up**: the verdict says what the player chose.
 
 The player can **give up** at any time, which ends the game. Every ending goes to the debrief.
 
@@ -214,7 +216,7 @@ This is where most of the learning happens.
 
 A skippable 3–5 card intro covering:
 - who you are (a senior analyst with 5 escalated clients, one of them laundering)
-- your decisions each day: EDD, close or SAR (2 SARs, at most 1 a day), and that closing the launderer loses the game
+- your decisions each day: EDD, close or SAR (2 SARs, at most 1 a day), and that closing the launderer loses the game, though you only find out at the end
 - that alerts are leads, not verdicts
 - the score in one line: catch the launderer as early as you can, on your first SAR; clear the others early and for the right reason
 - how to read a client's graph and the day window, and that you can only see your own bank
@@ -226,11 +228,11 @@ End on a sample transaction with a callout of each field, and point to the info 
 1. 5 clients, exactly 1 launderer, all escalated to you.
 2. The game opens at the end of day 2 and advances one day at a time when the player finalizes the day, until it ends (rule 8).
 3. You see only transactions where at least one side is an account at your bank, and only for clients whose case is open.
-4. Each day, each open client gets one decision: EDD (default), close with a short free-text reason, or SAR with one. Any number of closes; at most 1 SAR a day and 2 per game. A SAR's result arrives the next morning.
+4. Each day, each open client gets one decision: EDD (default), close with a short free-text reason, or SAR with one. Any number of closes, but a day can't close every open client; at most 1 SAR a day and 2 per game. A SAR's result arrives the next morning.
 5. Closed clients and clients cleared by a wrong SAR get no new history.
 6. The launderer cashes out on day *k*, which is hidden. The last day you can decide is *k* − 1.
 7. All transactions are legal and go through. You can't block or deny anything.
-8. The game ends when you catch the launderer (won), close the launderer, run out of SARs, give up, or reach the morning of day *k* (the money's gone).
+8. The game ends when you catch the launderer (won), run out of SARs, give up, leave no client open, or reach the morning of day *k* (the money's gone). If you closed the launderer, it ends as closed the launderer, unless you gave up; you learn it only then.
 9. The score: the catch (attempt and day) sets a bracket; the decisions and reasons on every client set the score within it (§3.6).
 
 ## 4. Scenario data: from AMLworld to a playable case
@@ -319,7 +321,7 @@ The bar is first-SAR accuracy, measured in playtests. The second SAR is a safety
 
 **In scope (Phase 1):** day-by-day single-player game as a senior analyst (KYC cards, alerts from a rulebook, a decision per client each day with a free-text reason, the bracket score), 3 curated scenarios, the 60-second explainer, the info tab (glossary, alert rules, red flags vs. traps), the debrief with tailored feedback, a mobile-friendly web UI, durable sessions, and the Jev checks.
 
-**Out of scope:** how crypto exchanges work (crypto transactions are shown, but there's no special mechanic for them); playing *as* the launderer in single player; a native mobile app; real EDD and CDD workflows (requests for information, documents); a harder mode where closing the launderer is revealed only at the end; ranking scores across players (percentiles, leaderboards); denying or blocking transactions; user accounts and sign-in, progress tracking, analytics; any model call during gameplay (Jev's grading and the debrief both run at game end); an AI agent that plays scenarios end to end; cash-threshold reporting (CTR) and structuring, which need per-country rules and data that structures (a scenario-specific threshold, shown only where its cash clearly structures, is a possible extension); ML model training (GNN, GBDT, etc.); collecting multiplayer data.
+**Out of scope:** how crypto exchanges work (crypto transactions are shown, but there's no special mechanic for them); playing *as* the launderer in single player; a native mobile app; real EDD and CDD workflows (requests for information, documents); ranking scores across players (percentiles, leaderboards); denying or blocking transactions; user accounts and sign-in, progress tracking, analytics; any model call during gameplay (Jev's grading and the debrief both run at game end); an AI agent that plays scenarios end to end; cash-threshold reporting (CTR) and structuring, which need per-country rules and data that structures (a scenario-specific threshold, shown only where its cash clearly structures, is a possible extension); ML model training (GNN, GBDT, etc.); collecting multiplayer data.
 
 ## 10. Dev plan (Phase 1)
 

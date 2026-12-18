@@ -560,12 +560,16 @@ async fn a_sar_on_e_with_closes_the_same_night_is_caught() {
 }
 
 #[tokio::test]
-async fn closing_e_closes_the_launderer() {
+async fn closing_e_plays_on_to_the_last_day_then_closed_the_launderer() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
     let steps = [end_day(), close("E", "quiet lessons")];
     let view = ok_view(play(&s, &token, &id, &steps).await, 2).await;
-    assert_eq!(view["status"], ended("closed_launderer", 3));
+    assert_eq!(view["status"], playing(4, "sunday", 2));
+    assert_eq!(ids(&view, "clients"), ["A", "B", "C", "D"]);
+    let response = act(&s, &token, &id, "\"v2\"", &key(3), &end_day()).await;
+    let view = ok_view(response, 3).await;
+    assert_eq!(view["status"], ended("closed_launderer", 4));
     assert_eq!(
         view["resolved"],
         json!([resolved(
@@ -579,10 +583,16 @@ async fn closing_e_closes_the_launderer() {
 }
 
 #[tokio::test]
-async fn closing_e_beside_a_wrong_sar_closes_the_launderer_first() {
+async fn closing_every_client_ends_the_game() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let batch = decide(&[("C", "sar", WHY_C), ("E", "close", "why E")]);
+    let batch = decide(&[
+        ("A", "close", "why A"),
+        ("B", "close", "why B"),
+        ("C", "sar", WHY_C),
+        ("D", "close", "why D"),
+        ("E", "close", "why E"),
+    ]);
     let view = ok_view(play(&s, &token, &id, &[batch]).await, 1).await;
     assert_eq!(view["status"], ended("closed_launderer", 2));
     assert_eq!(view["sars"], json!([sar(1, 2, "C", "innocent", WHY_C)]));
@@ -746,6 +756,19 @@ async fn two_sars_in_a_batch_are_422() {
     // The SAR on E would catch them: still nothing is applied.
     let batch = decide(&[("E", "sar", "why E"), ("A", "sar", "why A")]);
     assert_batch_refused(&[], batch, "only one SAR can be filed a day").await;
+}
+
+#[tokio::test]
+async fn a_day_that_closes_every_open_client_is_422() {
+    let batch = decide(&[
+        ("A", "close", "why A"),
+        ("B", "close", "why B"),
+        ("C", "close", "why C"),
+        ("D", "close", "why D"),
+        ("E", "close", "why E"),
+    ]);
+    let message = "a day can't close every open client: keep one open or file a SAR";
+    assert_batch_refused(&[], batch, message).await;
 }
 
 #[tokio::test]
