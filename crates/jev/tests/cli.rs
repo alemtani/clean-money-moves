@@ -192,3 +192,12 @@ async fn anything_else_prints_the_usage() {
         assert!(stderr(&o).contains("usage"), "{args:?}: {}", stderr(&o));
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_result_that_cant_be_written_is_an_error() {
+    let (dir, file) = scenarios();
+    std::fs::create_dir(dir.path().join("fixture/v1.jev.json")).unwrap();
+    let ran = run_check(&file, EVEN).await;
+    assert_eq!(ran.status.code(), Some(2));
+    assert!(stderr(&ran).contains("can't write"), "{}", stderr(&ran));
+}
