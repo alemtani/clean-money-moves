@@ -9,6 +9,7 @@ use scenario::ClientId;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+mod alerts;
 mod build;
 mod debrief;
 pub mod leak;

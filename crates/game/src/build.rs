@@ -6,6 +6,7 @@
 
 use scenario::{BankId, ClientId, Day, Holder, Minute, Scenario, VerdictLine};
 
+use crate::alerts::{alert_views, tag_transactions};
 use crate::state::last_day;
 use crate::view::{
     AccountView, CaseHeader, ClientView, Facts, GameView, SarBanner, SarView, Status,
@@ -53,8 +54,8 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
         facts,
     } = visible(scenario, day);
     let cleared = cleared(sars);
-    let alerts = Vec::new();
-    let _ = &mut transactions;
+    let alerts = alert_views(scenario, day, &cleared);
+    tag_transactions(&mut transactions, &alerts);
     GameView {
         game_id: game_id.clone(),
         version: game.version(),

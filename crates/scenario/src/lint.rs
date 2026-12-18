@@ -140,6 +140,7 @@ const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
     expected_activity,
     laundering_before_cash_out,
     no_dataset_ids,
+    alerts_as_computed,
 ];
 
 /// The scenario with the indexes the rules share, built once.

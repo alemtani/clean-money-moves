@@ -102,6 +102,54 @@ fn sample_client() -> ClientView {
     }
 }
 
+fn sample_alert() -> AlertView {
+    AlertView {
+        id: AlertId::new("al_1"),
+        client: ClientId::new("B"),
+        rule: AlertRule::RapidMovement,
+        updates: vec![AlertUpdateView {
+            day: 1,
+            minute: 540,
+            change: AlertChange::Opened,
+            txns: vec![TxnId::new("t04")],
+            rationale: Rationale::RapidMovement {
+                window_from: 1,
+                window_to: 1,
+                money_in_usd: 12_500.0,
+                money_out_usd: 10_000.0,
+                share_out: 0.8,
+                min_share_out: 0.8,
+                min_money_in_usd: 10_000.0,
+            },
+        }],
+    }
+}
+
+/// [`sample_alert`] on the wire.
+fn sample_alert_json() -> Value {
+    json!({
+        "id": "al_1",
+        "client": "B",
+        "rule": "rapid_movement",
+        "updates": [{
+            "day": 1,
+            "minute": 540,
+            "change": "opened",
+            "txns": ["t04"],
+            "rationale": {
+                "rule": "rapid_movement",
+                "window_from": 1,
+                "window_to": 1,
+                "money_in_usd": 12500.0,
+                "money_out_usd": 10000.0,
+                "share_out": 0.8,
+                "min_share_out": 0.8,
+                "min_money_in_usd": 10000.0
+            }
+        }]
+    })
+}
+
 /// The fixture's view on the morning of day 2 would be much bigger; this is a cut-down one with
 /// one of each element, enough to pin every field name and tag.
 fn sample_view(status: Status) -> GameView {
@@ -130,26 +178,7 @@ fn sample_view(status: Status) -> GameView {
             result: SarResult::Innocent,
         }),
         clients: vec![sample_client()],
-        alerts: vec![AlertView {
-            id: AlertId::new("al_1"),
-            client: ClientId::new("B"),
-            rule: AlertRule::RapidMovement,
-            updates: vec![AlertUpdateView {
-                day: 1,
-                minute: 540,
-                change: AlertChange::Opened,
-                txns: vec![TxnId::new("t04")],
-                rationale: Rationale::RapidMovement {
-                    window_from: 1,
-                    window_to: 1,
-                    money_in_usd: 12_500.0,
-                    money_out_usd: 10_000.0,
-                    share_out: 0.8,
-                    min_share_out: 0.8,
-                    min_money_in_usd: 10_000.0,
-                },
-            }],
-        }],
+        alerts: vec![sample_alert()],
         counterparties: vec![CounterpartyView {
             account: AccountId::new("acc_x_employer"),
             name: "Testco Payroll".into(),
@@ -246,27 +275,7 @@ fn a_playing_view_has_this_shape() {
                     "bank_name": "Fixture Bank"
                 }]
             }],
-            "alerts": [{
-                "id": "al_1",
-                "client": "B",
-                "rule": "rapid_movement",
-                "updates": [{
-                    "day": 1,
-                    "minute": 540,
-                    "change": "opened",
-                    "txns": ["t04"],
-                    "rationale": {
-                        "rule": "rapid_movement",
-                        "window_from": 1,
-                        "window_to": 1,
-                        "money_in_usd": 12500.0,
-                        "money_out_usd": 10000.0,
-                        "share_out": 0.8,
-                        "min_share_out": 0.8,
-                        "min_money_in_usd": 10000.0
-                    }
-                }]
-            }],
+            "alerts": [sample_alert_json()],
             "counterparties": [{
                 "account": "acc_x_employer",
                 "name": "Testco Payroll",
@@ -279,12 +288,9 @@ fn a_playing_view_has_this_shape() {
                 "minute": 540,
                 "from": "acc_x_employer",
                 "to": "acc_b1",
-                "amount_paid": 2000.0,
-                "currency_paid": "GBP",
-                "amount_received": 2000.0,
-                "currency_received": "GBP",
-                "usd_paid": 2500.0,
-                "usd_received": 2500.0,
+                "amount_paid": 2000.0, "currency_paid": "GBP",
+                "amount_received": 2000.0, "currency_received": "GBP",
+                "usd_paid": 2500.0, "usd_received": 2500.0,
                 "format": "ach",
                 "reference": "SALARY",
                 "alerts": ["al_1"]

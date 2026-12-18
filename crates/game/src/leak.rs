@@ -99,6 +99,11 @@ impl LeakScanner {
             .hidden_accounts
             .iter()
             .map(|a| account(a, None));
+        let alerts = scenario.alerts.iter().map(|a| Watched {
+            quoted: quoted(a.id.as_str()),
+            visible_from: a.updates.first().map(|u| u.day),
+            leak: Leak::FutureAlert(a.id.clone()),
+        });
         let verdict_markers = OUTCOMES
             .iter()
             .map(|&outcome| {
@@ -108,7 +113,7 @@ impl LeakScanner {
             })
             .collect();
         LeakScanner {
-            ids: txns.chain(external).chain(hidden).collect(),
+            ids: txns.chain(external).chain(hidden).chain(alerts).collect(),
             verdict_markers,
         }
     }
