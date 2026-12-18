@@ -5,7 +5,8 @@
 //! references, each listed once. The cards' expected daily amounts are authored, so they're
 //! sent, without the currency. No other amounts, and no currencies, days, countries or
 //! alerts: those come from the data, where days 1–2 may legitimately carry signal. The check
-//! fails at a confidence of 0.5 or more (DECISIONS.md, "Senior analyst game (design)").
+//! fails at a confidence of 0.25 or more, or when the top two clients hold 0.6 or more together
+//! (DECISIONS.md, "Senior analyst game (design)").
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -20,10 +21,11 @@ use crate::{Client, Error, Options, Question, Request, confidence};
 /// The question's name in the request and the answer.
 pub const QUESTION: &str = "launderer";
 
-/// A confidence at or above this fails the check.
-pub const THRESHOLD: f64 = 0.5;
+/// A confidence at or above this fails the check: with five clients, a top share of 0.4.
+pub const THRESHOLD: f64 = 0.25;
 
-/// The two highest probabilities together at or above this fail the check.
+/// The two highest probabilities together at or above this fail the check, so two front-runners
+/// fail even when neither stands out alone (an even split over five gives them 0.4).
 pub const TOP_TWO_LIMIT: f64 = 0.6;
 
 /// What Jev reads.
@@ -160,12 +162,13 @@ pub async fn run(client: &Client, scenario: &Scenario, model: &str) -> Result<Ch
     let Question::Choice { criteria, .. } = &request.questions[QUESTION];
     let probabilities = response.choice(QUESTION, criteria)?;
     let confidence = confidence(&probabilities, criteria.0.len());
+    let passed = judge(&probabilities, criteria.0.len()).is_ok();
     Ok(CheckResult {
         snapshot: response.model,
         request_sha256: request_hash(&request),
         probabilities,
         confidence,
-        passed: confidence < THRESHOLD,
+        passed,
     })
 }
 
@@ -187,9 +190,21 @@ pub fn verify(scenario: &Scenario, model: &str, result: &CheckResult) -> Result<
     if request_hash(&request(scenario, model)) != result.request_sha256 {
         return Err(VerifyError::Stale);
     }
-    let confidence = confidence(&result.probabilities, scenario.clients.len());
+    judge(&result.probabilities, scenario.clients.len())
+}
+
+/// Whether probabilities over `n` clients pass: the top one not too far above an even split, and
+/// the top two not too much together.
+fn judge(probabilities: &BTreeMap<String, f64>, n: usize) -> Result<(), VerifyError> {
+    let confidence = confidence(probabilities, n);
     if confidence >= THRESHOLD {
         return Err(VerifyError::Failed(confidence));
+    }
+    let mut shares: Vec<f64> = probabilities.values().copied().collect();
+    shares.sort_by(|a, b| b.total_cmp(a));
+    let top_two: f64 = shares.iter().take(2).sum();
+    if top_two >= TOP_TWO_LIMIT {
+        return Err(VerifyError::TwoStandOut(top_two));
     }
     Ok(())
 }
