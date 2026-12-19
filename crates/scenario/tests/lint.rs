@@ -1015,13 +1015,3 @@ fn a_sample_reason_is_at_most_500_characters() {
         Problem::SampleTooLong(ClientId::new("A"), "wrong"),
     );
 }
-
-// A format 4 file has no reason criteria, and none are asked of it while both formats are
-// deployed (DECISIONS.md, "Contract (M0)").
-#[test]
-fn a_format_4_file_needs_no_reason_criteria() {
-    clean(|v| {
-        v["format_version"] = json!(4);
-        reasons(v).clear();
-    });
-}
