@@ -911,7 +911,7 @@ fn alert_problem_messages_say_what_and_where() {
     );
 }
 
-// ── Content: reason criteria (format 5) ─────────────────────────────────────────────────────
+// ── Content: reason criteria ────────────────────────────────────────────────────────────────
 
 /// The fixture's reason entries, A to E in that order.
 fn reasons(v: &mut Value) -> &mut Vec<Value> {

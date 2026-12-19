@@ -331,9 +331,7 @@ pub struct AnswerKey {
     pub launderer_text: LaundererText,
     pub walkthrough: Vec<WalkthroughStep>,
     pub decoys: Vec<Decoy>,
-    /// Each client's reason criteria, model answer and sample reasons (format 5). A format 4
-    /// file has none.
-    #[serde(default)]
+    /// Each client's reason criteria, model answer and sample reasons.
     pub reasons: Vec<ReasonCriteria>,
     pub verdicts: Verdicts,
 }
