@@ -1,0 +1,110 @@
+import { expect, type Page, test } from "@playwright/test";
+import { decide, endTheDay } from "./decide";
+
+// The debrief's score (PRD §3.6). Expected values are worked out by hand from
+// fixtures/scenarios/fixture/EXPECTED.md ("Scoring") and v1.json: k = 5, so N = 3 and max = 30;
+// the launderer is E, Fixture School of Motoring; A is Test Street Bakery, B Robin Testwell,
+// C Testmoor Athletic FC, D Test Travel. Every reason's credit is 1 until reasons are graded.
+
+const A = "Test Street Bakery";
+const B = "Robin Testwell";
+const C = "Testmoor Athletic FC";
+const D = "Test Travel";
+const E = "Fixture School of Motoring";
+
+// The score's section alone: the debrief below it is long and shown by debrief.spec.ts.
+const shot = (page: Page, name: string, project: string) =>
+  page.locator("section.score").screenshot({
+    path: `test-results/screenshots/${name}-${project}.png`,
+    animations: "disabled",
+  });
+
+const heading = (page: Page) => page.getByRole("heading", { level: 2 });
+const points = (page: Page) =>
+  page.getByRole("list", { name: "Points by client" }).getByRole("listitem");
+const brackets = (page: Page) => page.getByRole("table", { name: "Brackets" }).getByRole("row");
+
+async function openTheGame(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await expect(heading(page)).toHaveText("Day 2 · Friday");
+}
+
+async function endDay(page: Page, day: number) {
+  await endTheDay(page);
+  await expect(heading(page)).toHaveText(new RegExp(`^Day ${day} `));
+}
+
+async function seeTheDebrief(page: Page) {
+  await expect(heading(page)).toHaveText("Nicked. [leak:verdict-caught]");
+  await page.getByRole("link", { name: "See the debrief" }).click();
+  await expect(page.getByRole("heading", { name: "Debrief" })).toBeVisible();
+}
+
+test("a first-attempt catch on day 2 scores 559, with its bracket and rubric", async ({
+  page,
+}) => {
+  await openTheGame(page);
+  await decide(page, E, "SAR", "Strangers paying in once.");
+  await endTheDay(page);
+  await seeTheDebrief(page);
+
+  await expect(page.getByRole("heading", { name: "Your score: 559" })).toBeVisible();
+  await expect(page.getByText("Bracket: 1st attempt, day 2 (500–599).")).toBeVisible();
+  await expect(brackets(page)).toHaveText([
+    "1st attempt, day 2500–599Yours",
+    "1st attempt, day 3400–499",
+    "1st attempt, day 4300–399",
+    "2nd attempt, day 3200–299",
+    "2nd attempt, day 4100–199",
+    "Not caught0–99",
+  ]);
+  await expect(points(page)).toHaveText([
+    `${A} · 3 pointsStill open at the end, innocent: half points, N = 3`,
+    `${B} · 3 pointsStill open at the end, innocent: half points, N = 3`,
+    `${C} · 3 pointsStill open at the end, innocent: half points, N = 3`,
+    `${D} · 3 pointsStill open at the end, innocent: half points, N = 3`,
+    `${E} · 6 pointsSAR on day 2 caught them: 2N × p = 2 × 3 × 1`,
+  ]);
+  await expect(page.getByText("Earned 18 of 30: 500 + ⌊99 × 18 ÷ 30⌋ = 559.")).toBeVisible();
+});
+
+// PRD §3.6's worked example, played with every credit 1: B closed on day 2 earns 3 + 3 × 2 ÷ 2
+// = 6, C closed on day 3 earns 3 + 2 × 2 ÷ 2 = 5, the wrong SAR on D 0, E caught on day 4 on
+// the second attempt 2N × p = 6, A open 3. Earned 20: 100 + ⌊99 × 20 ÷ 30⌋ = 166.
+test("the worked example, every credit 1, scores 166", async ({ page }, info) => {
+  await openTheGame(page);
+  await decide(page, B, "Close", "Wages in, rent out, as his card says.");
+  await endDay(page, 3);
+  await decide(page, C, "Close", "One day of renewals, the money stayed put.");
+  await decide(page, D, "SAR", "Lots of foreign payments.");
+  await endDay(page, 4);
+  await decide(page, E, "SAR", "Strangers paying in once, then money going abroad.");
+  await endTheDay(page);
+  await seeTheDebrief(page);
+
+  await expect(page.getByRole("heading", { name: "Your score: 166" })).toBeVisible();
+  await expect(page.getByText("Bracket: 2nd attempt, day 4 (100–199).")).toBeVisible();
+  await expect(page.locator("tr.yours")).toHaveText("2nd attempt, day 4100–199Yours");
+  await expect(points(page)).toHaveText([
+    `${A} · 3 pointsStill open at the end, innocent: half points, N = 3`,
+    `${B} · 6 pointsClosed on day 2, innocent: N + r × (1 + p) ÷ 2 = 3 + 3 × (1 + 1) ÷ 2`,
+    `${C} · 5 pointsClosed on day 3, innocent: N + r × (1 + p) ÷ 2 = 3 + 2 × (1 + 1) ÷ 2`,
+    `${D} · 0 pointsSAR on day 3, innocent: 0`,
+    `${E} · 6 pointsSAR on day 4 caught them: 2N × p = 2 × 3 × 1`,
+  ]);
+  await expect(page.getByText("Earned 20 of 30: 100 + ⌊99 × 20 ÷ 30⌋ = 166.")).toBeVisible();
+  await shot(page, "score-worked-example", info.project.name);
+});
+
+test("giving up scores in the bottom bracket, the launderer never reported", async ({ page }) => {
+  await openTheGame(page);
+  await page.getByRole("button", { name: "Give up" }).click();
+  await page.getByRole("button", { name: "Confirm give up" }).click();
+  await page.getByRole("link", { name: "See the debrief" }).click();
+  await expect(page.getByRole("heading", { name: "Your score: 39" })).toBeVisible();
+  await expect(page.getByText("Bracket: Not caught (0–99).")).toBeVisible();
+  await expect(points(page).last()).toHaveText(`${E} · 0 pointsNever reported, the launderer: 0`);
+  await expect(page.getByText("Earned 12 of 30: 0 + ⌊99 × 12 ÷ 30⌋ = 39.")).toBeVisible();
+});

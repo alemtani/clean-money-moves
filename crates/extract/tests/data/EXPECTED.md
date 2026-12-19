@@ -181,7 +181,7 @@ With content that already names `100000020` at 220 and both 3301 accounts, gives
 
 `content.toml` here is made-up authored content for this dataset: one entry for each of the 8 counterparties and 16 references in "Stub", the five clients A to E, each with its KYC card's expected activity, and the bank names of "Bank names and account numbers". The join puts it together with the selection and its disguise (seed 42). Opaque IDs, account numbers and warped minutes come from the disguise, so the values below are given in dataset terms and mapped through it.
 
-**Case:** title "Five on Synthetic Street"; the bank is bank 10's ID, in the **United Kingdom**, so the home currency is **GBP**; day 1 is a **Sunday** ("Days"). Rules: 2 SARs. `id` `synthetic`, version 1, from the content; format version 5, rulebook version 2.
+**Case:** title "Five on Synthetic Street"; the bank is bank 10's ID, in the **United Kingdom**, so the home currency is **GBP**; day 1 is a **Sunday** ("Days"). Rules: 2 SARs. `id` `synthetic`, version 1, from the content; format version 6, rulebook version 2.
 
 **Banks** (5), each with its country and name as in "Bank names and account numbers": Ashgrove Bank (10, United Kingdom), Rheinwald Bank (220, Germany), Sakuragi Bank (3301, Japan), Prairie Savings (7, United States), Coinvault (99, Crypto). Every bank is listed, the bank of a hidden account included.
 

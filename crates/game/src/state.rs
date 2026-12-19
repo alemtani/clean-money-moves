@@ -233,10 +233,17 @@ fn check_batch(
 
 /// `max_sars` minus the SARs filed.
 fn sars_left(decisions: &[Decided], scenario: &Scenario) -> u8 {
+    scenario
+        .rules
+        .max_sars
+        .saturating_sub(sars_filed(decisions))
+}
+
+/// The number of SARs filed.
+pub(crate) fn sars_filed(decisions: &[Decided]) -> u8 {
     let filed = decisions
         .iter()
         .filter(|d| d.kind == DecisionKind::Sar)
         .count();
-    let filed = u8::try_from(filed).unwrap_or(u8::MAX);
-    scenario.rules.max_sars.saturating_sub(filed)
+    u8::try_from(filed).unwrap_or(u8::MAX)
 }

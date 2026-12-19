@@ -153,6 +153,71 @@ client = "E"
 misconception = "Pays abroad in a hurry."
 explanation = "One shipment, in line with the trade."
 
+[[debrief.reasons]]
+client = "A"
+criteria = ["Explains the activity as A's card describes it."]
+misconceptions = ["No alerts, so it's clean."]
+model_answer = "What A's card says it does."
+
+[debrief.reasons.samples]
+right = ["It does what A's card says, with the same counterparties."]
+short_right = ["matches the card"]
+misconception = ["no alerts"]
+vague = ["fine"]
+wrong = ["It pays strangers abroad."]
+
+[[debrief.reasons]]
+client = "B"
+criteria = ["Explains the activity as B's card describes it."]
+misconceptions = ["No alerts, so it's clean."]
+model_answer = "What B's card says it does."
+
+[debrief.reasons.samples]
+right = ["It does what B's card says, with the same counterparties."]
+short_right = ["matches the card"]
+misconception = ["no alerts"]
+vague = ["fine"]
+wrong = ["It pays strangers abroad."]
+
+[[debrief.reasons]]
+client = "C"
+criteria = ["Explains the activity as C's card describes it."]
+misconceptions = ["No alerts, so it's clean."]
+model_answer = "What C's card says it does."
+
+[debrief.reasons.samples]
+right = ["It does what C's card says, with the same counterparties."]
+short_right = ["matches the card"]
+misconception = ["no alerts"]
+vague = ["fine"]
+wrong = ["It pays strangers abroad."]
+
+[[debrief.reasons]]
+client = "D"
+criteria = ["Explains the activity as D's card describes it."]
+misconceptions = ["No alerts, so it's clean."]
+model_answer = "What D's card says it does."
+
+[debrief.reasons.samples]
+right = ["It does what D's card says, with the same counterparties."]
+short_right = ["matches the card"]
+misconception = ["no alerts"]
+vague = ["fine"]
+wrong = ["It pays strangers abroad."]
+
+[[debrief.reasons]]
+client = "E"
+criteria = ["Explains the activity as E's card describes it."]
+misconceptions = ["No alerts, so it's clean."]
+model_answer = "What E's card says it does."
+
+[debrief.reasons.samples]
+right = ["It does what E's card says, with the same counterparties."]
+short_right = ["matches the card"]
+misconception = ["no alerts"]
+vague = ["something's off"]
+wrong = ["It pays strangers abroad."]
+
 [debrief.verdicts.caught]
 text = "Got them."
 

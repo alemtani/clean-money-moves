@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 use std::time::Duration;
 
-use common::{FIXTURE, choice_reply, stub};
+use common::{FIXTURE, choice_reply, is_right_sample, noul_reply, stub, stub_with};
 use tempfile::TempDir;
 
 const EVEN: [f64; 5] = [0.2, 0.2, 0.2, 0.2, 0.2];
@@ -58,6 +58,42 @@ async fn run_check(file: &Path, probabilities: [f64; 5]) -> Output {
     .await
 }
 
+/// `jev-check reason-grading FILE` against a stub grading the fixture's right samples `right`
+/// and the others `other`.
+async fn run_grading(file: &Path, right: f64, other: f64) -> Output {
+    let model = snapshot();
+    let s = stub_with(
+        move |body| {
+            let p = if is_right_sample(body) { right } else { other };
+            (200, noul_reply(&model, p))
+        },
+        Duration::ZERO,
+    )
+    .await;
+    let file = file.to_str().unwrap();
+    jev_check(
+        &["reason-grading", file],
+        &[
+            ("OPENROUTER_API_KEY", "test-key"),
+            ("JEV_DECISIONS_URL", &s.url),
+        ],
+    )
+    .await
+}
+
+/// Both checks pass on `file`.
+async fn pass_both(file: &Path) {
+    let ran = run_check(file, EVEN).await;
+    assert_eq!(ran.status.code(), Some(0), "{}", stderr(&ran));
+    let ran = run_grading(file, 0.9, 0.1).await;
+    assert_eq!(ran.status.code(), Some(0), "{}", stderr(&ran));
+}
+
+fn stored(dir: &TempDir) -> serde_json::Value {
+    let text = std::fs::read_to_string(dir.path().join("fixture/v1.jev.json")).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
 fn stdout(o: &Output) -> String {
     String::from_utf8_lossy(&o.stdout).into_owned()
 }
@@ -73,13 +109,20 @@ async fn a_pass_is_stored_next_to_the_scenario_and_then_verifies_without_a_model
     let ran = run_check(&file, EVEN).await;
     assert_eq!(ran.status.code(), Some(0), "{}", stderr(&ran));
     assert!(stdout(&ran).contains("pass"), "{}", stdout(&ran));
+    assert_eq!(stored(&dir)["equal_suspicion"]["snapshot"], snapshot());
+    assert_eq!(stored(&dir)["equal_suspicion"]["passed"], true);
 
-    let stored: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(dir.path().join("fixture/v1.jev.json")).unwrap(),
-    )
-    .unwrap();
-    assert_eq!(stored["equal_suspicion"]["snapshot"], snapshot());
-    assert_eq!(stored["equal_suspicion"]["passed"], true);
+    // The fixture is format 5, so it needs the reason grading too, stored beside the other.
+    let ran = run_grading(&file, 0.9, 0.1).await;
+    assert_eq!(ran.status.code(), Some(0), "{}", stderr(&ran));
+    assert!(stdout(&ran).contains("pass"), "{}", stdout(&ran));
+    let both = stored(&dir);
+    assert_eq!(both["equal_suspicion"]["passed"], true);
+    assert_eq!(both["reason_grading"]["passed"], true);
+    assert_eq!(
+        both["reason_grading"]["graded"].as_array().unwrap().len(),
+        25
+    );
 
     // No stub, no key: verify never calls a model.
     let verified = jev_check(&["verify", file.to_str().unwrap()], &[]).await;
@@ -94,6 +137,7 @@ async fn a_giveaway_is_stored_as_a_failure_and_verify_fails_on_it() {
     let ran = run_check(&file, GIVEAWAY).await;
     assert_eq!(ran.status.code(), Some(1));
     assert!(stdout(&ran).contains("fail"), "{}", stdout(&ran));
+    assert_eq!(run_grading(&file, 0.9, 0.1).await.status.code(), Some(0));
 
     let verified = jev_check(&["verify", file.to_str().unwrap()], &[]).await;
     assert_eq!(verified.status.code(), Some(1));
@@ -112,7 +156,7 @@ async fn a_giveaway_is_stored_as_a_failure_and_verify_fails_on_it() {
 #[tokio::test(flavor = "multi_thread")]
 async fn verify_fails_once_sent_content_changes_after_the_run() {
     let (_dir, file) = scenarios();
-    assert_eq!(run_check(&file, EVEN).await.status.code(), Some(0));
+    pass_both(&file).await;
     std::fs::write(&file, FIXTURE.replace("BREAD ORDER", "BREAD ORDERS")).unwrap();
 
     let verified = jev_check(&["verify", file.to_str().unwrap()], &[]).await;
@@ -186,6 +230,8 @@ async fn anything_else_prints_the_usage() {
         &["verify"][..],
         &["equal-suspicion"][..],
         &["grade", "x"][..],
+        &["reason-grading"][..],
+        &["reason-grading", "a", "b"][..],
     ] {
         let o = jev_check(args, &[]).await;
         assert_eq!(o.status.code(), Some(2), "{args:?}");
@@ -194,10 +240,102 @@ async fn anything_else_prints_the_usage() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_result_that_cant_be_written_is_an_error() {
+async fn stored_results_that_cant_be_read_are_an_error_before_the_call() {
     let (dir, file) = scenarios();
     std::fs::create_dir(dir.path().join("fixture/v1.jev.json")).unwrap();
     let ran = run_check(&file, EVEN).await;
     assert_eq!(ran.status.code(), Some(2));
-    assert!(stderr(&ran).contains("can't write"), "{}", stderr(&ran));
+    // The stored results are read first, to keep the other check's part.
+    assert!(stderr(&ran).contains("can't read"), "{}", stderr(&ran));
+}
+
+// ── Reason grading ──────────────────────────────────────────────────────────────────────────
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sample_out_of_its_band_is_stored_as_a_failure_and_verify_names_it() {
+    let (_dir, file) = scenarios();
+    assert_eq!(run_check(&file, EVEN).await.status.code(), Some(0));
+
+    let ran = run_grading(&file, 0.9, 0.5).await;
+    assert_eq!(ran.status.code(), Some(1));
+    let out = stdout(&ran);
+    assert!(out.contains("OUT 0.50  A Vague: looks fine"), "{out}");
+    assert!(out.contains("fail") && out.contains("15 of 25"), "{out}");
+
+    let verified = jev_check(&["verify", file.to_str().unwrap()], &[]).await;
+    assert_eq!(verified.status.code(), Some(1));
+    assert!(
+        stdout(&verified).contains("client A's Vague sample \"looks fine\" got 0.50"),
+        "{}",
+        stdout(&verified)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn verify_needs_the_reason_grading_on_format_5() {
+    let (_dir, file) = scenarios();
+    assert_eq!(run_check(&file, EVEN).await.status.code(), Some(0));
+    let verified = jev_check(&["verify", file.to_str().unwrap()], &[]).await;
+    assert_eq!(verified.status.code(), Some(1));
+    assert!(
+        stdout(&verified).contains("no reason-grading result: run the reason-grading check"),
+        "{}",
+        stdout(&verified)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn verify_needs_the_equal_suspicion_too() {
+    let (_dir, file) = scenarios();
+    assert_eq!(run_grading(&file, 0.9, 0.1).await.status.code(), Some(0));
+    let verified = jev_check(&["verify", file.to_str().unwrap()], &[]).await;
+    assert_eq!(verified.status.code(), Some(1));
+    assert!(
+        stdout(&verified).contains("no equal-suspicion result"),
+        "{}",
+        stdout(&verified)
+    );
+}
+
+// While both formats are deployed, a format 4 file has no reason criteria and needs only the
+// equal suspicion (DECISIONS.md, "Contract (M0)").
+#[tokio::test(flavor = "multi_thread")]
+async fn a_format_4_file_verifies_on_the_equal_suspicion_alone() {
+    let (_dir, file) = scenarios();
+    let mut v: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
+    v["format_version"] = serde_json::json!(4);
+    v["answer"].as_object_mut().unwrap().remove("reasons");
+    std::fs::write(&file, v.to_string()).unwrap();
+    assert_eq!(run_check(&file, EVEN).await.status.code(), Some(0));
+
+    let verified = jev_check(&["verify", file.to_str().unwrap()], &[]).await;
+    assert_eq!(verified.status.code(), Some(0), "{}", stdout(&verified));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn verify_fails_once_a_sample_changes_after_the_run() {
+    let (_dir, file) = scenarios();
+    pass_both(&file).await;
+    std::fs::write(
+        &file,
+        FIXTURE.replace("\"looks fine\"", "\"looks fine to me\""),
+    )
+    .unwrap();
+
+    let verified = jev_check(&["verify", file.to_str().unwrap()], &[]).await;
+    assert_eq!(verified.status.code(), Some(1));
+    assert!(
+        stdout(&verified).contains("run the reason-grading check again"),
+        "{}",
+        stdout(&verified)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn unreadable_stored_results_are_an_error_before_any_call() {
+    let (dir, file) = scenarios();
+    std::fs::write(dir.path().join("fixture/v1.jev.json"), "{").unwrap();
+    let ran = run_grading(&file, 0.9, 0.1).await;
+    assert_eq!(ran.status.code(), Some(2));
+    assert!(stderr(&ran).contains("isn't readable"), "{}", stderr(&ran));
 }

@@ -17,6 +17,7 @@ use crate::model::{
     Account, AccountId, Alert, AlertId, AlertUpdate, BankId, ClientId, Currency, Day, Holder,
     Minute, OPENING_DAY, Scenario, Txn, TxnId,
 };
+use crate::model::{MAX_REASON_CHARS, ReasonCriteria, SampleReasons};
 use crate::money::approx_eq;
 
 /// An ID of any kind, for problems about IDs.
@@ -111,6 +112,18 @@ pub enum Problem {
         "client {0} has no alert by day {OPENING_DAY}: change the scenario's data, never the rules"
     )]
     NoAlertByOpeningDay(ClientId),
+    #[error("client {0} has no reason criteria")]
+    NoReasonCriteria(ClientId),
+    #[error("client {0}'s reason criteria are listed twice")]
+    DuplicateReasonCriteria(ClientId),
+    #[error("client {0}'s reason criteria have no criterion")]
+    NoCriteria(ClientId),
+    #[error("client {0}'s reason criteria have no misconception")]
+    NoMisconceptions(ClientId),
+    #[error("client {0} has no {1} sample reason")]
+    NoSamples(ClientId, &'static str),
+    #[error("a {1} sample reason for client {0} is longer than {MAX_REASON_CHARS} characters")]
+    SampleTooLong(ClientId, &'static str),
 }
 
 /// Clients per scenario (PRD §3.1).
@@ -146,6 +159,7 @@ const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
     no_dataset_ids,
     alerts_as_computed,
     every_client_alerted_by_opening_day,
+    reason_criteria,
 ];
 
 /// The scenario with the indexes the rules share, built once.
@@ -267,6 +281,12 @@ fn references(s: &Scenario, all_accounts: &[&Account]) -> Vec<Ref> {
             .decoys
             .iter()
             .map(|d| r("decoy", Id::Client(d.client.clone()))),
+    );
+    refs.extend(
+        s.answer
+            .reasons
+            .iter()
+            .map(|c| r("reason criteria", Id::Client(c.client.clone()))),
     );
     refs.push(r("cash_out_txn", Id::Txn(s.answer.cash_out_txn.clone())));
     refs
@@ -524,11 +544,85 @@ fn text_present(ctx: &Ctx) -> Vec<Problem> {
         texts.push((what("misconception"), &d.misconception));
         texts.push((what("explanation"), &d.explanation));
     }
+    for r in &s.answer.reasons {
+        texts.extend(reason_texts(r));
+    }
     texts
         .into_iter()
         .filter(|(_, text)| text.trim().is_empty())
         .map(|(what, _)| Problem::EmptyText(what))
         .collect()
+}
+
+/// A client's reason criteria's text, each named for a problem, e.g. "client A's criterion 2".
+fn reason_texts<'a>(r: &'a ReasonCriteria) -> Vec<(String, &'a str)> {
+    let what = |field: &str| format!("client {}'s {field}", r.client);
+    let mut texts = vec![(what("model answer"), r.model_answer.as_str())];
+    let numbered = |field: &str, list: &'a [String]| numbered(&r.client, field, list);
+    texts.extend(numbered("criterion", &r.criteria));
+    texts.extend(numbered("misconception", &r.misconceptions));
+    for (kind, samples) in sample_kinds(&r.samples) {
+        texts.extend(numbered(&format!("{kind} sample"), samples));
+    }
+    texts
+}
+
+/// Each text in `list`, named by its field and its place from 1.
+fn numbered<'a>(client: &ClientId, field: &str, list: &'a [String]) -> Vec<(String, &'a str)> {
+    let name = |i: usize| format!("client {client}'s {field} {}", i + 1);
+    list.iter()
+        .enumerate()
+        .map(|(i, t)| (name(i), t.as_str()))
+        .collect()
+}
+
+/// Each kind of sample reason, by its name in problems.
+fn sample_kinds(s: &SampleReasons) -> [(&'static str, &[String]); 5] {
+    [
+        ("right", &s.right),
+        ("short right", &s.short_right),
+        ("misconception", &s.misconception),
+        ("vague", &s.vague),
+        ("wrong", &s.wrong),
+    ]
+}
+
+/// Format 5 on: every client has one entry of reason criteria, with at least one criterion and
+/// one misconception, and a sample reason of every kind that the game would accept. Their text
+/// is [`text_present`]'s, and an entry for an unknown client [`references_resolve`]'s.
+fn reason_criteria(ctx: &Ctx) -> Vec<Problem> {
+    if ctx.s.format_version < 5 {
+        return Vec::new();
+    }
+    let reasons = &ctx.s.answer.reasons;
+    let mut p = Vec::new();
+    for c in &ctx.s.clients {
+        let n = reasons.iter().filter(|r| r.client == c.id).count();
+        p.extend(unless(n > 0, || Problem::NoReasonCriteria(c.id.clone())));
+        p.extend(unless(n < 2, || {
+            Problem::DuplicateReasonCriteria(c.id.clone())
+        }));
+    }
+    for r in reasons {
+        p.extend(reason_entry(r));
+    }
+    p
+}
+
+fn reason_entry(r: &ReasonCriteria) -> Vec<Problem> {
+    let id = || r.client.clone();
+    let mut p = unless(!r.criteria.is_empty(), || Problem::NoCriteria(id()));
+    p.extend(unless(!r.misconceptions.is_empty(), || {
+        Problem::NoMisconceptions(id())
+    }));
+    for (kind, samples) in sample_kinds(&r.samples) {
+        p.extend(unless(!samples.is_empty(), || {
+            Problem::NoSamples(id(), kind)
+        }));
+        let too_long = samples.iter().any(|s| s.chars().count() > MAX_REASON_CHARS);
+        p.extend(unless(!too_long, || Problem::SampleTooLong(id(), kind)));
+    }
+    p
 }
 
 /// Every KYC card's expected activity is complete: at least one payment format, and daily

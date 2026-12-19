@@ -557,6 +557,39 @@ ol.plain {
 ol.plain li {
   margin-bottom: 12px;
 }
+/* The debrief's score: the brackets in a panel with the player's lit, then each client's points
+ * with the rule that set them in muted type. */
+.score table.brackets {
+  width: auto;
+  margin: 12px 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.score table.brackets th {
+  border-bottom: none;
+  font-size: 12px;
+}
+.score table.brackets tr.yours th,
+.score table.brackets tr.yours td {
+  color: var(--accent);
+  font-weight: 600;
+}
+.score table.brackets tr.yours {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+ul.plain {
+  padding-left: 0;
+  list-style: none;
+}
+.score .points li {
+  margin-bottom: 10px;
+}
+.score .rule,
+.score .note {
+  color: var(--muted);
+  white-space: normal;
+}
 /* The debrief's pattern, shown on request. */
 details.typology {
   margin: 12px 0;

@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{fixture, view_of};
+use common::{fixture, prepared, view_of};
 use game::leak::{Leak, LeakScanner, Moment};
 use game::{Action, Decision, DecisionKind, Game, Outcome, apply, replay};
 use scenario::{AccountId, AlertId, ClientId, TxnId};
@@ -139,6 +139,32 @@ fn cash_out_is_always_a_leak() {
     let json = r#"{"cash_out":{"day":4}}"#;
     assert_eq!(scan(json, on_day(3)), vec![Leak::CashOut]);
     assert_eq!(scan(json, ended(Outcome::Caught, 3)), vec![Leak::CashOut]);
+}
+
+#[test]
+fn a_bracket_or_a_score_is_a_leak_in_any_game_response() {
+    for json in [
+        r#"{"bracket":{"kind":"not_caught"}}"#,
+        r#"{"brackets":[]}"#,
+        r#"{"score":{"total":44}}"#,
+    ] {
+        assert_eq!(scan(json, on_day(2)), vec![Leak::Score], "{json}");
+        assert_eq!(
+            scan(json, ended(Outcome::GaveUp, 2)),
+            vec![Leak::Score],
+            "{json}"
+        );
+    }
+    // The words alone, in a reason, aren't a score.
+    assert_eq!(scan(r#"{"reason":"score bracket"}"#, on_day(2)), vec![]);
+}
+
+#[test]
+fn the_debrief_is_what_the_score_check_finds() {
+    let game = replay(fixture(), &[Action::GiveUp {}]).unwrap();
+    let debrief = game::build_debrief(prepared(), &game::GameId::new("g1"), &game).unwrap();
+    let json = serde_json::to_string(&debrief).unwrap();
+    assert!(scan(&json, ended(Outcome::GaveUp, 2)).contains(&Leak::Score));
 }
 
 // ── Future days ─────────────────────────────────────────────────────────────────────────────
