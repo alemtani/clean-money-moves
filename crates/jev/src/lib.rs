@@ -6,7 +6,11 @@
 
 mod decisions;
 pub mod equal_suspicion;
+pub mod grading;
+pub mod reason_grading;
+pub mod results;
 
 pub use decisions::{
     Client, DECISIONS_URL, Error, Options, Question, Request, Response, SNAPSHOT, confidence,
+    sha256_json,
 };

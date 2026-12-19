@@ -1,4 +1,4 @@
-//! The scenario file format, version 3 (DESIGN.md §6.9, DECISIONS.md "Contract (M0)").
+//! The scenario file format, version 5 (DESIGN.md §6.9, DECISIONS.md "Contract (M0)").
 //!
 //! Everything hidden from the player lives in [`AnswerKey`]. Transactions, clients and accounts
 //! carry no label, role or cash-out field, so code that builds a player view can't reach hidden
@@ -331,6 +331,10 @@ pub struct AnswerKey {
     pub launderer_text: LaundererText,
     pub walkthrough: Vec<WalkthroughStep>,
     pub decoys: Vec<Decoy>,
+    /// Each client's reason criteria, model answer and sample reasons (format 5). A format 4
+    /// file has none.
+    #[serde(default)]
+    pub reasons: Vec<ReasonCriteria>,
     pub verdicts: Verdicts,
 }
 
@@ -374,6 +378,39 @@ pub struct Decoy {
     pub explanation: String,
 }
 
+/// The longest reason a player can give, in characters (DESIGN.md §4).
+pub const MAX_REASON_CHARS: usize = 500;
+
+/// What a right reason for one client's right decision says (PRD §3.3): Jev grades a player's
+/// reason against `criteria` and `misconceptions` (DESIGN.md §6.7). The right decision is a SAR
+/// for the launderer and a close for anyone else.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReasonCriteria {
+    pub client: ClientId,
+    /// What a right reason meets.
+    pub criteria: Vec<String>,
+    /// What a right reason must not rest on.
+    pub misconceptions: Vec<String>,
+    /// The reason the debrief shows as right.
+    pub model_answer: String,
+    pub samples: SampleReasons,
+}
+
+/// Reasons written to test the criteria: the reason-grading check sends each to Jev as the game
+/// would (PRD §6). Right and short right ones must be graded right, every other one not.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SampleReasons {
+    pub right: Vec<String>,
+    /// Right, in a few words.
+    pub short_right: Vec<String>,
+    /// Resting on one of the client's misconceptions.
+    pub misconception: Vec<String>,
+    pub vague: Vec<String>,
+    pub wrong: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Verdicts {
@@ -400,5 +437,10 @@ impl Scenario {
 
     pub fn account(&self, id: &AccountId) -> Option<&Account> {
         self.accounts.iter().find(|a| &a.id == id)
+    }
+
+    /// A client's reason criteria.
+    pub fn reasons(&self, id: &ClientId) -> Option<&ReasonCriteria> {
+        self.answer.reasons.iter().find(|r| &r.client == id)
     }
 }

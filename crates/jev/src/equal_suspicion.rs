@@ -9,14 +9,12 @@
 //! (DECISIONS.md, "Senior analyst game (design)").
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
 
 use scenario::{AccountId, ClientKind, Holder, PaymentFormat, Scenario};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use thiserror::Error;
 
-use crate::{Client, Error, Options, Question, Request, confidence};
+use crate::{Client, Error, Options, Question, Request, confidence, sha256_json};
 
 /// The question's name in the request and the answer.
 pub const QUESTION: &str = "launderer";
@@ -127,18 +125,7 @@ fn holder_name(scenario: &Scenario, id: &AccountId) -> Option<String> {
 
 /// SHA-256 of the request's JSON as sent, in hex.
 pub fn request_hash(request: &Request<State>) -> String {
-    let bytes = serde_json::to_vec(request).expect("the request serializes");
-    Sha256::digest(&bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
-}
-
-/// A scenario version's stored Jev check results, next to its file (`v<n>.jev.json`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Results {
-    pub equal_suspicion: CheckResult,
+    sha256_json(request)
 }
 
 /// One run of the equal-suspicion check.
@@ -159,7 +146,9 @@ pub struct CheckResult {
 pub async fn run(client: &Client, scenario: &Scenario, model: &str) -> Result<CheckResult, Error> {
     let request = request(scenario, model);
     let response = client.decide(&request).await?;
-    let Question::Choice { criteria, .. } = &request.questions[QUESTION];
+    let Question::Choice { criteria, .. } = &request.questions[QUESTION] else {
+        unreachable!("the request asks one choice question")
+    };
     let probabilities = response.choice(QUESTION, criteria)?;
     let confidence = confidence(&probabilities, criteria.0.len());
     let passed = judge(&probabilities, criteria.0.len()).is_ok();
@@ -209,15 +198,11 @@ fn judge(probabilities: &BTreeMap<String, f64>, n: usize) -> Result<(), VerifyEr
     Ok(())
 }
 
-/// Where a scenario file's results are stored: `v<n>.json` → `v<n>.jev.json`.
-pub fn results_path(scenario_file: &Path) -> PathBuf {
-    scenario_file.with_extension("jev.json")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::Value;
+    use sha2::{Digest, Sha256};
 
     const FIXTURE: &str = include_str!("../../../fixtures/scenarios/fixture/v1.json");
     const MODEL: &str = "typesafe/jev-test";
@@ -408,13 +393,5 @@ mod tests {
             ("E", 0.28),
         ];
         assert_eq!(verify(&fixture(), MODEL, &stored(&below)), Ok(()));
-    }
-
-    #[test]
-    fn results_sit_next_to_the_scenario_file() {
-        assert_eq!(
-            results_path(Path::new("scenarios/28/v3.json")),
-            PathBuf::from("scenarios/28/v3.jev.json")
-        );
     }
 }

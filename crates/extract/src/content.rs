@@ -8,7 +8,7 @@ use std::path::Path;
 use scenario::alerts::{self, RULEBOOK_VERSION};
 use scenario::{
     Account, AnswerKey, Bank, CaseMeta, ClientId, Day, Decoy, HiddenHop, Holder, LaundererText,
-    Rules, Scenario, ScenarioId, Txn, Verdicts, WalkthroughStep,
+    ReasonCriteria, Rules, Scenario, ScenarioId, Txn, Verdicts, WalkthroughStep,
 };
 use serde::Deserialize;
 
@@ -16,7 +16,7 @@ use crate::read::read_text;
 use crate::{BankNames, DatasetAccount, Disguise, ExtractError, RawTxn, Selection, home_currency};
 
 /// The scenario format this writes.
-const FORMAT_VERSION: u32 = 4;
+const FORMAT_VERSION: u32 = 5;
 
 /// The game's rules (DECISIONS.md): SARs per game.
 const RULES: Rules = Rules { max_sars: 2 };
@@ -33,7 +33,8 @@ const RULES: Rules = Rules { max_sars: 2 };
 /// [clients.expected]          # daily_in, daily_out, formats, counterparties, source_of_funds
 /// [counterparties.<bank>]     # <account> = "name"
 /// [references]                # <row> = "reference"
-/// [debrief]                   # typology_text, launderer_text, walkthrough, decoys, verdicts
+/// [debrief]                   # typology_text, launderer_text, walkthrough, decoys, reasons,
+///                             # verdicts
 /// ```
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -66,6 +67,8 @@ pub struct DebriefText {
     pub launderer_text: LaundererText,
     pub walkthrough: Vec<WalkthroughStep>,
     pub decoys: Vec<Decoy>,
+    /// Each client's reason criteria, model answer and sample reasons.
+    pub reasons: Vec<ReasonCriteria>,
     pub verdicts: Verdicts,
 }
 
@@ -229,6 +232,7 @@ fn answer_key(
         launderer_text: debrief.launderer_text.clone(),
         walkthrough: debrief.walkthrough.clone(),
         decoys: debrief.decoys.clone(),
+        reasons: debrief.reasons.clone(),
         verdicts: debrief.verdicts.clone(),
     }
 }
