@@ -61,6 +61,8 @@ test("a foreign amount is tagged FX in the grouped table and the graph's card", 
     "Wire · d1–2 · ≈ US$1,400.00",
     "@ Southern Cross Test Bank",
     "First seen day 1",
+    // D's card expects £350 out a day: both payments are over it (EXPECTED.md, "Alerts").
+    "In an alert",
   ]);
   await card(page).scrollIntoViewIfNeeded();
   await shot(page, "edge-card", info.project.name);

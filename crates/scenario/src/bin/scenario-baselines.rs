@@ -2,8 +2,9 @@
 //!
 //! The admin repository's CI runs this beside `scenario-lint` on every scenario file
 //! (DECISIONS.md, A5). Each ranking is printed with the clients at its top; a baseline that
-//! picks the launderer on a SAR day, ties included, is a GitHub Actions annotation. Exit codes:
-//! 0 no baseline picked a launderer, 1 one did or a file didn't load, 2 no files given.
+//! picks the launderer on a SAR day, ties included, is a GitHub Actions annotation: an error
+//! when the baseline gates, a warning when it's only reported. Exit codes: 0 no gating baseline
+//! picked a launderer, 1 one did or a file didn't load, 2 no files given.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -52,9 +53,14 @@ fn check(file: &Path) -> bool {
         };
         println!("{f} day {day}: {name}: {picks}");
         if top.contains(&launderer) {
-            passed = false;
             let hit = describe_hit(&top, launderer);
-            println!("::error file={f}::day {day}: {name} picks the launderer {hit}");
+            let line = format!("day {day}: {name} picks the launderer {hit}");
+            if r.baseline.gates() {
+                passed = false;
+                println!("::error file={f}::{line}");
+            } else {
+                println!("::warning file={f}::{line} (reported, not a failure)");
+            }
         }
     }
     if passed {

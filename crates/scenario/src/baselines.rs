@@ -1,6 +1,6 @@
 //! Heuristic baselines (PRD §6): simple strategies that SAR the client with the highest score on
-//! days 1 to *d*. A scenario is too easy if any of them picks the launderer on a SAR day, ties
-//! included (DECISIONS.md, "Implementation plan (step 4)", A5).
+//! days 1 to *d*. A scenario is too easy if any baseline that [gates](Baseline::gates) picks the
+//! launderer on a SAR day, ties included (DECISIONS.md, "Implementation plan (step 4)", A5).
 //!
 //! The scenario is assumed to pass lint: a currency without a USD rate panics.
 
@@ -17,15 +17,17 @@ pub enum Baseline {
     MostUniqueCounterparties,
     MostForeignCurrency,
     MostOneOffCounterparties,
+    MostAlerts,
 }
 
 impl Baseline {
-    pub const ALL: [Baseline; 5] = [
+    pub const ALL: [Baseline; 6] = [
         Baseline::HighestVolume,
         Baseline::MostCash,
         Baseline::MostUniqueCounterparties,
         Baseline::MostForeignCurrency,
         Baseline::MostOneOffCounterparties,
+        Baseline::MostAlerts,
     ];
 
     pub fn name(self) -> &'static str {
@@ -35,7 +37,15 @@ impl Baseline {
             Baseline::MostUniqueCounterparties => "most unique counterparties",
             Baseline::MostForeignCurrency => "most foreign currency",
             Baseline::MostOneOffCounterparties => "most one-off counterparties",
+            Baseline::MostAlerts => "most alerts",
         }
+    }
+
+    /// Whether picking the launderer fails the scenario. Most alerts is only reported: every
+    /// client has an alert by the opening day, and alerts are meant to point at the launderer
+    /// (DECISIONS.md, A5).
+    pub fn gates(self) -> bool {
+        self != Baseline::MostAlerts
     }
 }
 
@@ -100,6 +110,8 @@ pub fn rankings(s: &Scenario) -> Vec<Ranking> {
 /// A client's transactions on days 1 to *d*: those with either side in one of its accounts,
 /// each once (what its tab shows), and the counterparty of each that has one, with its amount.
 struct Activity<'a> {
+    client: &'a ClientId,
+    day: Day,
     txns: Vec<&'a Txn>,
     /// The other account, when it isn't the client's own (another client's account counts),
     /// and the amount paid in cents.
@@ -110,11 +122,13 @@ impl<'a> Activity<'a> {
     fn new(
         s: &'a Scenario,
         owners: &HashMap<&AccountId, &ClientId>,
-        client: &ClientId,
+        client: &'a ClientId,
         day: Day,
     ) -> Self {
         let mine = |a: &AccountId| owners.get(a) == Some(&client);
         let mut activity = Activity {
+            client,
+            day,
             txns: Vec::new(),
             counterparties: Vec::new(),
         };
@@ -144,6 +158,7 @@ impl<'a> Activity<'a> {
                     .filter(|t| t.currency_paid != home || t.currency_received != home)
                     .count(),
             ),
+            Baseline::MostAlerts => alerts_opened(s, self.client, self.day),
             // The spike's `oneoff_txn`: transactions whose (counterparty, amount) never repeats.
             Baseline::MostOneOffCounterparties => count(
                 times_seen(self.counterparties.iter())
@@ -162,6 +177,16 @@ impl<'a> Activity<'a> {
             .map(|t| t.amount_paid * s.usd_rates[&t.currency_paid])
             .sum()
     }
+}
+
+/// The alerts on `client` that opened on days 1 to `day`: those its tab lists on that day.
+fn alerts_opened(s: &Scenario, client: &ClientId, day: Day) -> f64 {
+    count(
+        s.alerts
+            .iter()
+            .filter(|a| &a.client == client && a.updates.first().is_some_and(|u| u.day <= day))
+            .count(),
+    )
 }
 
 /// How many times each key occurs.

@@ -7,7 +7,7 @@ The fixture is PRD §3.6's worked example: five clients A to E, E the launderer,
 ## Setup
 
 - *k* = 5: the game opens at the end of day 2, the player decides at the end of days 2, 3 and 4, and the cash-out (`t36`) is at 00:50 on day 5.
-- Launderer: **E** (Fixture School of Motoring). Decoys: A (cash), C (burst of senders), D (foreign currency, and a school trip whose money goes straight on to the tour operator: the fixture's one alert). B is a quiet individual.
+- Launderer: **E** (Fixture School of Motoring). Decoys: A (cash), C (burst of senders), D (foreign currency, and a school trip whose money goes straight on to the tour operator). B is a quiet individual.
 - Weekdays: day 1 Thursday, day 2 Friday, day 3 Saturday, day 4 Sunday, day 5 Monday.
 - USD per unit: GBP 1.25, EUR 1.1, AUD 0.7, USD 1.0.
 - Rules from DECISIONS.md "Contract (M0)": money in uses the amount received, money out the amount paid, both in USD. A transaction with both sides in the same client's accounts (`t21`, `t26`, `t29`) counts as neither, and its counterparty isn't a new counterparty. `t24` (B pays A) is money out for B and money in for A.
@@ -18,10 +18,10 @@ Every client has a description, one "Word on the street" line and its expected a
 
 | Client | Kind | Accounts | Expected in / out | Formats | Word on the street |
 |---|---|---|---|---|---|
-| A | business, bakery | 1 | £100 / £1,000 | cash, credit card | Regulars swear the owner pays the Saturday staff cash in hand. |
+| A | business, bakery | 1 | £100 / £600 | cash, credit card | Regulars swear the owner pays the Saturday staff cash in hand. |
 | B | individual | 1 | £70 / £50 | ACH, credit card | Neighbours say Robin was seen leaving a card game with a thick envelope. |
 | C | business, football club | 2 | £300 / £150 | ACH | Fans whisper that the chairman's loans to the club never get paid back. |
-| D | business, travel agent | 1 | £500 / £600 | wire, credit card | Word is the owner spends more time in Australia than in the shop. |
+| D | business, travel agent | 1 | £500 / £350 | wire, credit card | Word is the owner spends more time in Australia than in the shop. |
 | E | business, driving instructor | 1 | £50 / £20 | credit card, ACH | Pupils say the instructor will knock a bit off for cash. |
 
 ## Content checks (scenario lint)
@@ -32,6 +32,7 @@ The fixture passes every content check:
 - 3 decoys (A, C, D), each with a misconception and an explanation; at least 2 are needed.
 - No blank text: every client's description, word on the street and card text, all 41 references, and the names of all 18 public external accounts and the hidden one (`acc_h_u1`).
 - Laundering visible before day *k* = 5: `t05` on day 1, `t15`, `t16` (day 2), `t21`, `t22` (day 3), `t29`, `t30` (day 4). Only `t36` is on day 5.
+- Every client has an alert by day 2 ("Alerts"): A, B, D and E on day 1, C on day 2.
 - No dataset IDs: no "#" followed by digits in any string, and no nine-hex-digit word starting `80`. The closest is `acc_x_r2`'s routing number `021000000`, which starts `02`.
 
 ## Released transactions
@@ -118,7 +119,35 @@ E's own account (`t21`, `t29`) and C's second account (`t26`) are never counterp
 
 ## Alerts
 
-Rulebook 1 has one rule, rapid movement of funds (PRD §3.8, DECISIONS.md): at the end of each day *d* on which a client moved money, money in over days *d* − 1 and *d*, and money out after the window's first money in, in USD, as in "Daily totals" (a move between a client's own accounts counts as neither). It breaches when money in is at least $10,000 and money out at least 80% of it. The alert holds every transaction those totals count. A breach the day after the alert's last update adds the transactions it doesn't hold yet; any other breach opens a new alert. The update's time is its latest transaction's.
+Rulebook 2 (PRD §3.8, DECISIONS.md "Senior analyst game"). Every rule is measured at the end of each day *d* on which a client moved money, in USD as in "Daily totals", and a move between a client's own accounts (`t21`, `t26`, `t29`) counts as neither. An alert holds every transaction its totals count. A breach the day after the alert's last update adds the transactions it doesn't hold yet; any other breach opens a new alert. The update's time is its latest transaction's. Alerts are numbered by the day and time they open, then client; a tie keeps rule order.
+
+### Activity above expected profile
+
+A day's money in breaches above 150% of the card's daily money in, and money out above 150% of its money out, each converted at $1.25 a pound. The alert holds the day's payments the way that breached; both ways are measured.
+
+| Client | Card in / out | Breaches above | Days that breach |
+|---|---|---|---|
+| A | $125 / $750 | $187.50 / $1,125 | out every day: $1,250 (t01, t08, t19, t31, t37). Money in is at most $150 |
+| B | $87.50 / $62.50 | $131.25 / $93.75 | day 1 in $2,500 (t03); day 3 out $1,025 (t23 $1,000 + t24 $25). Day 2 is quiet, so day 3 opens a new alert |
+| C | $375 / $187.50 | $562.50 / $281.25 | day 2 in $2,500 (t10–t13). Day 3's only payment is internal |
+| D | $625 / $437.50 | $937.50 / $656.25 | out on days 1 and 2: $700 (t02, t09). Both ways on days 3 and 4: $10,625 in, $9,100 out |
+| E | $62.50 / $25 | $93.75 / $37.50 | in on day 1 ($1,187.50: t04, t05) and day 2 ($2,437.50: t14–t16); out on day 3 ($2,200: t22; in $62.50 isn't over), day 4 ($1,500: t30) and day 5 ($1,250: t36) |
+
+### Round amounts
+
+At least 3 payments over days *d* − 2 to *d* in exact multiples of 1,000 of the currency the client's account sees: received for money in, paid for money out.
+
+- A: £1,000 to the flour mill every day. Day 2 has two (t01, t08); day 3 three (t01, t08, t19), opening the alert; day 4 adds t31 (t08, t19, t31), day 5 t37.
+- D: A$1,000 to the tours every day, and on days 3 and 4 £8,000 in and A$12,000 out. Day 3 measures days 1–3: t02, t09, t20, t38, t39, five. Day 4 measures days 2–4: seven, adding t32, t40, t41.
+- B: only t03 (£2,000). E: t22 (€2,000) and t36 (£1,000), never 3 within 3 days. C's are £500.
+
+### Change from previous activity
+
+From day 2: a day's money in plus money out at least 3× the daily average of every day before it, and at least $10,000. Only D reaches $10,000 in a day: day 3's $19,725 against ($1,325 + $1,325) / 2 = $1,325 (3× is $3,975) breaches, holding t20, t38, t39, t27; day 4's $19,725 against ($1,325 × 2 + $19,725) / 3 = $7,458.33 (3× is $22,375) doesn't.
+
+### Rapid movement of funds
+
+Money in over days *d* − 1 and *d*, and money out after the window's first money in. It breaches when money in is at least $10,000 and money out at least 80% of it.
 
 | Client | Day | Days measured | Money in | Money out | Share | Breach? |
 |---|---|---|---|---|---|---|
@@ -126,20 +155,34 @@ Rulebook 1 has one rule, rapid movement of funds (PRD §3.8, DECISIONS.md): at t
 | B | 1, 3 | | at most 2,500 | | | no |
 | C | 2–3 | | at most 2,500 | | | no |
 | D | 2 | 1–2 | 1,250 | after t06 (day 1, 17:00): 700 | | no: under $10,000 in |
-| D | 3 | 2–3 | 625 + 10,000 + 625 = 11,250 | after t17 (day 2, 17:00), so not t09: 700 + 8,400 = 9,100 | 80.9% | **yes: opens `al_1`** |
-| D | 4 | 3–4 | 10,625 + 10,625 = 21,250 | after t38 (day 3, 10:00), so not t20: 8,400 + 700 + 8,400 = 17,500 | 82.4% | **yes: updates `al_1`** (day 3 was its last update) |
+| D | 3 | 2–3 | 625 + 10,000 + 625 = 11,250 | after t17 (day 2, 17:00), so not t09: 700 + 8,400 = 9,100 | 80.9% | **yes** |
+| D | 4 | 3–4 | 10,625 + 10,625 = 21,250 | after t38 (day 3, 10:00), so not t20: 8,400 + 700 + 8,400 = 17,500 | 82.4% | **yes**, an update (day 3 was its last) |
 | E | 1–5 | | at most 3,625 | | | no: under $10,000 in |
 
-D has no transaction on day 5, so day 5 isn't measured.
+### Rules that raise nothing
 
-`al_1` (D, rapid movement):
+- Funnel in and out need 5 distinct senders or recipients over 3 days: the most any client has is 4 senders (C's sponsors on day 2; E's booking platform and three pupils over days 1–2).
+- Same or similar amounts need $10,000 together: A's three £1,000 payments make $3,750, D's three £500 card payments $1,875, and D's two £8,000 and two A$12,000 payments are only two each.
+- Foreign activity needs $10,000 of foreign currency in a day: D's most is $9,100 (t20, t39) and E's $2,200 (t22).
 
-| Update | Day | Time | Transactions it adds, in time order | Rationale |
+### The alerts
+
+| Alert | Client | Rule | Opens | Updates, with the transactions each adds |
 |---|---|---|---|---|
-| Opened | 3 | 17:00 (`t27`) | t17 (day 2); t20, t38, t39, t27 (day 3) | 81% of $11,250 received went out within days 2–3 (rule: 80%, at least $10,000 in) |
-| Updated | 4 | 17:00 (`t34`) | t32, t40, t41, t34 (t38, t39 and t27 it holds already) | 82% of $21,250 received went out within days 3–4 |
+| `al_1` | A | profile | day 1, 06:00 | d1 t01 (in $125, out $1,250); d2 t08; d3 t19 (in $150); d4 t31; d5 t37 (in $0) |
+| `al_2` | D | profile | day 1, 08:00 | d1 t02 (in $625, out $700); d2 t09; d3 t20, t38, t39, t27 at 17:00 (in $10,625, out $9,100); d4 t32, t40, t41, t34 |
+| `al_3` | B | profile | day 1, 09:00 | d1 t03 (in $2,500, out $0) |
+| `al_4` | E | profile | day 1, 14:00 | d1 t04, t05 (in $1,187.50); d2 t14, t15, t16 at 16:10 (in $2,437.50); d3 t22 at 09:05 (in $62.50, out $2,200); d4 t30 at 00:40 (out $1,500); d5 t36 at 00:50 (in $0, out $1,250) |
+| `al_5` | C | profile | day 2, 11:00 | d2 t10–t13 (in $2,500) |
+| `al_6` | A | round amounts | day 3, 06:00 | d3 t01, t08, t19 (3); d4 t31 (3); d5 t37 (3) |
+| `al_7` | B | profile | day 3, 11:30 | d3 t23, t24 (in $0, out $1,025) |
+| `al_8` | D | round amounts | day 3, 15:00 | d3 t02, t09, t20, t38, t39 (5); d4 t32, t40, t41 at 15:00 (7) |
+| `al_9` | D | rapid movement | day 3, 17:00 | d3 t17, t20, t38, t39, t27 (81% of $11,250 within days 2–3); d4 t32, t40, t41, t34 (82% of $21,250 within days 3–4) |
+| `al_10` | D | change from previous | day 3, 17:00 | d3 t20, t38, t39, t27 ($19,725 against $1,325) |
 
-So the view shows no alert on day 2; on day 3, `al_1` new, with its first update only, and its five transactions carry it (t09, out before any money came in, doesn't); on day 4, `al_1` updated, with both updates. A wrong SAR on D at the end of day 2 clears D before the alert opens, so no view shows it.
+`al_9` and `al_10` open at the same minute on the same client: rapid movement comes first in rule order. The profile alerts measure the card's amounts too: A's $125 in and $750 out, B's $87.50 and $62.50, C's $375 and $187.50, D's $625 and $437.50, E's $62.50 and $25.
+
+So the view on day 2 holds `al_1` to `al_5`, one per client; on day 3 `al_6` to `al_10` open, `al_9` with its first update only, and `t09`, out before any money came in, isn't in `al_9`; on day 4 `al_9` is updated. A wrong SAR on D at the end of day 2 clears D, and with it `al_2` and every alert D would have opened.
 
 ## The state machine on the fixture
 
@@ -225,7 +268,7 @@ One game in each bracket, every credit 1 unless given. An innocent client still 
 
 Every hidden text in the fixture carries a `[leak:…]` marker: the typology text, the launderer text, the walkthrough, the decoy explanations, the verdict lines, each client's reason criteria (its first criterion, first misconception, model answer and first right sample), the hidden account's name and its bank's name, and the reference of `t36`. The leak test checks:
 
-- No response while the game is playing contains `[leak:`, the launderer's role, `cash_out`, or the ID of a transaction, account or alert first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`; `al_1` before day 3). On day 3, `al_1` shows none of its day-4 update.
+- No response while the game is playing contains `[leak:`, the launderer's role, `cash_out`, or the ID of a transaction, account or alert first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`; `al_6` to `al_10` before day 3). On day 3, `al_9` shows none of its day-4 update.
 - The response that ends the game contains only the verdict marker for its own outcome (e.g. `[leak:verdict-caught]`), and no other marker. Only a game that ended on the launderer (caught, or closed them) may say "launderer".
 - Only the debrief contains the rest.
 
@@ -264,5 +307,8 @@ Who each baseline picks (every client tied at the top):
 | Most unique counterparties | C, E | E | E |
 | Most foreign currency | D | D | D |
 | Most one-off counterparties | C | C, E | E |
+| Most alerts | A, B, C, D, E | D | D |
 
-With E as the launderer the fixture fails six times: highest volume on day 2, most unique counterparties on all three days (tied with C on day 2), and most one-off counterparties on days 3 (tied with C) and 4. B is never at the top, so the fixture with B as launderer passes every baseline. A is at the top for cash on every day and nowhere else.
+Most alerts counts the alerts each client has opened by the day, not their updates ("Alerts"): one each on day 2; on day 3 A 2, B 2, C 1, D 4, E 1, and the same on day 4.
+
+With E as the launderer the fixture fails six times: highest volume on day 2, most unique counterparties on all three days (tied with C on day 2), and most one-off counterparties on days 3 (tied with C) and 4. Most alerts also picks E on day 2, tied with everyone, but it's only reported, never a failure: every client is at the top for alerts on day 2, so whoever the launderer is, it's picked there. With D as the launderer, most alerts picks D on all three days. B is at the top nowhere else, so the fixture with B as launderer passes. A is at the top for cash on every day and nowhere else.
