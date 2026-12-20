@@ -16,7 +16,7 @@ use crate::read::read_text;
 use crate::{BankNames, DatasetAccount, Disguise, ExtractError, RawTxn, Selection, home_currency};
 
 /// The scenario format this writes.
-const FORMAT_VERSION: u32 = 5;
+const FORMAT_VERSION: u32 = 6;
 
 /// The game's rules (DECISIONS.md): SARs per game.
 const RULES: Rules = Rules { max_sars: 2 };

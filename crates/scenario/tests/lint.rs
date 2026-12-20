@@ -1,22 +1,33 @@
 //! Scenario lint, against the hand-written fixture.
 //!
 //! Each test breaks exactly one thing in the fixture and expects exactly that problem.
-//! Expected values are read off `fixtures/scenarios/fixture/v1.json` by hand.
+//! Expected values are read off `fixtures/scenarios/fixture/v1.json` by hand. An edit that leaves
+//! the alerts alone gets them recomputed, as the extractor would store them, so that it breaks
+//! only what it means to; the alert tests edit the alerts themselves.
 
 mod common;
 
 use common::{fixture_path, fixture_value, txn};
+use scenario::alerts::{compute_rules, rulebook};
 use scenario::{
     AccountId, AlertId, BankId, ClientId, Currency, Id, Problem, Scenario, TxnId, from_json, lint,
     load_file,
 };
 use serde_json::{Value, json};
 
-/// The fixture after `edit` has changed its JSON. Panics if it no longer parses.
+/// The fixture after `edit` has changed its JSON, with its alerts recomputed unless the edit
+/// changed them. Panics if it no longer parses.
 fn edited(edit: impl FnOnce(&mut Value)) -> Scenario {
     let mut v = fixture_value();
+    let alerts = v["alerts"].clone();
     edit(&mut v);
-    from_json(&v.to_string()).expect("the edited fixture still parses")
+    let mut s: Scenario = from_json(&v.to_string()).expect("the edited fixture still parses");
+    if v["alerts"] == alerts
+        && let Some(rules) = rulebook(s.rulebook_version)
+    {
+        s.alerts = compute_rules(&s, rules);
+    }
+    s
 }
 
 /// The problems lint reports for the fixture after `edit`.
@@ -299,8 +310,8 @@ fn rules_must_leave_at_least_one_winning_sar_day() {
 }
 
 /// Moves k and the cash-out (t36) to `day`, dropping every other transaction from that day on
-/// and cutting the walkthrough to it, and the alerts with them (D's trip starts on day 3), so
-/// that nothing else in the fixture breaks.
+/// and cutting the walkthrough to it (the alerts are recomputed), so that nothing else in the
+/// fixture breaks.
 fn cash_out_on(v: &mut Value, day: u8) {
     let day = u64::from(day);
     v["answer"]["cash_out_day"] = json!(day);
@@ -309,7 +320,6 @@ fn cash_out_on(v: &mut Value, day: u8) {
     v["transactions"].as_array_mut().unwrap().retain(kept);
     // The only laundering left before `day` is t05, on day 1.
     v["answer"]["laundering_txns"] = json!(["t05", "t36"]);
-    v["alerts"] = json!([]);
     v["answer"]["walkthrough"]
         .as_array_mut()
         .unwrap()
@@ -540,7 +550,14 @@ fn a_scenario_has_exactly_five_clients() {
             "holder": { "kind": "client", "client": "F" }
         }));
     });
-    assert_eq!(six, vec![Problem::ClientCount(6)]);
+    // F has no transactions, so no alert either.
+    assert_eq!(
+        six,
+        vec![
+            Problem::ClientCount(6),
+            Problem::NoAlertByOpeningDay(ClientId::new("F"))
+        ]
+    );
 }
 
 #[test]
@@ -626,6 +643,7 @@ fn an_expected_amount_that_isnt_a_finite_number_is_refused() {
     let mut s = load_file(&fixture_path()).unwrap();
     s.clients[0].expected.daily_in = f64::NAN;
     s.clients[1].expected.daily_out = f64::INFINITY;
+    s.alerts = compute_rules(&s, rulebook(s.rulebook_version).unwrap());
     assert_eq!(
         lint(&s),
         vec![
@@ -824,7 +842,7 @@ fn content_problem_messages_say_what_and_where() {
 
 // ── Alerts ──────────────────────────────────────────────────────────────────────────────────
 
-/// The fixture's one alert, `al_1` on D (EXPECTED.md, "Alerts").
+/// The fixture's `al_1`, A's activity above expected profile (EXPECTED.md, "Alerts").
 fn al_1(v: &mut Value) -> &mut Value {
     &mut v["alerts"][0]
 }
@@ -832,7 +850,7 @@ fn al_1(v: &mut Value) -> &mut Value {
 #[test]
 fn an_alert_with_an_edited_transaction_list_is_refused() {
     refused(
-        |v| al_1(v)["updates"][1]["txns"] = json!(["t32", "t40", "t41"]),
+        |v| al_1(v)["updates"][1]["txns"] = json!(["t08", "t18"]),
         Problem::AlertsDiffer(AlertId::new("al_1")),
     );
 }
@@ -840,7 +858,7 @@ fn an_alert_with_an_edited_transaction_list_is_refused() {
 #[test]
 fn an_alert_with_an_edited_measurement_is_refused() {
     refused(
-        |v| al_1(v)["updates"][0]["measured"]["money_in_usd"] = json!(11_251.0),
+        |v| al_1(v)["updates"][0]["measured"]["money_in_usd"] = json!(126.0),
         Problem::AlertsDiffer(AlertId::new("al_1")),
     );
 }
@@ -859,7 +877,7 @@ fn an_alert_moved_to_another_day_or_time_is_refused() {
 
 #[test]
 fn a_measurement_off_only_by_rounding_is_accepted() {
-    clean(|v| al_1(v)["updates"][0]["measured"]["money_out_usd"] = json!(9_100.000_000_000_1));
+    clean(|v| al_1(v)["updates"][0]["measured"]["money_out_usd"] = json!(1_250.000_000_000_1));
 }
 
 #[test]
@@ -875,11 +893,11 @@ fn an_alert_the_rulebook_does_not_raise_is_refused() {
     refused(
         |v| {
             let mut extra = v["alerts"][0].clone();
-            extra["id"] = json!("al_2");
+            extra["id"] = json!("al_11");
             extra["client"] = json!("B");
             v["alerts"].as_array_mut().unwrap().push(extra);
         },
-        Problem::AlertsDiffer(AlertId::new("al_2")),
+        Problem::AlertsDiffer(AlertId::new("al_11")),
     );
 }
 
@@ -894,8 +912,8 @@ fn an_alert_on_another_client_is_refused() {
 #[test]
 fn an_unknown_rulebook_version_is_refused() {
     refused(
-        |v| v["rulebook_version"] = json!(2),
-        Problem::UnknownRulebook(2),
+        |v| v["rulebook_version"] = json!(3),
+        Problem::UnknownRulebook(3),
     );
 }
 
@@ -903,12 +921,45 @@ fn an_unknown_rulebook_version_is_refused() {
 fn alert_problem_messages_say_what_and_where() {
     assert_eq!(
         Problem::AlertsDiffer(AlertId::new("al_1")).to_string(),
-        "alert al_1 isn't what rulebook 1 computes from the transactions"
+        "alert al_1 isn't what the file's rulebook computes from the transactions"
     );
     assert_eq!(
-        Problem::UnknownRulebook(2).to_string(),
-        "rulebook version 2 is unknown: this lint computes rulebook 1"
+        Problem::UnknownRulebook(3).to_string(),
+        "rulebook version 3 is unknown to this lint"
     );
+    assert_eq!(
+        Problem::NoAlertByOpeningDay(ClientId::new("C")).to_string(),
+        "client C has no alert by day 2: change the scenario's data, never the rules"
+    );
+}
+
+#[test]
+fn a_client_with_no_alert_by_the_opening_day_is_refused() {
+    // B's £2,000 on day 1 made £100 = $125, under 150% of its card's $87.50 ($131.25): B's first
+    // alert is then on day 3 (EXPECTED.md, "Alerts"). Money in is what B receives, so the amount
+    // paid alone changes nothing.
+    assert_eq!(
+        problems(|v| txn(v, "t03")["amount_paid"] = json!(100.0)),
+        vec![]
+    );
+    let late = problems(|v| {
+        txn(v, "t03")["amount_paid"] = json!(100.0);
+        txn(v, "t03")["amount_received"] = json!(100.0);
+    });
+    assert_eq!(late, vec![Problem::NoAlertByOpeningDay(ClientId::new("B"))]);
+}
+
+#[test]
+fn a_rulebook_1_file_is_still_linted_and_needs_no_alert_by_the_opening_day() {
+    // Rulebook 1 is rapid movement alone: the fixture raises only D's trip, from day 3.
+    let s = edited(|v| v["rulebook_version"] = json!(1));
+    let rules: Vec<_> = s
+        .alerts
+        .iter()
+        .map(|a| (a.client.as_str(), a.rule))
+        .collect();
+    assert_eq!(rules, [("D", scenario::AlertRule::RapidMovement)]);
+    assert_eq!(lint(&s), vec![]);
 }
 
 // ── Content: reason criteria ────────────────────────────────────────────────────────────────

@@ -74,8 +74,9 @@ const DAILY: Record<string, [number, number][]> = {
   ],
 };
 
-// EXPECTED.md, "Alerts": through day 3, al_1 holds these of D's.
-const AL_1_DAY_3 = ["t17", "t20", "t38", "t39", "t27"];
+// EXPECTED.md, "Alerts": through day 3, rapid movement's al_9 holds these of D's (the
+// fixture's other alerts are left out).
+const AL_9_DAY_3 = ["t17", "t20", "t38", "t39", "t27"];
 
 const view = {
   clients: fixture.clients.map((c) => ({
@@ -99,7 +100,7 @@ const view = {
       ...t,
       usd_paid: t.amount_paid * rate(t.currency_paid),
       usd_received: t.amount_received * rate(t.currency_received),
-      alerts: AL_1_DAY_3.includes(t.id) ? ["al_1"] : [],
+      alerts: AL_9_DAY_3.includes(t.id) ? ["al_9"] : [],
     })),
   facts: {
     days: [
@@ -340,7 +341,7 @@ describe("filterFeed", () => {
     );
 
   it("filters to the transactions in an alert", () => {
-    expect(filtered("D", { alerted: "alerted" })).toEqual(AL_1_DAY_3);
+    expect(filtered("D", { alerted: "alerted" })).toEqual(AL_9_DAY_3);
     expect(filtered("D", { alerted: "alerted", direction: "out" })).toEqual(["t20", "t39"]);
     expect(filtered("E", { alerted: "alerted" })).toEqual([]);
   });

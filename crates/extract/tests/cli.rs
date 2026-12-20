@@ -30,7 +30,7 @@ fn select_prints_what_the_config_selects() {
         "pattern 1: gather-scatter",
         "launderer: C",
         "cash-out: day 5, row 18",
-        "transactions: 14, of which 7 laundering",
+        "transactions: 16, of which 7 laundering",
         "hidden hops: 2",
         "USD per unit: EUR 2.5, GBP 1.25, USD 1",
     ] {

@@ -84,7 +84,7 @@ test("the game opens on day 2 and each client's tab shows its KYC card", async (
   await expected(page).click();
   await expect(kyc(page)).toHaveText([
     "£100.00",
-    "£1,000.00",
+    "£600.00",
     "Cash, Credit card",
     "A flour mill, and card takings from the till.",
     "Sales of bread and cakes.",
@@ -140,7 +140,7 @@ test("the game opens on day 2 and each client's tab shows its KYC card", async (
   await expect(card(page)).toContainText("Business · travel agent · 1 account");
   await expect(kyc(page)).toHaveText([
     "£500.00",
-    "£600.00",
+    "£350.00",
     "Wire, Credit card",
     "Tour operators in Australia, a card settlement company, and schools booking group trips.",
     "Holiday bookings paid by card, and school trips paid by bank transfer.",

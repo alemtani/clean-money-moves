@@ -67,7 +67,8 @@ test("the graph marks first appearances and mutes counterparties not active toda
     "tabindex",
   );
   // A muted edge's label dims its text, not its plate, so other lines don't show through it.
-  const muted = graph(page).locator(".edge-label.edge-muted");
+  // Pennyworth's t05 is in E's profile alert, so its label is alerted as well as muted.
+  const muted = graph(page).locator(".edge-label.edge-muted, .edge-label.edge-alerted-muted");
   if (info.project.name === "desktop") {
     await expect(muted).toHaveCount(1);
     await expect(muted).toHaveCSS("opacity", "1");
@@ -99,6 +100,7 @@ test("selecting an edge shows its details under the graph", async ({ page }, inf
     "d1 14:00 · ≈ US$1,125.00",
     "@ Kestrel Test Bank",
     "First seen day 1",
+    "In an alert",
   ]);
   // Selecting it again clears the card.
   await page.keyboard.press("Enter");
@@ -113,6 +115,7 @@ test("selecting an edge shows its details under the graph", async ({ page }, inf
     "Credit card · d1–2 · ≈ US$125.00",
     "@ Northgate Test Bank",
     "First seen day 1",
+    "In an alert",
   ]);
 
   // Day 3: €2,000 out to a new recipient, tagged FX (not GBP), with its USD; t21 adds no edge.
@@ -126,6 +129,7 @@ test("selecting an edge shows its details under the graph", async ({ page }, inf
     "d3 09:05 · ≈ US$2,200.00",
     "@ Rhine Test Bank",
     "First seen today",
+    "In an alert",
   ]);
   // Labels sit on the edges on a desktop; on a phone they're only in the card.
   const label = graph(page).locator(".edge-label text", { hasText: "€2,000.00 FX · ACH" });
