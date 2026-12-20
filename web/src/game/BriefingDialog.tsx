@@ -31,7 +31,10 @@ export function BriefingDialog({
         <Points points={HOW_TO_PLAY} />
       </Fold>
       <ReadingATransaction />
-      <p>Help has the glossary, the alert rules, and red flags against traps.</p>
+      <p>
+        Help has the glossary, the alert rules, red flags against traps, and signs a client is fine
+        to close.
+      </p>
       <button onClick={onClose}>{startDay === null ? "Close" : `Start day ${startDay}`}</button>
     </Dialog>
   );

@@ -40,7 +40,9 @@ test("starting a case opens the briefing over day 2, with How to play open", asy
   ]) {
     await expect(briefing(page).getByText(point)).toBeVisible();
   }
+  await expect(briefing(page)).toContainText("To close, name exactly what matches it.");
   await expect(briefing(page)).toContainText("Help has the glossary, the alert rules");
+  await expect(briefing(page)).toContainText("signs a client is fine to close");
   await shot(page, "briefing-first", info.project.name);
 
   // The primer ends on a sample transaction, folded until tapped.
