@@ -13,7 +13,7 @@ use crate::model::Scenario;
 /// game: until it ships, a format change reads the old format only until the admin repository
 /// has the new one, then drops it and wipes the games (DECISIONS.md, "Contract (M0)"). Format 6
 /// adds rulebook 2's alert rules to format 5.
-pub const SUPPORTED_FORMAT_VERSIONS: &[u32] = &[4, 5, 6];
+pub const SUPPORTED_FORMAT_VERSIONS: &[u32] = &[5, 6];
 
 #[derive(Debug, Error, PartialEq)]
 pub enum LoadError {
@@ -41,8 +41,7 @@ pub fn from_json(json: &str) -> Result<Scenario, LoadError> {
     if !SUPPORTED_FORMAT_VERSIONS.contains(&probe.format_version) {
         return Err(LoadError::UnsupportedFormat(probe.format_version));
     }
-    // Format 5 adds `answer.reasons`, which a format 4 file reads as none. Format 6 adds
-    // rulebook 2's rules, which an older file doesn't use.
+    // Format 6 adds rulebook 2's rules, which a format 5 file doesn't use.
     let mut scenario: Scenario = serde_json::from_str(json).map_err(parse)?;
     scenario
         .transactions

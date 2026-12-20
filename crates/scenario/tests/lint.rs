@@ -962,7 +962,7 @@ fn a_rulebook_1_file_is_still_linted_and_needs_no_alert_by_the_opening_day() {
     assert_eq!(lint(&s), vec![]);
 }
 
-// ── Content: reason criteria (format 5) ─────────────────────────────────────────────────────
+// ── Content: reason criteria ────────────────────────────────────────────────────────────────
 
 /// The fixture's reason entries, A to E in that order.
 fn reasons(v: &mut Value) -> &mut Vec<Value> {
@@ -1065,14 +1065,4 @@ fn a_sample_reason_is_at_most_500_characters() {
         |v| reasons(v)[0]["samples"]["wrong"][0] = json!("é".repeat(501)),
         Problem::SampleTooLong(ClientId::new("A"), "wrong"),
     );
-}
-
-// A format 4 file has no reason criteria, and none are asked of it while both formats are
-// deployed (DECISIONS.md, "Contract (M0)").
-#[test]
-fn a_format_4_file_needs_no_reason_criteria() {
-    clean(|v| {
-        v["format_version"] = json!(4);
-        reasons(v).clear();
-    });
 }

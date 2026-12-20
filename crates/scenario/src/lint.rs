@@ -587,13 +587,10 @@ fn sample_kinds(s: &SampleReasons) -> [(&'static str, &[String]); 5] {
     ]
 }
 
-/// Format 5 on: every client has one entry of reason criteria, with at least one criterion and
+/// Every client has one entry of reason criteria, with at least one criterion and
 /// one misconception, and a sample reason of every kind that the game would accept. Their text
 /// is [`text_present`]'s, and an entry for an unknown client [`references_resolve`]'s.
 fn reason_criteria(ctx: &Ctx) -> Vec<Problem> {
-    if ctx.s.format_version < 5 {
-        return Vec::new();
-    }
     let reasons = &ctx.s.answer.reasons;
     let mut p = Vec::new();
     for c in &ctx.s.clients {

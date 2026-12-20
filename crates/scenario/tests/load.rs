@@ -182,7 +182,7 @@ fn the_formats_before_the_decision_batch_are_refused() {
     }
     assert_eq!(
         LoadError::UnsupportedFormat(2).to_string(),
-        "format version 2 isn't supported (supported: [4, 5, 6])"
+        "format version 2 isn't supported (supported: [5, 6])"
     );
 }
 
@@ -200,17 +200,25 @@ fn format_3_without_alerts_is_refused() {
     assert_eq!(err, LoadError::UnsupportedFormat(3));
 }
 
-// Format 5 adds each client's reason criteria. While both are deployed, a format 4 file still
-// loads, with none (DECISIONS.md, "Contract (M0)").
 #[test]
-fn format_4_without_reason_criteria_loads_with_none() {
-    let s = load_edited(|v| {
+fn format_4_without_reason_criteria_is_refused() {
+    // Format 5 adds each client's reason criteria; games on format 4 are wiped, not upgraded
+    // (DECISIONS.md, "Contract (M0)").
+    let err = load_edited(|v| {
         v["format_version"] = json!(4);
         v["answer"].as_object_mut().unwrap().remove("reasons");
     })
-    .unwrap();
-    assert_eq!(s.format_version, 4);
-    assert!(s.answer.reasons.is_empty());
+    .unwrap_err();
+    assert_eq!(err, LoadError::UnsupportedFormat(4));
+}
+
+#[test]
+fn a_file_without_reason_criteria_is_a_parse_error() {
+    let err = load_edited(|v| {
+        v["answer"].as_object_mut().unwrap().remove("reasons");
+    })
+    .unwrap_err();
+    assert!(matches!(err, LoadError::Parse(_)), "{err:?}");
 }
 
 #[test]

@@ -7,8 +7,7 @@
 //! - Both need `OPENROUTER_API_KEY`; `JEV_DECISIONS_URL` overrides the endpoint. They're run by
 //!   hand, once per scenario version, before freeze.
 //! - `jev-check verify FILE...` calls no model: each file's stored results must be for exactly
-//!   the requests the checks would send now, and have passed. The reason-grading result is
-//!   needed from format 5, which has reason criteria. Admin CI runs this. Problems are printed
+//!   the requests the checks would send now, and have passed. Admin CI runs this. Problems are printed
 //!   as GitHub Actions annotations.
 //!
 //! Exit codes: 0 passed, 1 a check failed, 2 usage or an error before a result.
@@ -25,9 +24,6 @@ use scenario::Scenario;
 const TIMEOUT: Duration = Duration::from_secs(60);
 
 const USAGE: &str = "usage: jev-check equal-suspicion FILE | jev-check reason-grading FILE | jev-check verify FILE...";
-
-/// The first format whose files carry reason criteria.
-const REASONS_FORMAT: u32 = 5;
 
 #[derive(Clone, Copy)]
 enum Check {
@@ -175,9 +171,6 @@ fn verify_reason_grading(
     results: &Results,
     path: &Path,
 ) -> Result<(), String> {
-    if scenario.format_version < REASONS_FORMAT {
-        return Ok(());
-    }
     let graded = results
         .reason_grading
         .as_ref()

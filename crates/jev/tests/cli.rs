@@ -112,7 +112,7 @@ async fn a_pass_is_stored_next_to_the_scenario_and_then_verifies_without_a_model
     assert_eq!(stored(&dir)["equal_suspicion"]["snapshot"], snapshot());
     assert_eq!(stored(&dir)["equal_suspicion"]["passed"], true);
 
-    // The fixture is format 5, so it needs the reason grading too, stored beside the other.
+    // Verify needs the reason grading too, stored beside the other.
     let ran = run_grading(&file, 0.9, 0.1).await;
     assert_eq!(ran.status.code(), Some(0), "{}", stderr(&ran));
     assert!(stdout(&ran).contains("pass"), "{}", stdout(&ran));
@@ -272,7 +272,7 @@ async fn a_sample_out_of_its_band_is_stored_as_a_failure_and_verify_names_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn verify_needs_the_reason_grading_on_format_5() {
+async fn verify_needs_the_reason_grading() {
     let (_dir, file) = scenarios();
     assert_eq!(run_check(&file, EVEN).await.status.code(), Some(0));
     let verified = jev_check(&["verify", file.to_str().unwrap()], &[]).await;
@@ -295,21 +295,6 @@ async fn verify_needs_the_equal_suspicion_too() {
         "{}",
         stdout(&verified)
     );
-}
-
-// While both formats are deployed, a format 4 file has no reason criteria and needs only the
-// equal suspicion (DECISIONS.md, "Contract (M0)").
-#[tokio::test(flavor = "multi_thread")]
-async fn a_format_4_file_verifies_on_the_equal_suspicion_alone() {
-    let (_dir, file) = scenarios();
-    let mut v: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
-    v["format_version"] = serde_json::json!(4);
-    v["answer"].as_object_mut().unwrap().remove("reasons");
-    std::fs::write(&file, v.to_string()).unwrap();
-    assert_eq!(run_check(&file, EVEN).await.status.code(), Some(0));
-
-    let verified = jev_check(&["verify", file.to_str().unwrap()], &[]).await;
-    assert_eq!(verified.status.code(), Some(0), "{}", stdout(&verified));
 }
 
 #[tokio::test(flavor = "multi_thread")]
