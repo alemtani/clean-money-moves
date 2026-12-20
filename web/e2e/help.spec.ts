@@ -46,11 +46,17 @@ test("the menu leads to each page", async ({ page }, info) => {
   await expect(sections(page)).toHaveText([
     "Red flags",
     "Traps: suspicious-looking, often innocent",
+    "Signs a client is fine to close",
     "Tips",
   ]);
   await help(page).getByText("Traps: suspicious-looking, often innocent").click();
   await expect(help(page).getByText("An alert.", { exact: true })).toBeVisible();
   await expect(help(page).getByText("No alerts.")).toBeVisible();
+  await help(page).getByText("Signs a client is fine to close").click();
+  await expect(help(page).getByText("Say exactly what matches.")).toBeVisible();
+  await expect(help(page).getByText("A one-off that stays put.")).toBeVisible();
+  await help(page).getByText("A one-off that stays put.").scrollIntoViewIfNeeded();
+  await shot(page, "help-fine-to-close", info.project.name);
   await help(page).getByText("Tips", { exact: true }).click();
   await expect(help(page).getByText("Close for a reason.")).toBeVisible();
   await shot(page, "help-strategy", info.project.name);

@@ -106,7 +106,11 @@ export function ReadingATransaction() {
 export const HOW_TO_PLAY: Point[] = [
   ["You're the senior analyst.", "Five clients were escalated to you. One is laundering money."],
   ["One day at a time.", "The case opens at the end of day 2. Read each tab, then press End day."],
-  ["Start from the KYC card.", "What the client told the bank to expect. A mismatch is a clue."],
+  [
+    "Start from the KYC card.",
+    "What the client told the bank to expect. A mismatch is a clue. To close, name exactly what " +
+      "matches it.",
+  ],
   ["EDD, Close or SAR.", "EDD keeps watching. Close clears, SAR accuses: each needs a reason."],
   ["One SAR a day, two in all.", "The answer comes next morning. Wrong: that client is cleared."],
   [
@@ -178,6 +182,13 @@ function Strategy() {
       <Fold title="Traps: suspicious-looking, often innocent">
         <Points points={TRAPS} />
       </Fold>
+      <Fold title="Signs a client is fine to close">
+        <p>
+          Most closes come down to "it's what their card expects". That alone isn't a reason: say
+          what matches.
+        </p>
+        <Points points={FINE_TO_CLOSE} />
+      </Fold>
       <Fold title="Tips">
         <Points points={TIPS} />
       </Fold>
@@ -203,10 +214,18 @@ const TRAPS: Point[] = [
   ["No alerts.", "A quiet client isn't a clean one: laundering can go unalerted."],
 ];
 
+const FINE_TO_CLOSE: Point[] = [
+  ["Say exactly what matches.", "The counterparties, amounts, formats or currency on the card."],
+  ["The same counterparties.", "Regulars they've paid or been paid by from day 1, not strangers."],
+  ["Steady amounts.", "Much the same sums, on the same kind of day, again and again."],
+  ["A one-off that stays put.", "A single busy day, and the money doesn't move on afterwards."],
+  ["Every alert explained.", "Each alert has a reason in the card or the history, not a hunch."],
+];
+
 const TIPS: Point[] = [
   ["Day 1 is a baseline.", "Everyone is new, so nothing can stand out yet."],
   ["Watch the weekday.", "Some businesses trade seven days a week, some shut at weekends."],
-  ["Close for a reason.", "Say what explains the activity, not that it looks quiet."],
+  ["Close for a reason.", "Say what explains the activity, not that it looks quiet or normal."],
   ["SAR for a reason.", "Say what changed, since when, and where the money went."],
   ["Early and right.", "An early close scores more, with a right reason: the debrief grades it."],
 ];
