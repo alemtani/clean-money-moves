@@ -108,7 +108,9 @@ fn a_knot_moved_more_than_90_minutes_is_refused() {
 fn every_selected_transaction_and_hidden_hop_gets_an_id() {
     let d = disguised(&selection(), 42);
     let rows: Vec<u64> = d.txns.keys().copied().collect();
-    let expected = [0, 1, 3, 4, 7, 8, 10, 11, 13, 14, 15, 17, 18, 19, 21, 23];
+    let expected = [
+        0, 1, 3, 4, 7, 8, 10, 11, 13, 14, 15, 17, 18, 19, 21, 23, 29, 30,
+    ];
     assert_eq!(rows, expected);
 }
 
@@ -117,7 +119,9 @@ fn transaction_ids_sort_in_the_datasets_time_order() {
     let d = disguised(&selection(), 42);
     let by_id: BTreeMap<_, _> = d.txns.iter().map(|(row, id)| (id.clone(), *row)).collect();
     let rows: Vec<u64> = by_id.into_values().collect();
-    let expected = [1, 3, 4, 0, 7, 8, 10, 11, 13, 23, 14, 15, 19, 17, 18, 21];
+    let expected = [
+        1, 3, 4, 29, 0, 7, 30, 8, 10, 11, 13, 23, 14, 15, 19, 17, 18, 21,
+    ];
     assert_eq!(rows, expected);
 }
 

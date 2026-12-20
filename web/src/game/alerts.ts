@@ -12,6 +12,13 @@ import { formatAmount, formatTime } from "../format";
 
 const RULE: Record<AlertRule, string> = {
   rapid_movement: "Rapid movement of funds",
+  funnel_in: "Funnel in",
+  funnel_out: "Funnel out",
+  above_expected_profile: "Activity above expected profile",
+  change_from_previous: "Change from previous activity",
+  similar_amounts: "Same or similar amounts",
+  round_amounts: "Round amounts",
+  foreign_activity: "Foreign activity",
 };
 
 export function ruleName(rule: AlertRule): string {
@@ -49,31 +56,99 @@ export function alertTxnIds(alert: AlertView): string[] {
 
 /** The measured numbers against the rule, in words. */
 export function rationaleText(rationale: Rationale): string {
+  const days = span(rationale.window_from, rationale.window_to);
   switch (rationale.rule) {
-    case "rapid_movement": {
-      const share = percent(rationale.share_out);
-      const days =
-        rationale.window_from === rationale.window_to
-          ? `day ${rationale.window_to}`
-          : `days ${rationale.window_from}–${rationale.window_to}`;
+    case "rapid_movement":
       return (
-        `${share} of ${formatAmount(rationale.money_in_usd, "USD")} received went out ` +
+        `${percent(rationale.share_out)} of ${usd(rationale.money_in_usd)} received went out ` +
         `within ${days} (rule: ${percent(rationale.min_share_out)}, ` +
-        `with at least ${formatAmount(rationale.min_money_in_usd, "USD")} in)`
+        `with at least ${usd(rationale.min_money_in_usd)} in)`
       );
+    case "funnel_in":
+      return (
+        `${count(rationale.senders, "sender")} on ${days}, ${rationale.new_senders} of them new ` +
+        `(rule: ${rationale.min_senders} senders, ${rationale.min_new} of them new)`
+      );
+    case "funnel_out":
+      return (
+        `${count(rationale.recipients, "recipient")} on ${days}, ` +
+        `${rationale.new_recipients} of them new ` +
+        `(rule: ${rationale.min_recipients} recipients, ${rationale.min_new} of them new)`
+      );
+    case "above_expected_profile": {
+      const over = (amount: number, expected: number, way: string) =>
+        `${usd(amount)} ${way} on ${days}, against the card's ${usd(expected)} a day`;
+      const parts = [
+        rationale.in_over ? over(rationale.money_in_usd, rationale.expected_in_usd, "in") : null,
+        rationale.out_over
+          ? over(rationale.money_out_usd, rationale.expected_out_usd, "out")
+          : null,
+      ].filter((p) => p !== null);
+      return `${parts.join("; ")} (rule: over ${percent(rationale.max_share)})`;
     }
+    case "change_from_previous":
+      return (
+        `${usd(rationale.volume_usd)} in and out on ${days}, ` +
+        `${against(rationale.volume_usd, rationale.previous_average_usd)} ` +
+        `(rule: ${times(rationale.min_multiple)}, at least ${usd(rationale.min_volume_usd)})`
+      );
+    case "similar_amounts":
+      return (
+        `${count(rationale.count, "payment")} ${rationale.direction} from ` +
+        `${usd(rationale.lowest_usd)} to ${usd(rationale.highest_usd)} on ${days}, ` +
+        `${usd(rationale.total_usd)} together (rule: ${rationale.min_count} within ` +
+        `${percent(rationale.max_spread)} of each other, at least ${usd(rationale.min_total_usd)})`
+      );
+    case "round_amounts":
+      return (
+        `${count(rationale.count, "payment")} in exact multiples of ` +
+        `${rationale.unit.toLocaleString("en-US")} on ${days} (rule: ${rationale.min_count})`
+      );
+    case "foreign_activity":
+      return (
+        `${usd(rationale.foreign_usd)} in foreign currencies on ${days}, ` +
+        `${against(rationale.foreign_usd, rationale.previous_average_usd)} ` +
+        `(rule: ${times(rationale.min_multiple)}, at least ${usd(rationale.min_foreign_usd)})`
+      );
   }
+}
+
+/** "day 3" or "days 2–4". */
+function span(from: number, to: number): string {
+  return from === to ? `day ${to}` : `days ${from}–${to}`;
+}
+
+function usd(amount: number): string {
+  return formatAmount(amount, "USD");
+}
+
+/** "1 sender", "6 senders". */
+function count(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
+/** A multiple to one decimal place, as "3.0×". */
+function times(multiple: number): string {
+  return `${multiple.toFixed(1)}×`;
+}
+
+/** A day's amount against the daily average before it, or against nothing at all. */
+function against(amount: number, average: number): string {
+  return average === 0
+    ? "with none on the days before"
+    : `${times(amount / average)} the ${usd(average)} daily average before it`;
 }
 
 /** The window the alert covers so far, its last update and how many transactions it holds. */
 export function alertMeta(alert: AlertView): string {
   const first = alert.updates[0]!.rationale.window_from;
   const last = latestUpdate(alert);
-  const count = alertTxnIds(alert).length;
+  const held = alertTxnIds(alert).length;
   const change = last.change === "opened" ? "opened" : "updated";
+  const days = span(first, last.rationale.window_to);
   return (
-    `Days ${first}–${last.rationale.window_to} · ${change} day ${last.day}, ` +
-    `${formatTime(last.minute)} · ${count} transaction${count === 1 ? "" : "s"}`
+    `${days.charAt(0).toUpperCase()}${days.slice(1)} · ${change} day ${last.day}, ` +
+    `${formatTime(last.minute)} · ${count(held, "transaction")}`
   );
 }
 

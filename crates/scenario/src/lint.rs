@@ -12,10 +12,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::{self, Write as _};
 
-use crate::alerts::{RULEBOOK_VERSION, compute};
+use crate::alerts::{compute_rules, rulebook};
 use crate::model::{
     Account, AccountId, Alert, AlertId, AlertUpdate, BankId, ClientId, Currency, Day, Holder,
-    Measured, Minute, OPENING_DAY, Scenario, Txn, TxnId,
+    Minute, OPENING_DAY, Scenario, Txn, TxnId,
 };
 use crate::model::{MAX_REASON_CHARS, ReasonCriteria, SampleReasons};
 use crate::money::approx_eq;
@@ -104,10 +104,14 @@ pub enum Problem {
     NoLaunderingBeforeCashOut { cash_out_day: Day },
     #[error("{at} contains {found:?}, which looks like a dataset ID")]
     DatasetId { at: String, found: String },
-    #[error("rulebook version {0} is unknown: this lint computes rulebook {RULEBOOK_VERSION}")]
+    #[error("rulebook version {0} is unknown to this lint")]
     UnknownRulebook(u32),
-    #[error("alert {0} isn't what rulebook {RULEBOOK_VERSION} computes from the transactions")]
+    #[error("alert {0} isn't what the file's rulebook computes from the transactions")]
     AlertsDiffer(AlertId),
+    #[error(
+        "client {0} has no alert by day {OPENING_DAY}: change the scenario's data, never the rules"
+    )]
+    NoAlertByOpeningDay(ClientId),
     #[error("client {0} has no reason criteria")]
     NoReasonCriteria(ClientId),
     #[error("client {0}'s reason criteria are listed twice")]
@@ -154,6 +158,7 @@ const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
     laundering_before_cash_out,
     no_dataset_ids,
     alerts_as_computed,
+    every_client_alerted_by_opening_day,
     reason_criteria,
 ];
 
@@ -725,14 +730,14 @@ fn dataset_hex_ids(text: &str) -> impl Iterator<Item = &str> {
 
 // ── Alerts ──────────────────────────────────────────────────────────────────────────────────
 
-/// The stored alerts are what the rulebook computes from the transactions (PRD §3.8): each
-/// alert that differs, or is in only one of the two lists, is a problem, named by its ID.
+/// The stored alerts are what the file's rulebook computes from the transactions (PRD §3.8):
+/// each alert that differs, or is in only one of the two lists, is a problem, named by its ID.
 fn alerts_as_computed(ctx: &Ctx) -> Vec<Problem> {
     let s = ctx.s;
-    if s.rulebook_version != RULEBOOK_VERSION {
+    let Some(rules) = rulebook(s.rulebook_version) else {
         return vec![Problem::UnknownRulebook(s.rulebook_version)];
-    }
-    let computed = compute(s);
+    };
+    let computed = compute_rules(s, rules);
     let stored = &s.alerts;
     let mut differ: Vec<&AlertId> = Vec::new();
     for i in 0..stored.len().max(computed.len()) {
@@ -764,17 +769,45 @@ fn same_alert(a: &Alert, b: &Alert) -> bool {
 }
 
 fn same_update(a: &AlertUpdate, b: &AlertUpdate) -> bool {
-    let measured = match (&a.measured, &b.measured) {
-        (
-            Measured::RapidMovement {
-                money_in_usd: in_a,
-                money_out_usd: out_a,
-            },
-            Measured::RapidMovement {
-                money_in_usd: in_b,
-                money_out_usd: out_b,
-            },
-        ) => approx_eq(*in_a, *in_b) && approx_eq(*out_a, *out_b),
-    };
-    a.day == b.day && a.minute == b.minute && a.txns == b.txns && measured
+    let as_json = |m| serde_json::to_value(m).expect("a measurement serializes");
+    a.day == b.day
+        && a.minute == b.minute
+        && a.txns == b.txns
+        && same_json(&as_json(&a.measured), &as_json(&b.measured))
+}
+
+/// Equal JSON, with numbers compared up to rounding.
+fn same_json(a: &serde_json::Value, b: &serde_json::Value) -> bool {
+    use serde_json::Value;
+    match (a, b) {
+        (Value::Number(x), Value::Number(y)) => x
+            .as_f64()
+            .zip(y.as_f64())
+            .is_some_and(|(x, y)| approx_eq(x, y)),
+        (Value::Object(x), Value::Object(y)) => {
+            x.len() == y.len()
+                && x.iter()
+                    .all(|(k, v)| y.get(k).is_some_and(|w| same_json(v, w)))
+        }
+        _ => a == b,
+    }
+}
+
+/// Every client has an alert by the opening day, so none starts the game alert-free, which
+/// would set it apart (DECISIONS.md, "Senior analyst game"). Rulebook 1's single rule can't
+/// promise this, so it applies from rulebook 2.
+fn every_client_alerted_by_opening_day(ctx: &Ctx) -> Vec<Problem> {
+    let s = ctx.s;
+    if s.rulebook_version < 2 {
+        return Vec::new();
+    }
+    s.clients
+        .iter()
+        .filter(|c| {
+            !s.alerts.iter().any(|a| {
+                a.client == c.id && a.updates.first().is_some_and(|u| u.day <= OPENING_DAY)
+            })
+        })
+        .map(|c| Problem::NoAlertByOpeningDay(c.id.clone()))
+        .collect()
 }

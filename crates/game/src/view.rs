@@ -5,9 +5,9 @@
 //! days, so it can't carry them. Only [`DebriefView`], built once a game has ended, reveals them.
 
 use scenario::{
-    AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, Day, ExpectedActivity,
-    LaundererText, Minute, PaymentFormat, ScenarioId, TxnId, Typology, VerdictLine,
-    WalkthroughStep, Weekday,
+    AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, Day, Direction,
+    ExpectedActivity, LaundererText, Minute, PaymentFormat, ScenarioId, TxnId, Typology,
+    VerdictLine, WalkthroughStep, Weekday,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -205,6 +205,76 @@ pub enum Rationale {
         share_out: f64,
         min_share_out: f64,
         min_money_in_usd: f64,
+    },
+    /// `senders` paid in over the window, `new_senders` of them new.
+    FunnelIn {
+        window_from: Day,
+        window_to: Day,
+        senders: u32,
+        new_senders: u32,
+        min_senders: u32,
+        min_new: u32,
+    },
+    /// `recipients` were paid over the window, `new_recipients` of them new.
+    FunnelOut {
+        window_from: Day,
+        window_to: Day,
+        recipients: u32,
+        new_recipients: u32,
+        min_recipients: u32,
+        min_new: u32,
+    },
+    /// The day's money in and out against the KYC card's expected daily amounts, in USD, and
+    /// which of the two went over.
+    AboveExpectedProfile {
+        window_from: Day,
+        window_to: Day,
+        money_in_usd: f64,
+        expected_in_usd: f64,
+        in_over: bool,
+        money_out_usd: f64,
+        expected_out_usd: f64,
+        out_over: bool,
+        max_share: f64,
+    },
+    /// The day's money in plus money out against the daily average of the days before it.
+    ChangeFromPrevious {
+        window_from: Day,
+        window_to: Day,
+        volume_usd: f64,
+        previous_average_usd: f64,
+        min_multiple: f64,
+        min_volume_usd: f64,
+    },
+    /// `count` payments one way over the window, from `lowest_usd` to `highest_usd`.
+    SimilarAmounts {
+        window_from: Day,
+        window_to: Day,
+        direction: Direction,
+        count: u32,
+        total_usd: f64,
+        lowest_usd: f64,
+        highest_usd: f64,
+        min_count: u32,
+        max_spread: f64,
+        min_total_usd: f64,
+    },
+    /// `count` payments over the window in exact multiples of `unit`.
+    RoundAmounts {
+        window_from: Day,
+        window_to: Day,
+        count: u32,
+        min_count: u32,
+        unit: f64,
+    },
+    /// The day's foreign-currency volume against the daily average of the days before it.
+    ForeignActivity {
+        window_from: Day,
+        window_to: Day,
+        foreign_usd: f64,
+        previous_average_usd: f64,
+        min_multiple: f64,
+        min_foreign_usd: f64,
     },
 }
 

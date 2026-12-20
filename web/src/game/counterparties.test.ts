@@ -46,8 +46,9 @@ const FIRST_SEEN: [string, string, number][] = [
   ["E", "acc_x_r1", 3],
 ];
 
-// EXPECTED.md, "Alerts": through day 3, al_1 holds these of D's.
-const AL_1_DAY_3 = ["t17", "t20", "t38", "t39", "t27"];
+// EXPECTED.md, "Alerts": through day 3, rapid movement's al_9 holds these of D's (the
+// fixture's other alerts are left out).
+const AL_9_DAY_3 = ["t17", "t20", "t38", "t39", "t27"];
 
 const view = {
   case: fixture.case,
@@ -72,7 +73,7 @@ const view = {
       ...t,
       usd_paid: t.amount_paid * rate(t.currency_paid),
       usd_received: t.amount_received * rate(t.currency_received),
-      alerts: AL_1_DAY_3.includes(t.id) ? ["al_1"] : [],
+      alerts: AL_9_DAY_3.includes(t.id) ? ["al_9"] : [],
     })),
   facts: {
     first_seen: FIRST_SEEN.map(([client, counterparty, day]) => ({ client, counterparty, day })),
@@ -253,7 +254,7 @@ describe("clientGraph", () => {
   });
 
   it("marks an edge alerted when any of its payments is in an alert, and says so", () => {
-    // Through day 2, al_1 hasn't opened: D's edges are plain. Through day 3 it holds t20 and t39
+    // Through day 2, al_9 hasn't opened: D's edges are plain. Through day 3 it holds t20 and t39
     // to the tours (not t09, paid before any money came in), t17 and t27 from the card company, and t38 from the school.
     const d3 = clientGraph(view, client("D"), 3);
     expect(d3.input.edges.map((e) => [e.id, e.tone])).toEqual([
@@ -268,7 +269,7 @@ describe("clientGraph", () => {
 
   it("mutes an alerted edge whose counterparty is quiet today, keeping it red", () => {
     // As if the day after day 3 brought D nothing: its three counterparties are quiet, and their
-    // edges, in al_1 from day 3, are muted like any quiet edge, but stay red and say so.
+    // edges, in al_9 from day 3, are muted like any quiet edge, but stay red and say so.
     const quiet = clientGraph(view, client("D"), 4);
     expect(quiet.input.edges.map((e) => [e.id, e.tone])).toEqual([
       ["acc_d1>acc_x_tours", "alerted-muted"],

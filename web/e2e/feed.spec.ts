@@ -45,7 +45,8 @@ test("the feed is grouped by day, latest first, one row per counterparty", async
     "⇄ ownFixture School of Motoring(same account)1£1,800.00≈ US$2,250.00ACH09:00",
   );
   await expect(groups(page).nth(1)).toHaveText(
-    "out →Rhein Fahrzeuge Test GmbHNew@ Rhine Test Bank1€2,000.00FX≈ US$2,200.00ACH09:05",
+    // E's card expects £20 out a day: t22 is over it (EXPECTED.md, "Alerts", al_4).
+    "out →Rhein Fahrzeuge Test GmbHNewAlert@ Rhine Test Bank1€2,000.00FX≈ US$2,200.00ACH09:05",
   );
   await expect(groups(page).nth(2)).toHaveText(
     "← inLessonBook Test Ltd@ Northgate Test Bank1£50.00≈ US$62.50Credit card12:00",
@@ -164,39 +165,45 @@ test("the raw feed sorts by a column, and back the other way", async ({ page }, 
   await tab(page, "Fixture School of Motoring").click();
   await feed(page, "Raw feed").click();
   const references = table(page).locator("tbody td:nth-child(8)");
+  // A reference cell also holds the Alert tag of an alerted row (E's card alerts most of them).
+  const refs = (...texts: string[]) => texts.map((t) => new RegExp(`^${t}(Alert)?$`));
   const header = (name: string) => table(page).getByRole("columnheader", { name });
   await expect(header("Day")).toHaveAttribute("aria-sort", "descending");
 
   await header("Paid").getByRole("button").click();
   await expect(header("Paid")).toHaveAttribute("aria-sort", "descending");
   await expect(header("Day")).not.toHaveAttribute("aria-sort");
-  await expect(references).toHaveText([
-    "FX CONVERSION",
-    "VEHICLE PURCHASE",
-    "LESSONS X10",
-    "BLOCK BOOKING",
-    "INTENSIVE COURSE",
-    "LESSONBOOK",
-    "LESSONBOOK",
-    "LESSONBOOK",
-  ]);
+  await expect(references).toHaveText(
+    refs(
+      "FX CONVERSION",
+      "VEHICLE PURCHASE",
+      "LESSONS X10",
+      "BLOCK BOOKING",
+      "INTENSIVE COURSE",
+      "LESSONBOOK",
+      "LESSONBOOK",
+      "LESSONBOOK",
+    ),
+  );
   await header("Paid").getByRole("button").click();
   await expect(header("Paid")).toHaveAttribute("aria-sort", "ascending");
-  await expect(references.first()).toHaveText("LESSONBOOK");
-  await expect(references.last()).toHaveText("FX CONVERSION");
+  await expect(references.first()).toHaveText(refs("LESSONBOOK")[0]!);
+  await expect(references.last()).toHaveText(refs("FX CONVERSION")[0]!);
 
   await header("Reference").getByRole("button").click();
   await expect(header("Reference")).toHaveAttribute("aria-sort", "ascending");
-  await expect(references).toHaveText([
-    "BLOCK BOOKING",
-    "FX CONVERSION",
-    "INTENSIVE COURSE",
-    "LESSONBOOK",
-    "LESSONBOOK",
-    "LESSONBOOK",
-    "LESSONS X10",
-    "VEHICLE PURCHASE",
-  ]);
+  await expect(references).toHaveText(
+    refs(
+      "BLOCK BOOKING",
+      "FX CONVERSION",
+      "INTENSIVE COURSE",
+      "LESSONBOOK",
+      "LESSONBOOK",
+      "LESSONBOOK",
+      "LESSONS X10",
+      "VEHICLE PURCHASE",
+    ),
+  );
   await shot(page, "raw-sorted", info.project.name);
 });
 
@@ -224,7 +231,7 @@ test("the raw feed fits its panel, sort headings included", async ({ page }, inf
   await expect(table(page).locator("td.received:visible")).toHaveCount(1);
   await expect(table(page).locator("td.received:visible")).toContainText("€2,000.00");
   await table(page).getByRole("columnheader", { name: "Reference" }).getByRole("button").click();
-  await expect(table(page).locator("tbody td.reference").first()).toHaveText("BLOCK BOOKING");
+  await expect(table(page).locator("tbody td.reference").first()).toHaveText(/^BLOCK BOOKING/);
   await page.locator(".feed").screenshot({
     path: `test-results/screenshots/feed-raw-fit-${info.project.name}.png`,
     animations: "disabled",

@@ -1,5 +1,5 @@
-//! The alert rulebook (PRD §3.8): rapid movement of funds, at its thresholds and just past them,
-//! its window, and how breaches on consecutive days update one alert.
+//! The alert rulebook (PRD §3.8): each rule at its thresholds and just past them, its window, and
+//! how breaches on consecutive days update one alert.
 //!
 //! Each test puts a few payments, in GBP at $1.25 a pound, on the fixture's accounts. Expected
 //! values are worked out by hand in the comments; the fixture's own alerts are in
@@ -8,7 +8,7 @@
 mod common;
 
 use common::{fixture_path, fixture_value};
-use scenario::alerts::{RULEBOOK_VERSION, compute, window_start};
+use scenario::alerts::{RULEBOOK_VERSION, compute, compute_rules, rulebook, window_start};
 use scenario::{
     Alert, AlertId, AlertRule, AlertUpdate, ClientId, Day, Measured, Minute, Scenario, TxnId,
     from_json, load_file,
@@ -34,13 +34,18 @@ fn out_of_d(id: &str, day: Day, minute: Minute, gbp: f64) -> Value {
     pay(id, day, minute, "acc_d1", "acc_x_tours", gbp)
 }
 
-/// The alerts on the fixture with `txns` in place of its transactions.
-fn alerts_on(txns: Vec<Value>) -> Vec<Alert> {
+/// The alerts `rule` raises on the fixture with `txns` in place of its transactions.
+fn raised(rule: AlertRule, txns: Vec<Value>) -> Vec<Alert> {
     let mut v = fixture_value();
     v["transactions"] = Value::Array(txns);
     v["alerts"] = json!([]);
     let scenario: Scenario = from_json(&v.to_string()).expect("the edited fixture parses");
-    compute(&scenario)
+    compute_rules(&scenario, &[rule])
+}
+
+/// Rapid movement's alerts on the fixture with `txns` in place of its transactions.
+fn alerts_on(txns: Vec<Value>) -> Vec<Alert> {
+    raised(AlertRule::RapidMovement, txns)
 }
 
 fn update(day: Day, minute: Minute, txns: &[&str], money_in: f64, money_out: f64) -> AlertUpdate {
@@ -328,15 +333,71 @@ fn alerts_are_numbered_by_the_day_and_time_they_open_then_client() {
     assert_eq!(opened, vec![("al_1", "B"), ("al_2", "A"), ("al_3", "D")]);
 }
 
+// ── The rulebooks ───────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn rulebook_1_is_rapid_movement_and_rulebook_2_adds_the_other_seven_in_prd_order() {
+    use AlertRule::*;
+    assert_eq!(rulebook(1), Some(&[RapidMovement][..]));
+    assert_eq!(
+        rulebook(2),
+        Some(
+            &[
+                RapidMovement,
+                FunnelIn,
+                FunnelOut,
+                AboveExpectedProfile,
+                ChangeFromPrevious,
+                SimilarAmounts,
+                RoundAmounts,
+                ForeignActivity,
+            ][..]
+        )
+    );
+    assert_eq!(rulebook(0), None);
+    assert_eq!(rulebook(3), None);
+    assert_eq!(RULEBOOK_VERSION, 2);
+}
+
 // ── The fixture ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
 fn the_fixtures_hand_worked_alerts_are_what_the_rulebook_computes() {
     let fixture = load_file(&fixture_path()).unwrap();
     assert_eq!(fixture.rulebook_version, RULEBOOK_VERSION);
-    // EXPECTED.md, "Alerts": D's group trip, opened on day 3 and updated on day 4.
-    let expected = vec![alert(
-        "al_1",
+    // EXPECTED.md, "Alerts": the stored alerts are worked out by hand there.
+    let opened: Vec<(&str, &str, AlertRule, Day, usize)> = fixture
+        .alerts
+        .iter()
+        .map(|a| {
+            let first = a.updates[0].day;
+            (
+                a.id.as_str(),
+                a.client.as_str(),
+                a.rule,
+                first,
+                a.updates.len(),
+            )
+        })
+        .collect();
+    use AlertRule::*;
+    assert_eq!(
+        opened,
+        [
+            ("al_1", "A", AboveExpectedProfile, 1, 5),
+            ("al_2", "D", AboveExpectedProfile, 1, 4),
+            ("al_3", "B", AboveExpectedProfile, 1, 1),
+            ("al_4", "E", AboveExpectedProfile, 1, 5),
+            ("al_5", "C", AboveExpectedProfile, 2, 1),
+            ("al_6", "A", RoundAmounts, 3, 3),
+            ("al_7", "B", AboveExpectedProfile, 3, 1),
+            ("al_8", "D", RoundAmounts, 3, 2),
+            ("al_9", "D", RapidMovement, 3, 2),
+            ("al_10", "D", ChangeFromPrevious, 3, 1),
+        ]
+    );
+    let rapid = vec![alert(
+        "al_9",
         "D",
         vec![
             update(
@@ -349,6 +410,6 @@ fn the_fixtures_hand_worked_alerts_are_what_the_rulebook_computes() {
             update(4, 1020, &["t32", "t40", "t41", "t34"], 21_250.0, 17_500.0),
         ],
     )];
-    assert_eq!(fixture.alerts, expected);
-    assert_eq!(compute(&fixture), expected);
+    assert_eq!(fixture.alerts[8..9], rapid);
+    assert_eq!(compute(&fixture), fixture.alerts);
 }

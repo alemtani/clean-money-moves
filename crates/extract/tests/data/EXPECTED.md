@@ -50,7 +50,7 @@ Its nine lines match rows 7, 10, 13, 14, 17, 18, 19, 23 and 24. Line 8 of the fi
 
 ## Visible transactions, days 1 to 5
 
-Every row with a client's bank-10 account on either side, on days 1 to 5, in row order: **14 rows**.
+Every row with a client's bank-10 account on either side, on days 1 to 5, in row order: **16 rows**.
 
 | Row | Day | Minute | Client side | Laundering |
 |---|---|---|---|---|
@@ -68,6 +68,8 @@ Every row with a client's bank-10 account on either side, on days 1 to 5, in row
 | 18 | 5 | 870 | C pays | **1** |
 | 19 | 5 | 540 | C pays | **1** |
 | 21 | 5 | 1439 | D pays (23:59, still day 5) | 0 |
+| 29 | 1 | 960 | B receives (GBP) | 0 |
+| 30 | 2 | 660 | D pays (GBP) | 0 |
 
 Seven are labelled laundering: rows 8, 10, 13, 14, 17, 18, 19. Row 8 is labelled but in no pattern; the label comes from the `Is Laundering` column, not from the pattern.
 
@@ -100,18 +102,18 @@ As the spike works them out (`spike/aml_data.py`, `usd_rates`): for each currenc
 - Row 12 (paid GBP, received USD) and row 16 (paid GBP, received EUR) aren't paid in USD, so they don't count. Counting row 16 would make EUR's median 0.5 and its rate 2.
 - The even count for EUR takes the mean of the middle two ratios. Averaging the inverted ratios instead (2 and 3.33…) would give 2.67, not 2.5.
 - Row 20 gives CHF a rate (0.92 per USD), but no visible row or hidden hop uses CHF, so CHF isn't in the selection's rates.
-- Rows 2, 6, 9 don't touch a client: rates come from the whole file.
+- Rows 2, 6, 9 don't touch a client: rates come from the whole file. Rows 29 and 30 are paid in GBP, so they don't count either.
 
 ## Disguise
 
-The disguise covers the 14 visible rows and the 2 hidden hops: rows 0, 1, 3, 4, 7, 8, 10, 11, 13, 14, 15, 17, 18, 19, 21 and 23 each get a transaction ID.
+The disguise covers the 16 visible rows and the 2 hidden hops: rows 0, 1, 3, 4, 7, 8, 10, 11, 13, 14, 15, 17, 18, 19, 21, 23, 29 and 30 each get a transaction ID.
 
 Transaction IDs are handed out in the dataset's time order, (day, minute, row), so sorted by ID the rows run:
 
-| Day | 1 | | | 2 | | | 3 | | 4 | | | | 5 | | | |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Row | 1 | 3 | 4 | 0 | 7 | 8 | 10 | 11 | 13 | 23 | 14 | 15 | 19 | 17 | 18 | 21 |
-| Minute | 555 | 690 | 720 | 480 | 630 | 840 | 540 | 660 | 510 | 540 | 600 | 960 | 540 | 870 | 870 | 1439 |
+| Day | 1 | | | | 2 | | | | 3 | | 4 | | | | 5 | | | |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Row | 1 | 3 | 4 | 29 | 0 | 7 | 30 | 8 | 10 | 11 | 13 | 23 | 14 | 15 | 19 | 17 | 18 | 21 |
+| Minute | 555 | 690 | 720 | 960 | 480 | 630 | 660 | 840 | 540 | 660 | 510 | 540 | 600 | 960 | 540 | 870 | 870 | 1439 |
 
 Rows 17 and 18 tie at minute 870; the earlier row comes first.
 
@@ -153,8 +155,8 @@ The stub lists what still needs authored text: a name for every counterparty and
 |---|---|
 | `10000000F` at 10 | 11 |
 | `100000010` at 10 | 23 (hop) |
-| `100000020` at 220 | 0, 1, 7 (hop), 10, 21 |
-| `100000021` at 220 | 13, 18 |
+| `100000020` at 220 | 0, 1, 7 (hop), 10, 21, 30 |
+| `100000021` at 220 | 13, 18, 29 |
 | `100000030` at 3301 | 4, 14 |
 | `100000031` at 3301 | 19, 23 (hop) |
 | `100000040` at 7 | 7 (hop), 17 |
@@ -162,7 +164,7 @@ The stub lists what still needs authored text: a name for every counterparty and
 
 They're listed bank by bank, banks in text order of their IDs (10, 220, 3301, 7, 99), accounts in text order within a bank. Rows 3 and 15 are between clients (B to B, C to B), so they name no counterparty. D's `1000000D2` is in no selected row.
 
-**References** (14): the visible rows, 0, 1, 3, 4, 8, 10, 11, 13, 14, 15, 17, 18, 19 and 21. Hidden hops get none: a hop has no reference in the scenario file.
+**References** (16): the visible rows, 0, 1, 3, 4, 8, 10, 11, 13, 14, 15, 17, 18, 19, 21, 29 and 30. Hidden hops get none: a hop has no reference in the scenario file.
 
 Each row is described as day, time, from → to (a client by its letter, anyone else as bank/account), the amount paid and, when it differs, the amount received, and the format:
 
@@ -173,13 +175,13 @@ Each row is described as day, time, from → to (a client by its letter, anyone 
 | 14 | day 4 10:00: 3301/100000030 → C, 800.00 GBP, Ach (paid and received the same) |
 | 23 | day 4 09:00: 3301/100000031 → 10/100000010, 580.00 USD, Ach (a hop) |
 
-With content that already names `100000020` at 220 and both 3301 accounts, gives `100000021` at 220 only spaces and `100000010` an empty name, and references rows 0 and 1 but leaves rows 3 and 17 blank, the stub still lists 5 counterparties (`10000000F`, `100000010`, `100000021`, `100000040`, `100000099`) and 12 references (every visible row but 0 and 1). Blank text counts as missing, so the stub's own empty entries are listed again.
+With content that already names `100000020` at 220 and both 3301 accounts, gives `100000021` at 220 only spaces and `100000010` an empty name, and references rows 0 and 1 but leaves rows 3 and 17 blank, the stub still lists 5 counterparties (`10000000F`, `100000010`, `100000021`, `100000040`, `100000099`) and 14 references (every visible row but 0 and 1). Blank text counts as missing, so the stub's own empty entries are listed again.
 
 ## Join
 
-`content.toml` here is made-up authored content for this dataset: one entry for each of the 8 counterparties and 14 references in "Stub", the five clients A to E, each with its KYC card's expected activity, and the bank names of "Bank names and account numbers". The join puts it together with the selection and its disguise (seed 42). Opaque IDs, account numbers and warped minutes come from the disguise, so the values below are given in dataset terms and mapped through it.
+`content.toml` here is made-up authored content for this dataset: one entry for each of the 8 counterparties and 16 references in "Stub", the five clients A to E, each with its KYC card's expected activity, and the bank names of "Bank names and account numbers". The join puts it together with the selection and its disguise (seed 42). Opaque IDs, account numbers and warped minutes come from the disguise, so the values below are given in dataset terms and mapped through it.
 
-**Case:** title "Five on Synthetic Street"; the bank is bank 10's ID, in the **United Kingdom**, so the home currency is **GBP**; day 1 is a **Sunday** ("Days"). Rules: 2 SARs. `id` `synthetic`, version 1, from the content; format version 2.
+**Case:** title "Five on Synthetic Street"; the bank is bank 10's ID, in the **United Kingdom**, so the home currency is **GBP**; day 1 is a **Sunday** ("Days"). Rules: 2 SARs. `id` `synthetic`, version 1, from the content; format version 6, rulebook version 2.
 
 **Banks** (5), each with its country and name as in "Bank names and account numbers": Ashgrove Bank (10, United Kingdom), Rheinwald Bank (220, Germany), Sakuragi Bank (3301, Japan), Prairie Savings (7, United States), Coinvault (99, Crypto). Every bank is listed, the bank of a hidden account included.
 
@@ -191,8 +193,8 @@ With content that already names `100000020` at 220 and both 3301 accounts, gives
 | `10000000B`, `1000000B2` | 10 | client B |
 | `10000000C` to `10000000E` | 10 | clients C to E |
 | `10000000F` | 10 | Fenwick Bakery (row 11) |
-| `100000020` | 220 | Rheinwald Paper (rows 0, 1, 10, 21) |
-| `100000021` | 220 | Hafen Logistik (rows 13, 18) |
+| `100000020` | 220 | Rheinwald Paper (rows 0, 1, 10, 21, 30) |
+| `100000021` | 220 | Hafen Logistik (rows 13, 18, 29) |
 | `100000030` | 3301 | Sakura Tea Co (rows 4, 14) |
 | `100000031` | 3301 | Minato Trading (row 19) |
 | `100000040` | 7 | Nowhere Freight (row 17) |
@@ -200,7 +202,7 @@ With content that already names `100000020` at 220 and both 3301 accounts, gives
 
 **Hidden accounts** (1): `100000010` at bank 10, Ledgerline Ltd. It's only in row 23, a hop, so it's hidden even though it's at our bank. `100000020` and `100000040` are in a hop too (row 7), but also in visible rows, so they're public.
 
-**Transactions** (14): the visible rows, each with its content reference, in ID order, which is the "Disguise" table's order without the hops: rows 1, 3, 4, 0, 8, 10, 11, 13, 14, 15, 19, 17, 18, 21. Minutes are the dataset minutes through the warp; days stay as they are.
+**Transactions** (16): the visible rows, each with its content reference, in ID order, which is the "Disguise" table's order without the hops: rows 1, 3, 4, 29, 0, 30, 8, 10, 11, 13, 14, 15, 19, 17, 18, 21. Minutes are the dataset minutes through the warp; days stay as they are.
 
 **Answer key:** launderer C; cash-out day 5, cash-out transaction row 18; laundering transactions rows 8, 10, 13, 14, 17, 18 and 19, the visible labelled rows (the labelled hops 7 and 23 have no transaction ID in `transactions`, so they aren't listed); typology gather-scatter. Hidden hops in row order, each with its warped minute:
 
@@ -212,6 +214,40 @@ With content that already names `100000020` at 220 and both 3301 accounts, gives
 Row 24, a hop on day 12, is after *k* = 5 and isn't selected ("Pattern 1").
 
 **USD rates:** EUR 2.5, GBP 1.25, USD 1, as in "USD rates".
+
+### Alerts
+
+The join runs rulebook 2 on the visible rows. Each card is in GBP, so at $1.25 a pound it expects, a day:
+
+| Client | In | Out | Breaches above (150%) |
+|---|---|---|---|
+| A | £20 = $25 | £10 = $12.50 | $37.50 / $18.75 |
+| B | £300 = $375 | £100 = $125 | $562.50 / $187.50 |
+| C | £200 = $250 | £150 = $187.50 | $375 / $281.25 |
+| D | £400 = $500 | £50 = $62.50 | $750 / $93.75 |
+| E | £500 = $625 | £50 = $62.50 | $937.50 / $93.75 |
+
+Activity above expected profile, day by day (row 3 is between B's own accounts and counts as neither):
+
+| Client | Day 1 | Day 2 | Day 3 | Day 4 | Day 5 |
+|---|---|---|---|---|---|
+| A | row 1, £120 = $150 out: breach | row 0, £120 = $150 out: breach | row 11, £41 = $51.25 in: breach | | |
+| B | row 29, £500 = $625 in: breach | | | row 15, $60 in: no | |
+| C | | row 8, $3,000 in: breach | row 10, $1,000 in: breach | rows 13, 14, $2,100 in: breach (row 15, $60 out, is under) | rows 19, 17, 18, $1,950 out: breach |
+| D | | row 30, £100 = $125 out: breach | | | row 21, $40 out: no |
+| E | row 4, $100 out: breach | | | | |
+
+Each breach on the day after an alert's last update updates it, so A's and C's alerts run on. Numbered by when they open:
+
+| Alert | Client | Opened | Updates (day: rows) |
+|---|---|---|---|
+| al_1 | A | day 1, 09:15 | 1: row 1; 2: row 0; 3: row 11 |
+| al_2 | E | day 1, 12:00 | 1: row 4 |
+| al_3 | B | day 1, 16:00 | 1: row 29 |
+| al_4 | D | day 2, 11:00 | 2: row 30 |
+| al_5 | C | day 2, 14:00 | 2: row 8; 3: row 10; 4: rows 13, 14; 5: rows 19, 17, 18 |
+
+Every client has an alert by day 2, as lint asks. Rows 29 and 30 are there for that: without them, B and D move no money outside their own accounts by day 2. No other rule fires: no client takes $10,000 over two days (rapid movement), turns over $10,000 in a day (change from previous activity), makes 3 payments in exact thousands within 3 days (only C's rows 8 and 10 are) or 3 of similar size, or deals with 5 counterparties one way in 3 days. The test `the_join_stores_the_alerts_the_rulebook_raises` scales C's rows 14 and 17 up past $10,000 to raise rapid movement too.
 
 ### The join's refusals
 
