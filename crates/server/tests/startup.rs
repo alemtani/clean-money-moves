@@ -203,7 +203,7 @@ async fn the_schema_has_the_storage_tables() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 5);
+    assert_eq!(schema_version, 6);
 }
 
 #[tokio::test]
@@ -214,15 +214,15 @@ async fn migrations_run_once() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 5);
+    assert_eq!(schema_version, 6);
 }
 
 #[tokio::test]
 async fn a_database_from_a_newer_server_is_refused() {
     let s = TestServer::start().await;
-    s.db().pragma_update(None, "user_version", 6).unwrap();
+    s.db().pragma_update(None, "user_version", 7).unwrap();
     match s.try_restart().await {
-        Err(StartupError::Db(server::db::DbError::TooNew(6))) => {}
+        Err(StartupError::Db(server::db::DbError::TooNew(7))) => {}
         Err(e) => panic!("wrong error: {e}"),
         Ok(_) => panic!("started on a newer database"),
     }
@@ -264,6 +264,13 @@ async fn migrating_to_scenario_format_4_wipes_games_but_keeps_players() {
 async fn migrating_to_scenario_format_5_wipes_games_but_keeps_players() {
     // Format 5 adds each client's reason criteria, and the loader drops format 4.
     let s = migrated_from(4).await;
+    assert_eq!(counts(&s), (1, 0, 0));
+}
+
+#[tokio::test]
+async fn migrating_to_scenario_format_6_wipes_games_but_keeps_players() {
+    // Format 6 adds rulebook 2's alert rules, and the loader drops format 5.
+    let s = migrated_from(5).await;
     assert_eq!(counts(&s), (1, 0, 0));
 }
 
