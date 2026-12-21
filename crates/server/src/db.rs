@@ -23,6 +23,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0003_decision_batch.sql"),
     include_str!("../migrations/0004_alerts.sql"),
     include_str!("../migrations/0005_reason_criteria.sql"),
+    include_str!("../migrations/0006_alert_rules.sql"),
 ];
 
 #[derive(Debug, Error)]
