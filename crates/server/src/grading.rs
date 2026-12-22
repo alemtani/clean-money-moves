@@ -94,7 +94,7 @@ fn next(
             Some(score) => {
                 db::insert_not_needed(&tx, game, &score, now)?;
                 Next::Show(Grading::NotNeeded {
-                    score: read_score(&score)?,
+                    score: read_score(&score),
                 })
             }
             None => start(&tx, game, now)?,
@@ -113,8 +113,8 @@ fn from_stored(
 ) -> Result<Next, ApiErrorResponse> {
     let score = || read_score(stored.score.as_deref().unwrap_or_default());
     Ok(match stored.status.as_str() {
-        "not_needed" => Next::Show(Grading::NotNeeded { score: score()? }),
-        "ready" => Next::Show(Grading::Ready { score: score()? }),
+        "not_needed" => Next::Show(Grading::NotNeeded { score: score() }),
+        "ready" => Next::Show(Grading::Ready { score: score() }),
         "failed" if now - stored.updated_at >= RETRY_AFTER_MS => start(conn, game, now)?,
         "failed" => Next::Show(Grading::Failed),
         _ => Next::Show(Grading::Pending),
@@ -149,12 +149,8 @@ async fn round(state: AppState, loaded: LoadedGame) {
                 .await
         }
     };
-    if let Err(error) = write {
-        eprintln!(
-            "game {}: storing the grading failed: {error}",
-            loaded.owned.id().0
-        );
-    }
+    // Only a broken database refuses these writes, as it would every request.
+    write.expect("the grading's outcome is stored");
 }
 
 /// Every graded decision's credit, or the first error.
@@ -216,11 +212,9 @@ fn score_json(score: &Score) -> String {
     serde_json::to_string(score).expect("a score serializes")
 }
 
-fn read_score(json: &str) -> Result<Score, ApiErrorResponse> {
-    serde_json::from_str(json).map_err(|e| {
-        eprintln!("a stored score is unreadable: {e}");
-        ApiErrorResponse::internal()
-    })
+/// A stored score; only this server writes them.
+fn read_score(json: &str) -> Score {
+    serde_json::from_str(json).expect("a stored score reads back")
 }
 
 /// How long a Jev request may take before it counts as failed (DESIGN.md §6.7).

@@ -409,8 +409,8 @@ pub fn insert_not_needed(
     conn.execute(
         "INSERT INTO debriefs (game_id, status, score, updated_at) VALUES (?1, 'not_needed', ?2, ?3)",
         params![game.id.0, score, now],
-    )?;
-    Ok(())
+    )
+    .map(|_| ())
 }
 
 /// Start a round of grading: a first one, or another after a failure.
@@ -419,8 +419,8 @@ pub fn start_grading(conn: &Connection, game: &OwnedGame, now: i64) -> rusqlite:
         "INSERT INTO debriefs (game_id, status, updated_at) VALUES (?1, 'pending', ?2)
          ON CONFLICT (game_id) DO UPDATE SET status = 'pending', error = NULL, updated_at = ?2",
         params![game.id.0, now],
-    )?;
-    Ok(())
+    )
+    .map(|_| ())
 }
 
 /// Store a round's credits and the score. Only a pending round is written, so a score once
@@ -436,8 +436,8 @@ pub fn grading_ready(
         "UPDATE debriefs SET status = 'ready', credits = ?2, score = ?3, updated_at = ?4
          WHERE game_id = ?1 AND status = 'pending'",
         params![game.id.0, credits, score, now],
-    )?;
-    Ok(())
+    )
+    .map(|_| ())
 }
 
 /// Record that a round failed, and why.
@@ -451,8 +451,8 @@ pub fn grading_failed(
         "UPDATE debriefs SET status = 'failed', error = ?2, updated_at = ?3
          WHERE game_id = ?1 AND status = 'pending'",
         params![game.id.0, error, now],
-    )?;
-    Ok(())
+    )
+    .map(|_| ())
 }
 
 /// Forget the rounds a stopped server left pending: they hold no credits, and the next opening
