@@ -99,9 +99,9 @@ async fn opening_the_debrief_grades_the_catch_and_stores_the_score() {
 }
 
 #[tokio::test]
-async fn the_worked_example_grades_three_reasons_and_scores_163() {
+async fn the_worked_example_grades_three_reasons_and_scores_164() {
     let jev = JevStub::start().await;
-    jev.credit("renewals", 0.2);
+    jev.credit("renewals", 0.45);
     let (s, token) = ended_game(&jev, &WORKED_EXAMPLE).await;
     let ready = settled(&s, &token).await;
     // D's SAR is on an innocent client: 0 whatever its reason, so it isn't sent.
@@ -109,23 +109,40 @@ async fn the_worked_example_grades_three_reasons_and_scores_163() {
         jev.reasons(),
         ["renewals", "strangers pay in once", "wages in, rent out"]
     );
-    // B: 3 + 3 × (1 + 1) ÷ 2 = 6; C: 3 + 2 × (1 + 0.2) ÷ 2 = 4.2; D: 0; E: 6; A open: 3.
-    // 100 + ⌊99 × 19.2 ÷ 30⌋ = 163.
+    // C's 0.45 earns a credit of 0.5. B: 3 + 3 × (1 + 1) ÷ 2 = 6; C: 3 + 2 × (1 + 0.5) ÷ 2 = 4.5;
+    // D: 0; E: 6; A open: 3. 100 + ⌊99 × 19.5 ÷ 30⌋ = 164.
     assert_eq!(ready["status"], "ready");
-    assert_eq!(ready["score"]["total"], 163);
+    assert_eq!(ready["score"]["total"], 164);
     let points: Vec<f64> = ready["score"]["clients"]
         .as_array()
         .unwrap()
         .iter()
         .map(|c| c["points"].as_f64().unwrap())
         .collect();
-    let expected = [3.0, 6.0, 4.2, 0.0, 6.0];
+    let expected = [3.0, 6.0, 4.5, 0.0, 6.0];
     assert!(
         points
             .iter()
             .zip(expected)
             .all(|(p, e)| (p - e).abs() < 1e-9),
         "{points:?}"
+    );
+}
+
+/// Jev's probability is stored as it came; the score uses its band.
+#[tokio::test]
+async fn a_probability_scores_by_its_band_and_is_stored_as_it_came() {
+    let jev = JevStub::start().await;
+    jev.credit("strangers pay in once", 0.95);
+    let (s, token) = ended_game(&jev, &[SAR_E]).await;
+    // 0.95 earns full credit: 500 + ⌊99 × 18 ÷ 30⌋ = 559.
+    assert_eq!(
+        settled(&s, &token).await,
+        json!({ "status": "ready", "score": caught_on_day_2(1.0, 18.0, 559) })
+    );
+    assert_eq!(
+        stored_credits(&s),
+        json!([{ "client": "E", "probability": 0.95, "snapshot": ANSWERED_BY }])
     );
 }
 
@@ -493,11 +510,8 @@ async fn a_total_with_nothing_to_grade_is_stored_at_once() {
     assert_eq!(stored_total(&s), Some(39));
 }
 
-#[tokio::test]
-async fn each_credit_is_stored_with_the_snapshot_that_gave_it() {
-    let jev = JevStub::start().await;
-    let (s, token) = ended_game(&jev, &[SAR_E]).await;
-    settled(&s, &token).await;
+/// The stored credits column: Jev's answers, as they came.
+fn stored_credits(s: &TestServer) -> Value {
     let credits: String = s
         .db()
         .query_row(
@@ -506,8 +520,16 @@ async fn each_credit_is_stored_with_the_snapshot_that_gave_it() {
             |r| r.get(0),
         )
         .unwrap();
+    serde_json::from_str(&credits).unwrap()
+}
+
+#[tokio::test]
+async fn each_probability_is_stored_with_the_snapshot_that_gave_it() {
+    let jev = JevStub::start().await;
+    let (s, token) = ended_game(&jev, &[SAR_E]).await;
+    settled(&s, &token).await;
     assert_eq!(
-        serde_json::from_str::<Value>(&credits).unwrap(),
-        json!([{ "client": "E", "credit": 1.0, "snapshot": ANSWERED_BY }])
+        stored_credits(&s),
+        json!([{ "client": "E", "probability": 1.0, "snapshot": ANSWERED_BY }])
     );
 }

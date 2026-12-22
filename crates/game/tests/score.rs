@@ -8,7 +8,8 @@ mod common;
 use common::fixture;
 use game::view::{Bracket, BracketRow, ClientPoints, PointsRule, Score};
 use game::{
-    Action, Decided, Decision, DecisionKind, Game, apply, bracket, brackets, graded, replay, score,
+    Action, Decided, Decision, DecisionKind, Game, apply, bracket, brackets, credit_of, graded,
+    replay, score,
 };
 use proptest::prelude::*;
 use scenario::{ClientId, Day};
@@ -137,7 +138,7 @@ fn a_game_still_playing_has_no_bracket_or_score() {
 // ── PRD §3.6's worked example ───────────────────────────────────────────────────────────────
 
 #[test]
-fn the_worked_example_scores_163() {
+fn the_worked_example_scores_164() {
     let game = play(&[
         end_day(&[close("B")]),
         end_day(&[close("C"), sar("D")]),
@@ -145,7 +146,7 @@ fn the_worked_example_scores_163() {
     ]);
     let credit = |d: &Decided| match d.client.as_str() {
         "B" => 1.0,
-        "C" => 0.2,
+        "C" => 0.5,
         "E" => 1.0,
         other => panic!("{other} has no graded decision"),
     };
@@ -154,7 +155,7 @@ fn the_worked_example_scores_163() {
         vec![
             open("A"),
             closed("B", 2, 3, 1.0, 6.0),
-            closed("C", 3, 2, 0.2, 4.2),
+            closed("C", 3, 2, 0.5, 4.5),
             points("D", PointsRule::SarOnInnocent { day: 3 }, 0.0),
             points(
                 "E",
@@ -165,10 +166,33 @@ fn the_worked_example_scores_163() {
                 6.0,
             ),
         ],
-        19.2,
-        163,
+        19.5,
+        164,
     );
     assert_score(&score(fixture(), &game, credit).unwrap(), &expected);
+}
+
+// ── Credit bands ────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn a_probability_below_0_3_earns_no_credit() {
+    for p in [0.0, 0.1, 0.29, 0.299_999] {
+        assert_eq!(credit_of(p), 0.0, "{p}");
+    }
+}
+
+#[test]
+fn a_probability_from_0_3_to_below_0_7_earns_half_credit() {
+    for p in [0.3, 0.45, 0.5, 0.69, 0.699_999] {
+        assert_eq!(credit_of(p), 0.5, "{p}");
+    }
+}
+
+#[test]
+fn a_probability_from_0_7_earns_full_credit() {
+    for p in [0.7, 0.71, 0.95, 1.0] {
+        assert_eq!(credit_of(p), 1.0, "{p}");
+    }
 }
 
 // ── One game in each bracket ────────────────────────────────────────────────────────────────

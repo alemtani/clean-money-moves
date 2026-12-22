@@ -1,6 +1,6 @@
 // A stub of OpenRouter's Decisions API (DESIGN.md §6.7) for the E2E run, so grading never
 // reaches the real Jev. Each reason is answered by what it carries:
-//   "[p=0.2]"  a credit of 0.2 (otherwise 1)
+//   "[p=0.45]" a probability of 0.45 (otherwise 1)
 //   "[slow]"   the answer comes after 3 s, so the debrief shows grading pending
 //   "[fail]"   503, so the round fails
 // Every other answer comes after 300 ms.

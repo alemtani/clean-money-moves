@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use futures::future::join_all;
 use game::view::{Grading, Score};
-use game::{Decided, DecisionKind, graded, score};
+use game::{Decided, DecisionKind, credit_of, graded, score};
 use rusqlite::Connection;
 use scenario::{ClientId, Scenario};
 use serde::{Deserialize, Serialize};
@@ -57,11 +57,12 @@ impl Grader {
     }
 }
 
-/// One graded decision's credit, and the dated snapshot that gave it.
+/// One graded decision's answer from Jev, its probability that the reason meets the criteria,
+/// and the dated snapshot that gave it. The credit is its band ([`credit_of`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Credit {
     client: ClientId,
-    credit: f64,
+    probability: f64,
     snapshot: String,
 }
 
@@ -187,7 +188,7 @@ async fn grade_all(state: &Ctx, loaded: &LoadedGame) -> Result<Vec<Credit>, Stri
             let graded = answer.map_err(|e| e.to_string())?;
             Ok(Credit {
                 client: d.client.clone(),
-                credit: graded.credit,
+                probability: graded.credit,
                 snapshot: graded.snapshot,
             })
         })
@@ -215,7 +216,7 @@ fn final_score(scenario: &Scenario, loaded: &LoadedGame, credits: &[Credit]) -> 
         credits
             .iter()
             .find(|c| c.client == d.client)
-            .map(|c| c.credit)
+            .map(|c| credit_of(c.probability))
             .expect("every graded decision has its credit")
     };
     score(scenario, &loaded.game, credit).expect("the game has ended")

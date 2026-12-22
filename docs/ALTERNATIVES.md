@@ -65,6 +65,7 @@ Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not
 - **Grading at game end → each decision graded as its day ends.** Pros: the score is ready the moment the game ends; calls are spread over the game. Cons: a model call during play (PRD §5), calls paid for games abandoned halfway, and only a few seconds saved.
 - **Grading at game end → on demand when the debrief opens.** Pros: no work for a debrief never opened. Cons: the player waits for grading on the screen, and a failure needs the player to come back.
 - **Grading in the server → a separate grading service.** Pros: grading load scales apart from the API. Cons: one Fly machine and one SQLite writer, so a second service adds deploys and moving parts for about five requests a game.
+- **A reason's credit in three bands (0, 0.5, 1) → Jev's probability as it comes.** Pros: finer grading of a partly right reason. Cons: run-to-run model noise of a few hundredths could rank one player above another, and a score is harder to explain.
 
 ### Track D, deploy
 

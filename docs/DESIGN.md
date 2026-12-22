@@ -292,7 +292,7 @@ What `GET /games/{id}` and every action return. It's the whole visible state eac
 - `scenario_versions`: scenario ID, version, content hash, loaded at. The server loads scenario files from `SCENARIOS_DIR` at startup (§6.9) and records each version here so games can pin to it. A game whose version is no longer deployed still replays: the content hash catches a mismatch, and old versions stay in the admin repository and the deployed directory.
 - `games`: ID, player, scenario ID and version, created, last action time. Unique on (player, scenario).
 - `actions`: game, sequence number (the version), idempotency key (unique per game), the action (a day's batch with its reasons, or give up), the stored response, time. The state is `apply` replayed over these.
-- `debriefs`: game; for grading, its status, the last failure's error, each graded decision's credit with the dated Jev snapshot that gave it, and the score (each client's points, total, with the total also in its own integer column so scores can be sorted and indexed), written once when every credit is in, and when the status last changed; for feedback, its status, attempts, the LLM output, error; times.
+- `debriefs`: game; for grading, its status, the last failure's error, each graded decision's Jev probability with the dated snapshot that gave it, and the score (each client's points, total, with the total also in its own integer column so scores can be sorted and indexed), written once when every credit is in, and when the status last changed; for feedback, its status, attempts, the LLM output, error; times.
 
 Players inactive for 180 days are deleted with their games (a default; there's no personal data, this just keeps storage tidy).
 
@@ -330,7 +330,7 @@ Failed grading isn't retried by a button: a sweeper on the server, every 10 s, g
 }
 ```
 
-The credit *p* is `answers.meets_criteria.noul`. The admin repository's reason-grading check (PRD §6) sends its sample reasons through the same request builder, so the check tunes exactly what the game sends. Failure: HTTP error, a safety timeout of 60 s (a config value), or an answer missing or outside 0–1 → grading `failed`, error stored. Jev returns only a probability, so a hostile reason can at most move its own credit.
+Jev's probability is `answers.meets_criteria.noul`; it is stored as it came, and the credit *p* is its band (`game::credit_of`, PRD §3.6). The admin repository's reason-grading check (PRD §6) sends its sample reasons through the same request builder, so the check tunes exactly what the game sends. Failure: HTTP error, a safety timeout of 60 s (a config value), or an answer missing or outside 0–1 → grading `failed`, error stored. Jev returns only a probability, so a hostile reason can at most move its own credit.
 
 **Feedback.** One background call to the Claude API.
 
