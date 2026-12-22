@@ -42,7 +42,7 @@ async fn grading(s: &TestServer, token: &str) -> Value {
 
 /// Open the debrief until grading is no longer pending, as the app polls.
 async fn settled(s: &TestServer, token: &str) -> Value {
-    for _ in 0..500 {
+    for _ in 0..200 {
         let grading = grading(s, token).await;
         if grading["status"] != "pending" {
             return grading;
@@ -130,7 +130,7 @@ async fn the_requests_of_a_round_are_sent_together() {
     let (s, token) = ended_game(&jev, &WORKED_EXAMPLE).await;
     assert_eq!(grading(&s, &token).await["status"], "pending");
     // All three arrive while the first is still unanswered.
-    for _ in 0..500 {
+    for _ in 0..200 {
         if jev.requests().len() == 3 {
             break;
         }
@@ -163,6 +163,27 @@ async fn a_game_with_nothing_to_grade_gets_its_score_at_once_without_a_request()
         })
     );
     assert!(jev.requests().is_empty());
+}
+
+#[tokio::test]
+async fn a_score_with_nothing_to_grade_is_stored_and_served_again() {
+    let jev = JevStub::start().await;
+    let (s, token) = ended_game(&jev, &[GIVE_UP]).await;
+    let first = grading(&s, &token).await;
+    let (status, score): (String, String) = s
+        .db()
+        .query_row(
+            "SELECT status, score FROM debriefs WHERE game_id = 'g-1'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(status, "not_needed");
+    assert_eq!(
+        serde_json::from_str::<Value>(&score).unwrap(),
+        first["score"]
+    );
+    assert_eq!(grading(&s, &token).await, first);
 }
 
 #[tokio::test]
