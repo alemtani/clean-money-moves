@@ -66,7 +66,7 @@ struct Credit {
 }
 
 /// What the debrief shows of the grading, and whether a round starts now.
-enum Next {
+pub(crate) enum Next {
     Show(Grading),
     /// Start round number `.0`.
     Start(u32),
@@ -79,45 +79,50 @@ pub(crate) async fn grading(
     loaded: LoadedGame,
 ) -> Result<Grading, ApiErrorResponse> {
     let now = state.deps.clock.now_ms();
-    let owned = loaded.owned.clone();
-    let scenario = loaded.prepared.scenario();
-    let nothing_to_grade = graded(scenario, &loaded.game)
-        .is_empty()
-        .then(|| final_score(scenario, &loaded, &[]));
-    let next = state
+    let (loaded, next) = state
         .db
-        .try_call(move |conn| next(conn, &owned, nothing_to_grade, now))
+        .try_call(move |conn| {
+            let tx = conn.transaction()?;
+            let next = next(&tx, &loaded, now)?;
+            tx.commit()?;
+            Ok::<_, ApiErrorResponse>((loaded, next))
+        })
         .await?;
-    match next {
-        Next::Show(grading) => Ok(grading),
-        Next::Start(number) => {
-            tokio::spawn(round(Ctx::of(state), loaded, number));
-            Ok(Grading::Pending)
-        }
-    }
+    Ok(run(state, loaded, next))
 }
 
-/// Decide from the stored row, in one call on the connection, so two requests can't both start
-/// a round.
-fn next(
-    conn: &mut Connection,
-    game: &OwnedGame,
-    nothing_to_grade: Option<Score>,
+/// Decide from the stored row, inside the caller's transaction, so two requests can't both
+/// start a round, and an ending action is stored with its grading row or not at all.
+pub(crate) fn next(
+    conn: &Connection,
+    loaded: &LoadedGame,
     now: i64,
 ) -> Result<Next, ApiErrorResponse> {
-    let tx = conn.transaction()?;
-    let next = match db::grading(&tx, game)? {
-        None => match nothing_to_grade {
-            Some(score) => {
-                db::insert_not_needed(&tx, game, &score, now)?;
+    let game = &loaded.owned;
+    Ok(match db::grading(conn, game)? {
+        None => {
+            let scenario = loaded.prepared.scenario();
+            if graded(scenario, &loaded.game).is_empty() {
+                let score = final_score(scenario, loaded, &[]);
+                db::insert_not_needed(conn, game, &score, now)?;
                 Next::Show(Grading::NotNeeded { score })
+            } else {
+                start(conn, game, now)?
             }
-            None => start(&tx, game, now)?,
-        },
+        }
         Some(stored) => Next::Show(from_stored(stored)),
-    };
-    tx.commit()?;
-    Ok(next)
+    })
+}
+
+/// Start the round `next` asked for, once its row is committed, in the background.
+pub(crate) fn run(state: &AppState, loaded: LoadedGame, next: Next) -> Grading {
+    match next {
+        Next::Show(grading) => grading,
+        Next::Start(number) => {
+            tokio::spawn(round(Ctx::of(state), loaded, number));
+            Grading::Pending
+        }
+    }
 }
 
 fn from_stored(stored: StoredGrading) -> Grading {

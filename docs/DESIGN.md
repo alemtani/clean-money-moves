@@ -300,7 +300,7 @@ Players inactive for 180 days are deleted with their games (a default; there's n
 
 **Deterministic part.** Rendered from (scenario version, the game's decisions) whenever it's asked for: the launderer, cash-out day and time; the laundering transactions highlighted in the launderer's history, alerted or not; typology and flow graph; every client's verdict (the player's decision, day and reason against the right decision, the model answer and a sentence on why, decoys framed as their misconception); the analyst's walkthrough day by day with its score (§6.1); the bracket, with the rubric that set it; the verdict line. Never generated, never cached across games. Under 1 s.
 
-**Once the game has ended**, two stages run in the background, in order, and the app polls `GET /games/{id}/debrief` about once a second while either is `pending`. The action that ends the game starts grading, so the score is usually in by the time the player opens the debrief from the verdict screen. Grading never runs during play: a game abandoned halfway costs no model calls.
+**Once the game has ended**, two stages run in the background, in order, and the app polls `GET /games/{id}/debrief` about once a second while either is `pending`. The action that ends the game starts grading: its pending row is stored in the same transaction as the action, so no ended game is left without one for the sweeper to find, and the round itself runs in the background without holding the response. So the score is usually in by the time the player opens the debrief from the verdict screen. Grading never runs during play: a game abandoned halfway costs no model calls.
 
 | Stage | Runs when | States |
 |---|---|---|

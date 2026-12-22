@@ -21,7 +21,7 @@ use crate::db::{self, NewAction, StoredResponse};
 use crate::error::ApiErrorResponse;
 use crate::etag::{IfMatch, etag, if_match};
 use crate::games::{LoadedGame, owned_or_404};
-use crate::grading::grading;
+use crate::grading;
 use crate::store::ScenarioStore;
 
 /// One player intent, made by the app and reused on every retry of it.
@@ -100,14 +100,22 @@ pub async fn post_action(
         .db
         .try_call(move |conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            let acted = act(&tx, &store, &player.id, &id, &pre, action, now)?;
+            let (stored, ended) = act(&tx, &store, &player.id, &id, &pre, action, now)?;
+            // The game just ended: its grading row goes in with the action that ended it.
+            let ended = match ended {
+                Some(ended) => {
+                    let next = grading::next(&tx, &ended, now)?;
+                    Some((ended, next))
+                }
+                None => None,
+            };
             tx.commit()?;
-            Ok::<_, ApiErrorResponse>(acted)
+            Ok::<_, ApiErrorResponse>((stored, ended))
         })
         .await?;
-    // The game just ended: grade its reasons now, so the score is ready when the debrief opens.
-    if let Some(ended) = ended {
-        let _ = grading(&state, ended).await;
+    // Grade its reasons in the background, so the score is ready when the debrief opens.
+    if let Some((ended, next)) = ended {
+        grading::run(&state, ended, next);
     }
     Ok(stored_response(stored))
 }

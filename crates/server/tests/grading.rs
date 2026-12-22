@@ -408,6 +408,29 @@ async fn the_action_that_ends_the_game_starts_grading_before_the_debrief_opens()
     jev.wait_for(1).await;
 }
 
+/// The ending action and its grading row are stored together or not at all, so a server that
+/// stops between the two can't leave an ended game that no sweeper will ever grade.
+#[tokio::test]
+async fn an_ending_action_is_never_stored_without_its_grading_row() {
+    let jev = JevStub::start().await;
+    let (s, token, id) = new_game(&jev).await;
+    s.db()
+        .execute_batch(
+            "CREATE TRIGGER no_grading BEFORE INSERT ON debriefs \
+             BEGIN SELECT RAISE(ABORT, 'no grading'); END;",
+        )
+        .unwrap();
+    let ending = file_sar("E", "strangers pay in once");
+    let response = act(&s, &token, &id, "\"v0\"", &key(1), &ending).await;
+    assert_eq!(response.status(), 500);
+    let actions: i64 = s
+        .db()
+        .query_row("SELECT COUNT(*) FROM actions", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(actions, 0);
+    jev.wait_for(0).await;
+}
+
 #[tokio::test]
 async fn a_day_that_doesnt_end_the_game_grades_nothing() {
     let jev = JevStub::start().await;
