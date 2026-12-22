@@ -158,18 +158,17 @@ fn an_unknown_format_version_is_refused_before_parsing_the_rest() {
 }
 
 #[test]
-fn format_5_still_loads_while_the_admin_repository_moves_to_format_6() {
-    // Format 6 adds rulebook 2's rules to format 5. A deploy reads the admin repository's files,
-    // so the loader reads both until they're all format 6 (DECISIONS.md, "Contract (M0)").
-    let s = load_edited(|v| {
+fn format_5_with_rulebook_1_is_refused() {
+    // Format 6 adds rulebook 2's rules; games on format 5 are wiped, not upgraded
+    // (DECISIONS.md, "Contract (M0)").
+    let err = load_edited(|v| {
         v["format_version"] = json!(5);
         v["rulebook_version"] = json!(1);
         let rapid = v["alerts"][8].clone();
         v["alerts"] = json!([rapid]);
     })
-    .unwrap();
-    assert_eq!((s.format_version, s.rulebook_version), (5, 1));
-    assert_eq!(s.alerts.len(), 1);
+    .unwrap_err();
+    assert_eq!(err, LoadError::UnsupportedFormat(5));
 }
 
 #[test]
@@ -182,7 +181,7 @@ fn the_formats_before_the_decision_batch_are_refused() {
     }
     assert_eq!(
         LoadError::UnsupportedFormat(2).to_string(),
-        "format version 2 isn't supported (supported: [5, 6])"
+        "format version 2 isn't supported (supported: [6])"
     );
 }
 
