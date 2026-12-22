@@ -435,80 +435,79 @@ pub fn insert_not_needed(
     .map(|_| ())
 }
 
-/// Start a round of grading: a first one, or another after a failure.
-pub fn start_grading(conn: &Connection, game: &OwnedGame, now: i64) -> rusqlite::Result<()> {
-    conn.execute(
+/// Start a round of grading: a first one, or another after a failure or a lapsed lease. The
+/// round's number comes back: only the latest round may store its result.
+pub fn start_grading(conn: &Connection, game: &OwnedGame, now: i64) -> rusqlite::Result<u32> {
+    conn.query_row(
         "INSERT INTO debriefs (game_id, status, attempts, updated_at) VALUES (?1, 'pending', 1, ?2)
          ON CONFLICT (game_id) DO UPDATE
-         SET status = 'pending', error = NULL, attempts = attempts + 1, updated_at = ?2",
+         SET status = 'pending', error = NULL, attempts = attempts + 1, updated_at = ?2
+         RETURNING attempts",
         params![game.id.0, now],
+        |r| r.get(0),
     )
-    .map(|_| ())
 }
 
-/// Store a round's credits and the score. Only a pending round is written, so a score once
-/// stored never changes.
+/// Store round `round`'s credits and the score. Only the latest round, still pending, is
+/// written, so a round taken over can't overwrite its successor and a stored score never
+/// changes.
 pub fn grading_ready(
     conn: &Connection,
     game: &OwnedGame,
+    round: u32,
     credits: &str,
     score: &Score,
     now: i64,
 ) -> rusqlite::Result<()> {
     conn.execute(
-        "UPDATE debriefs SET status = 'ready', credits = ?2, score = ?3, total = ?4, updated_at = ?5
-         WHERE game_id = ?1 AND status = 'pending'",
-        params![game.id.0, credits, score_json(score), score.total, now],
+        "UPDATE debriefs SET status = 'ready', credits = ?3, score = ?4, total = ?5, updated_at = ?6
+         WHERE game_id = ?1 AND status = 'pending' AND attempts = ?2",
+        params![game.id.0, round, credits, score_json(score), score.total, now],
     )
     .map(|_| ())
 }
 
-/// Record that a round failed, and why.
+/// Record that round `round` failed, and why, if it's still the latest.
 pub fn grading_failed(
     conn: &Connection,
     game: &OwnedGame,
+    round: u32,
     error: &str,
     now: i64,
 ) -> rusqlite::Result<()> {
     conn.execute(
-        "UPDATE debriefs SET status = 'failed', error = ?2, updated_at = ?3
-         WHERE game_id = ?1 AND status = 'pending'",
-        params![game.id.0, error, now],
+        "UPDATE debriefs SET status = 'failed', error = ?3, updated_at = ?4
+         WHERE game_id = ?1 AND status = 'pending' AND attempts = ?2",
+        params![game.id.0, round, error, now],
     )
     .map(|_| ())
 }
 
-/// Count the rounds a stopped server left pending as failed, and due at once, so the sweeper
-/// grades them again.
-pub fn fail_cut_off_grading(conn: &Connection) -> rusqlite::Result<()> {
-    conn.execute(
-        "UPDATE debriefs SET status = 'failed', error = 'cut off by a restart', updated_at = 0
-         WHERE status = 'pending'",
-        [],
-    )
-    .map(|_| ())
-}
-
-/// A failed round, for the sweeper: its game, the rounds started so far, and when it failed.
+/// An unfinished round, for the sweeper: its game, whether it failed (or is still pending), the
+/// rounds started so far, and when its status last changed.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FailedGrading {
+pub struct UnfinishedGrading {
     pub game: OwnedGame,
+    pub failed: bool,
     pub attempts: u32,
-    pub failed_at: i64,
+    pub since: i64,
 }
 
-/// Every failed round. The sweeper acts for the server, not for a player, so this is the one
-/// per-game query with no owner filter.
-pub fn failed_grading(conn: &Connection) -> rusqlite::Result<Vec<FailedGrading>> {
+/// Every pending or failed round. The sweeper acts for the server, not for a player, so this is
+/// the one per-game query with no owner filter.
+pub fn unfinished_grading(conn: &Connection) -> rusqlite::Result<Vec<UnfinishedGrading>> {
     conn.prepare(
-        "SELECT g.id, g.scenario_id, g.scenario_version, d.attempts, d.updated_at
-         FROM debriefs d JOIN games g ON g.id = d.game_id WHERE d.status = 'failed'",
+        "SELECT g.id, g.scenario_id, g.scenario_version, d.status = 'failed', d.attempts,
+                d.updated_at
+         FROM debriefs d JOIN games g ON g.id = d.game_id
+         WHERE d.status IN ('pending', 'failed')",
     )?
     .query_map([], |r| {
-        Ok(FailedGrading {
+        Ok(UnfinishedGrading {
             game: owned_row(r)?,
-            attempts: r.get(3)?,
-            failed_at: r.get(4)?,
+            failed: r.get(3)?,
+            attempts: r.get(4)?,
+            since: r.get(5)?,
         })
     })?
     .collect()

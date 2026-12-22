@@ -1,8 +1,9 @@
 //! Grading the reasons (DESIGN.md §6.7): the action that ends a game starts a round in the
 //! background, one Jev request per graded decision, all at once, so the score is usually in by
 //! the time the debrief opens. The score is stored once every credit is in and never changes.
-//! A sweeper grades failed rounds again, waiting longer after each failure; opening the debrief
-//! only starts a round for a game that has none.
+//! A sweeper grades failed rounds again, waiting longer after each failure, and takes over a
+//! round left pending past its lease (its worker died); opening the debrief only starts a round
+//! for a game that has none. Only a game's latest round stores its result.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::AppState;
 use crate::config::JevConfig;
-use crate::db::{self, Db, FailedGrading, OwnedGame, StoredGrading, WeakDb};
+use crate::db::{self, Db, OwnedGame, StoredGrading, UnfinishedGrading, WeakDb};
 use crate::deps::Deps;
 use crate::error::ApiErrorResponse;
 use crate::games::LoadedGame;
@@ -34,6 +35,10 @@ pub const SWEEP_EVERY: Duration = Duration::from_secs(30);
 pub struct Grader {
     client: Option<jev::Client>,
     model: String,
+    /// How long a round may stay pending before the sweeper takes it to have died with its
+    /// worker (a restart, say) and starts another: twice the request timeout, since a round's
+    /// requests run at once.
+    lease_ms: i64,
 }
 
 impl Grader {
@@ -42,9 +47,11 @@ impl Grader {
             .key
             .as_ref()
             .map(|key| jev::Client::new(&config.url, key.0.clone(), config.timeout));
+        let lease = 2 * config.timeout;
         Grader {
             client,
             model: jev::SNAPSHOT.to_owned(),
+            lease_ms: i64::try_from(lease.as_millis()).unwrap_or(i64::MAX),
         }
     }
 }
@@ -60,7 +67,8 @@ struct Credit {
 /// What the debrief shows of the grading, and whether a round starts now.
 enum Next {
     Show(Grading),
-    Start,
+    /// Start round number `.0`.
+    Start(u32),
 }
 
 /// The grading of an ended game as it stands. Starts a round when there's none yet; a game
@@ -81,8 +89,8 @@ pub(crate) async fn grading(
         .await?;
     match next {
         Next::Show(grading) => Ok(grading),
-        Next::Start => {
-            tokio::spawn(round(Ctx::of(state), loaded));
+        Next::Start(number) => {
+            tokio::spawn(round(Ctx::of(state), loaded, number));
             Ok(Grading::Pending)
         }
     }
@@ -122,13 +130,12 @@ fn from_stored(stored: StoredGrading) -> Grading {
 }
 
 fn start(conn: &Connection, game: &OwnedGame, now: i64) -> rusqlite::Result<Next> {
-    db::start_grading(conn, game, now)?;
-    Ok(Next::Start)
+    Ok(Next::Start(db::start_grading(conn, game, now)?))
 }
 
 /// A round: every graded decision's request at once, then the credits and the score, or the
 /// failure, stored.
-async fn round(state: Ctx, loaded: LoadedGame) {
+async fn round(state: Ctx, loaded: LoadedGame, number: u32) {
     let result = grade_all(&state, &loaded).await;
     let now = state.deps.clock.now_ms();
     let owned = loaded.owned.clone();
@@ -138,14 +145,14 @@ async fn round(state: Ctx, loaded: LoadedGame) {
             let credits = serde_json::to_string(&credits).expect("credits serialize");
             state
                 .db
-                .call(move |conn| db::grading_ready(conn, &owned, &credits, &score, now))
+                .call(move |conn| db::grading_ready(conn, &owned, number, &credits, &score, now))
                 .await
         }
         Err(error) => {
             eprintln!("game {}: grading failed: {error}", owned.id().0);
             state
                 .db
-                .call(move |conn| db::grading_failed(conn, &owned, &error, now))
+                .call(move |conn| db::grading_failed(conn, &owned, number, &error, now))
                 .await
         }
     };
@@ -261,43 +268,53 @@ pub(crate) fn spawn_sweeper(state: &AppState, every: Duration) {
     });
 }
 
-/// Start a round for every failed one whose wait is over.
+/// Start a round for every failed one whose wait is over, and every pending one whose lease ran
+/// out.
 async fn sweep(ctx: &Ctx) {
     let now = ctx.deps.clock.now_ms();
+    let lease_ms = ctx.grader.lease_ms;
     let store = Arc::clone(&ctx.scenarios);
     let due = ctx
         .db
-        .try_call(move |conn| due_rounds(conn, &store, now))
+        .try_call(move |conn| due_rounds(conn, &store, lease_ms, now))
         .await;
     match due {
         Ok(due) => {
-            for loaded in due {
-                tokio::spawn(round(ctx.clone(), loaded));
+            for (loaded, number) in due {
+                tokio::spawn(round(ctx.clone(), loaded, number));
             }
         }
         Err(error) => eprintln!("grading sweep failed: {}", error.1.message),
     }
 }
 
-/// The failed rounds whose wait is over, each started again and its game loaded, in one
-/// transaction.
+/// The unfinished rounds that are due, each started again (with its new round number) and its
+/// game loaded, in one transaction.
 fn due_rounds(
     conn: &mut Connection,
     store: &ScenarioStore,
+    lease_ms: i64,
     now: i64,
-) -> Result<Vec<LoadedGame>, ApiErrorResponse> {
+) -> Result<Vec<(LoadedGame, u32)>, ApiErrorResponse> {
     let tx = conn.transaction()?;
-    let due: Vec<FailedGrading> = db::failed_grading(&tx)?
+    let due: Vec<UnfinishedGrading> = db::unfinished_grading(&tx)?
         .into_iter()
-        .filter(|f| now - f.failed_at >= retry_after(f.attempts))
+        .filter(|u| {
+            let wait = if u.failed {
+                retry_after(u.attempts)
+            } else {
+                lease_ms
+            };
+            now - u.since >= wait
+        })
         .collect();
-    let mut loaded = Vec::new();
-    for failed in due {
-        db::start_grading(&tx, &failed.game, now)?;
-        loaded.push(LoadedGame::load(&tx, store, failed.game)?);
+    let mut started = Vec::new();
+    for unfinished in due {
+        let number = db::start_grading(&tx, &unfinished.game, now)?;
+        started.push((LoadedGame::load(&tx, store, unfinished.game)?, number));
     }
     tx.commit()?;
-    Ok(loaded)
+    Ok(started)
 }
 
 /// How long a Jev request may take before it counts as failed (DESIGN.md §6.7).

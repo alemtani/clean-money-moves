@@ -10,8 +10,10 @@ use std::time::Duration;
 
 use common::actions::{act, close, file_sar, give_up, key};
 use common::jev::{ANSWERED_BY, JevStub};
-use common::{Options, TestServer, status_and_json};
+use common::{Options, TestServer, seq_uuid, status_and_json};
+use game::GameId;
 use serde_json::{Value, json};
+use server::auth::PlayerId;
 
 const GIVE_UP: &str = r#"{"type":"give_up"}"#;
 const SAR_E: &str = r#"{"type":"end_day","decisions":[{"client":"E","decision":"sar","reason":"strangers pay in once"}]}"#;
@@ -308,16 +310,63 @@ async fn without_an_api_key_grading_fails_without_a_request() {
     assert_eq!(settled(&s, &token).await, json!({ "status": "failed" }));
 }
 
+/// A round's lease: twice the Jev timeout, which the harness sets to 5 s. A round still pending
+/// after its lease is taken to have died with its worker.
+const LEASE_MS: i64 = 10_000;
+
 #[tokio::test]
-async fn the_sweeper_grades_a_round_a_restart_cut_off_without_the_debrief_opening() {
+async fn the_sweeper_takes_over_a_round_whose_lease_ran_out() {
+    let jev = JevStub::start().await;
+    jev.hold();
+    let (s, token) = ended_game(&jev, &[SAR_E]).await;
+    assert_eq!(grading(&s, &token).await["status"], "pending");
+    jev.wait_for(1).await;
+    s.clock().advance(LEASE_MS - 1);
+    jev.wait_for(1).await;
+    s.clock().advance(1);
+    jev.wait_for(2).await;
+    jev.release();
+    assert_eq!(settled(&s, &token).await["status"], "ready");
+}
+
+#[tokio::test]
+async fn a_restart_leaves_a_pending_round_alone_until_its_lease_runs_out() {
     let jev = JevStub::start().await;
     jev.hold();
     let (s, token) = ended_game(&jev, &[SAR_E]).await;
     assert_eq!(grading(&s, &token).await["status"], "pending");
     let s = s.restart().await;
-    jev.release();
+    // Another worker may still be grading it: nothing is taken over at startup.
+    assert_eq!(grading(&s, &token).await["status"], "pending");
+    jev.wait_for(1).await;
+    s.clock().advance(LEASE_MS);
     jev.wait_for(2).await;
+    jev.release();
     assert_eq!(settled(&s, &token).await["status"], "ready");
+}
+
+#[tokio::test]
+async fn only_the_latest_round_stores_its_result() {
+    let jev = JevStub::start().await;
+    let (s, _token) = ended_game(&jev, &[SAR_E]).await;
+    let conn = s.db();
+    let owned = server::db::owned_game(&conn, &PlayerId(seq_uuid(1)), &GameId::new("g-1"))
+        .unwrap()
+        .unwrap();
+    let first = server::db::start_grading(&conn, &owned, 0).unwrap();
+    let second = server::db::start_grading(&conn, &owned, 0).unwrap();
+    assert_eq!((first, second), (1, 2));
+    let score: game::view::Score = serde_json::from_value(caught_on_day_2(1.0, 18.0, 559)).unwrap();
+    // The first round, taken over, answers late: neither its failure nor its score is stored.
+    server::db::grading_failed(&conn, &owned, first, "late", 1).unwrap();
+    server::db::grading_ready(&conn, &owned, first, "[]", &score, 1).unwrap();
+    let status = |conn: &rusqlite::Connection| -> String {
+        conn.query_row("SELECT status FROM debriefs", [], |r| r.get(0))
+            .unwrap()
+    };
+    assert_eq!(status(&conn), "pending");
+    server::db::grading_ready(&conn, &owned, second, "[]", &score, 2).unwrap();
+    assert_eq!(status(&conn), "ready");
 }
 
 // ── Grading starts when the game ends ───────────────────────────────────────────────────────

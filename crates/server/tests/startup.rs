@@ -353,17 +353,17 @@ async fn a_broken_database_is_refused() {
     ));
 }
 
-/// The sweeper's look for failed rounds (every 30 s) reads an index of the failed rows only,
-/// not the whole table.
+/// The sweeper's look for unfinished rounds (every 30 s) reads an index of the pending and failed
+/// rows only, not the whole table.
 #[tokio::test]
-async fn the_sweeper_finds_failed_rounds_through_an_index() {
+async fn the_sweeper_finds_unfinished_rounds_through_an_index() {
     let s = TestServer::start().await;
     let plan: Vec<String> = s
         .db()
         .prepare(
             "EXPLAIN QUERY PLAN
              SELECT g.id FROM debriefs d JOIN games g ON g.id = d.game_id
-             WHERE d.status = 'failed'",
+             WHERE d.status IN ('pending', 'failed')",
         )
         .unwrap()
         .query_map([], |r| r.get(3))
@@ -371,7 +371,7 @@ async fn the_sweeper_finds_failed_rounds_through_an_index() {
         .collect::<Result<_, _>>()
         .unwrap();
     assert!(
-        plan.iter().any(|step| step.contains("debriefs_failed")),
+        plan.iter().any(|step| step.contains("debriefs_unfinished")),
         "{plan:?}"
     );
 }

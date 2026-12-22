@@ -49,15 +49,13 @@ pub enum StartupError {
 }
 
 /// Load the scenarios, open and migrate the database, record every scenario version, check
-/// that every game's version is deployed, count grading rounds a stopped server left pending as
-/// failed, start the grading sweeper, and build the router.
+/// that every game's version is deployed, start the grading sweeper, and build the router.
 pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
     check_web_dir(config.web_dir.as_deref())?;
     let scenarios = ScenarioStore::load_dir(&config.scenarios_dir)?;
     let db = Db::open(&config.database_path)?;
     record_versions(&db, &scenarios, deps.clock.now_ms())?;
     check_pinned_versions(&db, &scenarios)?;
-    db.call_now(|conn| db::fail_cut_off_grading(conn))?;
     let state = AppState {
         db,
         scenarios: Arc::new(scenarios),
