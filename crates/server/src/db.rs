@@ -2,13 +2,14 @@
 //! [`Db::call`] on a blocking thread, the schema's migrations, and the queries.
 
 use std::path::Path;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use rusqlite::{Connection, OptionalExtension, named_params, params};
 use scenario::ScenarioId;
 use thiserror::Error;
 
 use game::GameId;
+use game::view::Score;
 
 use crate::auth::PlayerId;
 use crate::store::ContentHash;
@@ -24,6 +25,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0004_alerts.sql"),
     include_str!("../migrations/0005_reason_criteria.sql"),
     include_str!("../migrations/0006_alert_rules.sql"),
+    include_str!("../migrations/0007_debriefs.sql"),
 ];
 
 #[derive(Debug, Error)]
@@ -42,7 +44,22 @@ pub enum DbError {
 #[derive(Clone)]
 pub struct Db(Arc<Mutex<Connection>>);
 
+/// A handle on the connection that doesn't keep it open: the grading sweeper's, so a stopped
+/// server still closes its database.
+pub struct WeakDb(Weak<Mutex<Connection>>);
+
+impl WeakDb {
+    /// The connection, unless the server has stopped.
+    pub fn upgrade(&self) -> Option<Db> {
+        self.0.upgrade().map(Db)
+    }
+}
+
 impl Db {
+    pub fn downgrade(&self) -> WeakDb {
+        WeakDb(Arc::downgrade(&self.0))
+    }
+
     /// Open (or create) the database at `path` and bring its schema up to date.
     pub fn open(path: &Path) -> Result<Db, DbError> {
         let mut conn = Connection::open(path)?;
@@ -371,4 +388,127 @@ pub fn insert_action(conn: &Connection, game: &OwnedGame, new: &NewAction) -> ru
         params![new.now, game.id.0],
     )?;
     Ok(())
+}
+
+/// A game's grading as stored (DESIGN.md §6.6): its status, the score's JSON once every credit
+/// is in, and when the status last changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredGrading {
+    pub status: String,
+    pub score: Option<String>,
+    pub updated_at: i64,
+}
+
+/// `game`'s grading, if its debrief has been opened.
+pub fn grading(conn: &Connection, game: &OwnedGame) -> rusqlite::Result<Option<StoredGrading>> {
+    conn.query_row(
+        "SELECT status, score, updated_at FROM debriefs WHERE game_id = ?1",
+        [&game.id.0],
+        |r| {
+            Ok(StoredGrading {
+                status: r.get(0)?,
+                score: r.get(1)?,
+                updated_at: r.get(2)?,
+            })
+        },
+    )
+    .optional()
+}
+
+/// A score as stored: its JSON.
+fn score_json(score: &Score) -> String {
+    serde_json::to_string(score).expect("a score serializes")
+}
+
+/// Store a game with nothing to grade, and its score.
+pub fn insert_not_needed(
+    conn: &Connection,
+    game: &OwnedGame,
+    score: &Score,
+    now: i64,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT INTO debriefs (game_id, status, score, total, updated_at)
+         VALUES (?1, 'not_needed', ?2, ?3, ?4)",
+        params![game.id.0, score_json(score), score.total, now],
+    )
+    .map(|_| ())
+}
+
+/// Start a round of grading: a first one, or another after a failure or a lapsed lease. The
+/// round's number comes back: only the latest round may store its result.
+pub fn start_grading(conn: &Connection, game: &OwnedGame, now: i64) -> rusqlite::Result<u32> {
+    conn.query_row(
+        "INSERT INTO debriefs (game_id, status, attempts, updated_at) VALUES (?1, 'pending', 1, ?2)
+         ON CONFLICT (game_id) DO UPDATE
+         SET status = 'pending', error = NULL, attempts = attempts + 1, updated_at = ?2
+         RETURNING attempts",
+        params![game.id.0, now],
+        |r| r.get(0),
+    )
+}
+
+/// Store round `round`'s credits and the score. Only the latest round, still pending, is
+/// written, so a round taken over can't overwrite its successor and a stored score never
+/// changes.
+pub fn grading_ready(
+    conn: &Connection,
+    game: &OwnedGame,
+    round: u32,
+    credits: &str,
+    score: &Score,
+    now: i64,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE debriefs SET status = 'ready', credits = ?3, score = ?4, total = ?5, updated_at = ?6
+         WHERE game_id = ?1 AND status = 'pending' AND attempts = ?2",
+        params![game.id.0, round, credits, score_json(score), score.total, now],
+    )
+    .map(|_| ())
+}
+
+/// Record that round `round` failed, and why, if it's still the latest.
+pub fn grading_failed(
+    conn: &Connection,
+    game: &OwnedGame,
+    round: u32,
+    error: &str,
+    now: i64,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE debriefs SET status = 'failed', error = ?3, updated_at = ?4
+         WHERE game_id = ?1 AND status = 'pending' AND attempts = ?2",
+        params![game.id.0, round, error, now],
+    )
+    .map(|_| ())
+}
+
+/// An unfinished round, for the sweeper: its game, whether it failed (or is still pending), the
+/// rounds started so far, and when its status last changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnfinishedGrading {
+    pub game: OwnedGame,
+    pub failed: bool,
+    pub attempts: u32,
+    pub since: i64,
+}
+
+/// Every pending or failed round. The sweeper acts for the server, not for a player, so this is
+/// the one per-game query with no owner filter.
+pub fn unfinished_grading(conn: &Connection) -> rusqlite::Result<Vec<UnfinishedGrading>> {
+    conn.prepare(
+        "SELECT g.id, g.scenario_id, g.scenario_version, d.status = 'failed', d.attempts,
+                d.updated_at
+         FROM debriefs d JOIN games g ON g.id = d.game_id
+         WHERE d.status IN ('pending', 'failed')",
+    )?
+    .query_map([], |r| {
+        Ok(UnfinishedGrading {
+            game: owned_row(r)?,
+            failed: r.get(3)?,
+            attempts: r.get(4)?,
+            since: r.get(5)?,
+        })
+    })?
+    .collect()
 }

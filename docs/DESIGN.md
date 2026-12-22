@@ -73,7 +73,7 @@ Each scenario file carries five short verdict lines (caught, closed the laundere
 4. **Hidden information never reaches the browser** before the debrief: the launderer, labels, *k*, future days and alert updates, each client's right decision, reason criteria and model answer, the walkthrough, and the score. This includes tampered requests (asking for day 9 on day 4 returns nothing new). The case list doesn't reveal typologies.
 5. **Mobile first:** playable on a phone (tabs, graph, table, alerts, decisions).
 6. **Debrief speed:** the deterministic debrief, the verdict, the bracket and the walkthrough show in under 1 s; they're rendered from stored data with no model involved. A game with no decision at all never calls a model, so its whole debrief, score included, is under 1 s.
-7. **Bounded model use:** per game, one round of Jev grading (one request per graded decision) and one LLM call for feedback, each with capped explicit retries after a failure, never repeated on refresh, with reason length capped. There's no fixed latency ceiling: the spinners sit on the points and the feedback only, so nothing else waits (§6.7).
+7. **Bounded model use:** per game, one round of Jev grading (one request per graded decision), started when the game ends and run again after a failure only by the server's sweeper, waiting 10 s, then twice as long after each further failure, up to 5 minutes; and one LLM call for feedback, with capped explicit retries after a failure. Neither is repeated on refresh, and reason length is capped. There's no fixed latency ceiling: the spinners sit on the points and the feedback only, so nothing else waits (§6.7).
 8. **No signal outside the data:** the briefing, case titles, KYC cards, counterparty names and payment references must not point at any client (PRD §6, equal suspicion).
 
 ## 4. Edge cases
@@ -102,10 +102,10 @@ Each scenario file carries five short verdict lines (caught, closed the laundere
 | Double tap on "End day" | Same mechanism, plus an idempotency key per tap; only the first counts. |
 | Wants to start over | Not offered. Give up instead, then pick another case. |
 | Developer testing | A dev-only reset, switched on by config, discards a game. The deployed app has it on while the game is in testing (DECISIONS.md). |
-| Jev slow or failing at game end | The bracket and everything deterministic show at once. The points within the bracket show "grading" with a spinner; on failure, "grading unavailable" and a retry button (at most 3 retries per game). The score is stored once grading succeeds and never changes. |
+| Jev slow or failing | The bracket and everything deterministic show at once. The points within the bracket show "grading" with a spinner; on failure, that the points aren't ready yet and to come back later. There's no retry button: the server's sweeper grades the round again in the background. The score is stored once grading succeeds and never changes (consistency over availability). |
 | LLM call slow | The spinner stays on the feedback section, with "still writing your feedback" after about 20 s. Everything else in the debrief is already usable. |
 | LLM call fails, times out at the safety limit, is refused, or misquotes a reason | The rest of the debrief stands, with "tailored feedback unavailable" and a retry button (at most 3 retries per game). |
-| Refresh while grading or feedback is running | No second call; the page picks up the same pending result. |
+| Refresh while grading or feedback is running | No second call; the page picks up the same pending result. A round still pending after its lease (twice the request timeout) is taken to have died with its worker, after a restart say, and the sweeper starts another; only a game's latest round stores its result, so several workers can sweep at once. |
 | Huge or hostile reason text | Capped at 500 characters; passed to Jev and to the LLM as quoted player text, never as instructions. Jev returns only a probability. The feedback is limited to the scenario's facts and must quote the reason it answers (§6.7). |
 | Scenario updated while a game is in progress | A game is pinned to the scenario version it started on. |
 | Revisiting a finished game | Shows the same debrief, with the stored score and feedback. |
@@ -241,8 +241,8 @@ All under `/api/v1/` (versioned: app-store clients lag behind the server). Every
 | `POST /api/v1/scenarios/{scenario_id}/games` | Start a game on that scenario, pinned to its current version | `201`, `Location: /api/v1/games/{game_id}`, the game ID and the view · `409` with the existing game ID if this player already has one · `404` unknown scenario |
 | `GET /api/v1/games/{game_id}` | Read the game (resume) | `200` view with `ETag`, or `304 Not Modified` |
 | `POST /api/v1/games/{game_id}/actions` | `{ "type": "end_day", "decisions": [ { "client": "A", "decision": "close", "reason": "…" }, { "client": "E", "decision": "sar", "reason": "…" } ] }` (an empty list leaves every client on EDD) or `{ "type": "give_up" }` | `200` new view with `ETag` · `422` a batch the checks refuse (§6.1) · `400` a reason over 500 characters |
-| `GET /api/v1/games/{game_id}/debrief` | The debrief, once the game has ended | `200` deterministic part, plus the grading status (`not_needed`, `pending`, `ready`, `failed`) with the credits and the score when ready, and the feedback status (`not_needed`, `waiting`, `pending`, `ready`, `failed`) with the feedback when ready · `409` while the game is still playing |
-| `POST /api/v1/games/{game_id}/debrief/retry` | Retry whichever stage failed, grading or feedback (needs `Idempotency-Key`; at most 3 per stage per game) | `202` that stage `pending` · `409` if nothing failed |
+| `GET /api/v1/games/{game_id}/debrief` | The debrief, once the game has ended | `200` deterministic part, plus the grading status (`not_needed`, `pending`, `ready`, `failed`) with the score, each graded credit in it, when ready or not needed; opening it starts grading only for a game that has none (§6.7), and the feedback status (`not_needed`, `waiting`, `pending`, `ready`, `failed`) with the feedback when ready · `409` while the game is still playing |
+| `POST /api/v1/games/{game_id}/debrief/retry` | Retry the feedback if it failed (needs `Idempotency-Key`; at most 3 per game). Grading has no retry: the server's sweeper grades a failed round again (§6.7) | `202` feedback `pending` · `409` if nothing failed |
 | `DELETE /api/v1/games/{game_id}` | Dev reset; exists only when dev mode is on | `204` |
 
 A game is a resource created under its scenario, so starting one is a `POST` to the scenario's `games` collection, not a `/start` verb. The scenario is in the path only at creation; afterwards the game ID is enough.
@@ -292,7 +292,7 @@ What `GET /games/{id}` and every action return. It's the whole visible state eac
 - `scenario_versions`: scenario ID, version, content hash, loaded at. The server loads scenario files from `SCENARIOS_DIR` at startup (§6.9) and records each version here so games can pin to it. A game whose version is no longer deployed still replays: the content hash catches a mismatch, and old versions stay in the admin repository and the deployed directory.
 - `games`: ID, player, scenario ID and version, created, last action time. Unique on (player, scenario).
 - `actions`: game, sequence number (the version), idempotency key (unique per game), the action (a day's batch with its reasons, or give up), the stored response, time. The state is `apply` replayed over these.
-- `debriefs`: game; for grading, its status, attempts, error, each graded decision's credit with the dated Jev snapshot that gave it, and the score (bracket, each client's points, total), written once when every credit is in; for feedback, its status, attempts, the LLM output, error; times.
+- `debriefs`: game; for grading, its status, the last failure's error, each graded decision's Jev probability with the dated snapshot that gave it, and the score (each client's points, total, with the total also in its own integer column so scores can be sorted and indexed), written once when every credit is in, and when the status last changed; for feedback, its status, attempts, the LLM output, error; times.
 
 Players inactive for 180 days are deleted with their games (a default; there's no personal data, this just keeps storage tidy).
 
@@ -300,14 +300,14 @@ Players inactive for 180 days are deleted with their games (a default; there's n
 
 **Deterministic part.** Rendered from (scenario version, the game's decisions) whenever it's asked for: the launderer, cash-out day and time; the laundering transactions highlighted in the launderer's history, alerted or not; typology and flow graph; every client's verdict (the player's decision, day and reason against the right decision, the model answer and a sentence on why, decoys framed as their misconception); the analyst's walkthrough day by day with its score (§6.1); the bracket, with the rubric that set it; the verdict line. Never generated, never cached across games. Under 1 s.
 
-**After the game ends**, two stages run in the background, in order, and the app polls `GET /games/{id}/debrief` about once a second while either is `pending`:
+**Once the game has ended**, two stages run in the background, in order, and the app polls `GET /games/{id}/debrief` about once a second while either is `pending`. The action that ends the game starts grading: its pending row is stored in the same transaction as the action, so no ended game is left without one for the sweeper to find, and the round itself runs in the background without holding the response. So the score is usually in by the time the player opens the debrief from the verdict screen. Grading never runs during play: a game abandoned halfway costs no model calls.
 
 | Stage | Runs when | States |
 |---|---|---|
-| **Grading** (Jev) | the game has a graded decision: a close on an innocent client, or the SAR that caught the launderer. Other decisions score 0 whatever their reason. | `not_needed` (the score is written at once) · `pending` → `ready` (credits and score stored) or `failed` |
+| **Grading** (Jev) | the game has ended with a graded decision: a close on an innocent client, or the SAR that caught the launderer. Other decisions score 0 whatever their reason. | `not_needed` (the score is written at once) · `pending` → `ready` (credits and score stored) or `failed` |
 | **Feedback** (LLM) | the game has at least one decision; it starts once grading is `ready` or `not_needed`, since the credits are part of its context | `not_needed` · `waiting` (for grading) · `pending` → `ready` or `failed` |
 
-A failed stage offers a retry, at most 3 per stage per game. Neither stage can change the outcome or the bracket, and the score never changes once stored.
+Failed grading isn't retried by a button: a sweeper on the server, every 10 s, grades a failed round again once its wait is over: 10 s after the first failure, doubling after each further one, up to 5 minutes. The sweeper runs for as long as the server does, and each new server process starts its own. Failed feedback offers a retry, at most 3 per game. Neither stage can change the outcome or the bracket, and the score never changes once stored.
 
 **Grading.** One Jev request per graded decision, in parallel, to OpenRouter's Decisions API (`POST https://openrouter.ai/api/alpha/decisions`, in alpha, Bearer key kept on the server) over plain HTTPS from Rust (`reqwest`), with the model pinned to a dated snapshot (`typesafe/jev-<version>-<date>`), stored with each credit. Sending private scenario content to TypeSafe's API through OpenRouter is allowed (DECISIONS.md).
 
@@ -330,7 +330,7 @@ A failed stage offers a retry, at most 3 per stage per game. Neither stage can c
 }
 ```
 
-The credit *p* is `answers.meets_criteria.noul`. The admin repository's reason-grading check (PRD §6) sends its sample reasons through the same request builder, so the check tunes exactly what the game sends. Failure: HTTP error, a safety timeout of 60 s (a config value), or an answer missing or outside 0–1 → grading `failed`, error stored. Jev returns only a probability, so a hostile reason can at most move its own credit.
+Jev's probability is `answers.meets_criteria.noul`; it is stored as it came, and the credit *p* is its band (`game::credit_of`, PRD §3.6). The admin repository's reason-grading check (PRD §6) sends its sample reasons through the same request builder, so the check tunes exactly what the game sends. Failure: HTTP error, a safety timeout of 60 s (a config value), or an answer missing or outside 0–1 → grading `failed`, error stored. Jev returns only a probability, so a hostile reason can at most move its own credit.
 
 **Feedback.** One background call to the Claude API.
 

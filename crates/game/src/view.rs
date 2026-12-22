@@ -351,7 +351,24 @@ pub struct DebriefView {
     pub bracket: BracketRow,
     /// Every bracket the scenario has, highest first: the rubric that set `bracket`.
     pub brackets: Vec<BracketRow>,
-    pub score: Score,
+    /// The reasons' grading, and the score once every credit is in.
+    pub grading: Grading,
+}
+
+/// The grading of the reasons (DESIGN.md §6.7), run when the debrief is opened: one Jev request
+/// per graded decision. The score is stored once every credit is in, and never changes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "status", rename_all = "snake_case")]
+#[ts(export)]
+pub enum Grading {
+    /// No decision to grade, so the score was written at once.
+    NotNeeded { score: Score },
+    /// The credits aren't all in yet.
+    Pending,
+    /// Every credit is in.
+    Ready { score: Score },
+    /// The last round failed. Opening the debrief again later runs another.
+    Failed,
 }
 
 /// A SAR in the debrief, with its decoy's note when it was a wrong SAR on a decoy.

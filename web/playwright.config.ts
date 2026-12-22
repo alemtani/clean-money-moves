@@ -4,8 +4,10 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 // The real Rust server on the fixture with a fresh SQLite file, behind the Vite dev server's
-// proxy (DECISIONS.md, track C). Dev mode is on, for the dev reset's "Discard game".
+// proxy (DECISIONS.md, track C). Dev mode is on, for the dev reset's "Discard game". The reasons
+// are graded by a stub of the Decisions API (e2e/jev-stub.mjs), never the real Jev.
 const apiPort = "8787";
+const jevPort = "8788";
 const webPort = "5173";
 const database = join(mkdtempSync(join(tmpdir(), "ftml-e2e-")), "games.sqlite");
 
@@ -24,6 +26,12 @@ export default defineConfig({
   ],
   webServer: [
     {
+      command: "node e2e/jev-stub.mjs",
+      env: { JEV_STUB_PORT: jevPort },
+      url: `http://127.0.0.1:${jevPort}`,
+      reuseExistingServer: false,
+    },
+    {
       command: "cargo run --locked -p server",
       cwd: "..",
       env: {
@@ -31,6 +39,8 @@ export default defineConfig({
         DATABASE_PATH: database,
         PORT: apiPort,
         DEV_MODE: "1",
+        JEV_URL: `http://127.0.0.1:${jevPort}/decisions`,
+        OPENROUTER_API_KEY: "e2e-stub",
       },
       // Unauthenticated, so 401: Playwright counts that as up.
       url: `http://localhost:${apiPort}/api/v1/scenarios`,

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { api } from "../api";
 import { CaseLine } from "../game/CaseLine";
 import type { DebriefView } from "../api/generated/DebriefView";
@@ -12,6 +13,7 @@ import { ScoreCard } from "../game/ScoreCard";
 import { clientName } from "../game/clients";
 import { formatTime } from "../format";
 import type { Go } from "../route";
+import { GRADING_POLL_MS } from "../game/score";
 import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
 
@@ -38,6 +40,24 @@ const TYPOLOGIES: Record<Typology, string> = {
  * the clients' names. */
 export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }) {
   const loaded = useLoaded(() => Promise.all([api.getGame(gameId), api.getDebrief(gameId)]));
+  // The reasons' grading starts when the game ends; ask again while it's pending.
+  const pending = loaded.value?.[1].grading.status === "pending";
+  const { set } = loaded;
+  useEffect(() => {
+    if (!pending) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      api.getDebrief(gameId).then(
+        (debrief) => live && set((value) => value && [value[0], debrief]),
+        // A failed poll leaves the page as it is; the next opening asks again.
+        () => undefined,
+      );
+    }, GRADING_POLL_MS);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [pending, loaded.value, gameId, set]);
   if (loaded.error !== null)
     return <LoadError cause={loaded.cause} gameId={gameId} onOpen={onOpen} />;
   if (loaded.value === null) return <main>Loading…</main>;

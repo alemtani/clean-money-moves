@@ -240,12 +240,14 @@ The game:
 | Day | Decision | Credit p | Earns | Worked out |
 |---|---|---|---|---|
 | 2 | close B (innocent) | 1 | 6 | N + r × (1 + p) ÷ 2 = 3 + 3 × 2 ÷ 2 |
-| 3 | close C (innocent) | 0.2 | 4.2 | 3 + 2 × 1.2 ÷ 2 |
+| 3 | close C (innocent), Jev's 0.45 | 0.5 | 4.5 | 3 + 2 × 1.5 ÷ 2 |
 | 3 | SAR on D (innocent): one SAR used | | 0 | |
 | 4 | SAR on E (the launderer): caught, 2nd attempt, day 4 | 1 | 6 | 2N × p = 6 × 1 |
 | end | A still open | | 3 | N, half points |
 
-Earned = 6 + 4.2 + 0 + 6 + 3 = 19.2 of 30. Bracket "2nd attempt, day 4", floor 100. Score = 100 + ⌊99 × 19.2 ÷ 30⌋ = 100 + ⌊1,900.8 ÷ 30⌋ = 100 + ⌊63.36⌋ = **163**.
+Earned = 6 + 4.5 + 0 + 6 + 3 = 19.5 of 30. Bracket "2nd attempt, day 4", floor 100. Score = 100 + ⌊99 × 19.5 ÷ 30⌋ = 100 + ⌊1,930.5 ÷ 30⌋ = 100 + ⌊64.35⌋ = **164**.
+
+A credit is Jev's probability rounded to a band: below 0.3 → 0, 0.3 to below 0.7 → 0.5, 0.7 and up → 1.
 
 One game in each bracket, every credit 1 unless given. An innocent client still open earns N = 3; a SAR on an innocent client 0; the launderer closed or never reported 0.
 

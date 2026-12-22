@@ -16,10 +16,11 @@ pub mod deps;
 pub mod error;
 mod etag;
 mod games;
+mod grading;
 mod players;
 pub mod store;
 
 pub use app::{AppState, StartupError, router, serve, startup};
-pub use config::{Config, ConfigError};
+pub use config::{ApiKey, Config, ConfigError, JevConfig};
 pub use deps::{Clock, Deps, IdSource};
 pub use store::{ContentHash, LoadedScenario, ScenarioStore, StoreError};

@@ -8,13 +8,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
-use server::{Clock, Config, Deps, IdSource, StartupError};
+use server::{ApiKey, Clock, Config, Deps, IdSource, JevConfig, StartupError};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 pub mod actions;
+pub mod jev;
 
 /// The fixture scenario file, as shipped.
 pub const FIXTURE: &str = include_str!("../../../../fixtures/scenarios/fixture/v1.json");
@@ -105,6 +106,9 @@ pub struct Options {
     pub scenarios: Vec<(String, String)>,
     /// Files in `WEB_DIR`, as (path relative to it, contents); `None` leaves `WEB_DIR` unset.
     pub web: Option<Vec<(String, String)>>,
+    /// The Decisions API's URL, with an API key; `None` leaves the key unset, so every grading
+    /// round fails without a request.
+    pub jev: Option<String>,
 }
 
 impl Default for Options {
@@ -114,6 +118,7 @@ impl Default for Options {
             dev_mode: false,
             scenarios: vec![("fixture/v1.json".into(), FIXTURE.into())],
             web: None,
+            jev: None,
         }
     }
 }
@@ -128,6 +133,15 @@ impl Options {
                 .map(|(path, contents)| ((*path).to_owned(), (*contents).to_owned()))
                 .collect(),
             web: None,
+            jev: None,
+        }
+    }
+
+    /// Dev mode off, the fixture, and grading through the Decisions API at `url`.
+    pub fn with_jev(url: &str) -> Options {
+        Options {
+            jev: Some(url.to_owned()),
+            ..Options::default()
         }
     }
 
@@ -152,6 +166,7 @@ pub struct TestServer {
     dir: TempDir,
     dev_mode: bool,
     web: bool,
+    jev: Option<String>,
     clock: Arc<FixedClock>,
     ids: Arc<SeqIds>,
     task: JoinHandle<()>,
@@ -181,7 +196,12 @@ impl TestServer {
         }
         let clock = Arc::new(FixedClock(AtomicI64::new(START_MS)));
         let web = opts.web.is_some();
-        launch(dir, opts.dev_mode, web, clock, Arc::default()).await
+        let flags = Flags {
+            dev_mode: opts.dev_mode,
+            web,
+            jev: opts.jev,
+        };
+        launch(dir, flags, clock, Arc::default()).await
     }
 
     /// Stop the server and start it again on the same database and scenario files, with the
@@ -193,7 +213,12 @@ impl TestServer {
     pub async fn try_restart(self) -> Result<TestServer, StartupError> {
         self.task.abort();
         let _ = self.task.await;
-        launch(self.dir, self.dev_mode, self.web, self.clock, self.ids).await
+        let flags = Flags {
+            dev_mode: self.dev_mode,
+            web: self.web,
+            jev: self.jev,
+        };
+        launch(self.dir, flags, self.clock, self.ids).await
     }
 
     pub fn url(&self, path: &str) -> String {
@@ -303,18 +328,33 @@ impl<'a> SeedGame<'a> {
     }
 }
 
-async fn launch(
-    dir: TempDir,
+/// What a [`TestServer`] keeps across a restart.
+struct Flags {
     dev_mode: bool,
     web: bool,
+    jev: Option<String>,
+}
+
+async fn launch(
+    dir: TempDir,
+    flags: Flags,
     clock: Arc<FixedClock>,
     ids: Arc<SeqIds>,
 ) -> Result<TestServer, StartupError> {
+    let Flags { dev_mode, web, jev } = flags;
     let config = Config {
         scenarios_dir: dir.path().join("scenarios"),
         database_path: dir.path().join("db.sqlite"),
         dev_mode,
         web_dir: web.then(|| dir.path().join("web")),
+        jev: JevConfig {
+            url: jev
+                .clone()
+                .unwrap_or_else(|| "http://127.0.0.1:9/unused".into()),
+            key: jev.is_some().then(|| ApiKey("test-key".into())),
+            timeout: std::time::Duration::from_secs(5),
+            sweep_every: std::time::Duration::from_millis(10),
+        },
     };
     let deps = Deps {
         clock: clock.clone(),
@@ -334,6 +374,7 @@ async fn launch(
         dir,
         dev_mode,
         web,
+        jev,
         clock,
         ids,
         task,

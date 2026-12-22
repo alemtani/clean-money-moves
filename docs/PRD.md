@@ -102,7 +102,7 @@ whatever the player did with the other clients.
 
 **Brackets.** Let D = *k* − 1, the last day the player can act. Each (attempt, day) pair the scenario allows is one bracket, plus one bracket for not catching the launderer (closed the launderer, out of SARs, money gone, gave up). A second attempt can come on day 3 at the earliest, because a SAR's result arrives the next morning. Brackets are 100 points wide and ordered: first attempt from day 2 (highest) to day D, then second attempt from day 3 to D, then not caught (0–99). A longer scenario has more brackets.
 
-**Within a bracket.** Let N = D − 1, the number of days the player can decide on (2 to D). A decision on day *d* has **r = D − d + 1** days left (r = N on day 2, 1 on day D). A reason's credit **p** is Jev's probability, between 0 and 1, that it meets the client's criteria. Each client earns:
+**Within a bracket.** Let N = D − 1, the number of days the player can decide on (2 to D). A decision on day *d* has **r = D − d + 1** days left (r = N on day 2, 1 on day D). A reason's credit **p** comes from Jev's probability that it meets the client's criteria, rounded to a band: **0** below 0.3, **0.5** from 0.3 to below 0.7, and **1** from 0.7 (the same bands as the reason-grading check, §6). A model's run-to-run noise of a few hundredths then never ranks one player above another. Each client earns:
 
 - an innocent client:
   - **closed: N + r × (1 + p) ÷ 2.** The earlier and the better the reason, the more. The most is 2N, for a close on day 2 with a reason Jev is sure of.
@@ -112,7 +112,7 @@ whatever the player did with the other clients.
 
 Score = bracket floor + ⌊99 × earned ÷ max⌋, where *max* = 10N, what deciding every client rightly on day 2 with sure reasons earns (2N for each of the five clients). The bonus never exceeds 99, so it never reaches the next bracket.
 
-Reasons are graded once, at game end, and the credits are stored with the game, so the score never changes afterwards.
+Reasons are graded once, in the background as the game ends, and the credits are stored with the game, so the score never changes afterwards. If grading fails, the points wait while the server grades again.
 
 **Example: a scenario where the player can act on days 2, 3 and 4** (*k* = 5, so N = 3, r = 3, 2, 1, and max = 10 × 3 = 30):
 
@@ -128,11 +128,11 @@ Reasons are graded once, at game end, and the credits are stored with the game, 
 A game with clients A to E, where E is the launderer:
 
 - Day 2: the player closes B (innocent) with a reason Jev grades p = 1: 3 + 3 × 2 ÷ 2 = **6**.
-- Day 3: they close C (innocent) with a weak reason, p = 0.2: 3 + 2 × 1.2 ÷ 2 = **4.2**. They file a SAR on D, who is innocent: **0**, and one SAR is used.
+- Day 3: they close C (innocent) with a partly right reason, which Jev grades 0.45, a credit p = 0.5: 3 + 2 × 1.5 ÷ 2 = **4.5**. They file a SAR on D, who is innocent: **0**, and one SAR is used.
 - Day 4: they file a SAR on E with a reason graded p = 1: bracket "2nd attempt, day 4", and the reason earns 2 × 3 × 1 = **6**.
 - A is still open at the end: **3**.
 
-Earned = 19.2 of 30, so the score is 100 + ⌊99 × 19.2 ÷ 30⌋ = **163**.
+Earned = 19.5 of 30, so the score is 100 + ⌊99 × 19.5 ÷ 30⌋ = **164**.
 
 Scores compare only within a scenario. Ranking scores across players is out of scope (§9).
 

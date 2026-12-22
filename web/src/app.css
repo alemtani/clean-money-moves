@@ -531,7 +531,8 @@ td .sub {
   main,
   h1::after,
   tbody tr,
-  .banner {
+  .banner,
+  .spinner {
     animation: none;
   }
 }
@@ -581,6 +582,26 @@ ol.plain li {
 ul.plain {
   padding-left: 0;
   list-style: none;
+}
+/* Grading the reasons: a small spinner beside the status line, still for reduced motion. */
+.score .grading {
+  color: var(--muted);
+}
+.spinner {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 6px;
+  vertical-align: -0.05em;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .score .points li {
   margin-bottom: 10px;

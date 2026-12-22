@@ -10,7 +10,7 @@ mod common;
 use common::{fixture, prepared};
 use game::view::{
     Bracket, BracketRow, CashOut, ClientPoints, DebriefSar, DebriefView, DecoyNote, FlowEdge,
-    FlowGraph, FlowNode, FlowRole, PointsRule, SarView, Score, TxnView,
+    FlowGraph, FlowNode, FlowRole, Grading, PointsRule, SarView, Score, TxnView,
 };
 use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult, build_debrief, replay};
 use scenario::{
@@ -37,8 +37,13 @@ fn sar(client: &str, reason: &str) -> Action {
 }
 
 fn debrief(actions: &[Action]) -> Option<DebriefView> {
+    debrief_graded(actions, Grading::Pending)
+}
+
+/// The debrief, with the reasons' grading as the server has it.
+fn debrief_graded(actions: &[Action], grading: Grading) -> Option<DebriefView> {
     let game = replay(fixture(), actions).expect("every action is legal");
-    build_debrief(prepared(), &GameId::new("g1"), &game)
+    build_debrief(prepared(), &GameId::new("g1"), &game, grading)
 }
 
 fn ended(actions: &[Action]) -> DebriefView {
@@ -411,11 +416,13 @@ fn the_walkthrough_covers_days_1_to_5() {
 
 // ── Score ───────────────────────────────────────────────────────────────────────────────────
 
-/// Caught on day 2 on the first attempt; every credit is 1 until reasons are graded. A–D open:
-/// 4 × N = 12, E: 2N × p = 6. 500 + ⌊99 × 18 ÷ 30⌋ = 559 (EXPECTED.md, "Scoring").
+/// Caught on day 2 on the first attempt. The bracket and its rubric are the debrief's own; the
+/// score is the grading's, which the debrief carries as it's given (crates/server grades). A–D
+/// open: 4 × N = 12, E graded 1: 2N × p = 6. 500 + ⌊99 × 18 ÷ 30⌋ = 559 (EXPECTED.md, "Scoring").
 #[test]
-fn the_debrief_carries_the_bracket_its_rubric_and_the_score() {
-    let d = ended(&[sar("E", "strangers paying in once")]);
+fn the_debrief_carries_the_bracket_its_rubric_and_the_grading_it_is_given() {
+    let actions = [sar("E", "strangers paying in once")];
+    let d = ended(&actions);
     let caught = |attempt, day, floor| BracketRow {
         bracket: Bracket::Caught { attempt, day },
         floor,
@@ -440,27 +447,33 @@ fn the_debrief_carries_the_bracket_its_rubric_and_the_score() {
         rule: PointsRule::OpenInnocent,
         points: 3.0,
     };
-    assert_eq!(
-        d.score,
-        Score {
-            decision_days: 3,
-            clients: vec![
-                open("A"),
-                open("B"),
-                open("C"),
-                open("D"),
-                ClientPoints {
-                    client: ClientId::new("E"),
-                    rule: PointsRule::Caught {
-                        day: 2,
-                        credit: 1.0,
-                    },
-                    points: 6.0,
+    let score = Score {
+        decision_days: 3,
+        clients: vec![
+            open("A"),
+            open("B"),
+            open("C"),
+            open("D"),
+            ClientPoints {
+                client: ClientId::new("E"),
+                rule: PointsRule::Caught {
+                    day: 2,
+                    credit: 1.0,
                 },
-            ],
-            earned: 18.0,
-            max: 30.0,
-            total: 559,
-        }
-    );
+                points: 6.0,
+            },
+        ],
+        earned: 18.0,
+        max: 30.0,
+        total: 559,
+    };
+    assert_eq!(d.grading, Grading::Pending);
+    let ready = debrief_graded(
+        &actions,
+        Grading::Ready {
+            score: score.clone(),
+        },
+    )
+    .unwrap();
+    assert_eq!(ready.grading, Grading::Ready { score });
 }

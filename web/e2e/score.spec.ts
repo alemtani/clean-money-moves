@@ -4,7 +4,8 @@ import { decide, endTheDay } from "./decide";
 // The debrief's score (PRD §3.6). Expected values are worked out by hand from
 // fixtures/scenarios/fixture/EXPECTED.md ("Scoring") and v1.json: k = 5, so N = 3 and max = 30;
 // the launderer is E, Fixture School of Motoring; A is Test Street Bakery, B Robin Testwell,
-// C Testmoor Athletic FC, D Test Travel. Every reason's credit is 1 until reasons are graded.
+// C Testmoor Athletic FC, D Test Travel. The stub Jev (jev-stub.mjs) grades every reason 1, or
+// the credit a reason carries as "[p=…]".
 
 const A = "Test Street Bakery";
 const B = "Robin Testwell";
@@ -70,31 +71,31 @@ test("a first-attempt catch on day 2 scores 559, with its bracket and rubric", a
   await expect(page.getByText("Earned 18 of 30: 500 + ⌊99 × 18 ÷ 30⌋ = 559.")).toBeVisible();
 });
 
-// PRD §3.6's worked example, played with every credit 1: B closed on day 2 earns 3 + 3 × 2 ÷ 2
-// = 6, C closed on day 3 earns 3 + 2 × 2 ÷ 2 = 5, the wrong SAR on D 0, E caught on day 4 on
-// the second attempt 2N × p = 6, A open 3. Earned 20: 100 + ⌊99 × 20 ÷ 30⌋ = 166.
-test("the worked example, every credit 1, scores 166", async ({ page }, info) => {
+// PRD §3.6's worked example, C's reason graded 0.45, a credit of 0.5: B closed on day 2 earns
+// 3 + 3 × 2 ÷ 2 = 6, C closed on day 3 earns 3 + 2 × 1.5 ÷ 2 = 4.5, the wrong SAR on D 0, E caught
+// on day 4 on the second attempt 2N × p = 6, A open 3. Earned 19.5: 100 + ⌊99 × 19.5 ÷ 30⌋ = 164.
+test("the worked example, C's reason graded 0.45, scores 164", async ({ page }, info) => {
   await openTheGame(page);
   await decide(page, B, "Close", "Wages in, rent out, as his card says.");
   await endDay(page, 3);
-  await decide(page, C, "Close", "One day of renewals, the money stayed put.");
+  await decide(page, C, "Close", "One day of renewals, the money stayed put. [p=0.45]");
   await decide(page, D, "SAR", "Lots of foreign payments.");
   await endDay(page, 4);
   await decide(page, E, "SAR", "Strangers paying in once, then money going abroad.");
   await endTheDay(page);
   await seeTheDebrief(page);
 
-  await expect(page.getByRole("heading", { name: "Your score: 166" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your score: 164" })).toBeVisible();
   await expect(page.getByText("Bracket: 2nd attempt, day 4 (100–199).")).toBeVisible();
   await expect(page.locator("tr.yours")).toHaveText("2nd attempt, day 4100–199Yours");
   await expect(points(page)).toHaveText([
     `${A} · 3 pointsStill open at the end, innocent: half points, N = 3`,
     `${B} · 6 pointsClosed on day 2, innocent: N + r × (1 + p) ÷ 2 = 3 + 3 × (1 + 1) ÷ 2`,
-    `${C} · 5 pointsClosed on day 3, innocent: N + r × (1 + p) ÷ 2 = 3 + 2 × (1 + 1) ÷ 2`,
+    `${C} · 4.5 pointsClosed on day 3, innocent: N + r × (1 + p) ÷ 2 = 3 + 2 × (1 + 0.5) ÷ 2`,
     `${D} · 0 pointsSAR on day 3, innocent: 0`,
     `${E} · 6 pointsSAR on day 4 caught them: 2N × p = 2 × 3 × 1`,
   ]);
-  await expect(page.getByText("Earned 20 of 30: 100 + ⌊99 × 20 ÷ 30⌋ = 166.")).toBeVisible();
+  await expect(page.getByText("Earned 19.5 of 30: 100 + ⌊99 × 19.5 ÷ 30⌋ = 164.")).toBeVisible();
   await shot(page, "score-worked-example", info.project.name);
 });
 

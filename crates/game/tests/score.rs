@@ -8,7 +8,8 @@ mod common;
 use common::fixture;
 use game::view::{Bracket, BracketRow, ClientPoints, PointsRule, Score};
 use game::{
-    Action, Decided, Decision, DecisionKind, Game, apply, bracket, brackets, replay, score,
+    Action, Decided, Decision, DecisionKind, Game, apply, bracket, brackets, credit_of, graded,
+    replay, score,
 };
 use proptest::prelude::*;
 use scenario::{ClientId, Day};
@@ -137,7 +138,7 @@ fn a_game_still_playing_has_no_bracket_or_score() {
 // ── PRD §3.6's worked example ───────────────────────────────────────────────────────────────
 
 #[test]
-fn the_worked_example_scores_163() {
+fn the_worked_example_scores_164() {
     let game = play(&[
         end_day(&[close("B")]),
         end_day(&[close("C"), sar("D")]),
@@ -145,7 +146,7 @@ fn the_worked_example_scores_163() {
     ]);
     let credit = |d: &Decided| match d.client.as_str() {
         "B" => 1.0,
-        "C" => 0.2,
+        "C" => 0.5,
         "E" => 1.0,
         other => panic!("{other} has no graded decision"),
     };
@@ -154,7 +155,7 @@ fn the_worked_example_scores_163() {
         vec![
             open("A"),
             closed("B", 2, 3, 1.0, 6.0),
-            closed("C", 3, 2, 0.2, 4.2),
+            closed("C", 3, 2, 0.5, 4.5),
             points("D", PointsRule::SarOnInnocent { day: 3 }, 0.0),
             points(
                 "E",
@@ -165,10 +166,33 @@ fn the_worked_example_scores_163() {
                 6.0,
             ),
         ],
-        19.2,
-        163,
+        19.5,
+        164,
     );
     assert_score(&score(fixture(), &game, credit).unwrap(), &expected);
+}
+
+// ── Credit bands ────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn a_probability_below_0_3_earns_no_credit() {
+    for p in [0.0, 0.1, 0.29, 0.299_999] {
+        assert_eq!(credit_of(p), 0.0, "{p}");
+    }
+}
+
+#[test]
+fn a_probability_from_0_3_to_below_0_7_earns_half_credit() {
+    for p in [0.3, 0.45, 0.5, 0.69, 0.699_999] {
+        assert_eq!(credit_of(p), 0.5, "{p}");
+    }
+}
+
+#[test]
+fn a_probability_from_0_7_earns_full_credit() {
+    for p in [0.7, 0.71, 0.95, 1.0] {
+        assert_eq!(credit_of(p), 1.0, "{p}");
+    }
 }
 
 // ── One game in each bracket ────────────────────────────────────────────────────────────────
@@ -541,4 +565,53 @@ fn same_other_decisions() -> impl Strategy<Value = (Day, Day, Vec<Plan>)> {
             },
         )
     })
+}
+
+// ── Graded decisions ────────────────────────────────────────────────────────────────────────
+
+/// The clients and days of a game's graded decisions, in the order they were made.
+fn graded_in(actions: &[Action]) -> Vec<(String, Day)> {
+    graded(fixture(), &play(actions))
+        .into_iter()
+        .map(|d| (d.client.as_str().to_owned(), d.day))
+        .collect()
+}
+
+#[test]
+fn the_worked_example_grades_the_closes_on_b_and_c_and_the_catch_on_e() {
+    // D's SAR is on an innocent client: 0 whatever its reason, so it isn't graded.
+    let graded = graded_in(&[
+        end_day(&[close("B")]),
+        end_day(&[close("C"), sar("D")]),
+        end_day(&[sar("E")]),
+    ]);
+    assert_eq!(
+        graded,
+        vec![("B".into(), 2), ("C".into(), 3), ("E".into(), 4)]
+    );
+}
+
+#[test]
+fn closing_the_launderer_or_a_sar_on_an_innocent_client_is_never_graded() {
+    assert_eq!(graded_in(&[end_day(&[close("E")]), edd(), edd()]), vec![]);
+    assert_eq!(
+        graded_in(&[end_day(&[sar("C")]), end_day(&[sar("A")])]),
+        vec![]
+    );
+}
+
+#[test]
+fn a_game_with_no_decision_or_still_playing_has_nothing_to_grade() {
+    assert_eq!(graded_in(&[Action::GiveUp {}]), vec![]);
+    assert_eq!(graded_in(&[end_day(&[close("A")])]), vec![]);
+}
+
+#[test]
+fn a_graded_decision_carries_its_reason() {
+    let game = play(&[end_day(&[close("A")]), end_day(&[sar("E")])]);
+    let reasons: Vec<String> = graded(fixture(), &game)
+        .into_iter()
+        .map(|d| d.reason.clone())
+        .collect();
+    assert_eq!(reasons, vec!["Close A".to_owned(), "Sar E".to_owned()]);
 }

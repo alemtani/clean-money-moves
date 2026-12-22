@@ -56,6 +56,36 @@ pub fn bracket(scenario: &Scenario, game: &Game) -> Option<BracketRow> {
         .find(|row| row.bracket == bracket)
 }
 
+/// A reason's credit from Jev's probability that it meets the client's criteria, rounded to a
+/// band so that a few hundredths of model noise never reorder two players: 0 below 0.3, 0.5 from
+/// 0.3 to below 0.7, and 1 from 0.7. The bands are the reason-grading check's (PRD §6).
+pub fn credit_of(probability: f64) -> f64 {
+    if probability >= 0.7 {
+        1.0
+    } else if probability >= 0.3 {
+        0.5
+    } else {
+        0.0
+    }
+}
+
+/// The decisions of an ended game whose reasons are graded, in the order they were made: each
+/// close on an innocent client, and the SAR that caught the launderer. Every other decision
+/// scores 0 whatever its reason (DESIGN.md §6.7). Empty while it's playing.
+pub fn graded<'g>(scenario: &Scenario, game: &'g Game) -> Vec<&'g Decided> {
+    let Game::Ended { decisions, .. } = game else {
+        return Vec::new();
+    };
+    let launderer = &scenario.answer.launderer;
+    decisions
+        .iter()
+        .filter(|d| match d.kind {
+            DecisionKind::Close => d.client != *launderer,
+            DecisionKind::Sar => d.client == *launderer,
+        })
+        .collect()
+}
+
 /// The score of an ended game, with `credit` giving each graded decision's credit (a close on
 /// an innocent client, or the SAR that caught the launderer); `None` while it's playing.
 /// Score = the bracket's floor + ⌊99 × earned ÷ max⌋.

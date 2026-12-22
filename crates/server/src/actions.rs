@@ -10,7 +10,7 @@ use axum::extract::{Path, State};
 use axum::http::header::{CONTENT_TYPE, ETAG};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use game::{Action, GameId, apply, build_view};
+use game::{Action, Game, GameId, apply, build_view};
 use rusqlite::{Connection, TransactionBehavior};
 use scenario::MAX_REASON_CHARS;
 use uuid::Uuid;
@@ -21,6 +21,7 @@ use crate::db::{self, NewAction, StoredResponse};
 use crate::error::ApiErrorResponse;
 use crate::etag::{IfMatch, etag, if_match};
 use crate::games::{LoadedGame, owned_or_404};
+use crate::grading;
 use crate::store::ScenarioStore;
 
 /// One player intent, made by the app and reused on every retry of it.
@@ -95,20 +96,33 @@ pub async fn post_action(
     check_reasons(&action)?;
     let store = Arc::clone(&state.scenarios);
     let now = state.deps.clock.now_ms();
-    let stored = state
+    let (stored, ended) = state
         .db
         .try_call(move |conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            let stored = act(&tx, &store, &player.id, &id, &pre, action, now)?;
+            let (stored, ended) = act(&tx, &store, &player.id, &id, &pre, action, now)?;
+            // The game just ended: its grading row goes in with the action that ended it.
+            let ended = match ended {
+                Some(ended) => {
+                    let next = grading::next(&tx, &ended, now)?;
+                    Some((ended, next))
+                }
+                None => None,
+            };
             tx.commit()?;
-            Ok::<_, ApiErrorResponse>(stored)
+            Ok::<_, ApiErrorResponse>((stored, ended))
         })
         .await?;
+    // Grade its reasons in the background, so the score is ready when the debrief opens.
+    if let Some((ended, next)) = ended {
+        grading::run(&state, ended, next);
+    }
     Ok(stored_response(stored))
 }
 
 /// The ownership check, then DESIGN.md §6.4's three steps: a seen key gets its stored response,
 /// a stale `If-Match` gets `412` with the current view, and anything else is applied and stored.
+/// With the response comes the game, if this action ended it.
 fn act(
     conn: &Connection,
     store: &ScenarioStore,
@@ -117,11 +131,11 @@ fn act(
     pre: &Preconditions,
     action: Action,
     now: i64,
-) -> Result<StoredResponse, ApiErrorResponse> {
+) -> Result<(StoredResponse, Option<LoadedGame>), ApiErrorResponse> {
     let owned = owned_or_404(conn, player, id)?;
     let key = pre.key.stored();
     if let Some(stored) = db::stored_response(conn, &owned, &key)? {
-        return Ok(stored);
+        return Ok((stored, None));
     }
     let loaded = LoadedGame::load(conn, store, owned)?;
     if !pre.if_match.matches(loaded.game.version()) {
@@ -131,13 +145,14 @@ fn act(
 }
 
 /// Apply `action`, or `422` if the rules refuse it, and store it with its key and the response.
+/// The game comes back too if the action ended it.
 fn apply_and_store(
     conn: &Connection,
     loaded: &LoadedGame,
     action: Action,
     key: &str,
     now: i64,
-) -> Result<StoredResponse, ApiErrorResponse> {
+) -> Result<(StoredResponse, Option<LoadedGame>), ApiErrorResponse> {
     let game = apply(&loaded.game, action.clone(), loaded.prepared.scenario())
         .map_err(|rejected| ApiErrorResponse::illegal_action(&rejected))?;
     let view = build_view(&loaded.prepared, loaded.owned.id(), &game);
@@ -152,7 +167,12 @@ fn apply_and_store(
         now,
     };
     db::insert_action(conn, &loaded.owned, &new)?;
-    Ok(response)
+    let ended = matches!(game, Game::Ended { .. }).then(|| LoadedGame {
+        owned: loaded.owned.clone(),
+        prepared: Arc::clone(&loaded.prepared),
+        game,
+    });
+    Ok((response, ended))
 }
 
 /// `200` with a stored response's body and `ETag`, the same for the first answer and a retry.
