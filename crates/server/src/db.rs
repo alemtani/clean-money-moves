@@ -9,6 +9,7 @@ use scenario::ScenarioId;
 use thiserror::Error;
 
 use game::GameId;
+use game::view::Score;
 
 use crate::auth::PlayerId;
 use crate::store::ContentHash;
@@ -399,16 +400,22 @@ pub fn grading(conn: &Connection, game: &OwnedGame) -> rusqlite::Result<Option<S
     .optional()
 }
 
+/// A score as stored: its JSON.
+fn score_json(score: &Score) -> String {
+    serde_json::to_string(score).expect("a score serializes")
+}
+
 /// Store a game with nothing to grade, and its score.
 pub fn insert_not_needed(
     conn: &Connection,
     game: &OwnedGame,
-    score: &str,
+    score: &Score,
     now: i64,
 ) -> rusqlite::Result<()> {
     conn.execute(
-        "INSERT INTO debriefs (game_id, status, score, updated_at) VALUES (?1, 'not_needed', ?2, ?3)",
-        params![game.id.0, score, now],
+        "INSERT INTO debriefs (game_id, status, score, total, updated_at)
+         VALUES (?1, 'not_needed', ?2, ?3, ?4)",
+        params![game.id.0, score_json(score), score.total, now],
     )
     .map(|_| ())
 }
@@ -429,13 +436,13 @@ pub fn grading_ready(
     conn: &Connection,
     game: &OwnedGame,
     credits: &str,
-    score: &str,
+    score: &Score,
     now: i64,
 ) -> rusqlite::Result<()> {
     conn.execute(
-        "UPDATE debriefs SET status = 'ready', credits = ?2, score = ?3, updated_at = ?4
+        "UPDATE debriefs SET status = 'ready', credits = ?2, score = ?3, total = ?4, updated_at = ?5
          WHERE game_id = ?1 AND status = 'pending'",
-        params![game.id.0, credits, score, now],
+        params![game.id.0, credits, score_json(score), score.total, now],
     )
     .map(|_| ())
 }

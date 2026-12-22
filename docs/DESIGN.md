@@ -292,7 +292,7 @@ What `GET /games/{id}` and every action return. It's the whole visible state eac
 - `scenario_versions`: scenario ID, version, content hash, loaded at. The server loads scenario files from `SCENARIOS_DIR` at startup (§6.9) and records each version here so games can pin to it. A game whose version is no longer deployed still replays: the content hash catches a mismatch, and old versions stay in the admin repository and the deployed directory.
 - `games`: ID, player, scenario ID and version, created, last action time. Unique on (player, scenario).
 - `actions`: game, sequence number (the version), idempotency key (unique per game), the action (a day's batch with its reasons, or give up), the stored response, time. The state is `apply` replayed over these.
-- `debriefs`: game; for grading, its status, the last failure's error, each graded decision's credit with the dated Jev snapshot that gave it, and the score (each client's points, total), written once when every credit is in, and when the status last changed; for feedback, its status, attempts, the LLM output, error; times.
+- `debriefs`: game; for grading, its status, the last failure's error, each graded decision's credit with the dated Jev snapshot that gave it, and the score (each client's points, total, with the total also in its own integer column so scores can be sorted and indexed), written once when every credit is in, and when the status last changed; for feedback, its status, attempts, the LLM output, error; times.
 
 Players inactive for 180 days are deleted with their games (a default; there's no personal data, this just keeps storage tidy).
 

@@ -277,6 +277,39 @@ async fn a_round_a_restart_cut_off_runs_again_when_the_debrief_is_opened() {
     assert_eq!(jev.requests().len(), 2);
 }
 
+/// The stored total, a plain integer column, so scores can be sorted and indexed.
+fn stored_total(s: &TestServer) -> Option<i64> {
+    s.db()
+        .query_row(
+            "SELECT total FROM debriefs WHERE game_id = 'g-1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap()
+}
+
+#[tokio::test]
+async fn the_total_is_stored_as_an_integer_with_the_score() {
+    let jev = JevStub::start().await;
+    jev.hold();
+    let (s, token) = ended_game(&jev, &[SAR_E]).await;
+    grading(&s, &token).await;
+    assert_eq!(stored_total(&s), None);
+    jev.release();
+    settled(&s, &token).await;
+    // 500 + ⌊99 × 18 ÷ 30⌋ = 559.
+    assert_eq!(stored_total(&s), Some(559));
+}
+
+#[tokio::test]
+async fn a_total_with_nothing_to_grade_is_stored_at_once() {
+    let jev = JevStub::start().await;
+    let (s, token) = ended_game(&jev, &[GIVE_UP]).await;
+    grading(&s, &token).await;
+    // ⌊99 × 12 ÷ 30⌋ = 39.
+    assert_eq!(stored_total(&s), Some(39));
+}
+
 #[tokio::test]
 async fn each_credit_is_stored_with_the_snapshot_that_gave_it() {
     let jev = JevStub::start().await;

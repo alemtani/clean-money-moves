@@ -66,7 +66,7 @@ pub(crate) async fn grading(
     let scenario = loaded.prepared.scenario();
     let nothing_to_grade = graded(scenario, &loaded.game)
         .is_empty()
-        .then(|| score_json(&final_score(scenario, &loaded, &[])));
+        .then(|| final_score(scenario, &loaded, &[]));
     let next = state
         .db
         .try_call(move |conn| next(conn, &owned, nothing_to_grade, now))
@@ -85,7 +85,7 @@ pub(crate) async fn grading(
 fn next(
     conn: &mut Connection,
     game: &OwnedGame,
-    nothing_to_grade: Option<String>,
+    nothing_to_grade: Option<Score>,
     now: i64,
 ) -> Result<Next, ApiErrorResponse> {
     let tx = conn.transaction()?;
@@ -93,9 +93,7 @@ fn next(
         None => match nothing_to_grade {
             Some(score) => {
                 db::insert_not_needed(&tx, game, &score, now)?;
-                Next::Show(Grading::NotNeeded {
-                    score: read_score(&score),
-                })
+                Next::Show(Grading::NotNeeded { score })
             }
             None => start(&tx, game, now)?,
         },
@@ -134,7 +132,7 @@ async fn round(state: AppState, loaded: LoadedGame) {
     let owned = loaded.owned.clone();
     let write = match result {
         Ok(credits) => {
-            let score = score_json(&final_score(loaded.prepared.scenario(), &loaded, &credits));
+            let score = final_score(loaded.prepared.scenario(), &loaded, &credits);
             let credits = serde_json::to_string(&credits).expect("credits serialize");
             state
                 .db
@@ -206,10 +204,6 @@ fn final_score(scenario: &Scenario, loaded: &LoadedGame, credits: &[Credit]) -> 
             .expect("every graded decision has its credit")
     };
     score(scenario, &loaded.game, credit).expect("the game has ended")
-}
-
-fn score_json(score: &Score) -> String {
-    serde_json::to_string(score).expect("a score serializes")
 }
 
 /// A stored score; only this server writes them.
