@@ -1,8 +1,10 @@
-//! Grading the reasons (DESIGN.md §6.7), on demand: opening an ended game's debrief starts a
-//! round, one Jev request per graded decision in parallel, in the background. The score is
-//! stored once every credit is in and never changes. A failed round is shown as such, and the
-//! next opening of the debrief, at least [`RETRY_AFTER_MS`] later, runs another.
+//! Grading the reasons (DESIGN.md §6.7): the action that ends a game starts a round in the
+//! background, one Jev request per graded decision, all at once, so the score is usually in by
+//! the time the debrief opens. The score is stored once every credit is in and never changes.
+//! A sweeper grades failed rounds again, waiting longer after each failure; opening the debrief
+//! only starts a round for a game that has none.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use futures::future::join_all;
@@ -14,13 +16,19 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::AppState;
 use crate::config::JevConfig;
-use crate::db::{self, OwnedGame, StoredGrading};
+use crate::db::{self, Db, FailedGrading, OwnedGame, StoredGrading, WeakDb};
+use crate::deps::Deps;
 use crate::error::ApiErrorResponse;
 use crate::games::LoadedGame;
+use crate::store::ScenarioStore;
 
-/// How long after a failed round the debrief runs another. The app polls about once a second
-/// while grading is pending, so without a wait a lasting failure would call Jev every second.
+/// The wait after a round's first failure before the sweeper grades it again. It doubles after
+/// each further failure, up to [`MAX_RETRY_AFTER_MS`], so a long outage costs little.
 pub const RETRY_AFTER_MS: i64 = 60_000;
+pub const MAX_RETRY_AFTER_MS: i64 = 3_600_000;
+
+/// How often the sweeper looks for failed rounds that are due.
+pub const SWEEP_EVERY: Duration = Duration::from_secs(30);
 
 /// Jev, through OpenRouter's Decisions API. Without an API key, every round fails.
 pub struct Grader {
@@ -55,8 +63,8 @@ enum Next {
     Start,
 }
 
-/// The grading of an ended game as it stands. Starts a round when there's none yet, or the last
-/// failed at least [`RETRY_AFTER_MS`] ago; a game with nothing to grade gets its score at once.
+/// The grading of an ended game as it stands. Starts a round when there's none yet; a game
+/// with nothing to grade gets its score at once.
 pub(crate) async fn grading(
     state: &AppState,
     loaded: LoadedGame,
@@ -74,7 +82,7 @@ pub(crate) async fn grading(
     match next {
         Next::Show(grading) => Ok(grading),
         Next::Start => {
-            tokio::spawn(round(state.clone(), loaded));
+            tokio::spawn(round(Ctx::of(state), loaded));
             Ok(Grading::Pending)
         }
     }
@@ -97,26 +105,20 @@ fn next(
             }
             None => start(&tx, game, now)?,
         },
-        Some(stored) => from_stored(&tx, game, stored, now)?,
+        Some(stored) => Next::Show(from_stored(stored)),
     };
     tx.commit()?;
     Ok(next)
 }
 
-fn from_stored(
-    conn: &Connection,
-    game: &OwnedGame,
-    stored: StoredGrading,
-    now: i64,
-) -> Result<Next, ApiErrorResponse> {
+fn from_stored(stored: StoredGrading) -> Grading {
     let score = || read_score(stored.score.as_deref().unwrap_or_default());
-    Ok(match stored.status.as_str() {
-        "not_needed" => Next::Show(Grading::NotNeeded { score: score() }),
-        "ready" => Next::Show(Grading::Ready { score: score() }),
-        "failed" if now - stored.updated_at >= RETRY_AFTER_MS => start(conn, game, now)?,
-        "failed" => Next::Show(Grading::Failed),
-        _ => Next::Show(Grading::Pending),
-    })
+    match stored.status.as_str() {
+        "not_needed" => Grading::NotNeeded { score: score() },
+        "ready" => Grading::Ready { score: score() },
+        "failed" => Grading::Failed,
+        _ => Grading::Pending,
+    }
 }
 
 fn start(conn: &Connection, game: &OwnedGame, now: i64) -> rusqlite::Result<Next> {
@@ -126,7 +128,7 @@ fn start(conn: &Connection, game: &OwnedGame, now: i64) -> rusqlite::Result<Next
 
 /// A round: every graded decision's request at once, then the credits and the score, or the
 /// failure, stored.
-async fn round(state: AppState, loaded: LoadedGame) {
+async fn round(state: Ctx, loaded: LoadedGame) {
     let result = grade_all(&state, &loaded).await;
     let now = state.deps.clock.now_ms();
     let owned = loaded.owned.clone();
@@ -152,7 +154,7 @@ async fn round(state: AppState, loaded: LoadedGame) {
 }
 
 /// Every graded decision's credit, or the first error.
-async fn grade_all(state: &AppState, loaded: &LoadedGame) -> Result<Vec<Credit>, String> {
+async fn grade_all(state: &Ctx, loaded: &LoadedGame) -> Result<Vec<Credit>, String> {
     let grader = &state.grader;
     let client = grader
         .client
@@ -209,6 +211,93 @@ fn final_score(scenario: &Scenario, loaded: &LoadedGame, credits: &[Credit]) -> 
 /// A stored score; only this server writes them.
 fn read_score(json: &str) -> Score {
     serde_json::from_str(json).expect("a stored score reads back")
+}
+
+/// The wait before grading a round again that has failed `attempts` times.
+fn retry_after(attempts: u32) -> i64 {
+    let doublings = attempts.saturating_sub(1).min(6);
+    (RETRY_AFTER_MS << doublings).min(MAX_RETRY_AFTER_MS)
+}
+
+/// What a round needs from the server.
+#[derive(Clone)]
+struct Ctx {
+    db: Db,
+    deps: Deps,
+    grader: Arc<Grader>,
+    scenarios: Arc<ScenarioStore>,
+}
+
+impl Ctx {
+    fn of(state: &AppState) -> Ctx {
+        Ctx {
+            db: state.db.clone(),
+            deps: state.deps.clone(),
+            grader: Arc::clone(&state.grader),
+            scenarios: Arc::clone(&state.scenarios),
+        }
+    }
+}
+
+/// Start the sweeper: every `every`, grade again each failed round whose wait is over. It
+/// stops once the server has, holding the database only while it sweeps.
+pub(crate) fn spawn_sweeper(state: &AppState, every: Duration) {
+    let db: WeakDb = state.db.downgrade();
+    let deps = state.deps.clone();
+    let grader = Arc::clone(&state.grader);
+    let scenarios = Arc::clone(&state.scenarios);
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(every).await;
+            let Some(db) = db.upgrade() else { break };
+            let ctx = Ctx {
+                db,
+                deps: deps.clone(),
+                grader: Arc::clone(&grader),
+                scenarios: Arc::clone(&scenarios),
+            };
+            sweep(&ctx).await;
+        }
+    });
+}
+
+/// Start a round for every failed one whose wait is over.
+async fn sweep(ctx: &Ctx) {
+    let now = ctx.deps.clock.now_ms();
+    let store = Arc::clone(&ctx.scenarios);
+    let due = ctx
+        .db
+        .try_call(move |conn| due_rounds(conn, &store, now))
+        .await;
+    match due {
+        Ok(due) => {
+            for loaded in due {
+                tokio::spawn(round(ctx.clone(), loaded));
+            }
+        }
+        Err(error) => eprintln!("grading sweep failed: {}", error.1.message),
+    }
+}
+
+/// The failed rounds whose wait is over, each started again and its game loaded, in one
+/// transaction.
+fn due_rounds(
+    conn: &mut Connection,
+    store: &ScenarioStore,
+    now: i64,
+) -> Result<Vec<LoadedGame>, ApiErrorResponse> {
+    let tx = conn.transaction()?;
+    let due: Vec<FailedGrading> = db::failed_grading(&tx)?
+        .into_iter()
+        .filter(|f| now - f.failed_at >= retry_after(f.attempts))
+        .collect();
+    let mut loaded = Vec::new();
+    for failed in due {
+        db::start_grading(&tx, &failed.game, now)?;
+        loaded.push(LoadedGame::load(&tx, store, failed.game)?);
+    }
+    tx.commit()?;
+    Ok(loaded)
 }
 
 /// How long a Jev request may take before it counts as failed (DESIGN.md §6.7).

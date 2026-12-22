@@ -59,5 +59,6 @@ export function gradedScore(grading: Grading): Score | null {
 }
 
 /** How often the debrief asks again while grading is pending (DESIGN.md §6.7: about once a
- * second). A failed round isn't asked about again until the debrief is opened again. */
+ * second). A failed round is graded again by the server in its own time, so the debrief stops
+ * asking until it's opened again. */
 export const GRADING_POLL_MS = 1000;

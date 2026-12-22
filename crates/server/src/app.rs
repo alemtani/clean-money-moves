@@ -20,7 +20,7 @@ use crate::debrief::get_debrief;
 use crate::deps::Deps;
 use crate::error::ApiErrorResponse;
 use crate::games::{delete_game, get_game, start_game};
-use crate::grading::Grader;
+use crate::grading::{Grader, spawn_sweeper};
 use crate::players::create_player;
 use crate::store::{ScenarioStore, StoreError};
 
@@ -49,23 +49,25 @@ pub enum StartupError {
 }
 
 /// Load the scenarios, open and migrate the database, record every scenario version, check
-/// that every game's version is deployed, forget grading rounds a stopped server left pending,
-/// and build the router.
+/// that every game's version is deployed, count grading rounds a stopped server left pending as
+/// failed, start the grading sweeper, and build the router.
 pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
     check_web_dir(config.web_dir.as_deref())?;
     let scenarios = ScenarioStore::load_dir(&config.scenarios_dir)?;
     let db = Db::open(&config.database_path)?;
     record_versions(&db, &scenarios, deps.clock.now_ms())?;
     check_pinned_versions(&db, &scenarios)?;
-    db.call_now(|conn| db::forget_pending_grading(conn))?;
-    Ok(router(AppState {
+    db.call_now(|conn| db::fail_cut_off_grading(conn))?;
+    let state = AppState {
         db,
         scenarios: Arc::new(scenarios),
         deps,
         grader: Arc::new(Grader::new(&config.jev)),
         dev_mode: config.dev_mode,
         web_dir: config.web_dir.clone(),
-    }))
+    };
+    spawn_sweeper(&state, config.jev.sweep_every);
+    Ok(router(state))
 }
 
 /// A configured web app must have its `index.html`, so a wrong `WEB_DIR` stops startup instead

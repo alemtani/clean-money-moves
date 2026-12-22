@@ -1,5 +1,6 @@
-//! Grading the reasons on demand (DESIGN.md §6.7): opening an ended game's debrief starts one
-//! Jev request per graded decision, against a stub of the Decisions API. Expected scores are
+//! Grading the reasons (DESIGN.md §6.7): the action that ends a game starts one Jev request per
+//! graded decision, and a background sweeper grades failed rounds again, against a stub of the
+//! Decisions API. Expected scores are
 //! from `fixtures/scenarios/fixture/EXPECTED.md` ("Scoring": *k* = 5, N = 3, max = 30, the
 //! launderer is E) and PRD §3.6's worked example, by hand.
 
@@ -7,6 +8,7 @@ mod common;
 
 use std::time::Duration;
 
+use common::actions::{act, close, file_sar, give_up, key};
 use common::jev::{ANSWERED_BY, JevStub};
 use common::{Options, TestServer, status_and_json};
 use serde_json::{Value, json};
@@ -70,6 +72,8 @@ fn caught_on_day_2(credit: f64, earned: f64, total: u32) -> Value {
     })
 }
 
+/// A game that ended with no grading stored (before grading existed, or a start that was
+/// missed) is graded when its debrief opens. The seeded games below are such games.
 #[tokio::test]
 async fn opening_the_debrief_grades_the_catch_and_stores_the_score() {
     let jev = JevStub::start().await;
@@ -218,26 +222,66 @@ async fn a_stored_score_never_changes_even_after_a_restart() {
 }
 
 #[tokio::test]
-async fn a_failed_round_runs_again_when_the_debrief_is_opened_a_minute_later() {
+async fn opening_a_failed_debrief_never_grades_again() {
     let jev = JevStub::start().await;
     jev.fail(true);
     let (s, token) = ended_game(&jev, &[SAR_E]).await;
     assert_eq!(settled(&s, &token).await, json!({ "status": "failed" }));
-    assert_eq!(jev.requests().len(), 1);
+    for _ in 0..3 {
+        assert_eq!(grading(&s, &token).await, json!({ "status": "failed" }));
+    }
+    jev.wait_for(1).await;
+}
 
-    // Within the minute, it stays failed: the app's polling never calls Jev again.
+#[tokio::test]
+async fn the_sweeper_grades_a_failed_round_again_backing_off_until_it_succeeds() {
+    let jev = JevStub::start().await;
+    jev.fail(true);
+    let (s, token) = ended_game(&jev, &[SAR_E]).await;
+    assert_eq!(settled(&s, &token).await, json!({ "status": "failed" }));
+    jev.wait_for(1).await;
+
+    // The first retry comes a minute after the failure, not before.
     s.clock().advance(59_999);
-    assert_eq!(grading(&s, &token).await, json!({ "status": "failed" }));
-    assert_eq!(jev.requests().len(), 1);
+    jev.wait_for(1).await;
+    s.clock().advance(1);
+    jev.wait_for(2).await;
+    assert_eq!(settled(&s, &token).await, json!({ "status": "failed" }));
 
+    // The second waits two minutes.
+    s.clock().advance(119_999);
+    jev.wait_for(2).await;
     jev.fail(false);
     s.clock().advance(1);
-    assert_eq!(grading(&s, &token).await, json!({ "status": "pending" }));
+    jev.wait_for(3).await;
     assert_eq!(
         settled(&s, &token).await,
         json!({ "status": "ready", "score": caught_on_day_2(1.0, 18.0, 559) })
     );
-    assert_eq!(jev.requests().len(), 2);
+}
+
+#[tokio::test]
+async fn retries_back_off_to_at_most_an_hour_apart() {
+    let jev = JevStub::start().await;
+    jev.fail(true);
+    let (s, token) = ended_game(&jev, &[SAR_E]).await;
+    settled(&s, &token).await;
+    // Retries after 1, 2, 4, 8, 16, 32 minutes, then every 60.
+    for (n, minutes) in [
+        (2, 1),
+        (3, 2),
+        (4, 4),
+        (5, 8),
+        (6, 16),
+        (7, 32),
+        (8, 60),
+        (9, 60),
+    ] {
+        s.clock().advance(minutes * 60_000 - 1);
+        jev.wait_for(n - 1).await;
+        s.clock().advance(1);
+        jev.wait_for(n).await;
+    }
 }
 
 #[tokio::test]
@@ -265,16 +309,84 @@ async fn without_an_api_key_grading_fails_without_a_request() {
 }
 
 #[tokio::test]
-async fn a_round_a_restart_cut_off_runs_again_when_the_debrief_is_opened() {
+async fn the_sweeper_grades_a_round_a_restart_cut_off_without_the_debrief_opening() {
     let jev = JevStub::start().await;
     jev.hold();
     let (s, token) = ended_game(&jev, &[SAR_E]).await;
     assert_eq!(grading(&s, &token).await["status"], "pending");
     let s = s.restart().await;
-    assert_eq!(grading(&s, &token).await["status"], "pending");
     jev.release();
+    jev.wait_for(2).await;
     assert_eq!(settled(&s, &token).await["status"], "ready");
-    assert_eq!(jev.requests().len(), 2);
+}
+
+// ── Grading starts when the game ends ───────────────────────────────────────────────────────
+
+/// A server grading through `jev`, a new player's token, and the ID of their new game.
+async fn new_game(jev: &JevStub) -> (TestServer, String, String) {
+    let s = TestServer::start_with(Options::with_jev(jev.url())).await;
+    let token = s.new_player().await;
+    let response = s
+        .post("/api/v1/scenarios/fixture/games")
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap();
+    let (status, body) = status_and_json(response).await;
+    assert_eq!(status, 201);
+    let id = body["game_id"].as_str().unwrap().to_owned();
+    (s, token, id)
+}
+
+#[tokio::test]
+async fn the_action_that_ends_the_game_starts_grading_before_the_debrief_opens() {
+    let jev = JevStub::start().await;
+    let (s, token, id) = new_game(&jev).await;
+    let ending = file_sar("E", "strangers pay in once");
+    let response = act(&s, &token, &id, "\"v0\"", &key(1), &ending).await;
+    assert_eq!(response.status(), 200);
+    jev.wait_for(1).await;
+    assert_eq!(jev.reasons(), ["strangers pay in once"]);
+    let debrief = s
+        .get_as(&format!("/api/v1/games/{id}/debrief"), &token)
+        .send()
+        .await
+        .unwrap();
+    let (_, body) = status_and_json(debrief).await;
+    assert_eq!(
+        body["grading"],
+        json!({ "status": "ready", "score": caught_on_day_2(1.0, 18.0, 559) })
+    );
+    jev.wait_for(1).await;
+}
+
+#[tokio::test]
+async fn a_day_that_doesnt_end_the_game_grades_nothing() {
+    let jev = JevStub::start().await;
+    let (s, token, id) = new_game(&jev).await;
+    let day = close("A", "same flour mill daily");
+    let response = act(&s, &token, &id, "\"v0\"", &key(1), &day).await;
+    assert_eq!(response.status(), 200);
+    jev.wait_for(0).await;
+    let stored: i64 = s
+        .db()
+        .query_row("SELECT COUNT(*) FROM debriefs", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(stored, 0);
+}
+
+#[tokio::test]
+async fn giving_up_stores_the_score_at_once_with_no_request() {
+    let jev = JevStub::start().await;
+    let (s, token, id) = new_game(&jev).await;
+    let response = act(&s, &token, &id, "\"v0\"", &key(1), &give_up()).await;
+    assert_eq!(response.status(), 200);
+    let status: String = s
+        .db()
+        .query_row("SELECT status FROM debriefs", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(status, "not_needed");
+    jev.wait_for(0).await;
 }
 
 /// The stored total, a plain integer column, so scores can be sorted and indexed.

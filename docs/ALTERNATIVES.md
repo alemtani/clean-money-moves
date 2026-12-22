@@ -62,6 +62,9 @@ Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not
 ### Server
 
 - **`DELETE` without dev mode is `404` → axum's default `405` with `Allow`.** Pros: accurate HTTP, no router setting. Cons: the only error without an `ApiError` body, and it answers differently for paths that exist.
+- **Grading at game end → each decision graded as its day ends.** Pros: the score is ready the moment the game ends; calls are spread over the game. Cons: a model call during play (PRD §5), calls paid for games abandoned halfway, and only a few seconds saved.
+- **Grading at game end → on demand when the debrief opens.** Pros: no work for a debrief never opened. Cons: the player waits for grading on the screen, and a failure needs the player to come back.
+- **Grading in the server → a separate grading service.** Pros: grading load scales apart from the API. Cons: one Fly machine and one SQLite writer, so a second service adds deploys and moving parts for about five requests a game.
 
 ### Track D, deploy
 

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { decide, endTheDay } from "./decide";
 
-// Grading the reasons when the debrief opens (DESIGN.md §6.7), against the stub Jev
+// Grading the reasons, which starts when the game ends (DESIGN.md §6.7), against the stub Jev
 // (jev-stub.mjs): "[slow]" holds its answer back for 3 s, "[fail]" fails the round. The bracket
 // shows at once; the points wait for the grading. Expected values from
 // fixtures/scenarios/fixture/EXPECTED.md ("Scoring"): a first-attempt catch of E on day 2,
@@ -54,7 +54,7 @@ test("a failed grading says the points aren't ready yet, and the bracket stands"
   await catchEOnDay2(page, "Strangers paying in once. [fail]");
 
   await expect(status(page)).toHaveText(
-    "We couldn't work out your points yet. Come back to this debrief later and we'll try again.",
+    "We couldn't work out your points yet. We'll keep trying: come back to this debrief later.",
   );
   await expect(page.getByRole("heading", { name: "Your score", exact: true })).toBeVisible();
   await expect(page.locator("tr.yours")).toHaveText("1st attempt, day 2500–599Yours");

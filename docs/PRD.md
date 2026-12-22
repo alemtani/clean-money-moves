@@ -112,7 +112,7 @@ whatever the player did with the other clients.
 
 Score = bracket floor + ⌊99 × earned ÷ max⌋, where *max* = 10N, what deciding every client rightly on day 2 with sure reasons earns (2N for each of the five clients). The bonus never exceeds 99, so it never reaches the next bracket.
 
-Reasons are graded once, when the debrief is first opened, and the credits are stored with the game, so the score never changes afterwards. If grading fails, the points wait: opening the debrief later grades again.
+Reasons are graded once, in the background as the game ends, and the credits are stored with the game, so the score never changes afterwards. If grading fails, the points wait while the server grades again.
 
 **Example: a scenario where the player can act on days 2, 3 and 4** (*k* = 5, so N = 3, r = 3, 2, 1, and max = 10 × 3 = 30):
 

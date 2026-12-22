@@ -55,6 +55,18 @@ impl JevStub {
         self.stub.requests.lock().unwrap().clone()
     }
 
+    /// Wait until `n` requests have arrived, and no more come in the next few sweeps.
+    pub async fn wait_for(&self, n: usize) {
+        for _ in 0..200 {
+            if self.requests().len() >= n {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert_eq!(self.requests().len(), n, "requests to the stub Jev");
+    }
+
     /// The reason each request graded, sorted.
     pub fn reasons(&self) -> Vec<String> {
         let mut reasons: Vec<String> = self

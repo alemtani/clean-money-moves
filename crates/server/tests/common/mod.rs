@@ -353,6 +353,7 @@ async fn launch(
                 .unwrap_or_else(|| "http://127.0.0.1:9/unused".into()),
             key: jev.is_some().then(|| ApiKey("test-key".into())),
             timeout: std::time::Duration::from_secs(5),
+            sweep_every: std::time::Duration::from_millis(10),
         },
     };
     let deps = Deps {

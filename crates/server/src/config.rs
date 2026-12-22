@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use thiserror::Error;
 
-use crate::grading::DEFAULT_TIMEOUT;
+use crate::grading::{DEFAULT_TIMEOUT, SWEEP_EVERY};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -33,6 +33,9 @@ pub struct JevConfig {
     pub key: Option<ApiKey>,
     /// `JEV_TIMEOUT_SECS`: a request's safety timeout. Defaults to 60 s.
     pub timeout: Duration,
+    /// How often the sweeper looks for failed rounds to grade again. Not read from the
+    /// environment; tests shorten it.
+    pub sweep_every: Duration,
 }
 
 /// An API key, kept out of `Debug` output.
@@ -87,6 +90,7 @@ impl JevConfig {
             url: set("JEV_URL").unwrap_or_else(|| jev::DECISIONS_URL.to_owned()),
             key: set("OPENROUTER_API_KEY").map(ApiKey),
             timeout,
+            sweep_every: SWEEP_EVERY,
         })
     }
 }
@@ -124,6 +128,7 @@ mod tests {
                     url: "https://openrouter.ai/api/alpha/decisions".into(),
                     key: None,
                     timeout: Duration::from_secs(60),
+                    sweep_every: Duration::from_secs(30),
                 },
             })
         );
@@ -196,6 +201,7 @@ mod tests {
                 url: "http://stub/decisions".into(),
                 key: Some(ApiKey("sk-test".into())),
                 timeout: Duration::from_secs(5),
+                sweep_every: Duration::from_secs(30),
             }
         );
     }

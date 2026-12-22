@@ -40,7 +40,7 @@ const TYPOLOGIES: Record<Typology, string> = {
  * the clients' names. */
 export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }) {
   const loaded = useLoaded(() => Promise.all([api.getGame(gameId), api.getDebrief(gameId)]));
-  // Opening the debrief starts the reasons' grading; ask again while it's pending.
+  // The reasons' grading starts when the game ends; ask again while it's pending.
   const pending = loaded.value?.[1].grading.status === "pending";
   const { set } = loaded;
   useEffect(() => {

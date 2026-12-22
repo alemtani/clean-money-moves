@@ -2,7 +2,7 @@
 //! [`Db::call`] on a blocking thread, the schema's migrations, and the queries.
 
 use std::path::Path;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use rusqlite::{Connection, OptionalExtension, named_params, params};
 use scenario::ScenarioId;
@@ -44,7 +44,22 @@ pub enum DbError {
 #[derive(Clone)]
 pub struct Db(Arc<Mutex<Connection>>);
 
+/// A handle on the connection that doesn't keep it open: the grading sweeper's, so a stopped
+/// server still closes its database.
+pub struct WeakDb(Weak<Mutex<Connection>>);
+
+impl WeakDb {
+    /// The connection, unless the server has stopped.
+    pub fn upgrade(&self) -> Option<Db> {
+        self.0.upgrade().map(Db)
+    }
+}
+
 impl Db {
+    pub fn downgrade(&self) -> WeakDb {
+        WeakDb(Arc::downgrade(&self.0))
+    }
+
     /// Open (or create) the database at `path` and bring its schema up to date.
     pub fn open(path: &Path) -> Result<Db, DbError> {
         let mut conn = Connection::open(path)?;
@@ -423,8 +438,9 @@ pub fn insert_not_needed(
 /// Start a round of grading: a first one, or another after a failure.
 pub fn start_grading(conn: &Connection, game: &OwnedGame, now: i64) -> rusqlite::Result<()> {
     conn.execute(
-        "INSERT INTO debriefs (game_id, status, updated_at) VALUES (?1, 'pending', ?2)
-         ON CONFLICT (game_id) DO UPDATE SET status = 'pending', error = NULL, updated_at = ?2",
+        "INSERT INTO debriefs (game_id, status, attempts, updated_at) VALUES (?1, 'pending', 1, ?2)
+         ON CONFLICT (game_id) DO UPDATE
+         SET status = 'pending', error = NULL, attempts = attempts + 1, updated_at = ?2",
         params![game.id.0, now],
     )
     .map(|_| ())
@@ -462,9 +478,38 @@ pub fn grading_failed(
     .map(|_| ())
 }
 
-/// Forget the rounds a stopped server left pending: they hold no credits, and the next opening
-/// of their debrief starts a new one.
-pub fn forget_pending_grading(conn: &Connection) -> rusqlite::Result<()> {
-    conn.execute("DELETE FROM debriefs WHERE status = 'pending'", [])?;
-    Ok(())
+/// Count the rounds a stopped server left pending as failed, and due at once, so the sweeper
+/// grades them again.
+pub fn fail_cut_off_grading(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE debriefs SET status = 'failed', error = 'cut off by a restart', updated_at = 0
+         WHERE status = 'pending'",
+        [],
+    )
+    .map(|_| ())
+}
+
+/// A failed round, for the sweeper: its game, the rounds started so far, and when it failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FailedGrading {
+    pub game: OwnedGame,
+    pub attempts: u32,
+    pub failed_at: i64,
+}
+
+/// Every failed round. The sweeper acts for the server, not for a player, so this is the one
+/// per-game query with no owner filter.
+pub fn failed_grading(conn: &Connection) -> rusqlite::Result<Vec<FailedGrading>> {
+    conn.prepare(
+        "SELECT g.id, g.scenario_id, g.scenario_version, d.attempts, d.updated_at
+         FROM debriefs d JOIN games g ON g.id = d.game_id WHERE d.status = 'failed'",
+    )?
+    .query_map([], |r| {
+        Ok(FailedGrading {
+            game: owned_row(r)?,
+            attempts: r.get(3)?,
+            failed_at: r.get(4)?,
+        })
+    })?
+    .collect()
 }
