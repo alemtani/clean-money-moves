@@ -20,6 +20,7 @@ use crate::debrief::get_debrief;
 use crate::deps::Deps;
 use crate::error::ApiErrorResponse;
 use crate::games::{delete_game, get_game, start_game};
+use crate::grading::Grader;
 use crate::players::create_player;
 use crate::store::{ScenarioStore, StoreError};
 
@@ -28,6 +29,7 @@ pub struct AppState {
     pub db: Db,
     pub scenarios: Arc<ScenarioStore>,
     pub deps: Deps,
+    pub grader: Arc<Grader>,
     pub dev_mode: bool,
     pub web_dir: Option<PathBuf>,
 }
@@ -47,17 +49,20 @@ pub enum StartupError {
 }
 
 /// Load the scenarios, open and migrate the database, record every scenario version, check
-/// that every game's version is deployed, and build the router.
+/// that every game's version is deployed, forget grading rounds a stopped server left pending,
+/// and build the router.
 pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
     check_web_dir(config.web_dir.as_deref())?;
     let scenarios = ScenarioStore::load_dir(&config.scenarios_dir)?;
     let db = Db::open(&config.database_path)?;
     record_versions(&db, &scenarios, deps.clock.now_ms())?;
     check_pinned_versions(&db, &scenarios)?;
+    db.call_now(|conn| db::forget_pending_grading(conn))?;
     Ok(router(AppState {
         db,
         scenarios: Arc::new(scenarios),
         deps,
+        grader: Arc::new(Grader::new(&config.jev)),
         dev_mode: config.dev_mode,
         web_dir: config.web_dir.clone(),
     }))

@@ -162,7 +162,13 @@ fn a_bracket_or_a_score_is_a_leak_in_any_game_response() {
 #[test]
 fn the_debrief_is_what_the_score_check_finds() {
     let game = replay(fixture(), &[Action::GiveUp {}]).unwrap();
-    let debrief = game::build_debrief(prepared(), &game::GameId::new("g1"), &game).unwrap();
+    let debrief = game::build_debrief(
+        prepared(),
+        &game::GameId::new("g1"),
+        &game,
+        game::view::Grading::Pending,
+    )
+    .unwrap();
     let json = serde_json::to_string(&debrief).unwrap();
     assert!(scan(&json, ended(Outcome::GaveUp, 2)).contains(&Leak::Score));
 }

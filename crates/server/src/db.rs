@@ -24,6 +24,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0004_alerts.sql"),
     include_str!("../migrations/0005_reason_criteria.sql"),
     include_str!("../migrations/0006_alert_rules.sql"),
+    include_str!("../migrations/0007_debriefs.sql"),
 ];
 
 #[derive(Debug, Error)]
@@ -370,5 +371,93 @@ pub fn insert_action(conn: &Connection, game: &OwnedGame, new: &NewAction) -> ru
         "UPDATE games SET last_action_at = ?1 WHERE id = ?2",
         params![new.now, game.id.0],
     )?;
+    Ok(())
+}
+
+/// A game's grading as stored (DESIGN.md §6.6): its status, the score's JSON once every credit
+/// is in, and when the status last changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredGrading {
+    pub status: String,
+    pub score: Option<String>,
+    pub updated_at: i64,
+}
+
+/// `game`'s grading, if its debrief has been opened.
+pub fn grading(conn: &Connection, game: &OwnedGame) -> rusqlite::Result<Option<StoredGrading>> {
+    conn.query_row(
+        "SELECT status, score, updated_at FROM debriefs WHERE game_id = ?1",
+        [&game.id.0],
+        |r| {
+            Ok(StoredGrading {
+                status: r.get(0)?,
+                score: r.get(1)?,
+                updated_at: r.get(2)?,
+            })
+        },
+    )
+    .optional()
+}
+
+/// Store a game with nothing to grade, and its score.
+pub fn insert_not_needed(
+    conn: &Connection,
+    game: &OwnedGame,
+    score: &str,
+    now: i64,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT INTO debriefs (game_id, status, score, updated_at) VALUES (?1, 'not_needed', ?2, ?3)",
+        params![game.id.0, score, now],
+    )?;
+    Ok(())
+}
+
+/// Start a round of grading: a first one, or another after a failure.
+pub fn start_grading(conn: &Connection, game: &OwnedGame, now: i64) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT INTO debriefs (game_id, status, updated_at) VALUES (?1, 'pending', ?2)
+         ON CONFLICT (game_id) DO UPDATE SET status = 'pending', error = NULL, updated_at = ?2",
+        params![game.id.0, now],
+    )?;
+    Ok(())
+}
+
+/// Store a round's credits and the score. Only a pending round is written, so a score once
+/// stored never changes.
+pub fn grading_ready(
+    conn: &Connection,
+    game: &OwnedGame,
+    credits: &str,
+    score: &str,
+    now: i64,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE debriefs SET status = 'ready', credits = ?2, score = ?3, updated_at = ?4
+         WHERE game_id = ?1 AND status = 'pending'",
+        params![game.id.0, credits, score, now],
+    )?;
+    Ok(())
+}
+
+/// Record that a round failed, and why.
+pub fn grading_failed(
+    conn: &Connection,
+    game: &OwnedGame,
+    error: &str,
+    now: i64,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE debriefs SET status = 'failed', error = ?2, updated_at = ?3
+         WHERE game_id = ?1 AND status = 'pending'",
+        params![game.id.0, error, now],
+    )?;
+    Ok(())
+}
+
+/// Forget the rounds a stopped server left pending: they hold no credits, and the next opening
+/// of their debrief starts a new one.
+pub fn forget_pending_grading(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute("DELETE FROM debriefs WHERE status = 'pending'", [])?;
     Ok(())
 }

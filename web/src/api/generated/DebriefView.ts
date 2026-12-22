@@ -6,9 +6,9 @@ import type { CounterpartyView } from "./CounterpartyView";
 import type { DebriefSar } from "./DebriefSar";
 import type { FlowGraph } from "./FlowGraph";
 import type { GameId } from "./GameId";
+import type { Grading } from "./Grading";
 import type { LaundererText } from "./LaundererText";
 import type { Outcome } from "./Outcome";
-import type { Score } from "./Score";
 import type { TxnId } from "./TxnId";
 import type { TxnView } from "./TxnView";
 import type { Typology } from "./Typology";
@@ -35,4 +35,8 @@ bracket: BracketRow,
 /**
  * Every bracket the scenario has, highest first: the rubric that set `bracket`.
  */
-brackets: Array<BracketRow>, score: Score, };
+brackets: Array<BracketRow>, 
+/**
+ * The reasons' grading, and the score once every credit is in.
+ */
+grading: Grading, };

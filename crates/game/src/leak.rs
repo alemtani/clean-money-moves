@@ -62,7 +62,12 @@ pub enum Leak {
 
 const MARKER: &str = "[leak:";
 /// The debrief's score fields, as JSON keys.
-const SCORE_KEYS: [&str; 3] = ["\"bracket\":", "\"brackets\":", "\"score\":"];
+const SCORE_KEYS: [&str; 4] = [
+    "\"bracket\":",
+    "\"brackets\":",
+    "\"grading\":",
+    "\"score\":",
+];
 const OUTCOMES: [Outcome; 5] = [
     Outcome::Caught,
     Outcome::ClosedLaunderer,

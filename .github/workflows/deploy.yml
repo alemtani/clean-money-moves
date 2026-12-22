@@ -121,16 +121,20 @@ jobs:
           fi
           flyctl volumes snapshots create "$vols" --app "$FLY_APP"
 
-      # Staged, so it takes effect with this deploy and never appears in a command line.
-      - name: Stage the Anthropic key
+      # Staged, so they take effect with this deploy and never appear in a command line.
+      - name: Stage the model API keys
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then
-            echo "::error::Set the ANTHROPIC_API_KEY secret on the production environment."
-            exit 1
-          fi
-          printf 'ANTHROPIC_API_KEY=%s\n' "$ANTHROPIC_API_KEY" \
+          for name in ANTHROPIC_API_KEY OPENROUTER_API_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Set the $name secret on the production environment."
+              exit 1
+            fi
+          done
+          printf 'ANTHROPIC_API_KEY=%s\nOPENROUTER_API_KEY=%s\n' \
+            "$ANTHROPIC_API_KEY" "$OPENROUTER_API_KEY" \
             | flyctl secrets import --stage --app "$FLY_APP"
 
       - name: Push and deploy

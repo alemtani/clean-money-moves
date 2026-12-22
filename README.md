@@ -60,7 +60,7 @@ Then open http://localhost:8080. `GET /api/v1/health` is the host's health check
 
 - On Fly: `fly apps create <app>`, then `fly volumes create game_data --region <region> --size 1 --app <app>` (the region matches `primary_region` in `fly.toml`), and a deploy token: `fly tokens create deploy --app <app>`.
 - On the admin repository: a read-only deploy key (Settings → Deploy keys, "Allow write access" off), holding the public half of a new SSH key pair.
-- On this repository, a `production` environment (Settings → Environments) limited to the `main` branch, with secrets `FLY_API_TOKEN` (the deploy token), `ADMIN_REPO_DEPLOY_KEY` (the private half of the deploy key) and `ANTHROPIC_API_KEY`, and variables `FLY_APP` (the app name) and `ADMIN_REPO` (the admin repository, `owner/name`).
+- On this repository, a `production` environment (Settings → Environments) limited to the `main` branch, with secrets `FLY_API_TOKEN` (the deploy token), `ADMIN_REPO_DEPLOY_KEY` (the private half of the deploy key), `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY` (the game's own key for grading reasons with Jev, with a monthly spend limit), and variables `FLY_APP` (the app name) and `ADMIN_REPO` (the admin repository, `owner/name`).
 
 Backups are Fly volume snapshots: daily, kept 14 days, and one before each deploy (`fly volumes snapshots list <volume id>`). To restore one: `fly volumes create game_data --snapshot-id <id> --region <region> --size 1 --app <app>`, destroy the machine (`fly machine destroy --force <machine id>`) and the old volume (`fly volumes destroy <old volume id>`), then run the Deploy workflow by hand, which starts a new machine on the restored volume.
 

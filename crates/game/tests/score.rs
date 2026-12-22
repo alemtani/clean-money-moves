@@ -8,7 +8,7 @@ mod common;
 use common::fixture;
 use game::view::{Bracket, BracketRow, ClientPoints, PointsRule, Score};
 use game::{
-    Action, Decided, Decision, DecisionKind, Game, apply, bracket, brackets, replay, score,
+    Action, Decided, Decision, DecisionKind, Game, apply, bracket, brackets, graded, replay, score,
 };
 use proptest::prelude::*;
 use scenario::{ClientId, Day};
@@ -541,4 +541,53 @@ fn same_other_decisions() -> impl Strategy<Value = (Day, Day, Vec<Plan>)> {
             },
         )
     })
+}
+
+// ── Graded decisions ────────────────────────────────────────────────────────────────────────
+
+/// The clients and days of a game's graded decisions, in the order they were made.
+fn graded_in(actions: &[Action]) -> Vec<(String, Day)> {
+    graded(fixture(), &play(actions))
+        .into_iter()
+        .map(|d| (d.client.as_str().to_owned(), d.day))
+        .collect()
+}
+
+#[test]
+fn the_worked_example_grades_the_closes_on_b_and_c_and_the_catch_on_e() {
+    // D's SAR is on an innocent client: 0 whatever its reason, so it isn't graded.
+    let graded = graded_in(&[
+        end_day(&[close("B")]),
+        end_day(&[close("C"), sar("D")]),
+        end_day(&[sar("E")]),
+    ]);
+    assert_eq!(
+        graded,
+        vec![("B".into(), 2), ("C".into(), 3), ("E".into(), 4)]
+    );
+}
+
+#[test]
+fn closing_the_launderer_or_a_sar_on_an_innocent_client_is_never_graded() {
+    assert_eq!(graded_in(&[end_day(&[close("E")]), edd(), edd()]), vec![]);
+    assert_eq!(
+        graded_in(&[end_day(&[sar("C")]), end_day(&[sar("A")])]),
+        vec![]
+    );
+}
+
+#[test]
+fn a_game_with_no_decision_or_still_playing_has_nothing_to_grade() {
+    assert_eq!(graded_in(&[Action::GiveUp {}]), vec![]);
+    assert_eq!(graded_in(&[end_day(&[close("A")])]), vec![]);
+}
+
+#[test]
+fn a_graded_decision_carries_its_reason() {
+    let game = play(&[end_day(&[close("A")]), end_day(&[sar("E")])]);
+    let reasons: Vec<String> = graded(fixture(), &game)
+        .into_iter()
+        .map(|d| d.reason.clone())
+        .collect();
+    assert_eq!(reasons, vec!["Close A".to_owned(), "Sar E".to_owned()]);
 }

@@ -1,6 +1,7 @@
 import type { Bracket } from "../api/generated/Bracket";
 import type { BracketRow } from "../api/generated/BracketRow";
 import type { ClientPoints } from "../api/generated/ClientPoints";
+import type { Grading } from "../api/generated/Grading";
 import type { Score } from "../api/generated/Score";
 
 // How the debrief shows the score the server sends (PRD §3.6): the bracket, each client's points
@@ -51,3 +52,12 @@ export function pointsRule(c: ClientPoints, n: number): string {
 export function totalSum(score: Score, bracket: BracketRow): string {
   return `${bracket.floor} + ⌊99 × ${num(score.earned)} ÷ ${num(score.max)}⌋ = ${score.total}`;
 }
+
+/** The score once grading has stored it, or `null` while it's pending or failed. */
+export function gradedScore(grading: Grading): Score | null {
+  return grading.status === "ready" || grading.status === "not_needed" ? grading.score : null;
+}
+
+/** How often the debrief asks again while grading is pending (DESIGN.md §6.7: about once a
+ * second). A failed round isn't asked about again until the debrief is opened again. */
+export const GRADING_POLL_MS = 1000;

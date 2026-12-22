@@ -198,12 +198,21 @@ async fn the_schema_has_the_storage_tables() {
         .unwrap()
         .collect::<Result<_, _>>()
         .unwrap();
-    assert_eq!(tables, ["actions", "games", "players", "scenario_versions"]);
+    assert_eq!(
+        tables,
+        [
+            "actions",
+            "debriefs",
+            "games",
+            "players",
+            "scenario_versions"
+        ]
+    );
     let schema_version: i64 = s
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 6);
+    assert_eq!(schema_version, 7);
 }
 
 #[tokio::test]
@@ -214,15 +223,15 @@ async fn migrations_run_once() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 6);
+    assert_eq!(schema_version, 7);
 }
 
 #[tokio::test]
 async fn a_database_from_a_newer_server_is_refused() {
     let s = TestServer::start().await;
-    s.db().pragma_update(None, "user_version", 7).unwrap();
+    s.db().pragma_update(None, "user_version", 8).unwrap();
     match s.try_restart().await {
-        Err(StartupError::Db(server::db::DbError::TooNew(7))) => {}
+        Err(StartupError::Db(server::db::DbError::TooNew(8))) => {}
         Err(e) => panic!("wrong error: {e}"),
         Ok(_) => panic!("started on a newer database"),
     }
@@ -238,8 +247,16 @@ async fn migrated_from(from: u32) -> TestServer {
         &player,
         &[r#"{"type":"end_day"}"#],
     ));
-    s.db().pragma_update(None, "user_version", from).unwrap();
+    back_to(&s, from);
     s.restart().await
+}
+
+/// Set the schema version back to `from`, dropping the tables later migrations create.
+fn back_to(s: &TestServer, from: u32) {
+    if from < 7 {
+        s.db().execute("DROP TABLE debriefs", []).unwrap();
+    }
+    s.db().pragma_update(None, "user_version", from).unwrap();
 }
 
 /// (players, games, actions) in `s`'s database.
@@ -275,6 +292,13 @@ async fn migrating_to_scenario_format_6_wipes_games_but_keeps_players() {
 }
 
 #[tokio::test]
+async fn migrating_to_debriefs_keeps_every_game() {
+    // Migration 7 only adds the debriefs table: no format change, nothing wiped.
+    let s = migrated_from(6).await;
+    assert_eq!(counts(&s), (1, 1, 1));
+}
+
+#[tokio::test]
 async fn migrating_to_five_clients_wipes_games_but_keeps_players() {
     let s = migrated_from(1).await;
     assert_eq!(counts(&s), (1, 0, 0));
@@ -290,7 +314,7 @@ async fn migrating_to_day_batches_wipes_games_but_keeps_players() {
         &player,
         &[r#"{"type":"file_sar","client":"C","reason":null}"#],
     ));
-    s.db().pragma_update(None, "user_version", 2).unwrap();
+    back_to(&s, 2);
     let s = s.restart().await;
     let count = |table: &str| -> i64 {
         s.db()

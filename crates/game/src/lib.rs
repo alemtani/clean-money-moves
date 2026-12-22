@@ -21,7 +21,7 @@ mod visibility;
 
 pub use build::{Prepared, build_view};
 pub use debrief::build_debrief;
-pub use score::{bracket, brackets, score};
+pub use score::{bracket, brackets, graded, score};
 pub use state::{Decided, Game, Rejected, apply, replay};
 pub use visibility::{Visible, released, visible, visible_to};
 

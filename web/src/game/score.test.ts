@@ -3,7 +3,7 @@ import type { BracketRow } from "../api/generated/BracketRow";
 import type { ClientPoints } from "../api/generated/ClientPoints";
 import type { PointsRule } from "../api/generated/PointsRule";
 import type { Score } from "../api/generated/Score";
-import { bracketName, bracketRange, num, pointsRule, totalSum } from "./score";
+import { bracketName, bracketRange, gradedScore, num, pointsRule, totalSum } from "./score";
 
 // PRD §3.6's worked example on the fixture (EXPECTED.md, "Scoring"): N = 3, max = 30; B closed
 // on day 2 (p = 1), C closed on day 3 (p = 0.2), a wrong SAR on D on day 3, E caught on day 4,
@@ -62,5 +62,19 @@ describe("totalSum", () => {
   it("works the total out from the bracket's floor", () => {
     const score = { earned: 19.2, max: 30, total: 163 } as Score;
     expect(totalSum(score, secondOnDay4)).toBe("100 + ⌊99 × 19.2 ÷ 30⌋ = 163");
+  });
+});
+
+describe("gradedScore", () => {
+  const score: Score = { decision_days: 3, clients: [], earned: 12, max: 30, total: 39 };
+
+  it("is the stored score once grading is ready or wasn't needed", () => {
+    expect(gradedScore({ status: "ready", score })).toBe(score);
+    expect(gradedScore({ status: "not_needed", score })).toBe(score);
+  });
+
+  it("is null while grading is pending or after it failed", () => {
+    expect(gradedScore({ status: "pending" })).toBeNull();
+    expect(gradedScore({ status: "failed" })).toBeNull();
   });
 });

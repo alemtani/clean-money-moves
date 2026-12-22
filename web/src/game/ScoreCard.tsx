@@ -1,15 +1,18 @@
 import type { DebriefView } from "../api/generated/DebriefView";
 import type { GameView } from "../api/generated/GameView";
+import type { Score } from "../api/generated/Score";
 import { clientName } from "./clients";
-import { bracketName, bracketRange, num, pointsRule, totalSum } from "./score";
+import { bracketName, bracketRange, gradedScore, num, pointsRule, totalSum } from "./score";
 
 /** The score (PRD §3.6), as the server worked it out: the bracket the catch set, among every
- * bracket the case has, then each client's points with the rule that set them, and the total. */
+ * bracket the case has, then, once the reasons are graded, each client's points with the rule
+ * that set them, and the total. */
 export function ScoreCard({ view, debrief }: { view: GameView; debrief: DebriefView }) {
-  const { bracket, brackets, score } = debrief;
+  const { bracket, brackets, grading } = debrief;
+  const score = gradedScore(grading);
   return (
     <section aria-labelledby="score" className="score">
-      <h3 id="score">Your score: {score.total}</h3>
+      <h3 id="score">{score === null ? "Your score" : `Your score: ${score.total}`}</h3>
       <p>
         Bracket: <strong>{bracketName(bracket.bracket)}</strong> ({bracketRange(bracket)}). When,
         and on which attempt, you caught the launderer sets the bracket; your decisions on every
@@ -29,6 +32,26 @@ export function ScoreCard({ view, debrief }: { view: GameView; debrief: DebriefV
           })}
         </tbody>
       </table>
+      {score !== null ? (
+        <Points view={view} score={score} debrief={debrief} />
+      ) : (
+        <p role="status" className="grading">
+          {grading.status === "pending" ? (
+            <>
+              <span className="spinner" aria-hidden="true" /> Grading your reasons…
+            </>
+          ) : (
+            "We couldn't work out your points yet. Come back to this debrief later and we'll try again."
+          )}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Points({ view, score, debrief }: { view: GameView; score: Score; debrief: DebriefView }) {
+  return (
+    <>
       <ul aria-label="Points by client" className="plain points">
         {score.clients.map((c) => (
           <li key={c.client}>
@@ -40,9 +63,8 @@ export function ScoreCard({ view, debrief }: { view: GameView; debrief: DebriefV
         ))}
       </ul>
       <p>
-        Earned {num(score.earned)} of {num(score.max)}: {totalSum(score, bracket)}.
+        Earned {num(score.earned)} of {num(score.max)}: {totalSum(score, debrief.bracket)}.
       </p>
-      <p className="note">Reasons aren't graded yet: each one counts as sure, p = 1.</p>
-    </section>
+    </>
   );
 }

@@ -56,6 +56,23 @@ pub fn bracket(scenario: &Scenario, game: &Game) -> Option<BracketRow> {
         .find(|row| row.bracket == bracket)
 }
 
+/// The decisions of an ended game whose reasons are graded, in the order they were made: each
+/// close on an innocent client, and the SAR that caught the launderer. Every other decision
+/// scores 0 whatever its reason (DESIGN.md §6.7). Empty while it's playing.
+pub fn graded<'g>(scenario: &Scenario, game: &'g Game) -> Vec<&'g Decided> {
+    let Game::Ended { decisions, .. } = game else {
+        return Vec::new();
+    };
+    let launderer = &scenario.answer.launderer;
+    decisions
+        .iter()
+        .filter(|d| match d.kind {
+            DecisionKind::Close => d.client != *launderer,
+            DecisionKind::Sar => d.client == *launderer,
+        })
+        .collect()
+}
+
 /// The score of an ended game, with `credit` giving each graded decision's credit (a close on
 /// an innocent client, or the SAR that caught the launderer); `None` while it's playing.
 /// Score = the bracket's floor + ⌊99 × earned ÷ max⌋.

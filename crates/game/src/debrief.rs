@@ -6,16 +6,22 @@ use std::collections::HashSet;
 use scenario::{AccountId, ClientId, Holder, Scenario};
 
 use crate::build::{cash_out_minute, sar_views, verdict};
-use crate::score::{bracket, brackets, score};
+use crate::score::{bracket, brackets};
 use crate::view::{
     CashOut, CounterpartyView, DebriefSar, DebriefView, DecoyNote, FlowEdge, FlowGraph, FlowNode,
-    FlowRole, TxnView,
+    FlowRole, Grading, TxnView,
 };
 use crate::visibility::usd_rate;
 use crate::{Decided, Game, GameId, Prepared, SarResult, Visible, visible};
 
-/// The debrief of an ended game; `None` while it's playing.
-pub fn build_debrief(prepared: &Prepared, game_id: &GameId, game: &Game) -> Option<DebriefView> {
+/// The debrief of an ended game, with the reasons' grading as it stands; `None` while it's
+/// playing.
+pub fn build_debrief(
+    prepared: &Prepared,
+    game_id: &GameId,
+    game: &Game,
+    grading: Grading,
+) -> Option<DebriefView> {
     let Game::Ended {
         outcome,
         decisions,
@@ -56,8 +62,7 @@ pub fn build_debrief(prepared: &Prepared, game_id: &GameId, game: &Game) -> Opti
         sars: debrief_sars(scenario, decisions),
         bracket: bracket(scenario, game)?,
         brackets: brackets(scenario),
-        // Every credit is 1 until the reasons are graded.
-        score: score(scenario, game, |_| 1.0)?,
+        grading,
     })
 }
 

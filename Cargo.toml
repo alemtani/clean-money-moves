@@ -9,6 +9,7 @@ publish = false
 [workspace.dependencies]
 scenario = { path = "crates/scenario" }
 game = { path = "crates/game" }
+jev = { path = "crates/jev" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"

@@ -1,0 +1,63 @@
+import { expect, type Page, test } from "@playwright/test";
+import { decide, endTheDay } from "./decide";
+
+// Grading the reasons when the debrief opens (DESIGN.md §6.7), against the stub Jev
+// (jev-stub.mjs): "[slow]" holds its answer back for 3 s, "[fail]" fails the round. The bracket
+// shows at once; the points wait for the grading. Expected values from
+// fixtures/scenarios/fixture/EXPECTED.md ("Scoring"): a first-attempt catch of E on day 2,
+// A–D open, is 500 + ⌊99 × 18 ÷ 30⌋ = 559 with E's reason graded 1.
+
+const E = "Fixture School of Motoring";
+
+const shot = (page: Page, name: string, project: string) =>
+  page.locator("section.score").screenshot({
+    path: `test-results/screenshots/${name}-${project}.png`,
+    animations: "disabled",
+  });
+
+const status = (page: Page) => page.locator("section.score").getByRole("status");
+
+async function catchEOnDay2(page: Page, reason: string) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await decide(page, E, "SAR", reason);
+  await endTheDay(page);
+  await page.getByRole("link", { name: "See the debrief" }).click();
+  await expect(page.getByRole("heading", { name: "Debrief" })).toBeVisible();
+}
+
+test("the points show grading until the reasons are graded, then the score", async ({
+  page,
+}, info) => {
+  await catchEOnDay2(page, "Strangers paying in once. [slow]");
+
+  await expect(status(page)).toHaveText("Grading your reasons…");
+  await expect(page.getByRole("heading", { name: "Your score", exact: true })).toBeVisible();
+  await expect(page.getByText("Bracket: 1st attempt, day 2 (500–599).")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Points by client" })).toHaveCount(0);
+  await shot(page, "grading-pending", info.project.name);
+
+  await expect(page.getByRole("heading", { name: "Your score: 559" })).toBeVisible();
+  await expect(status(page)).toHaveCount(0);
+  await expect(page.getByText("Earned 18 of 30: 500 + ⌊99 × 18 ÷ 30⌋ = 559.")).toBeVisible();
+  await shot(page, "grading-ready", info.project.name);
+
+  // The score is stored: opening the debrief again shows it at once.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Your score: 559" })).toBeVisible();
+});
+
+test("a failed grading says the points aren't ready yet, and the bracket stands", async ({
+  page,
+}, info) => {
+  await catchEOnDay2(page, "Strangers paying in once. [fail]");
+
+  await expect(status(page)).toHaveText(
+    "We couldn't work out your points yet. Come back to this debrief later and we'll try again.",
+  );
+  await expect(page.getByRole("heading", { name: "Your score", exact: true })).toBeVisible();
+  await expect(page.locator("tr.yours")).toHaveText("1st attempt, day 2500–599Yours");
+  await expect(page.getByRole("list", { name: "Points by client" })).toHaveCount(0);
+  await shot(page, "grading-failed", info.project.name);
+});
