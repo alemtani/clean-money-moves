@@ -128,7 +128,7 @@ mod tests {
                     url: "https://openrouter.ai/api/alpha/decisions".into(),
                     key: None,
                     timeout: Duration::from_secs(60),
-                    sweep_every: Duration::from_secs(30),
+                    sweep_every: Duration::from_secs(10),
                 },
             })
         );
@@ -201,7 +201,7 @@ mod tests {
                 url: "http://stub/decisions".into(),
                 key: Some(ApiKey("sk-test".into())),
                 timeout: Duration::from_secs(5),
-                sweep_every: Duration::from_secs(30),
+                sweep_every: Duration::from_secs(10),
             }
         );
     }

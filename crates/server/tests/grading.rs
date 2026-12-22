@@ -243,15 +243,15 @@ async fn the_sweeper_grades_a_failed_round_again_backing_off_until_it_succeeds()
     assert_eq!(settled(&s, &token).await, json!({ "status": "failed" }));
     jev.wait_for(1).await;
 
-    // The first retry comes a minute after the failure, not before.
-    s.clock().advance(59_999);
+    // The first retry comes 10 s after the failure, not before.
+    s.clock().advance(9_999);
     jev.wait_for(1).await;
     s.clock().advance(1);
     jev.wait_for(2).await;
     assert_eq!(settled(&s, &token).await, json!({ "status": "failed" }));
 
-    // The second waits two minutes.
-    s.clock().advance(119_999);
+    // The second waits 20 s.
+    s.clock().advance(19_999);
     jev.wait_for(2).await;
     jev.fail(false);
     s.clock().advance(1);
@@ -263,23 +263,22 @@ async fn the_sweeper_grades_a_failed_round_again_backing_off_until_it_succeeds()
 }
 
 #[tokio::test]
-async fn retries_back_off_to_at_most_an_hour_apart() {
+async fn retries_back_off_to_at_most_five_minutes_apart() {
     let jev = JevStub::start().await;
     jev.fail(true);
     let (s, token) = ended_game(&jev, &[SAR_E]).await;
     settled(&s, &token).await;
-    // Retries after 1, 2, 4, 8, 16, 32 minutes, then every 60.
-    for (n, minutes) in [
-        (2, 1),
-        (3, 2),
-        (4, 4),
-        (5, 8),
-        (6, 16),
-        (7, 32),
-        (8, 60),
-        (9, 60),
+    // Retries after 10, 20, 40, 80 and 160 s, then every 300 s.
+    for (n, seconds) in [
+        (2, 10),
+        (3, 20),
+        (4, 40),
+        (5, 80),
+        (6, 160),
+        (7, 300),
+        (8, 300),
     ] {
-        s.clock().advance(minutes * 60_000 - 1);
+        s.clock().advance(seconds * 1000 - 1);
         jev.wait_for(n - 1).await;
         s.clock().advance(1);
         jev.wait_for(n).await;

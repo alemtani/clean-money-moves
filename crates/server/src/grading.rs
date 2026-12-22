@@ -24,12 +24,13 @@ use crate::games::LoadedGame;
 use crate::store::ScenarioStore;
 
 /// The wait after a round's first failure before the sweeper grades it again. It doubles after
-/// each further failure, up to [`MAX_RETRY_AFTER_MS`], so a long outage costs little.
-pub const RETRY_AFTER_MS: i64 = 60_000;
-pub const MAX_RETRY_AFTER_MS: i64 = 3_600_000;
+/// each further failure, up to [`MAX_RETRY_AFTER_MS`]: quick enough that a blip goes unnoticed,
+/// and a long outage costs at most one round per game every five minutes.
+pub const RETRY_AFTER_MS: i64 = 10_000;
+pub const MAX_RETRY_AFTER_MS: i64 = 300_000;
 
-/// How often the sweeper looks for failed rounds that are due.
-pub const SWEEP_EVERY: Duration = Duration::from_secs(30);
+/// How often the sweeper looks for rounds that are due.
+pub const SWEEP_EVERY: Duration = Duration::from_secs(10);
 
 /// Jev, through OpenRouter's Decisions API. Without an API key, every round fails.
 pub struct Grader {
@@ -222,7 +223,7 @@ fn read_score(json: &str) -> Score {
 
 /// The wait before grading a round again that has failed `attempts` times.
 fn retry_after(attempts: u32) -> i64 {
-    let doublings = attempts.saturating_sub(1).min(6);
+    let doublings = attempts.saturating_sub(1).min(5);
     (RETRY_AFTER_MS << doublings).min(MAX_RETRY_AFTER_MS)
 }
 
@@ -246,8 +247,11 @@ impl Ctx {
     }
 }
 
-/// Start the sweeper: every `every`, grade again each failed round whose wait is over. It
-/// stops once the server has, holding the database only while it sweeps.
+/// Start the sweeper: every `every`, grade again each failed round whose wait is over and each
+/// pending one whose lease ran out. It runs for as long as the server does: a sweep that fails
+/// is logged and the next one tries again. It stops only once the server has stopped and closed
+/// its database (it holds the database only while it sweeps); the next server process starts a
+/// new sweeper, which picks up every unfinished round.
 pub(crate) fn spawn_sweeper(state: &AppState, every: Duration) {
     let db: WeakDb = state.db.downgrade();
     let deps = state.deps.clone();

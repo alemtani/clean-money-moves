@@ -353,7 +353,7 @@ async fn a_broken_database_is_refused() {
     ));
 }
 
-/// The sweeper's look for unfinished rounds (every 30 s) reads an index of the pending and failed
+/// The sweeper's look for unfinished rounds (every 10 s) reads an index of the pending and failed
 /// rows only, not the whole table.
 #[tokio::test]
 async fn the_sweeper_finds_unfinished_rounds_through_an_index() {

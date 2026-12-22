@@ -8,7 +8,7 @@
 -- so scores can be sorted and indexed later.
 --
 -- Indexes: a game's row is found by its primary key. The sweeper's look for unfinished rounds,
--- every half minute, reads debriefs_unfinished: a partial index holding only the pending and
+-- every 10 s, reads debriefs_unfinished: a partial index holding only the pending and
 -- failed rows, so it stays small and a finished row leaves it.
 
 CREATE TABLE debriefs (
