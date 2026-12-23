@@ -208,7 +208,7 @@ li p {
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  margin-top: 20px;
+  margin-top: 8px;
   padding: 4px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -662,15 +662,41 @@ details.typology summary {
 .menu button[aria-current="page"] {
   font-weight: 600;
 }
-/* The day window: a slider from day 1 to today. View only. */
+/* The day window: a button per day so far, scrolling sideways on its own. View only. */
 .day-window {
-  margin-top: 14px;
-  padding: 12px 16px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  margin-top: 20px;
 }
-.day-window .label,
+.day-window .days {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+}
+.day-window .days button {
+  flex: none;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+  background: none;
+  border-radius: 3px 3px 0 0;
+  box-shadow: none;
+}
+.day-window .days button:hover {
+  color: var(--bright);
+  filter: none;
+}
+.day-window .days button[aria-pressed="true"] {
+  font-weight: 700;
+  color: var(--bright);
+  background: var(--raised);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.day-window p {
+  margin: 8px 0 0;
+  color: var(--amber);
+}
 .money-chart h4 {
   margin: 0;
   font-size: 11px;
@@ -679,44 +705,10 @@ details.typology summary {
   text-transform: uppercase;
   color: var(--muted);
 }
-.day-window .today {
-  padding: 1px 8px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--on-accent);
-  background: var(--accent);
-  border-radius: 999px;
-}
-.day-window input[type="range"] {
-  width: 100%;
-  margin: 12px 0 4px;
-  accent-color: var(--accent);
-}
-.day-window .ticks {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: var(--muted);
-}
-.day-window .ticks .selected {
-  color: var(--bright);
-  font-weight: 700;
-}
-.day-window .note,
 .money-chart .note {
   margin: 8px 0 0;
   font-size: 12px;
   color: var(--muted);
-}
-/* Under the graph: the chart beside the table on a wide screen, one above the other on a phone. */
-@media (min-width: 900px) {
-  .chart-table {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: 14px;
-    align-items: start;
-  }
 }
 /* The money chart keeps its natural width (fixed day columns) and scrolls sideways. */
 .money-chart {
@@ -1213,24 +1205,6 @@ tr.alert-detail td {
   border: 1px solid var(--line);
   border-radius: 3px;
 }
-.feed-switch {
-  display: flex;
-  padding: 3px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-}
-.feed-switch button {
-  min-height: 36px;
-  padding: 6px 12px;
-  color: var(--muted);
-  background: none;
-  box-shadow: none;
-}
-.feed-switch button[aria-pressed="true"] {
-  color: var(--bright);
-  background: var(--raised);
-}
 /* The raw table, in the feed and the debrief: a table where its panel has room for every column,
  * else a stack of cards as wide as the panel, with its sort headings as a row of buttons. A card
  * reads from → to with the amount paid at the top right, then day, time, format, reference and
@@ -1345,44 +1319,88 @@ tr.alert-detail td {
     flex-basis: 100%;
   }
 }
-/* The grouped table: a header per day, then a row per counterparty. */
-.grouped th,
-.grouped td {
-  padding: 8px 10px;
+
+/* Who moved money: a row per counterparty, opening into its payments. */
+.parties {
+  margin-top: 14px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
-.grouped .day-head th {
-  padding-top: 10px;
-  color: var(--ink);
-  font-weight: 700;
+.parties h4 {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.parties h4::before {
+  content: "// " / "";
+  color: var(--accent);
+}
+.parties .sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.parties > .sub {
+  margin-top: 6px;
+}
+.party-list {
+  display: block;
+  margin: 6px 0 0;
+}
+.party,
+.payments li {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.party + .party {
+  border-top: 1px solid var(--line);
+}
+.party summary {
+  display: grid;
+  grid-template-columns: 1.4em minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 8px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.party summary::-webkit-details-marker {
+  display: none;
+}
+.party summary:hover {
   background: var(--raised);
 }
-.grouped .day-head span {
-  margin-left: 12px;
-  font-weight: 400;
-  letter-spacing: normal;
-  text-transform: none;
-  color: var(--muted);
+.party summary:focus-visible,
+.quiet > summary:focus-visible {
+  outline: 2px solid var(--ref);
 }
-.grouped td.way {
-  color: var(--muted);
-}
-.grouped tr.in td.way {
+.party .way.in {
   color: var(--green);
 }
-.grouped tr.out td.way {
-  color: var(--red);
+.party .way.out {
+  color: var(--amber);
 }
-.grouped td.who {
+.party .who,
+.party .amount {
+  font-weight: 500;
   color: var(--bright);
 }
-.grouped td.count {
+.party summary .sub {
+  grid-column: 2;
+}
+.party summary .when {
+  grid-column: 3;
+}
+.party .amount,
+.party .when {
   text-align: right;
 }
-.grouped td.format,
-.grouped td.time {
-  color: var(--ink);
-}
-.grouped .new {
+.party .new {
   margin-left: 8px;
   padding: 0 6px;
   font-size: 10px;
@@ -1392,82 +1410,52 @@ tr.alert-detail td {
   border: 1px solid var(--accent);
   border-radius: 8px;
 }
-.grouped tr.more td {
-  text-align: center;
+.party details > .sub,
+.payments {
+  padding-left: calc(1.4em + 8px);
 }
-/* Names and format lists wrap, so the table fits its panel rather than scrolling sideways. */
-.grouped td.who,
-.grouped td.format {
-  white-space: normal;
+.payments {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 12px;
+  font-size: 12px;
 }
-/* On a phone the table is a stack of cards as wide as the panel: who (and their bank) with the
- * total at the top right, then way, count, format and time. */
-@media (max-width: 640px) {
-  .grouped,
-  .grouped caption,
-  .grouped tbody,
-  .grouped tr.day-head,
-  .grouped tr.day-head th,
-  .grouped tr.more,
-  .grouped tr.more td {
-    display: block;
-  }
-  .grouped thead {
-    display: none;
-  }
-  .grouped tr.day-head th {
-    white-space: normal;
-  }
-  .grouped tr.group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: start;
-    column-gap: 10px;
-    padding: 10px 14px;
-    border-bottom: 1px solid #1a2130;
-  }
-  /* Ends the first line: who and the total. */
-  .grouped tr.group::after {
-    content: "";
-    order: 1;
-    flex-basis: 100%;
-  }
-  .grouped tr.group td {
-    order: 2;
-    min-width: 0;
-    margin-top: 4px;
-    padding: 0;
-    border: 0;
-    text-align: left;
-  }
-  .grouped tr.group td.who {
-    order: 0;
-    flex: 1 1 0;
-    margin-top: 0;
-    overflow-wrap: anywhere;
-  }
-  .grouped tr.group td.amount {
-    order: 0;
-    margin-top: 0;
-    text-align: right;
-  }
-  /* A tapped card is highlighted whole, not cell by cell. */
-  .grouped tr.group:hover {
-    background: #172030;
-  }
-  .grouped tr.group:hover td {
-    background: none;
-  }
-  /* So is an alerted card. */
-  .grouped tr.group.alerted {
-    background: rgba(255, 93, 108, 0.1);
-    box-shadow: inset 4px 0 0 var(--red);
-  }
-  .grouped tr.group.alerted td {
-    background: none;
-    box-shadow: none;
-  }
-  .grouped tr.group td.count::after {
-    content: "×";
-  }
+.payments li {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr) auto;
+  column-gap: 8px;
+  color: var(--muted);
+}
+.payments strong {
+  font-weight: 500;
+}
+.quiet > summary,
+button.unfold {
+  padding: 10px 0;
+  font-size: 13px;
+  color: var(--accent);
+  cursor: pointer;
+}
+button.unfold {
+  display: block;
+  width: 100%;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  background: none;
+  box-shadow: none;
+}
+/* What a player can ask for: the graph, the chart, every payment. */
+.fold {
+  margin-top: 8px;
+}
+.fold > button.unfold::before {
+  content: "▸ " / "";
+}
+.fold > button.unfold[aria-expanded="true"]::before {
+  content: "▾ " / "";
+}
+.fold > section {
+  margin-top: 0;
 }

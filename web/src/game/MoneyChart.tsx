@@ -45,7 +45,7 @@ export function MoneyChart({
         <span className="net">net flow since day 1</span>
       </p>
       <p className="note">
-        Net flow, not balance: there are no opening balances. Tap a day to move the window.
+        Net flow, not balance: there are no opening balances. Tap a day to look back at it.
       </p>
     </section>
   );

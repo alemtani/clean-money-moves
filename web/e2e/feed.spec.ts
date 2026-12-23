@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// M2 visualizations (#57): the grouped transaction feed, its filters and the raw feed. Every
+// Who a client dealt with, a row per counterparty, and every payment with its filters. Every
 // expected value is worked out by hand from fixtures/scenarios/fixture/v1.json and EXPECTED.md
 // (USD per unit: GBP 1.25, EUR 1.1), mostly on E (Fixture School of Motoring) through day 3.
 
@@ -12,12 +12,12 @@ const shot = (page: Page, name: string, project: string) =>
   });
 
 const table = (page: Page) => page.getByRole("table", { name: "Transactions" });
-const days = (page: Page) => table(page).locator("tr.day-head");
-const groups = (page: Page) => table(page).locator("tr.group");
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
-const feed = (page: Page, name: string) =>
-  page.getByRole("group", { name: "Feed" }).getByRole("button", { name });
+const open = (page: Page, section: string) => page.getByRole("button", { name: section }).click();
 const filter = (page: Page, name: string) => page.getByRole("combobox", { name });
+const parties = (page: Page) => page.getByRole("region", { name: /^Who moved money/ });
+// The rows on show: the ones folded under "quiet" are hidden until it's opened.
+const party = (page: Page) => parties(page).locator(".party:visible");
 
 async function playToDay3(page: Page) {
   await page.goto("/");
@@ -27,133 +27,111 @@ async function playToDay3(page: Page) {
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
 }
 
-test("the feed is grouped by day, latest first, one row per counterparty", async ({
-  page,
-}, info) => {
+test("a client's day is a row per counterparty, the latest first", async ({ page }, info) => {
   await playToDay3(page);
   await tab(page, "Fixture School of Motoring").click();
-  await expect(feed(page, "Grouped")).toHaveAttribute("aria-pressed", "true");
   // EXPECTED.md, daily totals for E: day 3 in $62.50 (t25), out $2,200 (t22); t21 is internal.
-  await expect(days(page)).toHaveText([
-    "Day 3 · Saturdayin US$62.50 · out US$2,200.00",
-    "Day 2 · Fridayin US$2,437.50 · out US$0.00",
-    "Day 1 · Thursdayin US$1,187.50 · out US$0.00",
+  await expect(parties(page)).toContainText("Who moved money today");
+  await expect(parties(page)).toContainText("US$63 in, US$2.2k out.");
+  // t25 at 12:00, t22 at 09:05, t21 at 09:00. LessonBook's £50 came on each of the three days.
+  await expect(party(page).locator("summary")).toHaveText([
+    "←LessonBook Test Ltd£150 in3 payments, 1 today12:00",
+    "→Rhein Fahrzeuge Test GmbHNew€2k out1 payment09:05",
+    "⇄Own accounts£1.8k1 payment09:00",
   ]);
-  // Day 3 in time order: t21 at 09:00, t22 at 09:05, t25 at 12:00. Rhein Fahrzeuge is new today.
-  await expect(groups(page)).toHaveCount(8); // 3 on day 3, 3 on day 2, 2 on day 1
-  await expect(groups(page).nth(0)).toHaveText(
-    "⇄ ownFixture School of Motoring(same account)1£1,800.00≈ US$2,250.00ACH09:00",
-  );
-  await expect(groups(page).nth(1)).toHaveText(
-    // E's card expects £20 out a day: t22 is over it (EXPECTED.md, "Alerts", al_4).
-    "out →Rhein Fahrzeuge Test GmbHNewAlert@ Rhine Test Bank1€2,000.00FX≈ US$2,200.00ACH09:05",
-  );
-  await expect(groups(page).nth(2)).toHaveText(
-    "← inLessonBook Test Ltd@ Northgate Test Bank1£50.00≈ US$62.50Credit card12:00",
-  );
-  // NEW sits on each counterparty's first day: s2 and s3 on day 2, LessonBook and s1 on day 1.
-  await expect(groups(page).filter({ hasText: "New" })).toHaveCount(5);
-  await expect(groups(page).nth(5)).toContainText("C. MarchettiNew");
-  await expect(groups(page).nth(6)).toContainText("LessonBook Test LtdNew");
+  await shot(page, "parties", info.project.name);
+
+  // Quiet today: s3 and s2, last seen on day 2 at 16:10 and earlier, then s1 on day 1.
+  await parties(page).getByText("3 quiet today").click();
+  await expect(party(page)).toHaveCount(6);
+  await expect(party(page).nth(3)).toContainText("C. Marchetti");
+  await expect(party(page).nth(3)).toContainText("day 2");
+  await expect(party(page).nth(5)).toContainText("day 1");
+
+  // A tap opens every payment, exactly, latest first.
+  await party(page).nth(0).locator("summary").click();
+  await expect(party(page).nth(0)).toContainText("Banks with Northgate Test Bank");
+  await expect(party(page).nth(0).locator(".payments li")).toHaveText([
+    "d3 12:00LESSONBOOK · Credit card£50.00 in",
+    /^d2 .*£50\.00 in$/,
+    /^d1 .*£50\.00 in$/,
+  ]);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBe(0);
-  await shot(page, "grouped", info.project.name);
-
-  // C: day 1 was quiet, and t26 moves money between its own two accounts on day 3.
-  await tab(page, "Testmoor Athletic FC").click();
-  await expect(days(page).nth(2)).toHaveText("Day 1 · Thursdayno transactions");
-  await expect(groups(page).nth(0)).toContainText("⇄ ownTestmoor Athletic FC(their other account)");
+  await shot(page, "parties-open", info.project.name);
 });
 
-test("filters narrow both feeds, and the raw feed keeps every column", async ({ page }, info) => {
+test("looking back a day shows who was new then", async ({ page }, info) => {
   await playToDay3(page);
   await tab(page, "Fixture School of Motoring").click();
+  await page.getByRole("button", { name: "Day 2", exact: true }).click();
+  // Day 2: LessonBook again, and s2 and s3 for the first time (EXPECTED.md, first appearances).
+  await expect(parties(page)).toContainText("Who moved money on day 2");
+  await expect(party(page)).toHaveCount(3);
+  await expect(party(page).locator(".new")).toHaveCount(2);
+  await expect(party(page).filter({ hasText: "LessonBook" })).toContainText(
+    "2 payments, 1 that day",
+  );
+  await shot(page, "parties-day-2", info.project.name);
+
+  // C had no payments on day 1.
+  await tab(page, "Testmoor Athletic FC").click();
+  await page.getByRole("button", { name: "Day 1", exact: true }).click();
+  await expect(parties(page)).toContainText("Nobody. No payments.");
+});
+
+// Test Travel's day gets ten more senders, added to the view the server returns: past eight
+// rows the rest wait behind a button.
+test("a busy day folds past eight rows", async ({ page }) => {
+  await page.route(/\/api\/v1\/games\/[^/]+(\/actions)?$/, async (route) => {
+    const response = await route.fetch();
+    const view = await response.json();
+    const t27 = view.transactions?.find((t: { id: string }) => t.id === "t27");
+    for (let i = 0; t27 && i < 10; i++) {
+      view.transactions.push({ ...t27, id: `more${i}`, from: `acc_more${i}`, minute: 1100 + i });
+    }
+    await route.fulfill({ response, json: view });
+  });
+  await playToDay3(page);
+  await tab(page, "Test Travel").click();
+  // D's own day 3: the tour operator, the school and the card company, with the ten.
+  await expect(party(page)).toHaveCount(8);
+  await parties(page).getByRole("button", { name: "5 more today" }).click();
+  await expect(party(page)).toHaveCount(13);
+});
+
+test("filters narrow every payment, which keeps every column", async ({ page }, info) => {
+  await playToDay3(page);
+  await tab(page, "Fixture School of Motoring").click();
+  await open(page, "Every payment");
+  const raw = table(page).locator("tbody tr");
+  await expect(raw).toHaveCount(8);
 
   await filter(page, "Direction").selectOption({ label: "Out" });
-  await expect(groups(page)).toHaveCount(1);
-  await expect(groups(page)).toContainText("Rhein Fahrzeuge Test GmbH");
-  // Filtered, a day's totals are its rows' (t22 €2,000 = $2,200; t25 no longer counts), and days
-  // with nothing matching are hidden.
-  await expect(days(page)).toHaveText(["Day 3 · Saturdayin US$0.00 · out US$2,200.00"]);
-  await shot(page, "filtered-out", info.project.name);
+  await expect(raw).toHaveCount(1);
+  await expect(raw).toContainText("Rhein Fahrzeuge Test GmbH");
 
-  // A filter that matches nothing leaves no day, and says so.
   await filter(page, "Direction").selectOption({ label: "Own accounts" });
   await filter(page, "Format").selectOption({ label: "Credit card" });
-  await expect(days(page)).toHaveCount(0);
-  await expect(table(page)).toContainText("No matching transactions");
+  await expect(raw).toHaveCount(0);
+  await expect(page.getByText("No matching payments")).toBeVisible();
   await filter(page, "Format").selectOption({ label: "All" });
 
   await filter(page, "Direction").selectOption({ label: "All" });
   await filter(page, "Counterparty").selectOption({ label: "LessonBook Test Ltd" });
-  await expect(groups(page)).toHaveCount(3); // t25, t14, t04
-  // £50 = $62.50 in each day, nothing out.
-  await expect(days(page)).toHaveText([
-    "Day 3 · Saturdayin US$62.50 · out US$0.00",
-    "Day 2 · Fridayin US$62.50 · out US$0.00",
-    "Day 1 · Thursdayin US$62.50 · out US$0.00",
-  ]);
-  await shot(page, "filtered", info.project.name);
-
-  await feed(page, "Raw feed").click();
-  await expect(feed(page, "Raw feed")).toHaveAttribute("aria-pressed", "true");
-  const raw = table(page).locator("tbody tr");
-  await expect(raw).toHaveCount(3);
-  // t25: every column, as before grouping.
+  await expect(raw).toHaveCount(3); // t25, t14, t04
   await expect(raw.first()).toHaveText(
     "312:00LessonBook Test LtdFixture School of Motoring£50.00≈ US$62.50£50.00≈ US$62.50" +
       "Credit cardLESSONBOOK",
   );
   await shot(page, "raw", info.project.name);
 
-  // The choice of feed stays across tabs; the filters start afresh.
+  // The section stays open across tabs; the filters start afresh.
   await tab(page, "Test Street Bakery").click();
-  await expect(feed(page, "Raw feed")).toHaveAttribute("aria-pressed", "true");
   await expect(filter(page, "Counterparty")).toHaveValue("");
   await expect(raw).toHaveCount(7);
-});
-
-// Every grouped row's total, with its USD and FX tag, is in view without scrolling sideways
-// (#88). Test Travel's day-1 wire to Outback Tours gets two more payments, in other formats,
-// added to the view the server returns, for a row with a long format list.
-test("every grouped row's total is in view, without scrolling sideways", async ({ page }, info) => {
-  await page.route(/\/api\/v1\/games\/[^/]+(\/actions)?$/, async (route) => {
-    const response = await route.fetch();
-    const view = await response.json();
-    const t02 = view.transactions?.find((t: { id: string }) => t.id === "t02");
-    if (t02) {
-      view.transactions.push(
-        { ...t02, id: "t02b", minute: t02.minute + 1, format: "reinvestment" },
-        { ...t02, id: "t02c", minute: t02.minute + 2, format: "credit_card" },
-      );
-    }
-    await route.fulfill({ response, json: view });
-  });
-  await playToDay3(page);
-  const scroller = page.locator(".feed .table-scroll");
-  const clients = page.getByRole("tablist", { name: "Clients" }).getByRole("tab");
-  const names = await clients.allTextContents();
-  for (const name of names) {
-    await tab(page, name).click();
-    const box = (await scroller.boundingBox())!;
-    const width = await scroller.evaluate((e) => e.scrollWidth - e.clientWidth);
-    expect(width, `${name}: the table scrolls sideways`).toBe(0);
-    for (const amount of await groups(page).locator("td.amount").all()) {
-      const cell = (await amount.boundingBox())!;
-      const text = await amount.textContent();
-      expect(cell.x, `${name}, ${text}`).toBeGreaterThanOrEqual(box.x);
-      expect(cell.x + cell.width, `${name}, ${text}`).toBeLessThanOrEqual(box.x + box.width);
-    }
-  }
-  await tab(page, "Test Travel").click();
-  const outback = groups(page).filter({ hasText: "Outback Tours Test Pty" }).last(); // day 1
-  await expect(outback.locator("td.format")).toHaveText("Wire / Reinvestment / Credit card");
-  await page.locator(".feed").screenshot({
-    path: `test-results/screenshots/feed-fit-${info.project.name}.png`,
-    animations: "disabled",
-  });
 });
 
 // The raw feed sorts by any column (PRD §3.3); a second tap reverses it. E through day 3: t21
@@ -163,7 +141,7 @@ test("every grouped row's total is in view, without scrolling sideways", async (
 test("the raw feed sorts by a column, and back the other way", async ({ page }, info) => {
   await playToDay3(page);
   await tab(page, "Fixture School of Motoring").click();
-  await feed(page, "Raw feed").click();
+  await open(page, "Every payment");
   const references = table(page).locator("tbody td:nth-child(8)");
   // A reference cell also holds the Alert tag of an alerted row (E's card alerts most of them).
   const refs = (...texts: string[]) => texts.map((t) => new RegExp(`^${t}(Alert)?$`));
@@ -212,7 +190,7 @@ test("the raw feed sorts by a column, and back the other way", async ({ page }, 
 test("the raw feed fits its panel, sort headings included", async ({ page }, info) => {
   await playToDay3(page);
   await tab(page, "Fixture School of Motoring").click();
-  await feed(page, "Raw feed").click();
+  await open(page, "Every payment");
   const scroller = page.locator(".feed .table-scroll");
   const box = (await scroller.boundingBox())!;
   expect(await scroller.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);

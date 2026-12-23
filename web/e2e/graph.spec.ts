@@ -25,6 +25,7 @@ async function openE(page: Page) {
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.getByRole("button", { name: "Start day 2" }).click();
   await page.getByRole("tab", { name: "Fixture School of Motoring", exact: true }).click();
+  await page.getByRole("button", { name: "Graph of who pays whom" }).click();
 }
 
 /** On a phone the graph opens with `box` centred in its scrolling panel, which can still scroll
@@ -77,7 +78,7 @@ test("the graph marks first appearances and mutes counterparties not active toda
   await expectBadgesClear(page);
 
   // Day 1, through the day window: both senders are new, as everything is on day 1.
-  await page.getByRole("slider", { name: "Through day" }).fill("1");
+  await page.getByRole("button", { name: "Day 1", exact: true }).click();
   await expect(graph(page)).toHaveAccessibleName(
     "Counterparty graph of Fixture School of Motoring through day 1",
   );
@@ -145,7 +146,7 @@ test("the day window moves the graph back, with day N's marks", async ({ page })
   await expect(box(page, "Rhein Fahrzeuge Test GmbH, @ Rhine Test Bank, NEW")).toBeVisible();
 
   // Through day 2: no t22, so no recipient; Okonkwo-Hale and Marchetti are new again (t15, t16).
-  await page.getByRole("slider", { name: "Through day" }).fill("2");
+  await page.getByRole("button", { name: "Day 2", exact: true }).click();
   await expect(graph(page)).toHaveAccessibleName(
     "Counterparty graph of Fixture School of Motoring through day 2",
   );

@@ -24,8 +24,8 @@ async function openTheGame(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start" }).click();
   await page.getByRole("button", { name: "Start day 2" }).click();
-  // The raw feed: one row per transaction.
-  await page.getByRole("button", { name: "Raw feed" }).click();
+  // Every payment: one row per transaction.
+  await page.getByRole("button", { name: "Every payment" }).click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
 }
 

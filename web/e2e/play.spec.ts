@@ -44,8 +44,8 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
   await startTheCase(page);
   await shot(page, "briefing", project);
   await page.getByRole("button", { name: "Start day 2" }).click();
-  // The raw feed: one row per transaction.
-  await page.getByRole("button", { name: "Raw feed" }).click();
+  // Every payment: one row per transaction.
+  await page.getByRole("button", { name: "Every payment" }).click();
 
   // The game opens on day 2, with days 1 and 2 in the feed.
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
@@ -92,12 +92,12 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
 test("resumes the game after a reload", async ({ page }, testInfo) => {
   await startTheCase(page);
   await page.getByRole("button", { name: "Start day 2" }).click();
-  // The raw feed: one row per transaction.
-  await page.getByRole("button", { name: "Raw feed" }).click();
+  // Every payment: one row per transaction.
+  await page.getByRole("button", { name: "Every payment" }).click();
   await endDay(page, "Day 3 · Saturday");
 
   await page.reload();
-  await page.getByRole("button", { name: "Raw feed" }).click();
+  await page.getByRole("button", { name: "Every payment" }).click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
   await expect(rows(page)).toHaveCount(7);
 
@@ -111,8 +111,8 @@ test("resumes the game after a reload", async ({ page }, testInfo) => {
 test("Try again resubmits the same End day after the connection drops", async ({ page }) => {
   await startTheCase(page);
   await page.getByRole("button", { name: "Start day 2" }).click();
-  // The raw feed: one row per transaction.
-  await page.getByRole("button", { name: "Raw feed" }).click();
+  // Every payment: one row per transaction.
+  await page.getByRole("button", { name: "Every payment" }).click();
   await expect(rows(page)).toHaveCount(4);
 
   // Every attempt fails in the network (the client's own retries included) until we let one
