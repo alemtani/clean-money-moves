@@ -1,19 +1,19 @@
 //! The game view on the fixture (DESIGN.md §6.5). Expected values are from
 //! `fixtures/scenarios/fixture/EXPECTED.md` ("The state machine on the fixture", "Released
 //! transactions", "External counterparties in the view", the weekdays in "Setup") and, for the
-//! case header, client cards and verdict lines, from `v1.json` read by hand.
+//! case header and client cards, from `v1.json` read by hand.
 
 mod common;
 
 use common::{fixture, view_of};
 use game::view::{
     AccountView, CaseHeader, ClientView, CounterpartyView, GameView, ResolvedView, SarBanner,
-    SarView, Status,
+    SarView, Status, Verdict,
 };
 use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult, replay};
 use scenario::{
     AccountId, ClientId, ClientKind, Currency, Day, ExpectedActivity, PaymentFormat, ScenarioId,
-    TxnId, VerdictLine, Weekday,
+    TxnId, Weekday,
 };
 
 fn end_day() -> Action {
@@ -84,14 +84,41 @@ const BAKERY: &str = "Test Street Bakery";
 const ROBIN: &str = "Robin Testwell";
 const TESTMOOR: &str = "Testmoor Athletic FC";
 
-fn ended(outcome: Outcome, last_day: Day, verdict: &str) -> Status {
+/// DESIGN.md §2.2's words for `outcome`.
+fn verdict(outcome: Outcome) -> Verdict {
+    let (headline, detail) = match outcome {
+        Outcome::Caught => (
+            "You caught the launderer",
+            "Your report went in before the money got away.",
+        ),
+        Outcome::ClosedLaunderer => (
+            "You cleared the launderer",
+            "You closed their case without a report, and the money got away.",
+        ),
+        Outcome::OutOfSars => (
+            "You're out of reports",
+            "Both went to innocent clients, and the launderer got away.",
+        ),
+        Outcome::MoneyGone => (
+            "The money's gone",
+            "The launderer cashed out before you reported them.",
+        ),
+        Outcome::GaveUp => (
+            "You gave up",
+            "The case is closed, and the launderer got away.",
+        ),
+    };
+    Verdict {
+        headline: headline.into(),
+        detail: detail.into(),
+    }
+}
+
+fn ended(outcome: Outcome, last_day: Day) -> Status {
     Status::Ended {
         outcome,
         last_day,
-        verdict: VerdictLine {
-            text: verdict.into(),
-            gloss: None,
-        },
+        verdict: verdict(outcome),
         due_out: None,
     }
 }
@@ -101,19 +128,10 @@ fn caught_just_in_time() -> Status {
     Status::Ended {
         outcome: Outcome::Caught,
         last_day: 4,
-        verdict: VerdictLine {
-            text: CAUGHT.into(),
-            gloss: None,
-        },
+        verdict: verdict(Outcome::Caught),
         due_out: Some(50),
     }
 }
-
-const CAUGHT: &str = "Nicked. [leak:verdict-caught]";
-const OUT_OF_SARS: &str = "Wrong 'un. [leak:verdict-out-of-sars]";
-const MONEY_GONE: &str = "Done a runner. [leak:verdict-money-gone]";
-const GAVE_UP: &str = "Fair enough. [leak:verdict-gave-up]";
-const CLOSED_LAUNDERER: &str = "Shown the door. [leak:verdict-closed-launderer]";
 
 fn sar_view(index: u8, day: Day, client: &str, result: SarResult) -> SarView {
     SarView {
@@ -295,7 +313,7 @@ fn day_4_offers_every_client_with_2_sars_left() {
 #[test]
 fn ending_days_2_3_and_4_lets_the_money_go() {
     let v = view(&[end_day(), end_day(), end_day()]);
-    assert_eq!(v.status, ended(Outcome::MoneyGone, 4, MONEY_GONE));
+    assert_eq!(v.status, ended(Outcome::MoneyGone, 4));
     assert_eq!(v.version, 3);
     assert_eq!(v.sars, vec![]);
     assert_eq!(v.resolved, vec![]);
@@ -310,7 +328,7 @@ fn ending_days_2_3_and_4_lets_the_money_go() {
 #[test]
 fn a_sar_on_e_at_the_end_of_day_2_catches_them() {
     let v = view(&[sar("E")]);
-    assert_eq!(v.status, ended(Outcome::Caught, 2, CAUGHT));
+    assert_eq!(v.status, ended(Outcome::Caught, 2));
     assert_eq!(v.version, 1);
     assert_eq!(v.sars, vec![sar_view(1, 2, "E", SarResult::Launderer)]);
     // A SAR on the launderer resolves nobody: E stays among the clients.
@@ -385,7 +403,7 @@ fn a_cleared_client_has_no_transactions_facts_or_counterparties_in_the_view() {
 #[test]
 fn then_a_sar_on_a_runs_out_of_sars() {
     let v = view(&then(&[sar("A")]));
-    assert_eq!(v.status, ended(Outcome::OutOfSars, 3, OUT_OF_SARS));
+    assert_eq!(v.status, ended(Outcome::OutOfSars, 3));
     assert_eq!(v.version, 2);
     assert_eq!(
         v.sars,
@@ -405,7 +423,7 @@ fn then_a_sar_on_a_runs_out_of_sars() {
 fn then_a_sar_on_e_catches_them() {
     // Day 3 isn't the last day of play, so there's no near miss to tell.
     let v = view(&then(&[sar("E")]));
-    assert_eq!(v.status, ended(Outcome::Caught, 3, CAUGHT));
+    assert_eq!(v.status, ended(Outcome::Caught, 3));
     assert_eq!(
         v.sars,
         vec![
@@ -428,7 +446,7 @@ fn then_the_banner_is_gone_the_morning_after_next() {
 #[test]
 fn then_ending_days_3_and_4_lets_the_money_go() {
     let v = view(&then(&[end_day(), end_day()]));
-    assert_eq!(v.status, ended(Outcome::MoneyGone, 4, MONEY_GONE));
+    assert_eq!(v.status, ended(Outcome::MoneyGone, 4));
     assert_eq!(v.sars, vec![sar_view(1, 2, "C", SarResult::Innocent)]);
     assert_eq!(open(&v), ids(&["A", "B", "D", "E"]));
     assert_eq!(v.banner, None);
@@ -439,7 +457,7 @@ fn then_ending_days_3_and_4_lets_the_money_go() {
 #[test]
 fn a_wrong_first_sar_on_day_4_lets_the_money_go_with_no_extra_day() {
     let v = view(&[end_day(), end_day(), sar("D")]);
-    assert_eq!(v.status, ended(Outcome::MoneyGone, 4, MONEY_GONE));
+    assert_eq!(v.status, ended(Outcome::MoneyGone, 4));
     assert_eq!(v.sars, vec![sar_view(1, 4, "D", SarResult::Innocent)]);
     assert_eq!(open(&v), ids(&["A", "B", "C", "E"]));
     // D's transactions: t02, t06, t09, t17, t20, t27, t32, t34 and the school trip, t38–t41.
@@ -458,11 +476,7 @@ fn giving_up_ends_the_game_on_that_day() {
     ];
     for (actions, day, last_txn) in cases {
         let v = view(&actions);
-        assert_eq!(
-            v.status,
-            ended(Outcome::GaveUp, day, GAVE_UP),
-            "{actions:?}"
-        );
+        assert_eq!(v.status, ended(Outcome::GaveUp, day), "{actions:?}");
         assert_eq!(v.banner, None);
         assert_released_through(&v, last_txn);
     }
@@ -471,7 +485,7 @@ fn giving_up_ends_the_game_on_that_day() {
 #[test]
 fn giving_up_after_a_wrong_sar_keeps_it_cleared_and_drops_the_banner() {
     let v = view(&then(&[give_up()]));
-    assert_eq!(v.status, ended(Outcome::GaveUp, 3, GAVE_UP));
+    assert_eq!(v.status, ended(Outcome::GaveUp, 3));
     assert_eq!(v.resolved, vec![resolved("C", TESTMOOR, 2)]);
     assert_eq!(v.banner, None);
 }
@@ -555,10 +569,7 @@ fn closing_e_plays_on_like_any_close() {
 #[test]
 fn after_closing_e_the_last_day_ends_as_closed_the_launderer() {
     let v = view(&[close("E"), end_day(), end_day()]);
-    assert_eq!(
-        v.status,
-        ended(Outcome::ClosedLaunderer, 4, CLOSED_LAUNDERER)
-    );
+    assert_eq!(v.status, ended(Outcome::ClosedLaunderer, 4));
     assert_eq!(v.version, 3);
     assert_eq!(v.resolved, vec![resolved("E", FIXTURE_SCHOOL, 2)]);
     assert_eq!(v.sars, vec![]);
@@ -575,10 +586,7 @@ fn closing_e_beside_a_wrong_sar_plays_on_until_the_sars_run_out() {
     assert_eq!(v.banner, banner("C", SarResult::Innocent));
     assert_eq!(open(&v), ids(&["A", "B", "D"]));
     let v = view(&[batch, sar("A")]);
-    assert_eq!(
-        v.status,
-        ended(Outcome::ClosedLaunderer, 3, CLOSED_LAUNDERER)
-    );
+    assert_eq!(v.status, ended(Outcome::ClosedLaunderer, 3));
     assert_eq!(
         v.sars,
         vec![

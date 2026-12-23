@@ -4,7 +4,6 @@ import { CaseLine } from "../game/CaseLine";
 import type { DebriefView } from "../api/generated/DebriefView";
 import type { GameId } from "../api/generated/GameId";
 import type { GameView } from "../api/generated/GameView";
-import type { Outcome } from "../api/generated/Outcome";
 import type { Typology } from "../api/generated/Typology";
 import { DebriefFlow } from "../game/DebriefFlow";
 import { TxnTable } from "../game/TxnTable";
@@ -16,14 +15,6 @@ import type { Go } from "../route";
 import { GRADING_POLL_MS } from "../game/score";
 import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
-
-const OUTCOMES: Record<Outcome, string> = {
-  caught: "Caught",
-  closed_launderer: "Closed the launderer",
-  out_of_sars: "Out of SARs",
-  money_gone: "The money's gone",
-  gave_up: "Gave up",
-};
 
 const TYPOLOGIES: Record<Typology, string> = {
   fan_in: "fan-in",
@@ -70,11 +61,9 @@ export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }
     <main>
       <CaseLine header={game.case} />
       <h1>Debrief</h1>
-      <h2>{debrief.verdict.text}</h2>
-      {debrief.verdict.gloss !== null && <p>{debrief.verdict.gloss}</p>}
-      <p>
-        {OUTCOMES[debrief.outcome]} · ended on day {debrief.last_day}
-      </p>
+      <h2>{debrief.verdict.headline}</h2>
+      <p>{debrief.verdict.detail}</p>
+      <p>Ended on day {debrief.last_day}</p>
       <ScoreCard view={game} debrief={debrief} />
       <p>
         The launderer was <strong>{launderer}</strong>. The last payment went out at{" "}

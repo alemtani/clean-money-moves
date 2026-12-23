@@ -7,7 +7,7 @@
 
 use scenario::{Account, AccountId, AlertId, Day, Holder, Scenario, TxnId};
 
-use crate::build::verdict;
+use crate::view::Verdict;
 use crate::{Game, Outcome};
 
 /// When a response was made: what it may show.
@@ -43,10 +43,10 @@ impl From<&Game> for Moment {
 /// Something in a response that it must not show at its moment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Leak {
-    /// A `[leak:…]` marker, other than the verdict line's own once the game has ended.
+    /// A `[leak:…]` marker.
     Marker(String),
     /// The word "launderer", in any case, which only a game that ended on the launderer (caught,
-    /// or closed them) may show.
+    /// or closed them) may show. Any other ending may say it in its own verdict only.
     LaundererRole,
     /// `cash_out`.
     CashOut,
@@ -68,21 +68,12 @@ const SCORE_KEYS: [&str; 4] = [
     "\"grading\":",
     "\"score\":",
 ];
-const OUTCOMES: [Outcome; 5] = [
-    Outcome::Caught,
-    Outcome::ClosedLaunderer,
-    Outcome::OutOfSars,
-    Outcome::MoneyGone,
-    Outcome::GaveUp,
-];
 
 /// The leak checks for one scenario, worked out once.
 #[derive(Debug)]
 pub struct LeakScanner {
     /// Transaction and external account IDs, as quoted JSON strings.
     ids: Vec<Watched>,
-    /// For each outcome, the markers its verdict line carries.
-    verdict_markers: Vec<(Outcome, Vec<String>)>,
 }
 
 /// An ID and the first day a response may show it; `None` for never during a game.
@@ -115,39 +106,17 @@ impl LeakScanner {
             visible_from: a.updates.first().map(|u| u.day),
             leak: Leak::FutureAlert(a.id.clone()),
         });
-        let verdict_markers = OUTCOMES
-            .iter()
-            .map(|&outcome| {
-                let line = verdict(scenario, outcome);
-                let gloss = line.gloss.as_deref().unwrap_or_default();
-                (outcome, [markers(&line.text), markers(gloss)].concat())
-            })
-            .collect();
         LeakScanner {
             ids: txns.chain(external).chain(hidden).chain(alerts).collect(),
-            verdict_markers,
         }
     }
 
     /// Every leak in `json` for a response made at `moment`. Empty means clean.
     pub fn scan(&self, json: &str, moment: Moment) -> Vec<Leak> {
-        let mut leaks = self.marker_leaks(json, moment);
+        let mut leaks = markers(json);
         leaks.extend(word_leaks(json, moment));
         leaks.extend(self.id_leaks(json, moment.day()));
         leaks
-    }
-
-    /// Markers, less the verdict line's own once the game has ended.
-    fn marker_leaks(&self, json: &str, moment: Moment) -> Vec<Leak> {
-        let allowed: &[String] = match moment {
-            Moment::Playing { .. } => &[],
-            Moment::Ended { outcome, .. } => self.allowed_markers(outcome),
-        };
-        markers(json)
-            .into_iter()
-            .filter(|marker| !allowed.contains(marker))
-            .map(Leak::Marker)
-            .collect()
     }
 
     /// IDs a response through `day` can't show yet.
@@ -159,26 +128,24 @@ impl LeakScanner {
             .map(|w| w.leak.clone())
             .collect()
     }
-
-    fn allowed_markers(&self, outcome: Outcome) -> &[String] {
-        self.verdict_markers
-            .iter()
-            .find(|(o, _)| *o == outcome)
-            .map_or(&[], |(_, markers)| markers.as_slice())
-    }
 }
 
-/// The launderer's role, unless the game ended on them, the cash-out and the score.
+/// The launderer's role, unless the game ended on them or its verdict says it, the cash-out and
+/// the score.
 fn word_leaks(json: &str, moment: Moment) -> Vec<Leak> {
-    let on_launderer = matches!(
-        moment,
+    let names_launderer = match moment {
+        Moment::Playing { .. } => json.to_lowercase().contains("launderer"),
         Moment::Ended {
             outcome: Outcome::Caught | Outcome::ClosedLaunderer,
             ..
-        }
-    );
+        } => false,
+        Moment::Ended { outcome, .. } => json
+            .replace(&Verdict::from(outcome).detail, "")
+            .to_lowercase()
+            .contains("launderer"),
+    };
     let mut leaks = Vec::new();
-    if !on_launderer && json.to_lowercase().contains("launderer") {
+    if names_launderer {
         leaks.push(Leak::LaundererRole);
     }
     if json.contains("cash_out") {
@@ -214,13 +181,13 @@ fn quoted(id: &str) -> String {
 }
 
 /// Every `[leak:…]` marker in `text`, in order; an unclosed one runs to the end.
-fn markers(text: &str) -> Vec<String> {
+fn markers(text: &str) -> Vec<Leak> {
     let mut found = Vec::new();
     let mut rest = text;
     while let Some(start) = rest.find(MARKER) {
         let tail = &rest[start..];
         let end = tail.find(']').map_or(tail.len(), |close| close + 1);
-        found.push(tail[..end].to_string());
+        found.push(Leak::Marker(tail[..end].to_string()));
         rest = &tail[end..];
     }
     found

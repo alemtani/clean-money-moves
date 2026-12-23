@@ -339,13 +339,6 @@
           "wrong": ["It pays the same supplier in cash every single day."]
         }
       }
-    ],
-    "verdicts": {
-      "caught": { "text": "Nicked. [leak:verdict-caught]", "gloss": null },
-      "closed_launderer": { "text": "Shown the door. [leak:verdict-closed-launderer]", "gloss": null },
-      "out_of_sars": { "text": "Wrong 'un. [leak:verdict-out-of-sars]", "gloss": null },
-      "money_gone": { "text": "Done a runner. [leak:verdict-money-gone]", "gloss": null },
-      "gave_up": { "text": "Fair enough. [leak:verdict-gave-up]", "gloss": null }
-    }
+    ]
   }
 }

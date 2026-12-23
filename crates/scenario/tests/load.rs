@@ -220,16 +220,17 @@ fn a_file_without_reason_criteria_is_a_parse_error() {
     assert!(matches!(err, LoadError::Parse(_)), "{err:?}");
 }
 
+/// Files made before the game worded the endings carry `verdicts`; they load as if they didn't.
 #[test]
-fn a_file_without_the_closed_launderer_verdict_is_a_parse_error() {
-    let err = load_edited(|v| {
-        v["answer"]["verdicts"]
-            .as_object_mut()
-            .unwrap()
-            .remove("closed_launderer");
+fn an_older_files_verdict_lines_are_ignored() {
+    let with_lines = load_edited(|v| {
+        v["answer"]["verdicts"] = json!({ "caught": { "text": "Nicked.", "gloss": null } });
     })
-    .unwrap_err();
-    assert!(matches!(err, LoadError::Parse(_)), "{err:?}");
+    .unwrap();
+    let without = load_edited(|_| ()).unwrap();
+    let saved = serde_json::to_value(&with_lines).unwrap();
+    assert_eq!(saved, serde_json::to_value(&without).unwrap());
+    assert_eq!(saved["answer"].get("verdicts"), None);
 }
 
 #[test]

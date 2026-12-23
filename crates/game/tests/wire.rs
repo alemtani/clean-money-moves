@@ -5,7 +5,7 @@ use game::view::*;
 use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult};
 use scenario::{
     AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, ExpectedActivity, PaymentFormat,
-    ScenarioId, TxnId, VerdictLine, Weekday,
+    ScenarioId, TxnId, Weekday,
 };
 use serde_json::{Value, json};
 
@@ -364,9 +364,9 @@ fn an_ended_status_carries_the_outcome_and_verdict() {
     let status = Status::Ended {
         outcome: Outcome::MoneyGone,
         last_day: 3,
-        verdict: VerdictLine {
-            text: "Über alle Berge.".into(),
-            gloss: Some("Too late.".into()),
+        verdict: Verdict {
+            headline: "The money's gone".into(),
+            detail: "Too late.".into(),
         },
         due_out: None,
     };
@@ -376,7 +376,7 @@ fn an_ended_status_carries_the_outcome_and_verdict() {
             "state": "ended",
             "outcome": "money_gone",
             "last_day": 3,
-            "verdict": { "text": "Über alle Berge.", "gloss": "Too late." },
+            "verdict": { "headline": "The money's gone", "detail": "Too late." },
             "due_out": null
         })
     );

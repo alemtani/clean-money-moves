@@ -22,7 +22,7 @@ Five clients at UK Bank #29, the dataset's name; the shipped game shows a genera
 | 5 | **Days 3–5** | Same. A closed client leaves the tabs and joins the resolved list: name, day, and the reason given. | Day 4: Hartree starts paying out to new recipients in EUR, USD, CAD and CNY. Day 5: Hartree pays out €2.5M, **and** Brackenmoor receives 42 one-off transfers from 22 banks (£2.4M). That's the trap. |
 | 6 | **File a SAR** | At most one SAR per day, two per game. | End of day 5: SAR on Brackenmoor, "42 new senders in one day, looks like fan-in." |
 | 7 | **Wrong SAR** | Next morning: a red banner says the client isn't the launderer. 1 SAR left. The client leaves the tabs for the resolved list, marked *Cleared*. | Day 6: "Brackenmoor Athletic FC is clean. 1 SAR left." |
-| 8 | **Game ends** | No next day. A verdict screen with a short line in the bank's local flavour (§2.2), then the debrief. | End of day 6: SAR on Hartree, "strangers paying in once, then money going abroad." Verdict: **"Nicked."** |
+| 8 | **Game ends** | No next day. A verdict screen saying how it ended (§2.2), then the debrief. | End of day 6: SAR on Hartree, "strangers paying in once, then money going abroad." Verdict: **"You caught the launderer."** |
 | 9 | **Debrief** | The deterministic part shows at once: the reveal, the bracket, each client's verdict against the right decision, the analyst's walkthrough with its score. The points within the bracket fill in when Jev has graded the reasons, then the tailored feedback when the LLM call returns, each with a spinner on its own section (§6.7). | Bracket: 2nd attempt, day 6 (200–299). Reveal Hartree and day 8. Flow graph: 12 senders → Hartree → 13 recipients. Primrose closed on day 2, credited for its reason. Brackenmoor: 0, with feedback on the fan-in reasoning: one day, and the money stayed put. |
 | 10 | **After** | The debrief stays viewable from the case list. No replay of a case you've played: you know the answer. | |
 
@@ -46,13 +46,15 @@ A close on the launderer ends nothing: the client leaves the tabs like any other
 
 ### 2.2 Verdict lines
 
-Each scenario file carries five short verdict lines (caught, closed the launderer, out of SARs, money gone, gave up), written in the flavour of the bank's country. Where the line isn't English it comes with an English gloss; the rest of the UI stays English. Authored and reviewed with the debrief text. Placeholders:
+Each ending reads the same in every case, in plain English. The backend holds the words and sends them with the outcome; the app shows them as they come.
 
-| Scenario | Caught | Money gone |
+| Ending | Headline | Line under it |
 |---|---|---|
-| 28, UK Bank #29 | "Nicked." | "Done a runner." |
-| 183, Germany Bank #18 | "Erwischt!" (*Got you!*) | "Über alle Berge." (*Over the hills and far away.*) |
-| 211, Japan Bank #8 | "御用だ!" (*Goyō da!* The Edo-era constable's "You're under arrest!") | "後の祭り。" (*Ato no matsuri.* After the festival: too late.) |
+| Caught | You caught the launderer | Your report went in before the money got away. |
+| Closed the launderer | You cleared the launderer | You closed their case without a report, and the money got away. |
+| Out of SARs | You're out of reports | Both went to innocent clients, and the launderer got away. |
+| Money gone | The money's gone | The launderer cashed out before you reported them. |
+| Gave up | You gave up | The case is closed, and the launderer got away. |
 
 ## 3. Requirements
 
@@ -134,7 +136,7 @@ What follows for the game:
 
 ### 5.2 Writing the content
 
-References, counterparty names, case titles, KYC cards, verdict lines, each client's right decision, reason criteria and model answer, the debrief text and the walkthrough get a plain first version during implementation, then improve after the first playtests. Wording doesn't change the architecture, and scenario versioning (a game is pinned to its version) makes a content update a new version, not a migration. Shipped content is authored in the private admin repository (§6.9).
+References, counterparty names, case titles, KYC cards, each client's right decision, reason criteria and model answer, the debrief text and the walkthrough get a plain first version during implementation, then improve after the first playtests. Wording doesn't change the architecture, and scenario versioning (a game is pinned to its version) makes a content update a new version, not a migration. Shipped content is authored in the private admin repository (§6.9).
 
 ### 5.3 Disguising the source data
 
@@ -278,7 +280,7 @@ Why a version and not the day: "End day" moves the day forward, but give up does
 
 What `GET /games/{id}` and every action return. It's the whole visible state each time (about 100 KB of JSON for days 1–7, about 15 KB compressed), so there are no partial updates to get out of sync.
 
-- **Status:** `playing` with the current day, or `ended` with the outcome and verdict line. SARs left, and last night's SAR result for the morning banner.
+- **Status:** `playing` with the current day, or `ended` with the outcome and the verdict's words (§2.2). SARs left, and last night's SAR result for the morning banner.
 - **Open clients:** name, KYC card (individual or business, category, number of accounts, expected activity, word on the street), accounts.
 - **Resolved clients:** a list with each one's name, the day, and the reason given. No card, transactions or alerts: they have no tab.
 - **Alerts of open clients, as each stood at the end of day *d*:** rule, window, the transactions in it through day *d*, the rationale's measured numbers against the threshold, the time of the latest of those transactions (its last update), and "new" (opened on day *d*) or "updated" (updated on day *d*). An update on a later day isn't in the view, not even as a marker. The scenario file holds each alert as its updates, each with its day, time, the transactions it adds and its rationale, computed at build by the rulebook version the file names (PRD §3.8); the view takes the updates through day *d*. Each update in the view also lists which of its transactions it singles out (`singled_out`, PRD §3.8), worked out from its rule and the client's first appearances, not stored in the file.
@@ -298,7 +300,7 @@ Players inactive for 180 days are deleted with their games (a default; there's n
 
 ### 6.7 Debrief
 
-**Deterministic part.** Rendered from (scenario version, the game's decisions) whenever it's asked for: the launderer, cash-out day and time; the laundering transactions highlighted in the launderer's history, alerted or not; typology and flow graph; every client's verdict (the player's decision, day and reason against the right decision, the model answer and a sentence on why, decoys framed as their misconception); the analyst's walkthrough day by day with its score (§6.1); the bracket, with the rubric that set it; the verdict line. Never generated, never cached across games. Under 1 s.
+**Deterministic part.** Rendered from (scenario version, the game's decisions) whenever it's asked for: the launderer, cash-out day and time; the laundering transactions highlighted in the launderer's history, alerted or not; typology and flow graph; every client's verdict (the player's decision, day and reason against the right decision, the model answer and a sentence on why, decoys framed as their misconception); the analyst's walkthrough day by day with its score (§6.1); the bracket, with the rubric that set it; the verdict's words (§2.2). Never generated, never cached across games. Under 1 s.
 
 **Once the game has ended**, two stages run in the background, in order, and the app polls `GET /games/{id}/debrief` about once a second while either is `pending`. The action that ends the game starts grading: its pending row is stored in the same transaction as the action, so no ended game is left without one for the sweeper to find, and the round itself runs in the background without holding the response. So the score is usually in by the time the player opens the debrief from the verdict screen. Grading never runs during play: a game abandoned halfway costs no model calls.
 

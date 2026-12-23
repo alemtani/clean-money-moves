@@ -38,7 +38,7 @@ async function endDay(page: Page, day: number) {
 }
 
 async function seeTheDebrief(page: Page) {
-  await expect(heading(page)).toHaveText("Nicked. [leak:verdict-caught]");
+  await expect(heading(page)).toHaveText("You caught the launderer");
   await page.getByRole("link", { name: "See the debrief" }).click();
   await expect(page.getByRole("heading", { name: "Debrief" })).toBeVisible();
 }

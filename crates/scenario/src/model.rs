@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -383,7 +384,10 @@ pub struct AnswerKey {
     pub decoys: Vec<Decoy>,
     /// Each client's reason criteria, model answer and sample reasons.
     pub reasons: Vec<ReasonCriteria>,
-    pub verdicts: Verdicts,
+    /// An older file's lines for each ending. The game words the endings now, so they're read past
+    /// and never written.
+    #[serde(default, skip_serializing)]
+    pub verdicts: IgnoredAny,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -457,25 +461,6 @@ pub struct SampleReasons {
     pub misconception: Vec<String>,
     pub vague: Vec<String>,
     pub wrong: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Verdicts {
-    pub caught: VerdictLine,
-    pub closed_launderer: VerdictLine,
-    pub out_of_sars: VerdictLine,
-    pub money_gone: VerdictLine,
-    pub gave_up: VerdictLine,
-}
-
-/// A short line in the flavour of the bank's country, with an English gloss where needed.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct VerdictLine {
-    pub text: String,
-    pub gloss: Option<String>,
 }
 
 impl Scenario {

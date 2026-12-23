@@ -455,18 +455,10 @@ async fn a_reason_is_at_most_500_characters() {
     assert_eq!(view["sars"][0]["reason"], json!(longest));
 }
 
-/// An ended status, with the fixture's verdict line for `outcome` (copied from `v1.json`).
+/// An ended status, with its verdict.
 fn ended(outcome: &str, last_day: u8) -> Value {
-    let text = match outcome {
-        "caught" => "Nicked. [leak:verdict-caught]",
-        "closed_launderer" => "Shown the door. [leak:verdict-closed-launderer]",
-        "out_of_sars" => "Wrong 'un. [leak:verdict-out-of-sars]",
-        "money_gone" => "Done a runner. [leak:verdict-money-gone]",
-        "gave_up" => "Fair enough. [leak:verdict-gave-up]",
-        _ => unreachable!("{outcome}"),
-    };
     json!({ "state": "ended", "outcome": outcome, "last_day": last_day,
-            "verdict": { "text": text, "gloss": null }, "due_out": null })
+            "verdict": common::verdict(outcome), "due_out": null })
 }
 
 /// Caught on day 4, the last day of play: the cash-out `t36` was due out at 00:50 on day 5.

@@ -2,7 +2,7 @@
 //! debrief screen shows, with every choice made here: the launderer's transactions, their
 //! counterparties, and a decoy's note on a wrong SAR about it. Expected values are from
 //! `fixtures/scenarios/fixture/EXPECTED.md` ("Setup", "Released transactions", "First appearance
-//! of each counterparty", "The state machine on the fixture") and the answer key, verdict lines,
+//! of each counterparty", "The state machine on the fixture") and the answer key,
 //! accounts and rates in `v1.json`, read by hand.
 
 mod common;
@@ -14,7 +14,7 @@ use game::view::{
 };
 use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult, build_debrief, replay};
 use scenario::{
-    AccountId, ClientId, Currency, Day, LaundererText, PaymentFormat, TxnId, Typology, VerdictLine,
+    AccountId, ClientId, Currency, Day, LaundererText, PaymentFormat, TxnId, Typology,
     WalkthroughStep,
 };
 
@@ -50,13 +50,6 @@ fn ended(actions: &[Action]) -> DebriefView {
     debrief(actions).expect("the game has ended")
 }
 
-fn verdict(text: &str) -> VerdictLine {
-    VerdictLine {
-        text: text.into(),
-        gloss: None,
-    }
-}
-
 fn sar_view(index: u8, day: Day, client: &str, result: SarResult, reason: &str) -> DebriefSar {
     DebriefSar {
         sar: SarView {
@@ -81,9 +74,9 @@ fn with_note(sar: DebriefSar, misconception: &str, explanation: &str) -> Debrief
     }
 }
 
-/// What differs between endings: the outcome, last day, verdict and SARs.
-fn ending(d: &DebriefView) -> (Outcome, Day, VerdictLine, Vec<DebriefSar>) {
-    (d.outcome, d.last_day, d.verdict.clone(), d.sars.clone())
+/// What differs between endings: the outcome, last day and SARs.
+fn ending(d: &DebriefView) -> (Outcome, Day, Vec<DebriefSar>) {
+    (d.outcome, d.last_day, d.sars.clone())
 }
 
 fn txn_ids(ids: &[&str]) -> Vec<TxnId> {
@@ -106,7 +99,6 @@ fn a_sar_on_e_on_day_2_is_caught() {
         (
             Outcome::Caught,
             2,
-            verdict("Nicked. [leak:verdict-caught]"),
             vec![sar_view(1, 2, "E", SarResult::Launderer, reason)],
         )
     );
@@ -119,7 +111,6 @@ fn two_wrong_sars_run_out_of_sars() {
         (
             Outcome::OutOfSars,
             3,
-            verdict("Wrong 'un. [leak:verdict-out-of-sars]"),
             // Both are decoys, so each wrong SAR carries its note.
             vec![
                 with_note(
@@ -145,7 +136,6 @@ fn a_wrong_sar_on_a_client_with_no_decoy_has_no_note() {
         (
             Outcome::MoneyGone,
             4,
-            verdict("Done a runner. [leak:verdict-money-gone]"),
             vec![sar_view(1, 2, "B", SarResult::Innocent, "card game")],
         )
     );
@@ -161,12 +151,7 @@ fn closing_e_closes_the_launderer() {
             end_day(),
             end_day()
         ])),
-        (
-            Outcome::ClosedLaunderer,
-            4,
-            verdict("Shown the door. [leak:verdict-closed-launderer]"),
-            vec![],
-        )
+        (Outcome::ClosedLaunderer, 4, vec![],)
     );
 }
 
@@ -174,12 +159,7 @@ fn closing_e_closes_the_launderer() {
 fn three_end_days_and_the_money_is_gone() {
     assert_eq!(
         ending(&ended(&[end_day(), end_day(), end_day()])),
-        (
-            Outcome::MoneyGone,
-            4,
-            verdict("Done a runner. [leak:verdict-money-gone]"),
-            vec![],
-        )
+        (Outcome::MoneyGone, 4, vec![],)
     );
 }
 
@@ -187,12 +167,7 @@ fn three_end_days_and_the_money_is_gone() {
 fn giving_up_on_day_2() {
     assert_eq!(
         ending(&ended(&[Action::GiveUp {}])),
-        (
-            Outcome::GaveUp,
-            2,
-            verdict("Fair enough. [leak:verdict-gave-up]"),
-            vec![],
-        )
+        (Outcome::GaveUp, 2, vec![],)
     );
 }
 

@@ -5,7 +5,7 @@
 //! for the day and the open clients, and the status, SARs, banner and resolved clients from the
 //! state.
 
-use scenario::{BankId, ClientId, Day, Holder, Minute, Scenario, VerdictLine};
+use scenario::{BankId, ClientId, Day, Holder, Minute, Scenario};
 
 use crate::alerts::{alert_views, tag_transactions};
 use crate::state::last_day;
@@ -45,7 +45,7 @@ impl Prepared {
 
 /// Everything the player can see of `game`. Before the game ends this holds nothing hidden:
 /// no launderer, labels, cash-out day or future days. Once it has ended it shows days 1 to the
-/// last day played and the verdict line for the outcome; the rest is the debrief's.
+/// last day played and the verdict; the rest is the debrief's.
 pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameView {
     let scenario = &prepared.scenario;
     let (day, decisions) = game.shown();
@@ -80,7 +80,7 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
     }
 }
 
-/// Playing with today's SAR options, or ended with the verdict line. `facts` are the view's,
+/// Playing with today's SAR options, or ended with the verdict. `facts` are the view's,
 /// for today's weekday.
 fn status(game: &Game, scenario: &Scenario, facts: &Facts) -> Status {
     match game {
@@ -95,7 +95,7 @@ fn status(game: &Game, scenario: &Scenario, facts: &Facts) -> Status {
         } => Status::Ended {
             outcome: *outcome,
             last_day: *last_day,
-            verdict: verdict(scenario, *outcome).clone(),
+            verdict: (*outcome).into(),
             due_out: due_out(scenario, *outcome, *last_day),
         },
     }
@@ -117,18 +117,6 @@ pub(crate) fn cash_out_minute(scenario: &Scenario) -> Minute {
         .iter()
         .find(|t| t.id == answer.cash_out_txn)
         .map_or(0, |t| t.minute)
-}
-
-/// The verdict line for `outcome`.
-pub(crate) fn verdict(scenario: &Scenario, outcome: Outcome) -> &VerdictLine {
-    let verdicts = &scenario.answer.verdicts;
-    match outcome {
-        Outcome::Caught => &verdicts.caught,
-        Outcome::ClosedLaunderer => &verdicts.closed_launderer,
-        Outcome::OutOfSars => &verdicts.out_of_sars,
-        Outcome::MoneyGone => &verdicts.money_gone,
-        Outcome::GaveUp => &verdicts.gave_up,
-    }
 }
 
 /// The SARs among the decisions, in filing order, with their results.

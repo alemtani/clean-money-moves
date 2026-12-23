@@ -24,7 +24,7 @@ async function catchEOnDay2(page: Page) {
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
   await decide(page, "Fixture School of Motoring", "Report", "Strangers paying in once.");
   await endTheDay(page);
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Nicked. [leak:verdict-caught]");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("You caught the launderer");
   await page.getByRole("link", { name: "See the debrief" }).click();
 }
 
@@ -32,7 +32,7 @@ test("the debrief reveals the launderer, the pattern and what you could have see
   page,
 }, info) => {
   await catchEOnDay2(page);
-  await expect(page.getByText("Caught · ended on day 2")).toBeVisible();
+  await expect(page.getByText("Ended on day 2")).toBeVisible();
   await expect(
     page.getByText(
       "The launderer was Fixture School of Motoring. The last payment went out at 00:50 on day 5.",
