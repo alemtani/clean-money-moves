@@ -270,7 +270,7 @@ fn the_launderers_transactions_run_to_the_cash_out() {
 }
 
 #[test]
-fn the_cash_out_row_carries_its_reference_and_usd_amounts() {
+fn the_cash_out_row_carries_its_reference_and_home_amounts() {
     let d = ended(&[Action::GiveUp {}]);
     let t36 = d.launderer_transactions.iter().find(|t| t.id.0 == "t36");
     assert_eq!(
@@ -285,8 +285,8 @@ fn the_cash_out_row_carries_its_reference_and_usd_amounts() {
             currency_paid: Currency::GBP,
             amount_received: 1000.0,
             currency_received: Currency::GBP,
-            usd_paid: 1250.0,
-            usd_received: 1250.0,
+            home_paid: 1000.0,
+            home_received: 1000.0,
             format: PaymentFormat::Ach,
             reference: "CAR EXPORT [leak:day5-reference]".into(),
             alerts: vec![],
@@ -331,25 +331,31 @@ fn node(account: &str, label: &str, role: FlowRole) -> FlowNode {
     }
 }
 
-fn edge(from: &str, to: &str, day: Day, minute: u16, amount_usd: f64, visible: bool) -> FlowEdge {
+fn edge(from: &str, to: &str, day: Day, minute: u16, amount_home: f64, visible: bool) -> FlowEdge {
     FlowEdge {
         from: AccountId::new(from),
         to: AccountId::new(to),
         day,
         minute,
-        amount_usd,
+        amount_home,
         visible,
     }
 }
 
 /// The laundering transactions between accounts, plus the hidden hop, in time order. `t21` and
 /// `t29` are conversions inside E's own account, so they move no money between accounts and
-/// aren't edges. USD at GBP 1.25 and EUR 1.1, on the amount paid.
+/// aren't edges. Pounds on the amount paid: € at 1.1 / 1.25,
+/// $ at 1 / 1.25.
 #[test]
 fn the_flow_graph_runs_from_the_senders_through_e_to_the_recipients() {
     use FlowRole::{Counterparty, Hidden, Launderer};
+    let mut flow = ended(&[Action::GiveUp {}]).flow;
+    for edge in &mut flow.edges {
+        // To the penny: €2,000 converts to £1,760 but for the last bit.
+        edge.amount_home = (edge.amount_home * 100.0).round() / 100.0;
+    }
     assert_eq!(
-        ended(&[Action::GiveUp {}]).flow,
+        flow,
         FlowGraph {
             nodes: vec![
                 node("acc_x_s1", "A. Pennyworth", Counterparty),
@@ -363,18 +369,18 @@ fn the_flow_graph_runs_from_the_senders_through_e_to_the_recipients() {
             ],
             edges: vec![
                 // t05 £900, 14:00 day 1.
-                edge("acc_x_s1", "acc_e1", 1, 840, 1125.0, true),
+                edge("acc_x_s1", "acc_e1", 1, 840, 900.0, true),
                 // The hidden hop: £1,250 at 23:00 on day 1, at other banks.
-                edge("acc_h_u1", "acc_x_s2", 1, 1380, 1562.5, false),
+                edge("acc_h_u1", "acc_x_s2", 1, 1380, 1250.0, false),
                 // t15 £1,200 and t16 £700, day 2.
-                edge("acc_x_s2", "acc_e1", 2, 930, 1500.0, true),
-                edge("acc_x_s3", "acc_e1", 2, 970, 875.0, true),
+                edge("acc_x_s2", "acc_e1", 2, 930, 1200.0, true),
+                edge("acc_x_s3", "acc_e1", 2, 970, 700.0, true),
                 // t22 €2,000, day 3.
-                edge("acc_e1", "acc_x_r1", 3, 545, 2200.0, true),
+                edge("acc_e1", "acc_x_r1", 3, 545, 1760.0, true),
                 // t30 $1,500, day 4.
-                edge("acc_e1", "acc_x_r2", 4, 40, 1500.0, true),
+                edge("acc_e1", "acc_x_r2", 4, 40, 1200.0, true),
                 // t36 £1,000, the cash-out.
-                edge("acc_e1", "acc_x_r3", 5, 50, 1250.0, true),
+                edge("acc_e1", "acc_x_r3", 5, 50, 1000.0, true),
             ],
         }
     );

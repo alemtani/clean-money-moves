@@ -38,8 +38,8 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 ## Currency
 
-- **Default.** USD equivalents use a fixed rate table built from the dataset's own cross-currency transactions, checked against 2022 rates, frozen into each scenario file.
-- USD is the one reading currency, for a newcomer rather than for an analyst's realism: every amount not in USD shows its USD equivalent, and the home currency, named once in the case header, decides only the "FX" tag on amounts not in it.
+- **Default.** Conversions use a fixed rate table built from the dataset's own cross-currency transactions, checked against 2022 rates, frozen into each scenario file.
+- The bank's home currency, named in the case header, is the one reading currency, because the KYC card is written in it and an analyst compares against the card. The server sends every alert amount, daily total and row total in it. A payment keeps the currency it was made in; one in foreign currency is tagged "FX" and shows its home-currency equivalent. The foreign activity alert names its currencies. Alert rules still measure in USD, so they're the same at every bank, and their USD thresholds are shown converted and rounded.
 
 ## Typologies
 
@@ -64,7 +64,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - On a phone the counterparty graph drops its edge labels and cuts long names; tapping a box or an edge shows its details in a card under the graph (desktop has the labels and the card too).
 - Transfers between one client's own accounts aren't drawn in its counterparty graph; the table shows them.
 - The counterparty list marks NEW on the counterparty's first day for the client, relative to the day shown, so stepping back through the days shows who was new on each. Muting stays the graph's.
-- The debrief's flow graph puts accounts in columns by hop distance from the launderer and steps through the hops in time order ("◀ Step / Step ▶", from all hops down to one and back). A seen hop takes its currency and format from the launderer's transaction with the same ends, day and minute, rather than a transaction ID on `FlowEdge`. If there's no such transaction, the label shows the server's USD amount only.
+- The debrief's flow graph puts accounts in columns by hop distance from the launderer and steps through the hops in time order ("◀ Step / Step ▶", from all hops down to one and back). A seen hop takes its currency and format from the launderer's transaction with the same ends, day and minute, rather than a transaction ID on `FlowEdge`. If there's no such transaction, the label shows the server's home-currency amount only.
 - No money-in/money-out chart: the day's totals head the counterparty list and the expected amounts are on the KYC card, so a chart of them adds reading without an answer. No balance either: the data has no opening balances and AMLworld doesn't conserve amounts (replaces PRD §3.7's "current balance").
 - The day window (a button per day, view only) sits above the client tabs and moves everything under them together: alerts, counterparty list, graph and table. The day shown is "today" for their markers. It's component state, not in the URL like the open tab: End day and a reopen land on today, so a past day is never taken for the current one, and an earlier day says the game hasn't moved. It stays put across tabs, to compare clients on one day.
 - **Default.** The pass-through lesson doesn't claim money leaves "in similar amounts", which doesn't hold in AMLworld. Teach timing and one-off counterparties.
@@ -172,7 +172,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 ## Contract (M0)
 
 - One JSON file per scenario version (`<id>/v<n>.json`). Everything hidden sits in the scenario's `answer` part, never on transactions or clients, so code building a view can't reach it by accident. The file holds days 1 to *k* only, with no calendar dates.
-- The loader parses and sorts by (day, minute, ID), and releasing day *d* is a prefix of that list. Every other check (IDs, days, the cash-out, a USD rate for every currency used, content) is `scenario::lint`, which runs as admin CI over every scenario file, using the tools from this repository's `main` (the server deploys from `main`), on each PR, push and daily. The server doesn't re-check scenario files.
+- The loader parses and sorts by (day, minute, ID), and releasing day *d* is a prefix of that list. Every other check (IDs, days, the cash-out, a USD rate for the home currency and every currency used, content) is `scenario::lint`, which runs as admin CI over every scenario file, using the tools from this repository's `main` (the server deploys from `main`), on each PR, push and daily. The server doesn't re-check scenario files.
 - The loader reads every format version ever shipped, upgrading old ones. A deployed version is never edited; a change is a new version, and startup refuses a changed hash.
 - Amounts are `f64`, summed in (day, minute, ID) order and compared through `money::approx_eq`. The rate table is approximate anyway.
 - The server holds scenarios in memory behind `ScenarioStore`. It can later load on demand behind the same interface.

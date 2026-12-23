@@ -99,7 +99,7 @@ test("the flow graph shows every hop, hidden ones included, numbered in time ord
   await expect(card(page).getByRole("paragraph")).toHaveText([
     "Upstream Holder [leak:hidden-account] → B. Okonkwo-Hale",
     "hidden hop",
-    "d1 23:00 · US$1,562.50",
+    "d1 23:00 · £1,250.00",
     "Between other banks: hidden from you",
   ]);
 });
@@ -116,7 +116,7 @@ test("the replay steps through the hops in time order and back to all of them", 
   await expect(card(page).getByRole("paragraph")).toHaveText([
     "A. Pennyworth → Fixture School of Motoring",
     "£900.00 · ACH",
-    "d1 14:00 · ≈ US$1,125.00",
+    "d1 14:00",
   ]);
 
   await next(page).click();
@@ -135,7 +135,7 @@ test("the replay steps through the hops in time order and back to all of them", 
   await expect(card(page).getByRole("paragraph")).toHaveText([
     "Fixture School of Motoring → Northern Car Exports Test",
     "£1,000.00 · ACH",
-    "d5 00:50 · ≈ US$1,250.00",
+    "d5 00:50",
     "The cash-out: the last payment",
   ]);
 
@@ -157,7 +157,7 @@ test("repeated hops and a cycle keep their labels apart", async ({ page }, info)
   await page.route(/\/api\/v1\/games\/[^/]+\/debrief$/, async (route) => {
     const response = await route.fetch();
     const debrief = await response.json();
-    const hop = { from: "acc_x_s2", to: "acc_e1", day: 2, amount_usd: 1500, visible: true };
+    const hop = { from: "acc_x_s2", to: "acc_e1", day: 2, amount_home: 1200, visible: true };
     debrief.flow.edges.push(
       ...[1020, 1080, 1140].map((minute) => ({ ...hop, minute })),
       { ...hop, from: "acc_e1", to: "acc_x_s1", day: 3, minute: 720 },

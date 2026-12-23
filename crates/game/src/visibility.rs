@@ -43,7 +43,7 @@ pub fn visible_to(scenario: &Scenario, day: Day, open: &[&ClientId]) -> Visible 
     }
 }
 
-/// The transactions of days 1 to `day`, in (day, minute, ID) order, with USD equivalents.
+/// The transactions of days 1 to `day`, in (day, minute, ID) order, with home-currency equivalents.
 ///
 /// `scenario` must have come through the loader ([`scenario::from_json`] or
 /// [`scenario::load_file`]), which sorts the transactions: the release is then a prefix of the
@@ -120,11 +120,11 @@ impl<'a> Walk<'a> {
         }
         let day = usize::from(txn.day) - 1;
         if let Some(client) = to {
-            self.daily[client][day].money_in_usd += txn.usd_received;
+            self.daily[client][day].money_in_home += txn.home_received;
             self.meet(client, &txn.from, txn.day);
         }
         if let Some(client) = from {
-            self.daily[client][day].money_out_usd += txn.usd_paid;
+            self.daily[client][day].money_out_home += txn.home_paid;
             self.meet(client, &txn.to, txn.day);
         }
         true
@@ -160,12 +160,9 @@ impl<'a> Walk<'a> {
             .zip(self.daily)
             .enumerate()
             .filter(|(i, _)| open[*i])
-            .map(|(_, (client, mut days))| {
-                accumulate_net_flow(&mut days);
-                ClientDaily {
-                    client: client.id.clone(),
-                    days,
-                }
+            .map(|(_, (client, days))| ClientDaily {
+                client: client.id.clone(),
+                days,
             })
             .collect();
         let facts = Facts {
@@ -198,8 +195,8 @@ fn txn_view(scenario: &Scenario, t: &Txn) -> TxnView {
         currency_paid: t.currency_paid,
         amount_received: t.amount_received,
         currency_received: t.currency_received,
-        usd_paid: t.amount_paid * usd_rate(scenario, t.currency_paid),
-        usd_received: t.amount_received * usd_rate(scenario, t.currency_received),
+        home_paid: to_home(scenario, t.amount_paid, t.currency_paid),
+        home_received: to_home(scenario, t.amount_received, t.currency_received),
         format: t.format,
         reference: t.reference.clone(),
         // Alerts depend on who is still open: the view adds them.
@@ -207,8 +204,19 @@ fn txn_view(scenario: &Scenario, t: &Txn) -> TxnView {
     }
 }
 
-/// Lint guarantees a rate for every currency used (DECISIONS.md "Contract (M0)").
-pub(crate) fn usd_rate(scenario: &Scenario, currency: Currency) -> f64 {
+/// `amount` of `currency` in the bank's home currency; an amount already in it is unchanged.
+pub(crate) fn to_home(scenario: &Scenario, amount: f64, currency: Currency) -> f64 {
+    // The rates divide first, so the home currency converts at exactly 1.
+    amount * (usd_rate(scenario, currency) / usd_rate(scenario, scenario.case.home_currency))
+}
+
+/// A USD amount, which is what the alert rules measure in, in the bank's home currency.
+pub(crate) fn usd_to_home(scenario: &Scenario, usd: f64) -> f64 {
+    usd / usd_rate(scenario, scenario.case.home_currency)
+}
+
+/// Lint guarantees a rate for the home currency and every currency used (DECISIONS.md "Contract (M0)").
+fn usd_rate(scenario: &Scenario, currency: Currency) -> f64 {
     scenario
         .usd_rates
         .get(&currency)
@@ -260,18 +268,8 @@ fn client_owners(scenario: &Scenario) -> HashMap<&AccountId, usize> {
 fn zero_totals(day: Day) -> DailyTotals {
     DailyTotals {
         day,
-        money_in_usd: 0.0,
-        money_out_usd: 0.0,
-        net_flow_usd: 0.0,
-    }
-}
-
-/// Net flow is money in minus money out, summed from day 1.
-fn accumulate_net_flow(totals: &mut [DailyTotals]) {
-    let mut net = 0.0;
-    for entry in totals {
-        net += entry.money_in_usd - entry.money_out_usd;
-        entry.net_flow_usd = net;
+        money_in_home: 0.0,
+        money_out_home: 0.0,
     }
 }
 

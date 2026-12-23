@@ -8,7 +8,7 @@ import type { FlowGraph } from "../api/generated/FlowGraph";
 import type { FlowNode } from "../api/generated/FlowNode";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
-import { formatAmount, formatPayment, formatTime, fxTag, usdEquivalent, withTag } from "../format";
+import { formatAmount, formatPayment, formatTime, fxTag, homeEquivalent, withTag } from "../format";
 import type { Detail } from "../graph/GraphCard";
 import type { GraphSelection } from "../graph/LayeredGraph";
 import { edgeWidth, type GraphEdge, type GraphInput, type GraphNode } from "../graph/layout";
@@ -90,7 +90,7 @@ export function debriefFlow(view: GameView, debrief: DebriefView): FlowModel {
     from: h.from,
     to: h.to,
     label: hopLabel(h, txns[i], view.case.home_currency),
-    width: edgeWidth(h.amount_usd),
+    width: edgeWidth(h.amount_home, view.case.home_currency),
     tone: !h.visible ? "hidden" : i === cashOut ? "cashout" : "laundering",
     labelAt: labelAt[i],
     ...(repeated(i) && { short: [] }),
@@ -134,18 +134,18 @@ function spread(hops: FlowEdge[], at: (h: FlowEdge) => number): number[] {
   });
 }
 
-/** Amount paid (tagged FX when foreign) and format, then day and time (and the server's USD
- * when not in USD). A hidden hop, or a seen one whose transaction isn't in the debrief, has only
- * the server's USD amount. */
+/** Amount paid (tagged FX when foreign) and format, then day and time (and its value in the
+ * home currency when foreign). A hidden hop, or a seen one whose transaction isn't in the debrief, has only
+ * the server's amount in the home currency. */
 function hopLabel(h: FlowEdge, txn: TxnView | undefined, home: Currency): string[] {
-  const usd = formatAmount(h.amount_usd, "USD");
-  if (!h.visible) return ["hidden hop", `${when(h)} · ${usd}`];
-  if (txn === undefined) return [usd, when(h)];
+  const inHome = formatAmount(h.amount_home, home);
+  if (!h.visible) return ["hidden hop", `${when(h)} · ${inHome}`];
+  if (txn === undefined) return [inHome, when(h)];
   const amount = withTag(
     formatAmount(txn.amount_paid, txn.currency_paid),
     fxTag(home, [txn.currency_paid]),
   );
-  const equivalent = usdEquivalent(h.amount_usd, txn.currency_paid);
+  const equivalent = homeEquivalent(h.amount_home, txn.currency_paid, home);
   return [
     `${amount} · ${formatPayment(txn.format)}`,
     equivalent === null ? when(h) : `${when(h)} · ${equivalent}`,

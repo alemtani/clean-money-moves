@@ -83,7 +83,7 @@ export type FeedSort = { key: SortKey; descending: boolean };
 export const LATEST_FIRST: FeedSort = { key: "day", descending: true };
 
 /** The transactions sorted by one column; ties keep the latest-first order. Amounts sort by
- * their USD value, so currencies compare; names, formats and references as shown. */
+ * their value in the home currency, so currencies compare; names, formats and references as shown. */
 export function sortTxns(view: GameView, txns: TxnView[], sort: FeedSort): TxnView[] {
   // The server sends (day, minute, ID) order; a stable sort on day alone keeps it within a day.
   const latestFirst = [...txns].sort((a, b) => b.day - a.day);
@@ -107,9 +107,9 @@ function sortValue(view: GameView, key: SortKey): (t: TxnView) => number | strin
     case "to":
       return (t) => accountName(view, t.to);
     case "paid":
-      return (t) => t.usd_paid;
+      return (t) => t.home_paid;
     case "received":
-      return (t) => t.usd_received;
+      return (t) => t.home_received;
     case "format":
       return (t) => formatPayment(t.format);
     case "reference":

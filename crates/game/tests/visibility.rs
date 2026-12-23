@@ -1,6 +1,6 @@
 //! What the bank can see on the fixture: released transactions, counterparties and facts.
 //! Expected values are from `fixtures/scenarios/fixture/EXPECTED.md` ("Released transactions",
-//! "Daily totals (USD)", "First appearance of each counterparty, per client", "External
+//! "Daily totals (£)", "First appearance of each counterparty, per client", "External
 //! counterparties in the view"), worked out by hand. Day 5 is *k*: debrief only.
 
 mod common;
@@ -10,7 +10,7 @@ use game::view::{ClientDaily, CounterpartyView, DayInfo, FirstSeen};
 use game::{released, visible};
 use proptest::prelude::*;
 use scenario::money::approx_eq;
-use scenario::{AccountId, ClientId, Day, Scenario, TxnId, Weekday};
+use scenario::{AccountId, ClientId, Currency, Day, Scenario, TxnId, Weekday};
 
 /// Every transaction in release order, from EXPECTED.md ("Released transactions"): `t01` to
 /// `t37` with D's school trip, `t38` to `t41`, in their places by time.
@@ -70,25 +70,43 @@ fn the_visible_transactions_are_the_release() {
 }
 
 #[test]
-fn a_released_transaction_keeps_its_columns_and_gets_usd_equivalents() {
-    // t21: E converts £1,800 into €2,000 within its own account. GBP 1.25, EUR 1.1.
+fn a_released_transaction_keeps_its_columns_and_gets_home_currency_equivalents() {
+    // t21: E converts £1,800 into €2,000 within its own account. Pounds are home; €2,000 at 1.1 / 1.25 is £1,760.
     let txns = released(fixture(), 3);
     let t21 = txns.iter().find(|t| t.id.as_str() == "t21").expect("t21");
     assert_eq!((t21.day, t21.minute), (3, 540));
     assert_eq!((t21.from.as_str(), t21.to.as_str()), ("acc_e1", "acc_e1"));
     assert!(approx_eq(t21.amount_paid, 1800.0));
     assert!(approx_eq(t21.amount_received, 2000.0));
-    assert!(approx_eq(t21.usd_paid, 2250.0), "{}", t21.usd_paid);
-    assert!(approx_eq(t21.usd_received, 2200.0), "{}", t21.usd_received);
+    assert!(approx_eq(t21.home_paid, 1800.0), "{}", t21.home_paid);
+    assert!(
+        approx_eq(t21.home_received, 1760.0),
+        "{}",
+        t21.home_received
+    );
 }
 
 #[test]
 fn a_foreign_currency_transaction_is_converted_at_its_own_rate() {
-    // t02: D pays A$1,000. AUD 0.7.
+    // t02: D pays A$1,000, £560 at 0.7 / 1.25.
     let txns = released(fixture(), 1);
     let t02 = txns.iter().find(|t| t.id.as_str() == "t02").expect("t02");
-    assert!(approx_eq(t02.usd_paid, 700.0), "{}", t02.usd_paid);
-    assert!(approx_eq(t02.usd_received, 700.0), "{}", t02.usd_received);
+    assert!(approx_eq(t02.home_paid, 560.0), "{}", t02.home_paid);
+    assert!(approx_eq(t02.home_received, 560.0), "{}", t02.home_received);
+}
+
+#[test]
+fn amounts_convert_to_the_scenarios_own_home_currency() {
+    // The same bank with euros as home: t02's A$1,000 is $700, €636.36, and t01's £1,000, all A
+    // paid out on day 1, is $1,250, €1,136.36.
+    let mut scenario = fixture().clone();
+    scenario.case.home_currency = Currency::EUR;
+    let day_1 = visible(&scenario, 1);
+    let t02 = day_1.transactions.iter().find(|t| t.id.as_str() == "t02");
+    let paid = t02.expect("t02").home_paid;
+    assert!((paid - 636.36).abs() < 0.01, "{paid}");
+    let a = &day_1.facts.daily[0].days[0];
+    assert!((a.money_out_home - 1136.36).abs() < 0.01, "{a:?}");
 }
 
 /// The fixture with its transactions in the given order.
@@ -183,35 +201,35 @@ fn the_weekday_wraps_after_sunday() {
     );
 }
 
-// ── Daily totals (USD) ──────────────────────────────────────────────────────────────────────
+// ── Daily totals (£) ──────────────────────────────────────────────────────────────────────
 
-/// (client, day, money in, money out, net flow), from EXPECTED.md.
-const DAILY: [(&str, Day, f64, f64, f64); 25] = [
-    ("A", 1, 125.0, 1250.0, -1125.0),
-    ("A", 2, 125.0, 1250.0, -2250.0),
-    ("A", 3, 150.0, 1250.0, -3350.0),
-    ("A", 4, 125.0, 1250.0, -4475.0),
-    ("A", 5, 0.0, 1250.0, -5725.0),
-    ("B", 1, 2500.0, 0.0, 2500.0),
-    ("B", 2, 0.0, 0.0, 2500.0),
-    ("B", 3, 0.0, 1025.0, 1475.0),
-    ("B", 4, 0.0, 0.0, 1475.0),
-    ("B", 5, 0.0, 0.0, 1475.0),
-    ("C", 1, 0.0, 0.0, 0.0),
-    ("C", 2, 2500.0, 0.0, 2500.0),
-    ("C", 3, 0.0, 0.0, 2500.0),
-    ("C", 4, 0.0, 0.0, 2500.0),
-    ("C", 5, 0.0, 0.0, 2500.0),
-    ("D", 1, 625.0, 700.0, -75.0),
-    ("D", 2, 625.0, 700.0, -150.0),
-    ("D", 3, 10_625.0, 9_100.0, 1_375.0),
-    ("D", 4, 10_625.0, 9_100.0, 2_900.0),
-    ("D", 5, 0.0, 0.0, 2_900.0),
-    ("E", 1, 1187.5, 0.0, 1187.5),
-    ("E", 2, 2437.5, 0.0, 3625.0),
-    ("E", 3, 62.5, 2200.0, 1487.5),
-    ("E", 4, 62.5, 1500.0, 50.0),
-    ("E", 5, 0.0, 1250.0, -1200.0),
+/// (client, day, money in, money out), from EXPECTED.md.
+const DAILY: [(&str, Day, f64, f64); 25] = [
+    ("A", 1, 100.0, 1_000.0),
+    ("A", 2, 100.0, 1_000.0),
+    ("A", 3, 120.0, 1_000.0),
+    ("A", 4, 100.0, 1_000.0),
+    ("A", 5, 0.0, 1_000.0),
+    ("B", 1, 2_000.0, 0.0),
+    ("B", 2, 0.0, 0.0),
+    ("B", 3, 0.0, 820.0),
+    ("B", 4, 0.0, 0.0),
+    ("B", 5, 0.0, 0.0),
+    ("C", 1, 0.0, 0.0),
+    ("C", 2, 2_000.0, 0.0),
+    ("C", 3, 0.0, 0.0),
+    ("C", 4, 0.0, 0.0),
+    ("C", 5, 0.0, 0.0),
+    ("D", 1, 500.0, 560.0),
+    ("D", 2, 500.0, 560.0),
+    ("D", 3, 8_500.0, 7_280.0),
+    ("D", 4, 8_500.0, 7_280.0),
+    ("D", 5, 0.0, 0.0),
+    ("E", 1, 950.0, 0.0),
+    ("E", 2, 1_950.0, 0.0),
+    ("E", 3, 50.0, 1_760.0),
+    ("E", 4, 50.0, 1_200.0),
+    ("E", 5, 0.0, 1_000.0),
 ];
 
 /// Checks `daily` against every DAILY row up to `through`, and that it holds nothing more.
@@ -227,17 +245,17 @@ fn assert_daily_matches(daily: &[ClientDaily], through: Day) {
             client.client
         );
     }
-    for (client, day, money_in, money_out, net) in DAILY.into_iter().filter(|r| r.1 <= through) {
+    for (client, day, money_in, money_out) in DAILY.into_iter().filter(|r| r.1 <= through) {
         let entry = daily
             .iter()
             .find(|c| c.client.as_str() == client)
             .and_then(|c| c.days.iter().find(|d| d.day == day))
             .expect("an entry for every client and day");
-        let got = (entry.money_in_usd, entry.money_out_usd, entry.net_flow_usd);
+        let got = (entry.money_in_home, entry.money_out_home);
         assert!(
-            approx_eq(got.0, money_in) && approx_eq(got.1, money_out) && approx_eq(got.2, net),
+            approx_eq(got.0, money_in) && approx_eq(got.1, money_out),
             "{client} day {day} through day {through}: got {got:?}, expected {:?}",
-            (money_in, money_out, net)
+            (money_in, money_out)
         );
     }
 }

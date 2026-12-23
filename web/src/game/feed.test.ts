@@ -15,7 +15,7 @@ import {
 } from "./feed";
 
 // Expected values are worked out by hand from fixtures/scenarios/fixture/v1.json and its
-// EXPECTED.md (USD per unit: GBP 1.25, EUR 1.1, AUD 0.7). The view is the fixture through day 3.
+// EXPECTED.md (USD per unit: GBP 1.25, EUR 1.1, AUD 0.7; pounds are home). The view is the fixture through day 3.
 type Fixture = {
   banks: { id: string; name: string }[];
   accounts: {
@@ -25,14 +25,15 @@ type Fixture = {
     holder: { kind: string; client?: string; name?: string };
   }[];
   clients: { id: string; name: string }[];
-  transactions: Omit<TxnView, "usd_paid" | "usd_received">[];
+  transactions: Omit<TxnView, "home_paid" | "home_received">[];
   usd_rates: Record<string, number>;
 };
 const fixture: Fixture = JSON.parse(
   readFileSync(new URL("../../../fixtures/scenarios/fixture/v1.json", import.meta.url), "utf8"),
 );
 const bank = (id: string) => fixture.banks.find((b) => b.id === id)?.name ?? id;
-const rate = (currency: string) => fixture.usd_rates[currency] ?? 1;
+/** Pounds, the fixture's home currency, per unit. */
+const rate = (currency: string) => (fixture.usd_rates[currency] ?? 1) / 1.25;
 
 // EXPECTED.md, "First appearance of each counterparty, per client", through day 3.
 const FIRST_SEEN: [string, string, number][] = [
@@ -56,16 +57,16 @@ const FIRST_SEEN: [string, string, number][] = [
   ["E", "acc_x_r1", 3],
 ];
 
-// EXPECTED.md, "Daily totals (USD)", money in and out for E and C through day 3.
+// EXPECTED.md, "Daily totals (£)", money in and out for E and C through day 3.
 const DAILY: Record<string, [number, number][]> = {
   E: [
-    [1187.5, 0],
-    [2437.5, 0],
-    [62.5, 2200],
+    [950, 0],
+    [1950, 0],
+    [50, 1760],
   ],
   C: [
     [0, 0],
-    [2500, 0],
+    [2000, 0],
     [0, 0],
   ],
 };
@@ -94,8 +95,8 @@ const view = {
     .filter((t) => t.day <= 3)
     .map((t) => ({
       ...t,
-      usd_paid: t.amount_paid * rate(t.currency_paid),
-      usd_received: t.amount_received * rate(t.currency_received),
+      home_paid: t.amount_paid * rate(t.currency_paid),
+      home_received: t.amount_received * rate(t.currency_received),
       alerts: AL_9_DAY_3.includes(t.id) ? ["al_9"] : [],
     })),
   facts: {
@@ -106,11 +107,10 @@ const view = {
     ],
     daily: Object.entries(DAILY).map(([client, days]) => ({
       client,
-      days: days.map(([money_in_usd, money_out_usd], i) => ({
+      days: days.map(([money_in_home, money_out_home], i) => ({
         day: i + 1,
-        money_in_usd,
-        money_out_usd,
-        net_flow_usd: 0,
+        money_in_home,
+        money_out_home,
       })),
     })),
     first_seen: FIRST_SEEN.map(([client, counterparty, day]) => ({
@@ -185,10 +185,10 @@ describe("filterOptions", () => {
 });
 
 describe("sortTxns", () => {
-  // E through day 3 (fixture): t04, t14, t25 LessonBook £50 card at 12:00 on days 1–3 ($62.50);
-  // t05 Pennyworth £900 ACH d1 14:00 ($1,125); t15 Okonkwo-Hale £1,200 d2 15:30 ($1,500); t16
-  // Marchetti £700 d2 16:10 ($875); t21 E to itself £1,800 d3 09:00 ($2,250, received €2,000);
-  // t22 E to Rhein Fahrzeuge €2,000 d3 09:05 ($2,200).
+  // E through day 3 (fixture): t04, t14, t25 LessonBook £50 card at 12:00 on days 1–3;
+  // t05 Pennyworth £900 ACH d1 14:00; t15 Okonkwo-Hale £1,200 d2 15:30; t16
+  // Marchetti £700 d2 16:10; t21 E to itself £1,800 d3 09:00 (received €2,000, £1,760);
+  // t22 E to Rhein Fahrzeuge €2,000 d3 09:05 (£1,760).
   const e = clientTransactions(view, client("E"));
   const ids = (key: SortKey, descending: boolean) =>
     sortTxns(view, e, { key, descending }).map((t) => t.id);
@@ -199,7 +199,7 @@ describe("sortTxns", () => {
     expect(ids("day", false)).toEqual(["t04", "t05", "t14", "t15", "t16", "t21", "t22", "t25"]);
   });
 
-  it("sorts amounts by USD, ties in latest-first order", () => {
+  it("sorts amounts by their home-currency value, ties in latest-first order", () => {
     expect(ids("paid", true)).toEqual(["t21", "t22", "t15", "t05", "t16", "t25", "t14", "t04"]);
     expect(ids("paid", false)).toEqual(["t25", "t14", "t04", "t16", "t05", "t15", "t22", "t21"]);
   });

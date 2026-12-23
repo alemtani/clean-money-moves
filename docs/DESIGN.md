@@ -209,7 +209,7 @@ Transitions, with scenario 28 (k = 8, last day 7). The batch is recorded whichev
 | Counterparty graph | Plain SVG, own layered layout | The PRD fixes the layout (senders left, recipients right, both ways underneath); no graph library needed, and it ports to an app. |
 | Hosting | Fly.io: one machine, a volume for SQLite, a Docker image deployed from CI; axum also serves the app | Ordinary container, so the host can change; WebSockets for multiplayer later (DECISIONS.md, track D). |
 
-**The browser only displays; Rust decides.** Rust computes everything the PRD says is tested (visibility, first-appearance day per counterparty, daily money in, money out and net flow, the state machine). The browser does presentation only: slider filtering, grouping rows, layout.
+**The browser only displays; Rust decides.** Rust computes everything the PRD says is tested (visibility, first-appearance day per counterparty, daily money in and money out, the state machine). The browser does presentation only: slider filtering, grouping rows, layout.
 
 ```
 Rust (authoritative)                          Browser (displays only)
@@ -282,8 +282,8 @@ What `GET /games/{id}` and every action return. It's the whole visible state eac
 - **Open clients:** name, KYC card (individual or business, category, number of accounts, expected activity, word on the street), accounts.
 - **Resolved clients:** a list with each one's name, the day, and the reason given. No card, transactions or alerts: they have no tab.
 - **Alerts of open clients, as each stood at the end of day *d*:** rule, window, the transactions in it through day *d*, the rationale's measured numbers against the threshold, the time of the latest of those transactions (its last update), and "new" (opened on day *d*) or "updated" (updated on day *d*). An update on a later day isn't in the view, not even as a marker. The scenario file holds each alert as its updates, each with its day, time, the transactions it adds and its rationale, computed at build by the rulebook version the file names (PRD §3.8); the view takes the updates through day *d*.
-- **Transactions of open clients, days 1..*d* only:** every dataset column except the label, plus the payment reference, counterparty name and bank, a USD equivalent, and the IDs of the alerts each one belongs to. A counterparty that is a resolved client is still named.
-- **Facts computed by Rust:** first-appearance day per counterparty and client, daily money in, money out and net flow per client.
+- **Transactions of open clients, days 1..*d* only:** every dataset column except the label, plus the payment reference, counterparty name and bank, a home-currency equivalent, and the IDs of the alerts each one belongs to. A counterparty that is a resolved client is still named.
+- **Facts computed by Rust:** first-appearance day per counterparty and client, daily money in and money out per client, in the home currency.
 - **Never included before the game ends:** the launderer, the labels, *k*, days after *d* and alert updates after *d*, each client's right decision, reason criteria and model answer, the walkthrough, credits and the score, and the number of days left or in total (which would reveal *k*). The leak test plays every outcome and scans every response for each of these.
 
 ### 6.6 Storage (SQLite)

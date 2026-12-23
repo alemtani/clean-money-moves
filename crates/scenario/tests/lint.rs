@@ -299,6 +299,15 @@ fn hidden_hop_currencies_need_a_usd_rate_too() {
     );
 }
 
+#[test]
+fn the_home_currency_needs_a_usd_rate_even_if_no_transaction_uses_it() {
+    // The view converts every amount to the home currency.
+    refused(
+        |v| v["case"]["home_currency"] = json!("CHF"),
+        Problem::MissingUsdRate(Currency::CHF),
+    );
+}
+
 // ── Rules and the cash-out ──────────────────────────────────────────────────────────────────
 
 #[test]

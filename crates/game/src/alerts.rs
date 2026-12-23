@@ -1,15 +1,18 @@
 //! Alerts in the view (DESIGN.md §6.5): each open client's alert as it stood at the end of the
 //! view's day, built from the updates the scenario file holds.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use scenario::alerts::{
     above_expected_profile, change_from_previous, funnel, rapid_movement, round_amounts,
     similar_amounts, window_start,
 };
-use scenario::{Alert, AlertId, AlertUpdate, ClientId, Day, Direction, Measured, Scenario, TxnId};
+use scenario::{
+    Alert, AlertId, AlertUpdate, ClientId, Currency, Day, Direction, Measured, Scenario, TxnId,
+};
 
 use crate::view::{AlertChange, AlertUpdateView, AlertView, Rationale, TxnView};
+use crate::visibility::usd_to_home;
 
 /// The alerts of the `open` clients, with their updates through `day`, most recently updated
 /// first. Ties keep the scenario's order: rulebook order, then the order they opened.
@@ -18,7 +21,7 @@ pub(crate) fn alert_views(scenario: &Scenario, day: Day, open: &[&ClientId]) -> 
         .alerts
         .iter()
         .filter(|alert| open.contains(&&alert.client))
-        .filter_map(|alert| as_of(alert, day))
+        .filter_map(|alert| as_of(scenario, alert, day))
         .collect();
     views.sort_by_key(|view| view.rule);
     // Stable: equal times keep rulebook order, then opening order.
@@ -28,13 +31,13 @@ pub(crate) fn alert_views(scenario: &Scenario, day: Day, open: &[&ClientId]) -> 
 
 /// `alert` as it stood at the end of `day`; `None` before it opened. Every update on the day it
 /// opened is its opening; an update on a later day is an update.
-fn as_of(alert: &Alert, day: Day) -> Option<AlertView> {
+fn as_of(scenario: &Scenario, alert: &Alert, day: Day) -> Option<AlertView> {
     let opened = alert.updates.first()?.day;
     let updates: Vec<AlertUpdateView> = alert
         .updates
         .iter()
         .take_while(|update| update.day <= day)
-        .map(|update| update_view(update, update.day == opened))
+        .map(|update| update_view(scenario, update, update.day == opened))
         .collect();
     (!updates.is_empty()).then(|| AlertView {
         id: alert.id.clone(),
@@ -49,7 +52,7 @@ fn latest(view: &AlertView) -> (Day, u16) {
     view.updates.last().map_or((0, 0), |u| (u.day, u.minute))
 }
 
-fn update_view(update: &AlertUpdate, first: bool) -> AlertUpdateView {
+fn update_view(scenario: &Scenario, update: &AlertUpdate, first: bool) -> AlertUpdateView {
     AlertUpdateView {
         day: update.day,
         minute: update.minute,
@@ -59,13 +62,15 @@ fn update_view(update: &AlertUpdate, first: bool) -> AlertUpdateView {
             AlertChange::Updated
         },
         txns: update.txns.clone(),
-        rationale: rationale(update),
+        rationale: rationale(scenario, update),
     }
 }
 
-/// The measured numbers against the rule's thresholds, over the rule's window.
-fn rationale(update: &AlertUpdate) -> Rationale {
+/// The measured numbers against the rule's thresholds, over the rule's window. Rules measure in
+/// USD; the player reads what they measured, and their thresholds, in the home currency.
+fn rationale(scenario: &Scenario, update: &AlertUpdate) -> Rationale {
     let day = update.day;
+    let home: &dyn Fn(f64) -> f64 = &|usd| usd_to_home(scenario, usd);
     match update.measured {
         Measured::RapidMovement {
             money_in_usd,
@@ -73,11 +78,11 @@ fn rationale(update: &AlertUpdate) -> Rationale {
         } => Rationale::RapidMovement {
             window_from: window_start(day, rapid_movement::WINDOW_DAYS),
             window_to: day,
-            money_in_usd,
-            money_out_usd,
+            money_in_home: home(money_in_usd),
+            money_out_home: home(money_out_usd),
             share_out: money_out_usd / money_in_usd,
             min_share_out: rapid_movement::MIN_SHARE_OUT,
-            min_money_in_usd: rapid_movement::MIN_MONEY_IN_USD,
+            min_money_in_home: home(rapid_movement::MIN_MONEY_IN_USD),
         },
         Measured::FunnelIn {
             senders,
@@ -94,20 +99,27 @@ fn rationale(update: &AlertUpdate) -> Rationale {
             expected_out_usd,
         } => profile_rationale(
             day,
+            home,
             [money_in_usd, expected_in_usd],
             [money_out_usd, expected_out_usd],
         ),
         Measured::ChangeFromPrevious {
             volume_usd,
             previous_average_usd,
-        } => change_rationale(day, false, volume_usd, previous_average_usd),
+        } => change_rationale(day, home, volume_usd, previous_average_usd),
         Measured::SimilarAmounts {
             direction,
             count,
             total_usd,
             lowest_usd,
             highest_usd,
-        } => similar_rationale(day, direction, count, [total_usd, lowest_usd, highest_usd]),
+        } => similar_rationale(
+            day,
+            home,
+            direction,
+            count,
+            [total_usd, lowest_usd, highest_usd],
+        ),
         Measured::RoundAmounts { count } => Rationale::RoundAmounts {
             window_from: window_start(day, round_amounts::WINDOW_DAYS),
             window_to: day,
@@ -118,7 +130,15 @@ fn rationale(update: &AlertUpdate) -> Rationale {
         Measured::ForeignActivity {
             foreign_usd,
             previous_average_usd,
-        } => change_rationale(day, true, foreign_usd, previous_average_usd),
+        } => Rationale::ForeignActivity {
+            window_from: day,
+            window_to: day,
+            foreign_home: home(foreign_usd),
+            currencies: foreign_currencies(scenario, update),
+            previous_average_home: home(previous_average_usd),
+            min_multiple: change_from_previous::MIN_MULTIPLE,
+            min_foreign_home: home(change_from_previous::MIN_VOLUME_USD),
+        },
     }
 }
 
@@ -149,60 +169,77 @@ fn funnel_rationale(day: Day, direction: Direction, parties: u32, new: u32) -> R
     }
 }
 
-/// Change from previous activity, or foreign activity, on `day`.
-fn change_rationale(day: Day, foreign: bool, volume: f64, previous_average_usd: f64) -> Rationale {
-    use change_from_previous::{MIN_MULTIPLE, MIN_VOLUME_USD};
-    if foreign {
-        Rationale::ForeignActivity {
-            window_from: day,
-            window_to: day,
-            foreign_usd: volume,
-            previous_average_usd,
-            min_multiple: MIN_MULTIPLE,
-            min_foreign_usd: MIN_VOLUME_USD,
-        }
-    } else {
-        Rationale::ChangeFromPrevious {
-            window_from: day,
-            window_to: day,
-            volume_usd: volume,
-            previous_average_usd,
-            min_multiple: MIN_MULTIPLE,
-            min_volume_usd: MIN_VOLUME_USD,
-        }
+/// Change from previous activity on `day`.
+fn change_rationale(
+    day: Day,
+    home: &dyn Fn(f64) -> f64,
+    volume_usd: f64,
+    previous_average_usd: f64,
+) -> Rationale {
+    Rationale::ChangeFromPrevious {
+        window_from: day,
+        window_to: day,
+        volume_home: home(volume_usd),
+        previous_average_home: home(previous_average_usd),
+        min_multiple: change_from_previous::MIN_MULTIPLE,
+        min_volume_home: home(change_from_previous::MIN_VOLUME_USD),
     }
+}
+
+/// The currencies other than the home one in the update's transactions, each once, by code.
+fn foreign_currencies(scenario: &Scenario, update: &AlertUpdate) -> Vec<Currency> {
+    let currencies: BTreeSet<Currency> = scenario
+        .transactions
+        .iter()
+        .filter(|txn| update.txns.contains(&txn.id))
+        .flat_map(|txn| [txn.currency_paid, txn.currency_received])
+        .filter(|currency| *currency != scenario.case.home_currency)
+        .collect();
+    currencies.into_iter().collect()
 }
 
 /// Same or similar amounts on `day`: `count` payments that way, with their total, lowest and
 /// highest amounts.
-fn similar_rationale(day: Day, direction: Direction, count: u32, usd: [f64; 3]) -> Rationale {
-    let [total_usd, lowest_usd, highest_usd] = usd;
+fn similar_rationale(
+    day: Day,
+    home: &dyn Fn(f64) -> f64,
+    direction: Direction,
+    count: u32,
+    usd: [f64; 3],
+) -> Rationale {
+    let [total_home, lowest_home, highest_home] = usd.map(home);
     Rationale::SimilarAmounts {
         window_from: window_start(day, similar_amounts::WINDOW_DAYS),
         window_to: day,
         direction,
         count,
-        total_usd,
-        lowest_usd,
-        highest_usd,
+        total_home,
+        lowest_home,
+        highest_home,
         min_count: similar_amounts::MIN_COUNT,
         max_spread: similar_amounts::MAX_SPREAD,
-        min_total_usd: similar_amounts::MIN_TOTAL_USD,
+        min_total_home: home(similar_amounts::MIN_TOTAL_USD),
     }
 }
 
-/// Activity above expected profile on `day`: money in and out, each as (measured, expected).
-fn profile_rationale(day: Day, money_in: [f64; 2], money_out: [f64; 2]) -> Rationale {
+/// Activity above expected profile on `day`: money in and out, each as (measured, expected)
+/// in USD.
+fn profile_rationale(
+    day: Day,
+    home: &dyn Fn(f64) -> f64,
+    money_in: [f64; 2],
+    money_out: [f64; 2],
+) -> Rationale {
     let ([money_in_usd, expected_in_usd], [money_out_usd, expected_out_usd]) =
         (money_in, money_out);
     Rationale::AboveExpectedProfile {
         window_from: day,
         window_to: day,
-        money_in_usd,
-        expected_in_usd,
+        money_in_home: home(money_in_usd),
+        expected_in_home: home(expected_in_usd),
         in_over: above_expected_profile::over(money_in_usd, expected_in_usd),
-        money_out_usd,
-        expected_out_usd,
+        money_out_home: home(money_out_usd),
+        expected_out_home: home(expected_out_usd),
         out_over: above_expected_profile::over(money_out_usd, expected_out_usd),
         max_share: above_expected_profile::MAX_SHARE,
     }

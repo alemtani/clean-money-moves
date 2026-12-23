@@ -6,10 +6,10 @@ import type { PaymentFormat } from "./PaymentFormat";
 import type { TxnId } from "./TxnId";
 
 /**
- * One released transaction: every dataset column except the label, plus the reference and USD
- * equivalents worked out by the server.
+ * One released transaction: every dataset column except the label, plus the reference and its
+ * amounts in the bank's home currency, worked out by the server.
  */
-export type TxnView = { id: TxnId, day: number, minute: number, from: AccountId, to: AccountId, amount_paid: number, currency_paid: Currency, amount_received: number, currency_received: Currency, usd_paid: number, usd_received: number, format: PaymentFormat, reference: string, 
+export type TxnView = { id: TxnId, day: number, minute: number, from: AccountId, to: AccountId, amount_paid: number, currency_paid: Currency, amount_received: number, currency_received: Currency, home_paid: number, home_received: number, format: PaymentFormat, reference: string, 
 /**
  * The alerts of open clients it belongs to, through the view's day.
  */

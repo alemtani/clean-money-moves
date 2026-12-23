@@ -47,9 +47,13 @@ export function accountName(view: GameView, account: AccountId): string {
   return view.counterparties.find((c) => c.account === account)?.name ?? account;
 }
 
-/** The server's USD equivalent of an amount, unless the amount is already in USD. */
-export function usdEquivalent(usd: number, currency: Currency): string | null {
-  return currency === "USD" ? null : `≈ ${formatAmount(usd, "USD")}`;
+/** The server's home-currency equivalent of a foreign amount; nothing for one already in it. */
+export function homeEquivalent(
+  equivalent: number,
+  currency: Currency,
+  home: Currency,
+): string | null {
+  return currency === home ? null : `≈ ${formatAmount(equivalent, home)}`;
 }
 
 /** "FX" for a figure in foreign currency: any amount behind it in a currency other than the
