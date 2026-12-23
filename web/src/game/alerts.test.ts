@@ -11,6 +11,8 @@ import {
   marker,
   rationaleText,
   ruleName,
+  shortText,
+  splitByDay,
 } from "./alerts";
 
 // The fixture's rapid movement alert, al_9 on D, as EXPECTED.md ("Alerts") works it out: opened
@@ -187,6 +189,121 @@ describe("rationaleText", () => {
         unit: 1000,
       }),
     ).toBe("5 payments in exact multiples of 1,000 on days 1–3 (rule: 3)");
+  });
+});
+
+describe("shortText", () => {
+  // Each line is the same measurement as the full rationale's, without the rule's thresholds.
+  it("says what came in and went out, or who paid and how many are new", () => {
+    expect(shortText(opened.rationale)).toBe("US$11.3k came in, US$9.1k went straight out");
+    expect(
+      shortText({
+        rule: "funnel_in",
+        window_from: 2,
+        window_to: 4,
+        senders: 6,
+        new_senders: 4,
+        min_senders: 5,
+        min_new: 3,
+      }),
+    ).toBe("6 senders in 3 days, 4 new");
+    expect(
+      shortText({
+        rule: "funnel_out",
+        window_from: 1,
+        window_to: 2,
+        recipients: 5,
+        new_recipients: 3,
+        min_recipients: 5,
+        min_new: 3,
+      }),
+    ).toBe("5 recipients in 2 days, 3 new");
+  });
+
+  it("names only the way that went over the card, or both", () => {
+    const profile = (inOver: boolean, outOver: boolean) =>
+      shortText({
+        rule: "above_expected_profile",
+        window_from: 3,
+        window_to: 3,
+        money_in_usd: 10625,
+        expected_in_usd: 625,
+        in_over: inOver,
+        money_out_usd: 9100,
+        expected_out_usd: 437.5,
+        out_over: outOver,
+        max_share: 1.5,
+      });
+    expect(profile(true, false)).toBe("US$10.6k in, US$625 expected");
+    expect(profile(false, true)).toBe("US$9.1k out, US$438 expected");
+    expect(profile(true, true)).toBe("US$10.6k in, US$625 expected; US$9.1k out, US$438 expected");
+  });
+
+  it("compares a day with the average before it, or says there was nothing before", () => {
+    const change = (previous: number) =>
+      shortText({
+        rule: "change_from_previous",
+        window_from: 3,
+        window_to: 3,
+        volume_usd: 19725,
+        previous_average_usd: previous,
+        min_multiple: 3,
+        min_volume_usd: 10000,
+      });
+    expect(change(1325)).toBe("US$19.7k moved, 15× its usual day");
+    expect(change(4500)).toBe("US$19.7k moved, 4.4× its usual day");
+    expect(change(0)).toBe("US$19.7k moved, none before");
+    const foreign = (previous: number) =>
+      shortText({
+        rule: "foreign_activity",
+        window_from: 2,
+        window_to: 2,
+        foreign_usd: 10500,
+        previous_average_usd: previous,
+        min_multiple: 3,
+        min_foreign_usd: 10000,
+      });
+    expect(foreign(3500)).toBe("US$10.5k in foreign currency, 3× its usual day");
+    expect(foreign(0)).toBe("US$10.5k in foreign currency, none before");
+  });
+
+  it("gives similar payments' size, or their range once rounding shows one", () => {
+    const similar = (lowest: number, highest: number) =>
+      shortText({
+        rule: "similar_amounts",
+        window_from: 1,
+        window_to: 3,
+        direction: "in",
+        count: 3,
+        total_usd: 10418.75,
+        lowest_usd: lowest,
+        highest_usd: highest,
+        min_count: 3,
+        max_spread: 0.05,
+        min_total_usd: 10000,
+      });
+    expect(similar(3500, 3500)).toBe("3 payments in, US$3.5k each");
+    expect(similar(3375, 3543.75)).toBe("3 payments in, US$3.38k to US$3.54k each");
+  });
+
+  it("counts round payments", () => {
+    expect(
+      shortText({
+        rule: "round_amounts",
+        window_from: 1,
+        window_to: 3,
+        count: 5,
+        min_count: 3,
+        unit: 1000,
+      }),
+    ).toBe("5 payments in round thousands");
+  });
+});
+
+describe("splitByDay", () => {
+  it("sets the alerts opened or updated on the day apart from the earlier ones", () => {
+    expect(splitByDay([onDay4, onDay3], 4)).toEqual({ today: [onDay4], earlier: [onDay3] });
+    expect(splitByDay([onDay3], 3)).toEqual({ today: [onDay3], earlier: [] });
   });
 });
 

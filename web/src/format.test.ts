@@ -5,6 +5,7 @@ import {
   accountName,
   formatAmount,
   formatPayment,
+  formatShort,
   formatTime,
   fxTag,
   ownAccountNote,
@@ -28,6 +29,21 @@ describe("formatAmount", () => {
     expect(formatAmount(1500, "USD")).toBe("US$1,500.00");
     // Intl puts a no-break space between a currency code and the number.
     expect(formatAmount(0.5, "BTC")).toBe("BTC\u00a00.50");
+  });
+});
+
+describe("formatShort", () => {
+  it("gives thousands and millions to three figures, and less than that in whole units", () => {
+    expect(formatShort(64.58, "USD")).toBe("US$65");
+    expect(formatShort(700, "GBP")).toBe("£700");
+    expect(formatShort(9100, "USD")).toBe("US$9.1k");
+    expect(formatShort(11250, "USD")).toBe("US$11.3k");
+    expect(formatShort(2_959_299.43, "USD")).toBe("US$2.96m");
+  });
+
+  it("rounds up into the next unit", () => {
+    expect(formatShort(999.6, "USD")).toBe("US$1k");
+    expect(formatShort(999_600, "USD")).toBe("US$1m");
   });
 });
 

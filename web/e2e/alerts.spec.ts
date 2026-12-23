@@ -39,6 +39,12 @@ const ROUND_DAY_3 = "5 payments in exact multiples of 1,000 on days 1–3 (rule:
 const DAY_4 =
   "82% of US$21,250.00 received went out within days 3–4 (rule: 80%, with at least US$10,000.00 in)";
 
+// The short lines: the same measurements, to three figures, without the rule.
+const SHORT_RAPID_DAY_3 = "US$11.3k came in, US$9.1k went straight out";
+const SHORT_PROFILE_DAY_3 = "US$10.6k in, US$625 expected; US$9.1k out, US$438 expected";
+const SHORT_CHANGE_DAY_3 = "US$19.7k moved, 15× its usual day";
+const SHORT_ROUND_DAY_3 = "5 payments in round thousands";
+
 async function endDay(page: Page, next: string) {
   await page.getByRole("button", { name: "End day" }).click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(next);
@@ -55,11 +61,15 @@ test("on day 2 every client's card has raised an alert", async ({ page }, info) 
   await start(page);
   await tab(page, "Test Travel").click();
   // al_2: D's A$1,000 out on days 1 and 2, each over 150% of its card ($656.25).
-  await expect(alerts(page)).toContainText("Alerts · 1 through day 2");
+  await expect(alerts(page)).toContainText("Alerts today · 1");
   const alert = items(page).first();
   await expect(alert).toContainText("Activity above expected profile");
   await expect(alert.locator(".alert-mark")).toHaveText("Updated");
-  await expect(alert).toContainText(PROFILE_DAY_2);
+  await expect(alert.locator("summary strong")).toHaveText("US$700 out, US$438 expected");
+  // The exact numbers, the rule and the transactions are a tap away.
+  await expect(alert.getByText(PROFILE_DAY_2)).toBeHidden();
+  await alert.locator("summary").click();
+  await expect(alert.getByText(PROFILE_DAY_2)).toBeVisible();
   await expect(alert).toContainText("Days 1–2 · updated day 2, 08:00 · 2 transactions");
   // Grouped: 4 rows, the tour operator's on each day alerted, the card company's not.
   await expect(groups(page)).toHaveCount(4);
@@ -77,7 +87,7 @@ test("on day 2 every client's card has raised an alert", async ({ page }, info) 
   await expect(club).toContainText("Day 2 · opened day 2, 11:00 · 4 transactions");
   for (const name of ["Test Street Bakery", "Robin Testwell", "Fixture School of Motoring"]) {
     await tab(page, name).click();
-    await expect(alerts(page)).toContainText("Alerts · 1 through day 2");
+    await expect(alerts(page)).toContainText("Alerts today · ");
   }
 });
 
@@ -89,11 +99,17 @@ test("on day 3 new alerts open with their rationales, most recently updated firs
   await tab(page, "Test Travel").click();
   // All at 17:00 but round amounts (15:00): rapid movement, profile, change, in rulebook order.
   await expect(items(page)).toHaveCount(4);
-  await expect(items(page).locator(".alert-head strong")).toHaveText([
+  await expect(items(page).locator(".alert-rule")).toHaveText([
     "Rapid movement of funds",
     "Activity above expected profile",
     "Change from previous activity",
     "Round amounts",
+  ]);
+  await expect(items(page).locator("summary strong")).toHaveText([
+    SHORT_RAPID_DAY_3,
+    SHORT_PROFILE_DAY_3,
+    SHORT_CHANGE_DAY_3,
+    SHORT_ROUND_DAY_3,
   ]);
   await expect(items(page).locator(".alert-mark")).toHaveText(["New", "Updated", "New", "New"]);
   const rapid = items(page).nth(0);
@@ -105,7 +121,7 @@ test("on day 3 new alerts open with their rationales, most recently updated firs
   await expect(items(page).nth(3)).toContainText("Days 1–3 · opened day 3, 15:00 · 5 transactions");
   // Rapid movement's transactions, in time order: t17 (day 2), t20, t38, t39, t27. Not t09: it
   // left before any money came in.
-  await rapid.getByText("Its transactions").click();
+  await rapid.locator("summary").click();
   await expect(rapid.locator(".alert-txns li")).toHaveText([
     "d2 17:00 · in ← Holiday Card Settlements Test · £500.00",
     "d3 08:00 · out → Outback Tours Test Pty · A$1,000.00",
@@ -144,10 +160,10 @@ test("the feed filters to alerted rows, and a tap shows a row's alerts", async (
   await groups(page).nth(1).click();
   await expect(details(page)).toHaveCount(1);
   await expect(details(page).getByRole("listitem")).toHaveText([
-    `Rapid movement of funds · ${DAY_3}`,
-    /^Activity above expected profile · US\$10,625\.00 in on day 3/,
-    `Change from previous activity · ${CHANGE_DAY_3}`,
-    `Round amounts · ${ROUND_DAY_3}`,
+    `Rapid movement of funds · ${SHORT_RAPID_DAY_3}`,
+    `Activity above expected profile · ${SHORT_PROFILE_DAY_3}`,
+    `Change from previous activity · ${SHORT_CHANGE_DAY_3}`,
+    `Round amounts · ${SHORT_ROUND_DAY_3}`,
   ]);
   await expect(groups(page).nth(1).getByRole("button", { name: "Alert" })).toHaveAttribute(
     "aria-expanded",
@@ -164,7 +180,7 @@ test("the feed filters to alerted rows, and a tap shows a row's alerts", async (
   await expect(alerted(page)).toHaveCount(7);
   await raw.filter({ hasText: "GROUP YR9 DEPOSIT" }).click();
   await expect(details(page).getByRole("listitem").first()).toHaveText(
-    `Rapid movement of funds · ${DAY_3}`,
+    `Rapid movement of funds · ${SHORT_RAPID_DAY_3}`,
   );
   await shot(page, "raw", info.project.name);
 
@@ -185,6 +201,14 @@ test("on day 4 the alert is updated, and the window shows it as it stood", async
   await expect(rapid.locator(".alert-mark")).toHaveText("Updated");
   await expect(rapid).toContainText(DAY_4);
   await expect(rapid).toContainText("Days 2–4 · updated day 4, 17:00 · 9 transactions");
+  // al_2, al_8 and al_9 are updated on day 4; al_10 stays as it was on day 3, folded away.
+  await expect(alerts(page)).toContainText("Alerts today · 3");
+  const change = items(page).filter({ hasText: "Change from previous activity" });
+  await expect(change).toBeHidden();
+  await alerts(page).getByText("1 from earlier days").click();
+  await expect(change.locator("summary strong")).toHaveText(SHORT_CHANGE_DAY_3);
+  await expect(change.locator(".alert-day")).toHaveText("Day 3");
+  await expect(change.locator(".alert-mark")).toHaveCount(0);
   await shot(page, "day-4", info.project.name);
 
   // Back to day 3: the alert as it stood then, new, with its first update only.
@@ -194,7 +218,7 @@ test("on day 4 the alert is updated, and the window shows it as it stood", async
   await expect(rapid).toContainText("Days 2–3 · opened day 3, 17:00 · 5 transactions");
   // Back to day 2: only the profile alert had opened.
   await page.getByRole("slider").fill("2");
-  await expect(alerts(page)).toContainText("Alerts · 1 through day 2");
+  await expect(alerts(page)).toContainText("Alerts on day 2 · 1");
   await expect(rapid).toHaveCount(0);
   await expect(items(page).first()).toContainText(PROFILE_DAY_2);
 });
@@ -208,7 +232,7 @@ test("a client cleared by a wrong SAR takes its alerts with it", async ({ page }
   await expect(tab(page, "Test Travel")).toHaveCount(0);
   // A: its card's alert, and round amounts on day 3 (£1,000 on each of days 1–3).
   await tab(page, "Test Street Bakery").click();
-  await expect(items(page).locator(".alert-head strong")).toHaveText([
+  await expect(items(page).locator(".alert-rule")).toHaveText([
     "Activity above expected profile",
     "Round amounts",
   ]);

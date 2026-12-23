@@ -11,37 +11,50 @@ import {
   marker,
   rationaleText,
   ruleName,
+  shortText,
+  splitByDay,
 } from "./alerts";
 import { directionOf } from "./feed";
 
-/** The client's alerts through `day`, most recently updated first, each with its rule, its
- * marker on `day`, its rationale, and its transactions a tap away. */
+/** The client's alerts on `day`, one short line each, most recently updated first; the ones last
+ * updated before it are folded underneath. `today` is the game's day, which `day` may be before. */
 export function ClientAlerts({
   view,
   client,
   day,
+  today,
 }: {
   view: GameView;
   client: ClientView;
   day: number;
+  today: number;
 }) {
-  const alerts = clientAlerts(view, client.id);
+  const split = splitByDay(clientAlerts(view, client.id), day);
+  const list = (alerts: AlertView[]) => (
+    <ul className="alert-list">
+      {alerts.map((a) => (
+        <AlertItem key={a.id} view={view} client={client} alert={a} day={day} />
+      ))}
+    </ul>
+  );
   return (
     <section className="alerts" aria-labelledby="alerts-title">
       <h4 id="alerts-title">
-        Alerts · {alerts.length === 0 ? "none" : alerts.length} through day {day}
+        Alerts {day === today ? "today" : `on day ${day}`} · {split.today.length || "none"}
       </h4>
-      {alerts.length > 0 && (
-        <ul className="alert-list">
-          {alerts.map((a) => (
-            <AlertItem key={a.id} view={view} client={client} alert={a} day={day} />
-          ))}
-        </ul>
+      {split.today.length > 0 && list(split.today)}
+      {split.earlier.length > 0 && (
+        <details className="alerts-earlier">
+          <summary>{split.earlier.length} from earlier days</summary>
+          {list(split.earlier)}
+        </details>
       )}
     </section>
   );
 }
 
+/** One alert: what it measured in a short line, its rule and its marker on `day`, or the day it
+ * was last updated. A tap opens the exact numbers against the rule, and its transactions. */
 function AlertItem({
   view,
   client,
@@ -55,18 +68,23 @@ function AlertItem({
 }) {
   const mark = marker(alert, day);
   const name = ruleName(alert.rule);
+  const last = latestUpdate(alert);
   const txns = alertTxnIds(alert).flatMap((id) => view.transactions.filter((t) => t.id === id));
   return (
     <li className="alert" aria-label={`${name} alert`}>
-      <p className="alert-head">
-        <strong>{name}</strong>
-        {mark && <span className={`alert-mark ${mark}`}>{mark === "new" ? "New" : "Updated"}</span>}
-      </p>
-      <p>{rationaleText(latestUpdate(alert).rationale)}</p>
-      <p className="sub">{alertMeta(alert)}</p>
-      <details className="alert-txns">
-        <summary>Its transactions</summary>
-        <ul>
+      <details>
+        <summary>
+          <strong>{shortText(last.rationale)}</strong>
+          {mark ? (
+            <span className={`alert-mark ${mark}`}>{mark === "new" ? "New" : "Updated"}</span>
+          ) : (
+            <span className="alert-day">Day {last.day}</span>
+          )}
+          <span className="alert-rule">{name}</span>
+        </summary>
+        <p>{rationaleText(last.rationale)}</p>
+        <p className="sub">{alertMeta(alert)}</p>
+        <ul className="alert-txns">
           {txns.map((t) => (
             <li key={t.id}>{txnLine(view, client, t)}</li>
           ))}
@@ -86,13 +104,13 @@ function txnLine(view: GameView, client: ClientView, t: TxnView): string {
   return `d${t.day} ${formatTime(t.minute)} · ${way} · ${amount}`;
 }
 
-/** The alerts holding one transaction, each with its rule and where it stands. */
+/** The alerts holding one transaction, each with its rule and what it measured. */
 export function TxnAlerts({ alerts }: { alerts: AlertView[] }) {
   return (
     <ul className="txn-alerts" aria-label="Alerts on this transaction">
       {alerts.map((a) => (
         <li key={a.id}>
-          <strong>{ruleName(a.rule)}</strong> · {rationaleText(latestUpdate(a).rationale)}
+          <strong>{ruleName(a.rule)}</strong> · {shortText(latestUpdate(a).rationale)}
         </li>
       ))}
     </ul>

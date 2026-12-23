@@ -71,7 +71,13 @@ export function DayView({
               home={view.case.home_currency}
               actions={decision(client)}
             />
-            <ClientAlerts view={shown} client={client} day={n} />
+            <ClientAlerts
+              key={`alerts-${client.id}`}
+              view={shown}
+              client={client}
+              day={n}
+              today={today}
+            />
             <DayWindowControl days={view.facts.days} through={n} today={today} onChange={moveTo} />
             <ClientGraph key={client.id} view={shown} client={client} day={lastDay(shown)} />
             <div className="chart-table">
