@@ -1,9 +1,8 @@
 //! The leak test over HTTP (DECISIONS.md, Verification; EXPECTED.md, "Leak markers"): the
 //! fixture played through every outcome, with every response a player can reach scanned by B3's
-//! scanner (`game::leak`) for hidden information. While the game is playing nothing may carry a
-//! `[leak:…]` marker, the launderer's role, `cash_out`, or a transaction or account first seen
-//! after the current day; the response that ends the game carries its own verdict marker and no
-//! other. The debrief's `200` isn't scanned: everything may be revealed there.
+//! scanner (`game::leak`) for hidden information. Nothing may carry a `[leak:…]` marker, the
+//! launderer's role before the game ends on them, `cash_out`, or a transaction or account first
+//! seen after the current day. The debrief's `200` isn't scanned: everything may be revealed there.
 //!
 //! Each step's moment is worked out by hand from EXPECTED.md, "The state machine on the
 //! fixture", never read off the response.
@@ -24,17 +23,6 @@ fn on_day(day: u8) -> Moment {
 
 fn ended(outcome: Outcome, last_day: u8) -> Moment {
     Moment::Ended { outcome, last_day }
-}
-
-/// The marker on each outcome's verdict line in `v1.json`.
-fn verdict_marker(outcome: Outcome) -> &'static str {
-    match outcome {
-        Outcome::Caught => "[leak:verdict-caught]",
-        Outcome::ClosedLaunderer => "[leak:verdict-closed-launderer]",
-        Outcome::OutOfSars => "[leak:verdict-out-of-sars]",
-        Outcome::MoneyGone => "[leak:verdict-money-gone]",
-        Outcome::GaveUp => "[leak:verdict-gave-up]",
-    }
 }
 
 fn scanner() -> LeakScanner {
@@ -80,7 +68,7 @@ impl Played {
         let response = played.s.post(start).bearer_auth(&played.token);
         let (status, body) = text(response.send().await.unwrap()).await;
         assert_eq!(status, 201);
-        played.assert_view("start", &body, on_day(2));
+        played.assert_clean("start", &body, on_day(2));
         let again = played.s.post(start).bearer_auth(&played.token);
         let (status, body) = text(again.send().await.unwrap()).await;
         assert_eq!(status, 409, "{body}");
@@ -103,7 +91,7 @@ impl Played {
         .await;
         let (status, body) = text(response).await;
         assert_eq!(status, 200, "{action}: {body}");
-        self.assert_view(&format!("{action}"), &body, moment);
+        self.assert_clean(&format!("{action}"), &body, moment);
         self.sent.push(Sent {
             key: key(n),
             action,
@@ -128,7 +116,7 @@ impl Played {
         let game = format!("/api/v1/games/{}", self.id);
         let (status, body) = text(self.get(&game).await).await;
         assert_eq!(status, 200);
-        self.assert_view("GET game", &body, moment);
+        self.assert_clean("GET game", &body, moment);
         // The case list never shows game data, so it's held to the strictest moment.
         let (status, body) = text(self.get("/api/v1/scenarios").await).await;
         assert_eq!(status, 200);
@@ -157,7 +145,7 @@ impl Played {
         let response = act(&self.s, &self.token, &self.id, "\"v99\"", &key, &end_day()).await;
         let (status, body) = text(response).await;
         assert_eq!(status, 412, "{body}");
-        self.assert_view("412 current_view", &body, moment);
+        self.assert_clean("412 current_view", &body, moment);
     }
 
     /// `400`, `401`, `404` and `428`, whose bodies are fixed text.
@@ -198,20 +186,12 @@ impl Played {
             let (status, body) = text(response).await;
             assert_eq!(status, 200);
             assert_eq!(body, sent.body, "retry of {}", sent.action);
-            self.assert_view(&format!("retry of {}", sent.action), &body, sent.moment);
+            self.assert_clean(&format!("retry of {}", sent.action), &body, sent.moment);
         }
     }
 
     fn assert_clean(&self, what: &str, body: &str, moment: Moment) {
         assert_eq!(self.scanner.scan(body, moment), vec![], "{what}: {body}");
-    }
-
-    /// A body carrying a view: no leaks, and once ended, the outcome's own verdict marker.
-    fn assert_view(&self, what: &str, body: &str, moment: Moment) {
-        self.assert_clean(what, body, moment);
-        if let Moment::Ended { outcome, .. } = moment {
-            assert!(body.contains(verdict_marker(outcome)), "{what}: {body}");
-        }
     }
 
     async fn get(&self, path: &str) -> reqwest::Response {

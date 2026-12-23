@@ -7,7 +7,7 @@
 use scenario::{
     AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, Day, Direction,
     ExpectedActivity, LaundererText, Minute, PaymentFormat, ScenarioId, TxnId, Typology,
-    VerdictLine, WalkthroughStep, Weekday,
+    WalkthroughStep, Weekday,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -69,7 +69,6 @@ pub enum Status {
     Ended {
         outcome: Outcome,
         last_day: Day,
-        verdict: VerdictLine,
         due_out: Option<Minute>,
     },
 }
@@ -337,7 +336,6 @@ pub struct DebriefView {
     pub game_id: GameId,
     pub outcome: Outcome,
     pub last_day: Day,
-    pub verdict: VerdictLine,
     pub launderer: ClientId,
     pub cash_out: CashOut,
     pub typology: Typology,

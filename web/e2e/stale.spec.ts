@@ -52,7 +52,7 @@ test("a SAR in one tab, then a SAR in the other: the second says it wasn't appli
 
   // The next action from B is on the current view: it applies, and the notice goes.
   await fileSarOn(b, "Fixture School of Motoring");
-  await expect(heading(b)).toHaveText("Nicked. [leak:verdict-caught]");
+  await expect(heading(b)).toHaveText("You caught the launderer");
   await expect(b.getByRole("alert")).toHaveCount(0);
 });
 
@@ -76,10 +76,10 @@ test("a SAR that ends the game in one tab, then End day in the other: the verdic
 }, info) => {
   const [a, b] = await twoTabsOnDay2(context);
   await fileSarOn(a, "Fixture School of Motoring");
-  await expect(heading(a)).toHaveText("Nicked. [leak:verdict-caught]");
+  await expect(heading(a)).toHaveText("You caught the launderer");
 
   await b.getByRole("button", { name: "End day" }).click();
-  await expect(heading(b)).toHaveText("Nicked. [leak:verdict-caught]");
+  await expect(heading(b)).toHaveText("You caught the launderer");
   await expect(b.getByRole("alert")).toHaveText(
     "This game moved on in another tab. Your End day wasn't applied.",
   );

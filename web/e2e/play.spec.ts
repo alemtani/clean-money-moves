@@ -67,7 +67,7 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
   await expect(rows(page)).toHaveCount(9);
 
   await page.getByRole("button", { name: "End day" }).click();
-  await expect(page.getByRole("heading", { name: "Done a runner. [leak:verdict-money-gone]" }))
+  await expect(page.getByRole("heading", { name: "The money's gone" }))
     .toBeVisible();
   await expect(page.getByRole("button", { name: "End day" })).toHaveCount(0);
   // The verdict screen replaces the day view (C3).
@@ -75,7 +75,7 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
   await shot(page, "money-gone", project);
 
   await page.getByRole("link", { name: "See the debrief" }).click();
-  await expect(page.getByText("The money's gone · ended on day 4")).toBeVisible();
+  await expect(page.getByText("Ended on day 4")).toBeVisible();
   await expect(page.getByText("The launderer was Fixture School of Motoring.")).toBeVisible();
   await expect(page.getByText("You filed no SARs.")).toBeVisible();
 
@@ -85,7 +85,7 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
   await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
   await shot(page, "case-list-ended", project);
   await page.getByRole("button", { name: "See debrief" }).click();
-  await expect(page.getByText("The money's gone · ended on day 4")).toBeVisible();
+  await expect(page.getByText("Ended on day 4")).toBeVisible();
 });
 
 test("resumes the game after a reload", async ({ page }, testInfo) => {

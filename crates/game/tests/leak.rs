@@ -53,10 +53,6 @@ fn any_marker_while_playing_is_a_leak() {
         scan(r#"{"text":"Gather-scatter. [leak:typology]"}"#, on_day(3)),
         vec![Leak::Marker("[leak:typology]".into())]
     );
-    assert_eq!(
-        scan(r#"{"verdict":"Nicked. [leak:verdict-caught]"}"#, on_day(3)),
-        vec![Leak::Marker("[leak:verdict-caught]".into())]
-    );
 }
 
 #[test]
@@ -80,24 +76,7 @@ fn an_unclosed_marker_is_reported_to_the_end_of_the_text() {
 }
 
 #[test]
-fn an_ended_response_may_carry_its_own_verdict_marker_only() {
-    let json = r#"{"verdict":"Nicked. [leak:verdict-caught]"}"#;
-    assert_eq!(scan(json, ended(Outcome::Caught, 2)), vec![]);
-    assert_eq!(
-        scan(json, ended(Outcome::GaveUp, 2)),
-        vec![Leak::Marker("[leak:verdict-caught]".into())]
-    );
-    for (outcome, marker) in [
-        (Outcome::OutOfSars, "[leak:verdict-out-of-sars]"),
-        (Outcome::MoneyGone, "[leak:verdict-money-gone]"),
-        (Outcome::GaveUp, "[leak:verdict-gave-up]"),
-    ] {
-        assert_eq!(scan(marker, ended(outcome, 3)), vec![], "{outcome:?}");
-    }
-}
-
-#[test]
-fn an_ended_response_may_not_carry_other_hidden_text() {
+fn an_ended_response_may_not_carry_hidden_text() {
     assert_eq!(
         scan(
             r#"{"why":"[leak:launderer-why]"}"#,
@@ -358,35 +337,4 @@ fn the_first_view_of_a_case_opening_on_day_3_leaks_nothing() {
     let json = serde_json::to_string(&view).unwrap();
     assert_eq!(LeakScanner::new(&late).scan(&json, on_day(3)), vec![]);
     assert_eq!(Moment::from(&game), on_day(3));
-}
-
-fn edd() -> Action {
-    Action::EndDay { decisions: vec![] }
-}
-
-#[test]
-fn an_ended_view_carries_its_verdict_marker() {
-    // The scan above allows the verdict marker; check it's really there, so the allowance is used.
-    for (actions, marker) in [
-        (vec![Action::GiveUp {}], "[leak:verdict-gave-up]"),
-        (vec![edd(), edd(), edd()], "[leak:verdict-money-gone]"),
-        (
-            vec![
-                Action::EndDay {
-                    decisions: vec![Decision {
-                        client: ClientId::new("E"),
-                        decision: DecisionKind::Close,
-                        reason: "quiet".into(),
-                    }],
-                },
-                edd(),
-                edd(),
-            ],
-            "[leak:verdict-closed-launderer]",
-        ),
-    ] {
-        let game = replay(fixture(), &actions).unwrap();
-        let json = serde_json::to_string(&view_of(&game)).unwrap();
-        assert!(json.contains(marker), "{marker}");
-    }
 }

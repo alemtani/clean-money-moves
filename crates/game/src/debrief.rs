@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use scenario::{AccountId, ClientId, Holder, Scenario};
 
-use crate::build::{cash_out_minute, sar_views, verdict};
+use crate::build::{cash_out_minute, sar_views};
 use crate::score::{bracket, brackets};
 use crate::view::{
     CashOut, CounterpartyView, DebriefSar, DebriefView, DecoyNote, FlowEdge, FlowGraph, FlowNode,
@@ -44,7 +44,6 @@ pub fn build_debrief(
         game_id: game_id.clone(),
         outcome: *outcome,
         last_day: *last_day,
-        verdict: verdict(scenario, *outcome).clone(),
         launderer: answer.launderer.clone(),
         cash_out: CashOut {
             day: answer.cash_out_day,

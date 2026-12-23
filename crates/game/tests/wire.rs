@@ -5,7 +5,7 @@ use game::view::*;
 use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult};
 use scenario::{
     AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, ExpectedActivity, PaymentFormat,
-    ScenarioId, TxnId, VerdictLine, Weekday,
+    ScenarioId, TxnId, Weekday,
 };
 use serde_json::{Value, json};
 
@@ -360,14 +360,10 @@ fn a_playing_view_has_this_shape() {
 }
 
 #[test]
-fn an_ended_status_carries_the_outcome_and_verdict() {
+fn an_ended_status_carries_the_outcome() {
     let status = Status::Ended {
         outcome: Outcome::MoneyGone,
         last_day: 3,
-        verdict: VerdictLine {
-            text: "Über alle Berge.".into(),
-            gloss: Some("Too late.".into()),
-        },
         due_out: None,
     };
     assert_eq!(
@@ -376,7 +372,6 @@ fn an_ended_status_carries_the_outcome_and_verdict() {
             "state": "ended",
             "outcome": "money_gone",
             "last_day": 3,
-            "verdict": { "text": "Über alle Berge.", "gloss": "Too late." },
             "due_out": null
         })
     );

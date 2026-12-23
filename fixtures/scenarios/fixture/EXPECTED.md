@@ -296,11 +296,10 @@ Day 3: close A and a SAR on E, every credit 1. A earns 2 + 2 × 2 ÷ 2 = 4, B, C
 
 ## Leak markers
 
-Every hidden text in the fixture carries a `[leak:…]` marker: the typology text, the launderer text, the walkthrough, the decoy explanations, the verdict lines, each client's reason criteria (its first criterion, first misconception, model answer and first right sample), the hidden account's name and its bank's name, and the reference of `t36`. The leak test checks:
+Every hidden text in the fixture carries a `[leak:…]` marker: the typology text, the launderer text, the walkthrough, the decoy explanations, each client's reason criteria (its first criterion, first misconception, model answer and first right sample), the hidden account's name and its bank's name, and the reference of `t36`. The leak test checks:
 
-- No response while the game is playing contains `[leak:`, the launderer's role, `cash_out`, or the ID of a transaction, account or alert first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`; `al_6` to `al_10` before day 3). On day 3, `al_9` shows none of its day-4 update.
-- The response that ends the game contains only the verdict marker for its own outcome (e.g. `[leak:verdict-caught]`), and no other marker. Only a game that ended on the launderer (caught, or closed them) may say "launderer".
-- Only the debrief contains the rest.
+- No response but the debrief contains `[leak:`. While the game is playing, none contains the launderer's role, `cash_out`, or the ID of a transaction, account or alert first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`; `al_6` to `al_10` before day 3). On day 3, `al_9` shows none of its day-4 update.
+- Only a game that ended on the launderer (caught, or closed them) may say "launderer".
 
 ## Reason grading
 

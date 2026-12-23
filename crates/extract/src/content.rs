@@ -8,9 +8,10 @@ use std::path::Path;
 use scenario::alerts::{self, RULEBOOK_VERSION};
 use scenario::{
     Account, AnswerKey, Bank, CaseMeta, ClientId, Day, Decoy, HiddenHop, Holder, LaundererText,
-    ReasonCriteria, Rules, Scenario, ScenarioId, Txn, Verdicts, WalkthroughStep,
+    ReasonCriteria, Rules, Scenario, ScenarioId, Txn, WalkthroughStep,
 };
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 
 use crate::read::read_text;
 use crate::{BankNames, DatasetAccount, Disguise, ExtractError, RawTxn, Selection, home_currency};
@@ -33,8 +34,7 @@ const RULES: Rules = Rules { max_sars: 2 };
 /// [clients.expected]          # daily_in, daily_out, formats, counterparties, source_of_funds
 /// [counterparties.<bank>]     # <account> = "name"
 /// [references]                # <row> = "reference"
-/// [debrief]                   # typology_text, launderer_text, walkthrough, decoys, reasons,
-///                             # verdicts
+/// [debrief]                   # typology_text, launderer_text, walkthrough, decoys, reasons
 /// ```
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -69,7 +69,6 @@ pub struct DebriefText {
     pub decoys: Vec<Decoy>,
     /// Each client's reason criteria, model answer and sample reasons.
     pub reasons: Vec<ReasonCriteria>,
-    pub verdicts: Verdicts,
 }
 
 /// A content entry, in dataset terms, for the join's refusal.
@@ -233,7 +232,7 @@ fn answer_key(
         walkthrough: debrief.walkthrough.clone(),
         decoys: debrief.decoys.clone(),
         reasons: debrief.reasons.clone(),
-        verdicts: debrief.verdicts.clone(),
+        verdicts: IgnoredAny,
     }
 }
 

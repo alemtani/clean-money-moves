@@ -2,7 +2,7 @@
 //! is playing, the deterministic debrief once it has ended, ownership `404`. What's in it is
 //! checked in `crates/game/tests/debrief.rs`; here, that it's served whole. Expected values are
 //! from `fixtures/scenarios/fixture/EXPECTED.md` ("Setup": the launderer is E; "The state machine
-//! on the fixture") and the answer key and verdict lines in `v1.json`, read by hand.
+//! on the fixture") and the answer key in `v1.json`, read by hand.
 
 mod common;
 
@@ -40,25 +40,17 @@ fn with_note(mut sar: Value, misconception: &str, explanation: &str) -> Value {
 }
 
 /// The parts of game `g-1`'s debrief that depend on how it ended; its launderer is E.
-fn stub(outcome: &str, last_day: u8, verdict: &str, sars: Value) -> Value {
+fn stub(outcome: &str, last_day: u8, sars: Value) -> Value {
     json!({
         "game_id": "g-1",
         "outcome": outcome,
         "last_day": last_day,
-        "verdict": { "text": verdict, "gloss": null },
         "launderer": "E",
         "sars": sars,
     })
 }
 
-const ENDING: [&str; 6] = [
-    "game_id",
-    "outcome",
-    "last_day",
-    "verdict",
-    "launderer",
-    "sars",
-];
+const ENDING: [&str; 5] = ["game_id", "outcome", "last_day", "launderer", "sars"];
 
 async fn ended_debrief(actions: &[&str]) -> Value {
     let s = TestServer::start().await;
@@ -99,7 +91,7 @@ async fn a_game_still_playing_has_no_debrief_yet() {
 #[tokio::test]
 async fn caught_on_day_2() {
     let sars = json!([sar(1, 2, "E", "launderer", "strangers pay in once")]);
-    let expected = stub("caught", 2, "Nicked. [leak:verdict-caught]", sars);
+    let expected = stub("caught", 2, sars);
     assert_debrief(&[SAR_E], expected).await;
 }
 
@@ -118,46 +110,26 @@ async fn out_of_sars_on_day_3() {
             "The same cash payment to the same supplier every day. [leak:decoy-A]",
         ),
     ]);
-    let expected = stub(
-        "out_of_sars",
-        3,
-        "Wrong 'un. [leak:verdict-out-of-sars]",
-        sars,
-    );
+    let expected = stub("out_of_sars", 3, sars);
     assert_debrief(&[SAR_C, SAR_A], expected).await;
 }
 
 #[tokio::test]
 async fn closed_the_launderer_on_day_2_then_played_out() {
     // The close says nothing; the game ends on day 4 as closed the launderer.
-    let expected = stub(
-        "closed_launderer",
-        4,
-        "Shown the door. [leak:verdict-closed-launderer]",
-        json!([]),
-    );
+    let expected = stub("closed_launderer", 4, json!([]));
     assert_debrief(&[CLOSE_E, END_DAY, END_DAY], expected).await;
 }
 
 #[tokio::test]
 async fn money_gone_after_day_4() {
-    let expected = stub(
-        "money_gone",
-        4,
-        "Done a runner. [leak:verdict-money-gone]",
-        json!([]),
-    );
+    let expected = stub("money_gone", 4, json!([]));
     assert_debrief(&[END_DAY, END_DAY, END_DAY], expected).await;
 }
 
 #[tokio::test]
 async fn gave_up_on_day_2() {
-    let expected = stub(
-        "gave_up",
-        2,
-        "Fair enough. [leak:verdict-gave-up]",
-        json!([]),
-    );
+    let expected = stub("gave_up", 2, json!([]));
     assert_debrief(&[GIVE_UP], expected).await;
 }
 
@@ -191,7 +163,6 @@ async fn the_whole_debrief_is_served() {
             "sars",
             "typology",
             "typology_text",
-            "verdict",
             "walkthrough",
         ]
     );
