@@ -9,12 +9,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// A game day, starting at 1. Day 1 is history: the game opens at the end of [`OPENING_DAY`].
+/// A game day, starting at 1. Day 1 is history: see [`Scenario::opening_day`].
 pub type Day = u8;
 
-/// The game opens at the end of day 2, with days 1 and 2 in the feed, and the first decisions
-/// come then (PRD §3.2): day 1 alone gives nothing to compare against.
-pub const OPENING_DAY: Day = 2;
+/// No game opens before the end of day 2 (PRD §3.2): day 1 alone gives nothing to compare
+/// against.
+const EARLIEST_OPENING_DAY: Day = 2;
 
 /// Minutes since midnight, 0..1440, after the scenario's time-of-day warp (DESIGN.md §5.3).
 pub type Minute = u16;
@@ -485,6 +485,21 @@ impl Scenario {
 
     pub fn account(&self, id: &AccountId) -> Option<&Account> {
         self.accounts.iter().find(|a| &a.id == id)
+    }
+
+    /// The day the game opens at the end of, and the first the player decides on: the day of the
+    /// first laundering transaction, and never before [`EARLIEST_OPENING_DAY`] (PRD §3.2). A case
+    /// that opened with no laundering yet would only ask the player to wait. The reason a case
+    /// opens when it does is hidden information.
+    pub fn opening_day(&self) -> Day {
+        let laundering = &self.answer.laundering_txns;
+        self.transactions
+            .iter()
+            .filter(|t| laundering.contains(&t.id))
+            .map(|t| t.day)
+            .min()
+            .unwrap_or(EARLIEST_OPENING_DAY)
+            .max(EARLIEST_OPENING_DAY)
     }
 
     /// A client's reason criteria.
