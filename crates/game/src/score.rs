@@ -1,10 +1,10 @@
 //! The score of an ended game (PRD §3.6, DESIGN.md §6.1): the bracket, set by when and on which
 //! attempt the launderer was caught, and each client's points within it.
 //!
-//! D is the last day the player can act (*k* − 1) and N = D − 1 the number of days they can
-//! decide on, from [`OPENING_DAY`]. A decision on day *d* has r = D − d + 1 days left.
+//! D is the last day the player can act (*k* − 1) and N the number of days they can decide on, from
+//! the scenario's opening day to D. A decision on day *d* has r = D − d + 1 days left.
 
-use scenario::{ClientId, OPENING_DAY, Scenario};
+use scenario::{ClientId, Scenario};
 
 use crate::state::{last_day, sars_filed};
 use crate::view::{Bracket, BracketRow, ClientPoints, PointsRule, Score};
@@ -17,9 +17,9 @@ const BRACKET_WIDTH: u32 = 100;
 /// day from the earliest it can come (a SAR's result arrives the next morning) to D, then not
 /// caught.
 pub fn brackets(scenario: &Scenario) -> Vec<BracketRow> {
-    let last = last_day(scenario);
+    let (opening, last) = (scenario.opening_day(), last_day(scenario));
     let caught = (1..=scenario.rules.max_sars).flat_map(|attempt| {
-        (OPENING_DAY + attempt - 1..=last).map(move |day| Bracket::Caught { attempt, day })
+        (opening + attempt - 1..=last).map(move |day| Bracket::Caught { attempt, day })
     });
     let ordered: Vec<Bracket> = caught.chain([Bracket::NotCaught]).collect();
     let below = |i: usize| u32::try_from(ordered.len() - 1 - i).unwrap_or(u32::MAX);
@@ -94,7 +94,7 @@ pub fn score(scenario: &Scenario, game: &Game, credit: impl Fn(&Decided) -> f64)
     let Game::Ended { decisions, .. } = game else {
         return None;
     };
-    let n = last_day(scenario) - OPENING_DAY + 1;
+    let n = last_day(scenario) - scenario.opening_day() + 1;
     let clients: Vec<ClientPoints> = scenario
         .clients
         .iter()

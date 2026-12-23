@@ -230,7 +230,7 @@ Versions: a new game is version 0 on day 2, and each applied action adds 1. So d
 
 ## Scoring: PRD §3.6's worked example
 
-Let D = *k* − 1 = 4, the last day the player can act, and N = D − 1 = 3, the days they can decide on (2, 3 and 4). A decision on day *d* has r = D − d + 1 days left: 3 on day 2, 2 on day 3, 1 on day 4. The launderer's reason earns 2N × p on any day. The most a game can earn, max = 10N = 30.
+Let D = *k* − 1 = 4, the last day the player can act, and N = 3, the days they can decide on from the opening day (2, 3 and 4). A decision on day *d* has r = D − d + 1 days left: 3 on day 2, 2 on day 3, 1 on day 4. The launderer's reason earns 2N × p on any day. The most a game can earn, max = 10N = 30.
 
 | Bracket | Points |
 |---|---|
@@ -271,6 +271,28 @@ One game in each bracket, every credit 1 unless given. An innocent client still 
 | Day 2: a SAR on C; day 3: a SAR on A | Not caught | 2 × 3 = 6 | ⌊19.8⌋ = **19** |
 | Day 4: close A and B, then the money's gone | Not caught | 2 × (3 + 1 × 2 ÷ 2) + 2 × 3 = 14 | ⌊46.2⌋ = **46** |
 | *k* = 6 (the cash-out a day later, N = 4, max 40): day 2, a SAR on E | 1st attempt, day 2 of 8 brackets, floor 700 | 4 × 4 + 8 = 24 | 700 + ⌊59.4⌋ = **759** |
+
+## Opening later
+
+A game opens on the first laundering day, or day 2 if that's later. The fixture's laundering is `t05` (day 1), `t15`, `t16` (day 2), `t21`, `t22` (day 3), `t29`, `t30` (day 4) and `t36` (day 5 = *k*), so it opens on day 2. With only some of them labelled laundering:
+
+| Laundering | Opens on | Days to decide on |
+|---|---|---|
+| `t15`, `t36` | 2 | 2, 3, 4 |
+| `t21`, `t22`, `t29`, `t30`, `t36` | 3 | 3, 4 |
+| `t29`, `t30`, `t36` | 4 | 4 |
+| `t36` | 5 | none: lint refuses it |
+
+Opening on day 3: the first view holds t01–t28, `t38` and `t39` at version 0, End day makes it day 4 at version 1, and End day again ends it (money gone, last day 4) at version 2. N = 2 and max = 20.
+
+| Bracket | Points |
+|---|---|
+| 1st attempt, day 3 | 300–399 |
+| 1st attempt, day 4 | 200–299 |
+| 2nd attempt, day 4 | 100–199 |
+| Not caught | 0–99 |
+
+Day 3: close A and a SAR on E, every credit 1. A earns 2 + 2 × 2 ÷ 2 = 4, B, C and D stay open for 2 each, E earns 2 × 2 × 1 = 4: 14 of 20. 300 + ⌊99 × 14 ÷ 20⌋ = 300 + ⌊69.3⌋ = **369**.
 
 ## Leak markers
 

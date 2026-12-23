@@ -315,7 +315,32 @@ fn rules_must_leave_at_least_one_winning_sar_day() {
     // SAR days run from the opening day, 2, to k − 1. With the cash-out moved to day 3 the
     // player still decides on day 2; on day 2 there's no day left to decide on.
     clean(|v| cash_out_on(v, 3));
-    refused(|v| cash_out_on(v, 2), Problem::NoWinningSarDay(2));
+    refused(
+        |v| cash_out_on(v, 2),
+        Problem::NoWinningSarDay {
+            opening_day: 2,
+            cash_out_day: 2,
+        },
+    );
+}
+
+/// Leaves only these transactions labelled laundering. E's others become ordinary ones.
+fn laundering(v: &mut Value, txns: &[&str]) {
+    v["answer"]["laundering_txns"] = json!(txns);
+}
+
+#[test]
+fn a_case_whose_laundering_starts_on_the_cash_out_day_leaves_no_day_to_decide_on() {
+    // t29 and t30 are on day 4, so the game opens on day 4, k − 1: one day to decide on. With
+    // t36 alone, on day 5 = k, it would open on the day the money goes.
+    clean(|v| laundering(v, &["t29", "t30", "t36"]));
+    refused(
+        |v| laundering(v, &["t36"]),
+        Problem::NoWinningSarDay {
+            opening_day: 5,
+            cash_out_day: 5,
+        },
+    );
 }
 
 /// Moves k and the cash-out (t36) to `day`, dropping every other transaction from that day on
@@ -564,7 +589,10 @@ fn a_scenario_has_exactly_five_clients() {
         six,
         vec![
             Problem::ClientCount(6),
-            Problem::NoAlertByOpeningDay(ClientId::new("F"))
+            Problem::NoAlertByOpeningDay {
+                client: ClientId::new("F"),
+                opening_day: 2
+            }
         ]
     );
 }
@@ -844,7 +872,11 @@ fn content_problem_messages_say_what_and_where() {
         "client A's expected daily money in isn't a number of at least 0"
     );
     assert_eq!(
-        Problem::NoWinningSarDay(2).to_string(),
+        Problem::NoWinningSarDay {
+            opening_day: 2,
+            cash_out_day: 2
+        }
+        .to_string(),
         "no day to decide on: the game opens on day 2, not before the cash-out day 2"
     );
 }
@@ -937,7 +969,11 @@ fn alert_problem_messages_say_what_and_where() {
         "rulebook version 3 is unknown to this lint"
     );
     assert_eq!(
-        Problem::NoAlertByOpeningDay(ClientId::new("C")).to_string(),
+        Problem::NoAlertByOpeningDay {
+            client: ClientId::new("C"),
+            opening_day: 2
+        }
+        .to_string(),
         "client C has no alert by day 2: change the scenario's data, never the rules"
     );
 }
@@ -955,7 +991,24 @@ fn a_client_with_no_alert_by_the_opening_day_is_refused() {
         txn(v, "t03")["amount_paid"] = json!(100.0);
         txn(v, "t03")["amount_received"] = json!(100.0);
     });
-    assert_eq!(late, vec![Problem::NoAlertByOpeningDay(ClientId::new("B"))]);
+    assert_eq!(
+        late,
+        vec![Problem::NoAlertByOpeningDay {
+            client: ClientId::new("B"),
+            opening_day: 2
+        }]
+    );
+}
+
+#[test]
+fn a_late_opening_gives_every_client_until_that_day_to_have_an_alert() {
+    // The same edit to B, whose first alert is then on day 3. With E's laundering starting on
+    // day 3 (t21) the game opens that day, so B's alert is in time.
+    clean(|v| {
+        txn(v, "t03")["amount_paid"] = json!(100.0);
+        txn(v, "t03")["amount_received"] = json!(100.0);
+        laundering(v, &["t21", "t22", "t29", "t30", "t36"]);
+    });
 }
 
 #[test]

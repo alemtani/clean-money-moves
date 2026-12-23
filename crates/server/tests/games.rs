@@ -4,6 +4,7 @@
 
 mod common;
 
+use common::actions::{act, end_day, key};
 use common::{
     FIXTURE, Options, START_MS, SeedGame, TestServer, fixture_with, header, seq_uuid, txns_through,
 };
@@ -85,6 +86,37 @@ async fn starting_a_game_returns_201_with_its_location_etag_and_day_2() {
             "source_of_funds": "Holiday bookings paid by card, and school trips paid by bank transfer."
         })
     );
+}
+
+#[tokio::test]
+async fn a_case_whose_laundering_starts_on_day_3_opens_on_day_3() {
+    // E's laundering from t21 on (EXPECTED.md, "Opening later").
+    let late = fixture_with(|f| {
+        f["answer"]["laundering_txns"] = json!(["t21", "t22", "t29", "t30", "t36"]);
+    });
+    let s = TestServer::start_with(Options::with_files(&[("fixture/v1.json", &late)])).await;
+    let token = s.new_player().await;
+    let response = start(&s, &token).await;
+    assert_eq!(header(&response, "etag").as_deref(), Some("\"v0\""));
+    let body: Value = response.json().await.unwrap();
+    let view = &body["view"];
+    assert_eq!(view["status"]["day"], json!(3));
+    assert_eq!(ids(&view["transactions"], "id"), txns_through(28));
+
+    // The first End day, sent against version 0, moves it to day 4 at version 1.
+    let ended = act(&s, &token, &seq_uuid(2), "\"v0\"", &key(1), &end_day()).await;
+    assert_eq!(ended.status(), 200);
+    assert_eq!(header(&ended, "etag").as_deref(), Some("\"v1\""));
+    let view: Value = ended.json().await.unwrap();
+    assert_eq!(view["status"]["day"], json!(4));
+
+    // Read back, it's replayed from the same opening day.
+    let resumed: Value = get_game(&s, &token, &seq_uuid(2))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(resumed, view);
 }
 
 #[tokio::test]

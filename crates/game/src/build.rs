@@ -66,7 +66,7 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
     tag_transactions(&mut transactions, &alerts);
     GameView {
         game_id: game_id.clone(),
-        version: game.version(),
+        version: game.version(scenario),
         case: prepared.header.clone(),
         status: status(game, scenario, &facts),
         sars: sar_views(scenario, decisions),

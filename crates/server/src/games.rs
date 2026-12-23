@@ -115,7 +115,7 @@ pub async fn start_game(
     if let Inserted::Exists(existing) = inserted {
         return Err(ApiErrorResponse::game_exists(existing));
     }
-    let view = build_view(&prepared, &id, &Game::start());
+    let view = build_view(&prepared, &id, &Game::start(prepared.scenario()));
     let location = HeaderValue::from_str(&format!("/api/v1/games/{}", id.0))
         .expect("a UUID is a valid header");
     let headers = [(LOCATION, location), (ETAG, etag(view.version))];
