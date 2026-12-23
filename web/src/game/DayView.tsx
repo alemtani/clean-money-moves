@@ -10,9 +10,8 @@ import { ClientTabs } from "./ClientTabs";
 import { ResolvedList } from "./ResolvedList";
 import { SarBanner } from "./SarBanner";
 import { ClientGraph } from "./ClientGraph";
-import { clientDaily, lastDay } from "./clients";
+import { lastDay } from "./clients";
 import { DayWindowControl } from "./DayWindowControl";
-import { MoneyChart } from "./MoneyChart";
 import { ClientFeed } from "./ClientFeed";
 import { CounterpartyList } from "./CounterpartyList";
 import { Fold } from "./Fold";
@@ -86,16 +85,12 @@ export function DayView({
               day={n}
               today={today}
             />
-            <Fold title="Graph of who pays whom">
-              {() => (
-                <ClientGraph key={client.id} view={shown} client={client} day={lastDay(shown)} />
-              )}
-            </Fold>
-            <Fold title="Money in and out by day">
-              {() => (
-                <MoneyChart days={clientDaily(shown, client.id)} selected={n} onPick={moveTo} />
-              )}
-            </Fold>
+            <ClientGraph
+              key={`graph-${client.id}`}
+              view={shown}
+              client={client}
+              day={lastDay(shown)}
+            />
             <Fold title="Every payment">
               {() => <ClientFeed key={client.id} view={shown} client={client} />}
             </Fold>

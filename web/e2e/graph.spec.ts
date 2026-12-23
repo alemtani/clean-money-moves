@@ -25,7 +25,6 @@ async function openE(page: Page) {
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.getByRole("button", { name: "Start day 2" }).click();
   await page.getByRole("tab", { name: "Fixture School of Motoring", exact: true }).click();
-  await page.getByRole("button", { name: "Graph of who pays whom" }).click();
 }
 
 /** On a phone the graph opens with `box` centred in its scrolling panel, which can still scroll

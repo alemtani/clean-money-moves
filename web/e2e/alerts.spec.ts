@@ -137,7 +137,6 @@ test("on day 3 new alerts open with their rationales, most recently updated firs
   await expect(alerted(page)).toHaveCount(7);
   await expect(alerted(page).getByRole("button", { name: "Alert" })).toHaveCount(7);
   await expect(rows(page).last()).not.toHaveClass(/alerted/); // day 1, t06
-  await open(page, "Graph of who pays whom");
   // In the graph, D's three edges carry alerted payments.
   await expect(edges(page)).toHaveCount(3);
   await expect(page.locator(".graph-scroll g.edge.edge-alerted")).toHaveCount(3);

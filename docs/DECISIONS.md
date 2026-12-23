@@ -5,7 +5,6 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 ## Visibility and display
 
 - The feed shows only transactions with at least one side in one of the 5 clients' accounts; other accounts, at our bank or not, are external. Visibility is a general "viewer can see this transaction" rule, not hardcoded to one bank, so it carries over to Phase 2.
-- The dashboard has no gaps: every game day gets a point, and a day with no activity is zero.
 
 ## Clients
 
@@ -58,7 +57,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 ## Player tools and display
 
-- Tools, and noisy leads. The player gets an analyst's tools for organizing visible data: per-client counterparty graph with a day window, grouping, a first-appearance marker, money-in and money-out charts, filters. Alerts come from fixed rules and are noisy by design, so they lead without answering; no risk scores or other ranking of clients. All are built only from transactions already shown.
+- Tools, and noisy leads. The player gets an analyst's tools for organizing visible data: per-client counterparty graph with a day window, grouping, a first-appearance marker, filters. Alerts come from fixed rules and are noisy by design, so they lead without answering; no risk scores or other ranking of clients. All are built only from transactions already shown.
 - Alert rules are fixed across scenarios, so a scenario that alerts its launderer too plainly is fixed in its data, never by tuning a rule for it.
 - Grouping, not truncation; nothing is dropped. A client has one row per counterparty across all days, not one per day, so a regular reads differently from a stranger who pays once. Those with no payment on the day shown are folded, overflow folds behind "N more", and the table of every payment is always available. **Default:** 8 rows before "N more" (set in playtests).
 - Highlighting marks a counterparty's first appearance and mutes counterparties not active today. No strict day-over-day diff: weekday-only payments would flash as new and gone. Day 1 gets no special treatment.
@@ -66,9 +65,8 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - Transfers between one client's own accounts aren't drawn in its counterparty graph; the table shows them.
 - The counterparty list marks NEW on the counterparty's first day for the client, relative to the day shown, so stepping back through the days shows who was new on each. Muting stays the graph's.
 - The debrief's flow graph puts accounts in columns by hop distance from the launderer and steps through the hops in time order ("◀ Step / Step ▶", from all hops down to one and back). A seen hop takes its currency and format from the launderer's transaction with the same ends, day and minute, rather than a transaction ID on `FlowEdge`. If there's no such transaction, the label shows the server's USD amount only.
-- **Default.** Each client's chart shows daily money in and out (USD, all formats) plus "net flow" since day 1, never "balance": the data has no opening balances and AMLworld doesn't conserve amounts. No per-account balance (replaces PRD §3.7's "current balance").
-- The day window (a button per day, view only) sits above the client tabs and moves everything under them together: alerts, counterparty list, graph, chart and table. The day shown is "today" for their markers. It's component state, not in the URL like the open tab: End day and a reopen land on today, so a past day is never taken for the current one, and an earlier day says the game hasn't moved. It stays put across tabs, to compare clients on one day.
-- The money chart's scale is per client, so a large client doesn't flatten the others. It keeps a fixed width per day and scrolls sideways rather than squeezing.
+- No money-in/money-out chart: the day's totals head the counterparty list and the expected amounts are on the KYC card, so a chart of them adds reading without an answer. No balance either: the data has no opening balances and AMLworld doesn't conserve amounts (replaces PRD §3.7's "current balance").
+- The day window (a button per day, view only) sits above the client tabs and moves everything under them together: alerts, counterparty list, graph and table. The day shown is "today" for their markers. It's component state, not in the URL like the open tab: End day and a reopen land on today, so a past day is never taken for the current one, and an earlier day says the game hasn't moved. It stays put across tabs, to compare clients on one day.
 - **Default.** The pass-through lesson doesn't claim money leaves "in similar amounts", which doesn't hold in AMLworld. Teach timing and one-off counterparties.
 
 ## Scenario picks
@@ -123,7 +121,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 ## Implementation plan (step 4)
 
 - Milestones: M0 contract → M1 core flow end to end on the fixture (tracks A data, B Rust core, C web, D deploy) → M2 → M3 → step 5. The core flow includes tokens, ownership, storage with resume by replay, `If-Match`, idempotency and the dev reset, since every endpoint depends on them.
-  - **M2, features** (parallel): the theme; visualizations (graph, money in/out and net flow, day slider, grouping, first-appearance and muted markers); the deterministic debrief (reveal, highlighted laundering, typology and flow graph, walkthrough, decoys, SAR timeline); LLM feedback (background call, polling, retry, grounding check; `debriefs` is migration 2); the give-up button with its `gave_up` E2E test, and the full case list; primer, info tab and About screen.
+  - **M2, features** (parallel): the theme; visualizations (graph, day slider, grouping, first-appearance and muted markers); the deterministic debrief (reveal, highlighted laundering, typology and flow graph, walkthrough, decoys, SAR timeline); LLM feedback (background call, polling, retry, grounding check; `debriefs` is migration 2); the give-up button with its `gave_up` E2E test, and the full case list; primer, info tab and About screen.
   - **M3, content and freeze:** rich content for 28, reviewed, then frozen (its profiles are agreed; its debrief text, walkthrough, F's cash cover story and E's cheque direction are settled before freeze); then 183 and 211: review, content, lint and baselines, freeze.
   - **Step 5:** feedback eval, the Jev checks, phone playtests.
 - **Name.** The product is Clean Money Moves everywhere a player or reader sees it, repository names included (GitHub redirects the old ones). The browser storage keys (`ftml.*`) and the Fly app keep the old name: renaming the token's key would drop every existing player's identity, and a new app name means a new Fly app.

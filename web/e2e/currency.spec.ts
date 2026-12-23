@@ -50,7 +50,6 @@ test("a foreign amount is tagged FX in the table and the graph's card", async ({
   await expect(amount("Holiday Card Settlements Test")).toHaveText("£500.00≈ US$625.00");
   await shot(page, "table", info.project.name);
 
-  await page.getByRole("button", { name: "Graph of who pays whom" }).click();
   // t02 and t09 on the graph: a repeat, tagged FX, with its USD.
   await graph(page).getByRole("button", { name: "···0005 to Outback Tours Test Pty" }).focus();
   await page.keyboard.press("Enter");
