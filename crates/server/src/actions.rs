@@ -138,7 +138,10 @@ fn act(
         return Ok((stored, None));
     }
     let loaded = LoadedGame::load(conn, store, owned)?;
-    if !pre.if_match.matches(loaded.game.version()) {
+    if !pre
+        .if_match
+        .matches(loaded.game.version(loaded.prepared.scenario()))
+    {
         return Err(ApiErrorResponse::version_mismatch(loaded.view()));
     }
     apply_and_store(conn, &loaded, action, &key, now)

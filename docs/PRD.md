@@ -42,7 +42,7 @@ Each day you decide, for every client whose case is still open: keep monitoring 
 
 The game moves **one day at a time**. There's no real-time clock, because every decision happens at the end of a day, after the day's full view.
 
-- **The game opens at the end of day 2.** Days 1 and 2 are already in the feed, with the alerts they raised. Day 1 alone gives nothing to compare against, so the first decisions come on day 2.
+- **The game opens at the end of the first laundering day, or of day 2 if that's later.** Every day up to it is already in the feed, with the alerts it raised, and the first decisions come then. Before any laundering there's nothing to catch, so a player could only wait or guess; and day 1 alone gives nothing to compare against. The game never tells the player why a case opens on the day it does.
 - Each day the player reviews the open clients and sets a decision for each, then **finalizes the day**. Decisions can be changed freely until then, and in-progress choices survive a page refresh on the same device. The server receives only the finalized day, as one batch of decisions, and grades nothing before that.
 - Finalizing ends the day. The next morning brings any SAR result, then the next day's transactions and alerts for the clients still open, sorted by timestamp. There's no animation. Each transaction keeps its full timestamp, because order and timing within a day matter.
 
@@ -86,7 +86,7 @@ The player can **give up** at any time, which ends the game. Every ending goes t
 ### 3.5 Cash-out (timing pressure)
 
 - Every scenario has a hidden **cash-out day *k***, tied to the data: by default, the day of the launderer's final laundering transaction in the pattern. It's revealed in the debrief, with the transaction that marks it.
-- *k* is the only timing number; there's no separate game length. The player decides on days 2 to *k* − 1. If the launderer hasn't been caught, the game ends on the morning of day *k*: "the money's gone." Day *k*'s transactions (including the final laundering transaction) are shown only in the debrief. The latest winning SAR is the evening of day *k* − 1, and a wrong SAR that evening loses even with a SAR left.
+- *k* is the only timing number; there's no separate game length. The player decides on each day from the opening day (§3.2) to *k* − 1. If the launderer hasn't been caught, the game ends on the morning of day *k*: "the money's gone." Day *k*'s transactions (including the final laundering transaction) are shown only in the debrief. The latest winning SAR is the evening of day *k* − 1, and a wrong SAR that evening loses even with a SAR left.
 - The player is told that cash-out exists, **as a general rule only**: "the launderer will cash out at some point, so catch them as early as you can." Nothing more: no day, no hint, and no countdown. **The UI never shows the total number of days** ("Day 5", never "Day 5 of 7"), because that would reveal *k*.
 - Scenario requirement: there must be enough signal to make a well-reasoned SAR **by day *k* − 1** (see §4.2).
 
@@ -100,21 +100,21 @@ The score has two layers. **When and on which attempt the launderer is caught pu
 
 whatever the player did with the other clients.
 
-**Brackets.** Let D = *k* − 1, the last day the player can act. Each (attempt, day) pair the scenario allows is one bracket, plus one bracket for not catching the launderer (closed the launderer, out of SARs, money gone, gave up). A second attempt can come on day 3 at the earliest, because a SAR's result arrives the next morning. Brackets are 100 points wide and ordered: first attempt from day 2 (highest) to day D, then second attempt from day 3 to D, then not caught (0–99). A longer scenario has more brackets.
+**Brackets.** Let D = *k* − 1, the last day the player can act. Each (attempt, day) pair the scenario allows is one bracket, plus one bracket for not catching the launderer (closed the launderer, out of SARs, money gone, gave up). A second attempt can come on the day after the opening day at the earliest, because a SAR's result arrives the next morning. Brackets are 100 points wide and ordered: first attempt from the opening day (highest) to day D, then second attempt from the day after it to D, then not caught (0–99). The more days there are to decide on, the more brackets.
 
-**Within a bracket.** Let N = D − 1, the number of days the player can decide on (2 to D). A decision on day *d* has **r = D − d + 1** days left (r = N on day 2, 1 on day D). A reason's credit **p** comes from Jev's probability that it meets the client's criteria, rounded to a band: **0** below 0.3, **0.5** from 0.3 to below 0.7, and **1** from 0.7 (the same bands as the reason-grading check, §6). A model's run-to-run noise of a few hundredths then never ranks one player above another. Each client earns:
+**Within a bracket.** Let N be the number of days the player can decide on, from the opening day to D. A decision on day *d* has **r = D − d + 1** days left (r = N on the opening day, 1 on day D). A reason's credit **p** comes from Jev's probability that it meets the client's criteria, rounded to a band: **0** below 0.3, **0.5** from 0.3 to below 0.7, and **1** from 0.7 (the same bands as the reason-grading check, §6). A model's run-to-run noise of a few hundredths then never ranks one player above another. Each client earns:
 
 - an innocent client:
-  - **closed: N + r × (1 + p) ÷ 2.** The earlier and the better the reason, the more. The most is 2N, for a close on day 2 with a reason Jev is sure of.
+  - **closed: N + r × (1 + p) ÷ 2.** The earlier and the better the reason, the more. The most is 2N, for a close on the opening day with a reason Jev is sure of.
   - **still open at the end: N**, half points. Not knowing is better than being wrong, and any close beats leaving the case open.
   - **a SAR on them: 0.**
 - the launderer: **2N × p** for the reason on the SAR that catches them, as much as any other client, whatever the day. When the catch came is already the bracket, so the day doesn't count twice.
 
-Score = bracket floor + ⌊99 × earned ÷ max⌋, where *max* = 10N, what deciding every client rightly on day 2 with sure reasons earns (2N for each of the five clients). The bonus never exceeds 99, so it never reaches the next bracket.
+Score = bracket floor + ⌊99 × earned ÷ max⌋, where *max* = 10N, what deciding every client rightly on the opening day with sure reasons earns (2N for each of the five clients). The bonus never exceeds 99, so it never reaches the next bracket.
 
 Reasons are graded once, in the background as the game ends, and the credits are stored with the game, so the score never changes afterwards. If grading fails, the points wait while the server grades again.
 
-**Example: a scenario where the player can act on days 2, 3 and 4** (*k* = 5, so N = 3, r = 3, 2, 1, and max = 10 × 3 = 30):
+**Example: a scenario where the player can act on days 2, 3 and 4** (it opens on day 2 and *k* = 5, so N = 3, r = 3, 2, 1, and max = 10 × 3 = 30):
 
 | Bracket | Points |
 |---|---|
@@ -192,7 +192,7 @@ This is where most of the learning happens.
 - **The score:** the bracket and why, and each client's points.
 - **Each client's verdict:** the player's decision, its day and reason with its credit, against the right decision and what a right reason says, with a sentence on why.
 - **The analyst's walkthrough:** how an experienced analyst would have worked this case, day by day, shown next to the player's own decisions. It teaches a way of thinking to apply in the next case, not this case's answer:
-  - **Day 2, triage the alerts.** For each client: which alerts the KYC card or history already explains (a case that can be closed early, and the reason to give), and which aren't explained yet (keep on EDD, and what to watch for).
+  - **The opening day, triage the alerts.** For each client: which alerts the KYC card or history already explains (a case that can be closed early, and the reason to give), and which aren't explained yet (keep on EDD, and what to watch for).
   - **The middle days.** What each new day confirmed or ruled out: a one-off that didn't recur and can now be closed, or a change against the client's own baseline that is holding and where the money moves on.
   - **The SAR.** The day the evidence was enough to file, the red flags that justified it, and the reason the analyst would write.
   - **The path's score**, worked out by the same rules (§3.6), so the player can see what the approach is worth.
@@ -226,7 +226,7 @@ End on a sample transaction with a callout of each field, and point to the info 
 ### 3.11 Rules summary (canonical)
 
 1. 5 clients, exactly 1 launderer, all escalated to you.
-2. The game opens at the end of day 2 and advances one day at a time when the player finalizes the day, until it ends (rule 8).
+2. The game opens at the end of the first laundering day, or of day 2 if that's later (§3.2), and advances one day at a time when the player finalizes the day, until it ends (rule 8).
 3. You see only transactions where at least one side is an account at your bank, and only for clients whose case is open.
 4. Each day, each open client gets one decision: EDD (default), close with a short free-text reason, or SAR with one. Any number of closes, but a day can't close every open client; at most 1 SAR a day and 2 per game. A SAR's result arrives the next morning.
 5. Closed clients and clients cleared by a wrong SAR get no new history.
@@ -297,7 +297,7 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 
 - **Unit tests** for the game rules: visibility, grouping (no transaction dropped), money-in, money-out and net-flow totals, the decision rules (one SAR a day, two a game, no decision on a closed or cleared client), the end-of-day resolution order, cash-out timing, scoring (every bracket boundary), and each alert rule at and just past its threshold.
 - **Scenario lint:** for every scenario file, check that there's exactly 1 launderer, 5 clients, *k* ≤ 11, a right decision and reason criteria for every client, an analyst's path that follows the rules (§3.11) and catches the launderer with the first SAR, alerts that match the rulebook's output, only transactions the bank can see, at least 1 laundering transaction visible before day *k*, and every decoy has its misconception and explanation.
-- **Heuristic baselines:** run simple strategies against each scenario: "SAR the highest-volume client," "most cash," "most unique counterparties," "most foreign currency," "most alerts." **If any of them wins on the first SAR, the scenario is too easy** and should be redone. Check day by day: a baseline files at the end of each day *d* from day 2 to *k* − 1, using only days 1..*d*.
+- **Heuristic baselines:** run simple strategies against each scenario: "SAR the highest-volume client," "most cash," "most unique counterparties," "most foreign currency," "most alerts." **If any of them wins on the first SAR, the scenario is too easy** and should be redone. Check day by day: a baseline files at the end of each day *d* from the opening day to *k* − 1, using only days 1..*d*.
 - **Jev checks, in the admin repository** (they read private scenario content). Each runs once per scenario version, as a gate before freeze. Its result is stored next to the scenario file with a hash of exactly what was sent and the dated Jev snapshot, so admin CI checks the hash and calls no model.
   - **Equal suspicion: does the authored content give the launderer away?** One Jev `choice` call over the five clients ("which one is laundering money?"), fed only authored content: the briefing, the client names, the KYC cards (expected activity and word on the street included), and each client's counterparty names and payment references, listed once each. No amounts, currencies, days, countries or alerts, which come from the data, where days 1–2 may legitimately carry signal. The check fails at a confidence of 0.25 or more (Jev's measure of how far the top client stands above an even split: 0 is even, 1 is certain), or when the two most suspected clients hold 0.6 or more together. It is shown to fail once on a planted leak, a card written to give its client away, before it gates anything.
   - **Reason grading.** For each client, a set of sample reasons: right ones, short right ones of a few words, the misconceptions, vague ones and wrong ones. Each is graded as the game grades a reason (a Jev `noul` probability that it meets the client's criteria). Every right reason must score 0.7 or more and every other one 0.3 or less. A sample between 0.3 and 0.7 means the criteria are ambiguous: they're rewritten before freeze.

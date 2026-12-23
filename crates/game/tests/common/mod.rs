@@ -14,6 +14,16 @@ pub fn fixture() -> &'static Scenario {
     })
 }
 
+/// The fixture with E's laundering starting on day 3 (t21), so that the game opens on day 3:
+/// EXPECTED.md, "Opening later".
+#[allow(dead_code)] // Not every test binary that shares this module opens a case late.
+pub fn opening_on_day_3() -> Scenario {
+    let mut late = fixture().clone();
+    let from_day_3 = ["t21", "t22", "t29", "t30", "t36"];
+    late.answer.laundering_txns = from_day_3.map(scenario::TxnId::new).into();
+    late
+}
+
 /// The fixture with its scenario-only view parts built, once.
 #[allow(dead_code)] // Not every test binary that shares this module builds views.
 pub fn prepared() -> &'static game::Prepared {

@@ -52,7 +52,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 ## SAR and cash-out timing
 
 - *k* is the only timing number. The game plays days 1 to *k* − 1 and, if the launderer is still free, ends on the morning of day *k*: "the money's gone". Day *k*'s cash-out appears only in the debrief. Outcomes: caught, closed the launderer, out of SARs, money gone, gave up.
-- The game opens at the end of day 2, and the first decisions come then: every counterparty is new on day 1, and day 2 is the first day regulars can be told from new ones. The baselines start at day 2 too.
+- The game opens at the end of the first laundering day, or of day 2 if that's later, and the first decisions come then. With no laundering in the feed yet, a day of play asks only for waiting or a guess. It's never day 1: every counterparty is new then, and day 2 is the first day regulars can be told from new ones. The baselines start at the opening day too. The day is worked out from the answer key's laundering transactions, not stored in the scenario file, so the two can't disagree. The rule is a hint to a player who knows it: in a case that opens after day 2, the first laundering payment is on the opening day. So the app never states it.
 - A SAR is filed at the end of a day and its result arrives the next morning. A correct SAR on day *k* − 1 wins (it lands before the cash-out during day *k*; in 28 the near miss is shown on the verdict screen). A wrong SAR on day *k* − 1 loses, even with a SAR left: no extra day, no same-night retry.
 
 ## Player tools and display
@@ -145,7 +145,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
   - The reason box is capped at 500 with a counter; Close and SAR can't be set without a reason.
   - The app retries an action only when no response came back, with the same key. A `5xx` is shown, and a `401` forgets the token.
   - The dev reset has a "Discard game" button on the case list, which learns dev mode from the list's `dev_mode`.
-  - The briefing and help are pop-ups (native `<dialog>`) over the screen, not screens of their own. Which one is open is kept in the history entry, not the hash, so Back closes it, a refresh keeps it open, and the screen under it keeps its route. A new game opens with the briefing over day 2. How to play is open in the briefing until the first one is closed on that device, and folded after.
+  - The briefing and help are pop-ups (native `<dialog>`) over the screen, not screens of their own. Which one is open is kept in the history entry, not the hash, so Back closes it, a refresh keeps it open, and the screen under it keeps its route. A new game opens with the briefing over its opening day. How to play is open in the briefing until the first one is closed on that device, and folded after.
   - Help (getting started, strategy, learn more, acknowledgments) is static text in the app, the same for every case, so it needs no game and gives away none. It isn't scenario content, so it isn't authored in the admin repository. Its red flags are the PRD's general signs, and its traps are general misconceptions, never one case's decoy.
 - **Track D:**
   - The server runs on Fly.io: one always-on machine with a volume for SQLite, a Docker image deployed from CI, and axum serving the built app from the same origin (no CORS until Capacitor). The host must not stand in the way of offline multiplayer later. An ordinary container moves hosts in an afternoon and holds WebSockets.

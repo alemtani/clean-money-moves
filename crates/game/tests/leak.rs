@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{fixture, prepared, view_of};
+use common::{fixture, opening_on_day_3, prepared, view_of};
 use game::leak::{Leak, LeakScanner, Moment};
 use game::{Action, Decision, DecisionKind, Game, Outcome, apply, replay};
 use scenario::{AccountId, AlertId, ClientId, TxnId};
@@ -30,7 +30,7 @@ fn scan(json: &str, moment: Moment) -> Vec<Leak> {
 
 #[test]
 fn a_game_gives_its_moment() {
-    assert_eq!(Moment::from(&Game::start()), on_day(2));
+    assert_eq!(Moment::from(&Game::start(fixture())), on_day(2));
     let caught = Game::Ended {
         outcome: Outcome::Caught,
         decisions: vec![],
@@ -320,7 +320,7 @@ fn every_action() -> Vec<Action> {
 /// Every game reachable on the fixture, from the start, through accepted actions only.
 fn every_game() -> Vec<Game> {
     let mut games = Vec::new();
-    let mut todo = vec![Game::start()];
+    let mut todo = vec![Game::start(fixture())];
     while let Some(game) = todo.pop() {
         for action in every_action() {
             if let Ok(next) = apply(&game, action, fixture()) {
@@ -343,6 +343,21 @@ fn no_view_on_any_path_leaks() {
         let json = serde_json::to_string(&view_of(&game)).unwrap();
         assert_eq!(scanner.scan(&json, Moment::from(&game)), vec![], "{game:?}");
     }
+}
+
+/// The first view of a case that opens later holds more days, and still nothing past them.
+#[test]
+fn the_first_view_of_a_case_opening_on_day_3_leaks_nothing() {
+    let late = opening_on_day_3();
+    let game = Game::start(&late);
+    let view = game::build_view(
+        &game::Prepared::new(late.clone()),
+        &game::GameId::new("g1"),
+        &game,
+    );
+    let json = serde_json::to_string(&view).unwrap();
+    assert_eq!(LeakScanner::new(&late).scan(&json, on_day(3)), vec![]);
+    assert_eq!(Moment::from(&game), on_day(3));
 }
 
 fn edd() -> Action {
