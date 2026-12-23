@@ -19,8 +19,8 @@ async function startTheCase(page: Page) {
 async function openTheGame(page: Page) {
   await startTheCase(page);
   await page.getByRole("button", { name: "Start day 2" }).click();
-  // The raw feed: one row per transaction.
-  await page.getByRole("button", { name: "Raw feed" }).click();
+  // Every payment: one row per transaction.
+  await page.getByRole("button", { name: "Every payment" }).click();
   await expect(day(page)).toHaveText("Day 2 · Friday");
 }
 

@@ -10,10 +10,11 @@ import { ClientTabs } from "./ClientTabs";
 import { ResolvedList } from "./ResolvedList";
 import { SarBanner } from "./SarBanner";
 import { ClientGraph } from "./ClientGraph";
-import { clientDaily, lastDay } from "./clients";
+import { lastDay } from "./clients";
 import { DayWindowControl } from "./DayWindowControl";
-import { MoneyChart } from "./MoneyChart";
-import { ClientFeed, type FeedMode } from "./ClientFeed";
+import { ClientFeed } from "./ClientFeed";
+import { CounterpartyList } from "./CounterpartyList";
+import { Fold } from "./Fold";
 import { type DayWindow, through, windowView } from "./window";
 
 /** The case header, the day, the actions, the morning banner, the resolved clients, the open
@@ -37,14 +38,12 @@ export function DayView({
 }) {
   const { status } = view;
   const client = view.clients.find((c) => c.id === open) ?? view.clients[0];
-  // The day window is view state: it moves the panel's graph, chart and table, not the game.
+  // The day window is view state: it moves what the panel shows, not the game.
   const [win, setWin] = useState<DayWindow | null>(null);
   const today = view.facts.days.length;
   const n = through(win, today);
   const shown = windowView(view, n);
   const moveTo = (day: number) => setWin({ through: day, setOn: today });
-  // Grouped or raw stays as chosen across tabs and days.
-  const [feed, setFeed] = useState<FeedMode>("grouped");
   return (
     <main>
       <CaseLine
@@ -64,6 +63,7 @@ export function DayView({
       <ResolvedList view={view} />
       {client && (
         <>
+          <DayWindowControl days={view.facts.days} through={n} today={today} onChange={moveTo} />
           <ClientTabs clients={view.clients} marks={marks} open={client.id} onOpen={onOpen} />
           <div role="tabpanel" id="client-panel" aria-labelledby={`tab-${client.id}`}>
             <ClientCard
@@ -78,18 +78,22 @@ export function DayView({
               day={n}
               today={today}
             />
-            <DayWindowControl days={view.facts.days} through={n} today={today} onChange={moveTo} />
-            <ClientGraph key={client.id} view={shown} client={client} day={lastDay(shown)} />
-            <div className="chart-table">
-              <MoneyChart days={clientDaily(shown, client.id)} selected={n} onPick={moveTo} />
-              <ClientFeed
-                key={client.id}
-                view={shown}
-                client={client}
-                mode={feed}
-                onMode={setFeed}
-              />
-            </div>
+            <CounterpartyList
+              key={`parties-${client.id}-${n}`}
+              view={shown}
+              client={client}
+              day={n}
+              today={today}
+            />
+            <ClientGraph
+              key={`graph-${client.id}`}
+              view={shown}
+              client={client}
+              day={lastDay(shown)}
+            />
+            <Fold title="Every payment">
+              {() => <ClientFeed key={client.id} view={shown} client={client} />}
+            </Fold>
           </div>
         </>
       )}

@@ -145,7 +145,8 @@ Scores compare only within a scenario. Ranking scores across players is out of s
 3. **Transaction feed** for all open clients. For each transaction, show **every column the dataset provides**: timestamp, sending and receiving bank and account, amount paid and payment currency, amount received and receiving currency, payment format. Show a USD-equivalent amount alongside foreign-currency amounts.
    - **Alerted transactions are marked red**, and the feed can be filtered to alerted transactions only.
    - **Counterparty display:** if the counterparty is another of your clients, show their name. Otherwise show a generated counterparty name plus the bank, e.g. `Kestrel Freight Ltd @ Harbor Federal`, as a real bank would see it. The same external account must get the same name every time, so the player can notice repeat counterparties. Names carry no signal (§4.4).
-   - **Grouped by counterparty.** Within each client's day, repeat payments with the same counterparty collapse into one row with a count and total, and each new counterparty gets its own row. Past about 10 rows (tunable), the rest collapse into an expandable "+N more" row. Nothing is dropped, and the raw feed with every column is always one tap away.
+   - **Grouped by counterparty.** A client's day is a list of who moved money that day, most recently active first: one row per counterparty with the direction, the number of payments, their total since day 1 and a "new" badge on its first day. A row opens into its payments. Past 8 rows (tunable) the rest fold, and so do the counterparties quiet that day. Nothing is dropped, and every payment with every column is always one tap away.
+   - **What shows first.** The day buttons, the KYC card, the alerts, the counterparty list and the graph are on show. The full payment table is folded until asked for.
    - **Payment reference** on every transaction, as a real bank would see it: a short, unverified reference typed by the payer (e.g. `INV 2210`, `LESSONS x10`), a merchant name for card payments, nothing for cash. No quantities, prices or invoice values. Every transaction gets one, the launderer's included, and references carry no signal on their own (see DECISIONS.md).
    - Crypto or Bitcoin transactions appear like any other transaction, with currency and format shown. There's no special mechanic for how exchanges work.
 4. **Counterparty graph, per client.** The client's accounts sit in the middle, senders on the left, recipients on the right, and counterparties that do both underneath. Each edge is labeled with amount, currency, payment format, and day and time (or count, total and day range for repeat payments). A **day window** shows how the graph looks through any day so far. It's built only from transactions already shown.
@@ -154,12 +155,11 @@ Scores compare only within a scenario. Ranking scores across players is out of s
    - current balance of each account the client holds at your bank
    - full transaction history since day 1, sortable and filterable by direction, format, currency, counterparty and alerted or not
    - the KYC card and the client's alerts
-6. **Activity dashboard.** One chart per client of daily totals in USD-equivalent: **money in** and **money out** (all formats), plus a line for **net flow since day 1**. It's labeled net flow, not balance, because the data has no opening balances.
-7. **Info tab** (always available):
+6. **Info tab** (always available):
    - the glossary (§2, player-facing wording)
    - **the alert rules**: what each rule measures and why banks run it
    - **"Red flags vs. traps"**: short bullets on things that really point to laundering, and things that look suspicious but often aren't (e.g. "an alert is a lead, not a verdict: most alerts are false positives"). The aim is to teach *why* a pattern is a red flag: a change against the client's own baseline and their KYC card, sustained over several days, with new counterparties that pay once and never return, and money that moves on. It must be written so that it doesn't give away any specific scenario.
-8. **Tools, and noisy leads.** The player gets tools that organize visible data (graph, grouping, a first-appearance marker for counterparties, money-in and money-out charts, filters, the day window). Alerts are the bank's monitoring output and are deliberately noisy: they fire on legitimate activity and can miss laundering. Nothing else ranks or scores clients.
+7. **Tools, and noisy leads.** The player gets tools that organize visible data (graph, grouping, a first-appearance marker for counterparties, filters, the day window). Alerts are the bank's monitoring output and are deliberately noisy: they fire on legitimate activity and can miss laundering. Nothing else ranks or scores clients.
 
 ### 3.8 Alerts
 

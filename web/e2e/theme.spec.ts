@@ -34,6 +34,7 @@ test("decorative markers stay out of accessible names", async ({ page }) => {
   ).toBeVisible();
   await page.getByRole("button", { name: "Start day 2" }).click();
   await expect(page.getByRole("link", { name: "Your cases", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Every payment" }).click();
   await expect(page.getByRole("table", { name: "Transactions", exact: true })).toBeVisible();
 });
 

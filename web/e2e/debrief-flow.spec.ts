@@ -175,6 +175,9 @@ test("repeated hops and a cycle keep their labels apart", async ({ page }, info)
   await expectBadgesClear(page);
   await graph(page).scrollIntoViewIfNeeded();
   await shot(page, "repeats-cycle", info.project.name);
+  // The debrief is fetched again while reasons are graded: a fetch still open as the test ends
+  // would fail it.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("on a phone the flow graph opens centred on the launderer", async ({ page }, info) => {

@@ -13,8 +13,7 @@ const shot = (page: Page, name: string, project: string) =>
     animations: "disabled",
   });
 
-const groups = (page: Page) =>
-  page.getByRole("table", { name: "Transactions" }).locator("tr.group");
+const rows = (page: Page) => page.getByRole("table", { name: "Transactions" }).locator("tbody tr");
 const graph = (page: Page) => page.getByRole("group", { name: /^Counterparty graph of/ });
 const card = (page: Page) => page.getByRole("region", { name: "Details" });
 
@@ -35,22 +34,21 @@ test("the briefing and the case header name the home currency", async ({ page },
   await shot(page, "header", info.project.name);
 });
 
-test("a foreign amount is tagged FX in the grouped table and the graph's card", async ({
+test("a foreign amount is tagged FX in the table and the graph's card", async ({
   page,
 }, info) => {
   await start(page);
   await page.getByRole("button", { name: "Start day 2" }).click();
   await page.getByRole("tab", { name: "Test Travel", exact: true }).click();
 
+  await page.getByRole("button", { name: "Every payment" }).click();
   // t02 in Australian dollars is foreign; t06 in pounds isn't, and still shows its USD. Day 1's
   // rows come last.
-  const amount = (who: string) =>
-    groups(page).filter({ hasText: who }).last().locator("td.amount");
+  const amount = (who: string) => rows(page).filter({ hasText: who }).last().locator("td.paid");
   await expect(amount("Outback Tours Test Pty")).toHaveText("A$1,000.00FX≈ US$700.00");
   await expect(amount("Outback Tours Test Pty").locator(".fx")).toBeVisible();
   await expect(amount("Holiday Card Settlements Test")).toHaveText("£500.00≈ US$625.00");
-  await groups(page).filter({ hasText: "Outback Tours Test Pty" }).last().scrollIntoViewIfNeeded();
-  await shot(page, "grouped", info.project.name);
+  await shot(page, "table", info.project.name);
 
   // t02 and t09 on the graph: a repeat, tagged FX, with its USD.
   await graph(page).getByRole("button", { name: "···0005 to Outback Tours Test Pty" }).focus();
