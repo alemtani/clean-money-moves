@@ -405,6 +405,8 @@ fn usd_rates(ctx: &Ctx) -> Vec<Problem> {
         .movements
         .iter()
         .flat_map(|m| m.currencies.iter().copied())
+        // The view converts every amount to it.
+        .chain([&ctx.s.case.home_currency])
         .collect();
     used.into_iter()
         .filter_map(|&c| match ctx.s.usd_rates.get(&c) {

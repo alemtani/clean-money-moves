@@ -11,8 +11,8 @@ import { clientTransactions } from "./clients";
 import { account } from "./counterparties";
 import { counterpartyOf, type Direction, directionOf } from "./feed";
 
-/** What moved one way, on the client's side; in USD when the payments' currencies differ. */
-export type Total = { direction: Direction; value: number; currency: Currency };
+/** What moved one way, on the client's side, in the bank's home currency. */
+export type Total = { direction: Direction; value: number };
 
 export type CounterpartyRow = {
   /** The counterparty's account, or "own" for moves between the client's own accounts. */
@@ -65,15 +65,9 @@ function named(view: GameView, id: AccountId): { name: string; bank: string } {
 
 function totals(client: ClientView, payments: TxnView[]): Total[] {
   return (["in", "out", "own"] as const).flatMap((direction) => {
-    const sides = payments
-      .filter((t) => directionOf(client, t) === direction)
-      .map((t) => clientSide(direction, t));
-    const first = sides[0];
-    if (first === undefined) return [];
-    const sum = (amounts: number[]) => amounts.reduce((total, a) => total + a, 0);
-    return sides.every((s) => s.currency === first.currency)
-      ? [{ direction, value: sum(sides.map((s) => s.value)), currency: first.currency }]
-      : [{ direction, value: sum(sides.map((s) => s.usd)), currency: "USD" as const }];
+    const mine = payments.filter((t) => directionOf(client, t) === direction);
+    if (mine.length === 0) return [];
+    return [{ direction, value: mine.reduce((sum, t) => sum + clientSide(direction, t).home, 0) }];
   });
 }
 
@@ -81,8 +75,8 @@ function totals(client: ClientView, payments: TxnView[]): Total[] {
 export function clientSide(
   direction: Direction,
   t: TxnView,
-): { value: number; currency: Currency; usd: number } {
+): { value: number; currency: Currency; home: number } {
   return direction === "in"
-    ? { value: t.amount_received, currency: t.currency_received, usd: t.usd_received }
-    : { value: t.amount_paid, currency: t.currency_paid, usd: t.usd_paid };
+    ? { value: t.amount_received, currency: t.currency_received, home: t.home_received }
+    : { value: t.amount_paid, currency: t.currency_paid, home: t.home_paid };
 }

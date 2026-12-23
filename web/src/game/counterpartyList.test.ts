@@ -4,12 +4,13 @@ import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
 import { counterpartyList, type CounterpartyRow } from "./counterpartyList";
 
-// A hand-made client Z with two accounts, through day 3. USD per unit: GBP 1.25, EUR 1.1.
+// A hand-made client Z with two accounts, through day 3. Its bank's home currency is the pound; a
+// euro is £0.88 ($1.1 at $1.25 a pound).
 //   k1 pays in £100 on day 1 and £20 on day 3 at 09:00, and is paid £30 on day 3 at 10:00.
 //   k2 pays in £40 on day 1 and €50 on day 2, and is quiet on day 3.
 //   k3 is new on day 3: paid €2,000 at 12:00.
 //   Z moves £500 between its own accounts on day 3 at 08:00.
-const RATE = { GBP: 1.25, EUR: 1.1 };
+const RATE = { GBP: 1, EUR: 0.88 };
 const txn = (
   id: string,
   day: number,
@@ -28,8 +29,8 @@ const txn = (
   currency_paid: currency,
   amount_received: amount,
   currency_received: currency,
-  usd_paid: amount * RATE[currency],
-  usd_received: amount * RATE[currency],
+  home_paid: amount * RATE[currency],
+  home_received: amount * RATE[currency],
   format: "ach",
   reference: id,
   alerts: [],
@@ -87,22 +88,17 @@ describe("counterpartyList", () => {
 
   it("totals money in and money out apart, since day 1", () => {
     expect(row(list.today, "Kay One").totals).toEqual([
-      { direction: "in", value: 120, currency: "GBP" },
-      { direction: "out", value: 30, currency: "GBP" },
+      { direction: "in", value: 120 },
+      { direction: "out", value: 30 },
     ]);
-    expect(row(list.today, "Kay Three").totals).toEqual([
-      { direction: "out", value: 2000, currency: "EUR" },
-    ]);
-    expect(row(list.today, "Own accounts").totals).toEqual([
-      { direction: "own", value: 500, currency: "GBP" },
-    ]);
+    expect(row(list.today, "Kay Three").totals).toEqual([{ direction: "out", value: 1760 }]);
+    expect(row(list.today, "Own accounts").totals).toEqual([{ direction: "own", value: 500 }]);
   });
 
-  it("totals mixed currencies in USD", () => {
-    // £40 = $50 and €50 = $55.
+  it("totals every currency in the home one", () => {
+    // £40, and €50 = £44.
     const [total] = row(list.quiet, "Kay Two").totals;
-    expect(total!.currency).toBe("USD");
-    expect(total!.value).toBeCloseTo(105);
+    expect(total!.value).toBeCloseTo(84);
   });
 
   it("marks a counterparty new only on its first day with this client", () => {

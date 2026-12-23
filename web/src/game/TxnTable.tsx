@@ -10,7 +10,7 @@ import {
   formatTime,
   fxTag,
   ownAccountNote,
-  usdEquivalent,
+  homeEquivalent,
 } from "../format";
 import { Term } from "../Term";
 import { tableWords } from "../terms";
@@ -101,7 +101,7 @@ export function TxnTable({
                   side="paid"
                   amount={t.amount_paid}
                   currency={t.currency_paid}
-                  usd={t.usd_paid}
+                  equivalent={t.home_paid}
                   home={view.case.home_currency}
                 />
                 <Amount
@@ -112,7 +112,7 @@ export function TxnTable({
                   }
                   amount={t.amount_received}
                   currency={t.currency_received}
-                  usd={t.usd_received}
+                  equivalent={t.home_received}
                   home={view.case.home_currency}
                 />
                 <td className="format">{formatPayment(t.format)}</td>
@@ -127,7 +127,7 @@ export function TxnTable({
               {open.has(t.id) && (
                 <tr className="alert-detail">
                   <td colSpan={COLUMNS.length}>
-                    <TxnAlerts alerts={alertsOf(view, t)} />
+                    <TxnAlerts alerts={alertsOf(view, t)} home={view.case.home_currency} />
                   </td>
                 </tr>
               )}
@@ -179,18 +179,18 @@ function Recipient({ view, txn }: { view: GameView; txn: TxnView }) {
   );
 }
 
-/** An amount in its own currency, tagged FX when foreign, with its USD equivalent under it. */
+/** An amount in its own currency, tagged FX when foreign, with its home-currency equivalent under a foreign one. */
 function Amount({
   side,
   amount,
   currency,
-  usd,
+  equivalent,
   home,
 }: {
   side: "paid" | "received" | "received same";
   amount: number;
   currency: Currency;
-  usd: number;
+  equivalent: number;
   home: Currency;
 }) {
   return (
@@ -198,13 +198,13 @@ function Amount({
       <AmountText
         text={formatAmount(amount, currency)}
         tag={fxTag(home, [currency])}
-        equivalent={usdEquivalent(usd, currency)}
+        equivalent={homeEquivalent(equivalent, currency, home)}
       />
     </td>
   );
 }
 
-/** An amount, its FX tag if any, and its USD equivalent, if any, under it. */
+/** An amount, its FX tag if any, and its home-currency equivalent, if any, under it. */
 export function AmountText({
   text,
   tag,

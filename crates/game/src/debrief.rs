@@ -11,7 +11,7 @@ use crate::view::{
     CashOut, CounterpartyView, DebriefSar, DebriefView, DecoyNote, FlowEdge, FlowGraph, FlowNode,
     FlowRole, Grading, TxnView,
 };
-use crate::visibility::usd_rate;
+use crate::visibility::to_home;
 use crate::{Decided, Game, GameId, Prepared, SarResult, Visible, visible};
 
 /// The debrief of an ended game, with the reasons' grading as it stands; `None` while it's
@@ -121,8 +121,8 @@ fn decoy_note(scenario: &Scenario, client: &ClientId) -> Option<DecoyNote> {
 }
 
 /// The laundering transactions that move money between two accounts (a conversion inside one
-/// account isn't a hop), and the hops at other banks, in time order. USD on the amount paid. Nodes
-/// in order of first appearance.
+/// account isn't a hop), and the hops at other banks, in time order. Amounts are the
+/// amount paid, in the home currency. Nodes in order of first appearance.
 fn flow_graph(scenario: &Scenario, transactions: &[TxnView]) -> FlowGraph {
     let answer = &scenario.answer;
     let seen = transactions
@@ -133,7 +133,7 @@ fn flow_graph(scenario: &Scenario, transactions: &[TxnView]) -> FlowGraph {
             to: t.to.clone(),
             day: t.day,
             minute: t.minute,
-            amount_usd: t.usd_paid,
+            amount_home: t.home_paid,
             visible: true,
         });
     let hidden = answer.hidden_hops.iter().map(|h| FlowEdge {
@@ -141,7 +141,7 @@ fn flow_graph(scenario: &Scenario, transactions: &[TxnView]) -> FlowGraph {
         to: h.to.clone(),
         day: h.day,
         minute: h.minute,
-        amount_usd: h.amount_paid * usd_rate(scenario, h.currency_paid),
+        amount_home: to_home(scenario, h.amount_paid, h.currency_paid),
         visible: false,
     });
     let mut edges: Vec<FlowEdge> = seen.chain(hidden).collect();

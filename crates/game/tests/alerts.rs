@@ -1,7 +1,8 @@
 //! Alerts in the game view (DESIGN.md §6.5): each alert of an open client as it stood at the
 //! end of the view's day, and the alert IDs on each transaction. Expected values are from
 //! `fixtures/scenarios/fixture/EXPECTED.md`, "Alerts": every client's card alerts by day 2, and
-//! D's school trip opens rapid movement's `al_9` on day 3 and updates it on day 4.
+//! D's school trip opens rapid movement's `al_9` on day 3 and updates it on day 4. Amounts are in
+//! pounds, the fixture's home currency, at $1.25; the rules' $10,000 is £8,000.
 
 mod common;
 
@@ -9,7 +10,8 @@ use common::{fixture, view_of};
 use game::view::{AlertChange, AlertUpdateView, AlertView, GameView, Rationale};
 use game::{Action, Decision, DecisionKind, GameId, Prepared, build_view, replay};
 use scenario::{
-    Alert, AlertId, AlertRule, AlertUpdate, ClientId, Day, Measured, Minute, Scenario, TxnId,
+    Alert, AlertId, AlertRule, AlertUpdate, ClientId, Currency, Day, Direction, Measured, Minute,
+    Scenario, TxnId,
 };
 
 fn end_day() -> Action {
@@ -43,7 +45,7 @@ fn alerts_on(view: &GameView, id: &str) -> Vec<String> {
     txn.alerts.iter().map(|a| a.to_string()).collect()
 }
 
-/// D's trip, opened at 17:00 on day 3 (t27 is the latest): days 2 and 3, $11,250 in, $9,100
+/// D's trip, opened at 17:00 on day 3 (t27 is the latest): days 2 and 3, £9,000 in, £7,280
 /// out after the first money in (t17), 81%.
 fn opened_on_day_3() -> AlertUpdateView {
     AlertUpdateView {
@@ -54,16 +56,16 @@ fn opened_on_day_3() -> AlertUpdateView {
         rationale: Rationale::RapidMovement {
             window_from: 2,
             window_to: 3,
-            money_in_usd: 11_250.0,
-            money_out_usd: 9_100.0,
-            share_out: 9_100.0 / 11_250.0,
+            money_in_home: 9_000.0,
+            money_out_home: 7_280.0,
+            share_out: 7_280.0 / 9_000.0,
             min_share_out: 0.8,
-            min_money_in_usd: 10_000.0,
+            min_money_in_home: 8_000.0,
         },
     }
 }
 
-/// Updated at 17:00 on day 4 (t34): days 3 and 4, $21,250 in, $17,500 out after t38, 82%.
+/// Updated at 17:00 on day 4 (t34): days 3 and 4, £17,000 in, £14,000 out after t38, 82%.
 fn updated_on_day_4() -> AlertUpdateView {
     AlertUpdateView {
         day: 4,
@@ -73,11 +75,11 @@ fn updated_on_day_4() -> AlertUpdateView {
         rationale: Rationale::RapidMovement {
             window_from: 3,
             window_to: 4,
-            money_in_usd: 21_250.0,
-            money_out_usd: 17_500.0,
-            share_out: 17_500.0 / 21_250.0,
+            money_in_home: 17_000.0,
+            money_out_home: 14_000.0,
+            share_out: 14_000.0 / 17_000.0,
             min_share_out: 0.8,
-            min_money_in_usd: 10_000.0,
+            min_money_in_home: 8_000.0,
         },
     }
 }
@@ -152,8 +154,8 @@ fn an_ended_game_shows_alerts_through_its_last_day() {
 
 #[test]
 fn a_profile_rationale_says_which_way_went_over() {
-    // al_2, D on day 3: $10,625 in against $625 a day, $9,100 out against $437.50; both over
-    // 150%. On day 1 only the $700 out was over.
+    // al_2, D on day 3: £8,500 in against £500 a day, £7,280 out against £350; both over
+    // 150%. On day 1 only the £560 out was over.
     let v = view(&[end_day()]);
     let updates = &alert(&v, "al_2").updates;
     assert_eq!(
@@ -161,11 +163,11 @@ fn a_profile_rationale_says_which_way_went_over() {
         Rationale::AboveExpectedProfile {
             window_from: 3,
             window_to: 3,
-            money_in_usd: 10_625.0,
-            expected_in_usd: 625.0,
+            money_in_home: 8_500.0,
+            expected_in_home: 500.0,
             in_over: true,
-            money_out_usd: 9_100.0,
-            expected_out_usd: 437.5,
+            money_out_home: 7_280.0,
+            expected_out_home: 350.0,
             out_over: true,
             max_share: 1.5,
         }
@@ -181,7 +183,7 @@ fn a_profile_rationale_says_which_way_went_over() {
 
 #[test]
 fn change_and_round_rationales_carry_their_thresholds() {
-    // al_10, D on day 3: $19,725 against $1,325 a day before. al_8, D: five round amounts in
+    // al_10, D on day 3: £15,780 against £1,060 a day before. al_8, D: five round amounts in
     // days 1–3.
     let v = view(&[end_day()]);
     assert_eq!(
@@ -189,10 +191,10 @@ fn change_and_round_rationales_carry_their_thresholds() {
         Rationale::ChangeFromPrevious {
             window_from: 3,
             window_to: 3,
-            volume_usd: 19_725.0,
-            previous_average_usd: 1_325.0,
+            volume_home: 15_780.0,
+            previous_average_home: 1_060.0,
             min_multiple: 3.0,
-            min_volume_usd: 10_000.0,
+            min_volume_home: 8_000.0,
         }
     );
     assert_eq!(
@@ -204,6 +206,70 @@ fn change_and_round_rationales_carry_their_thresholds() {
             min_count: 3,
             unit: 1_000.0,
         }
+    );
+}
+
+/// The rationale the player sees for D's first alert, made up to have measured `measured` on day 3
+/// over `txns` (a view doesn't lint).
+fn made_up_rationale(measured: Measured, txns: &[&str]) -> Rationale {
+    let mut scenario: Scenario = fixture().clone();
+    scenario.alerts.truncate(1);
+    scenario.alerts[0].client = ClientId::new("D");
+    scenario.alerts[0].updates = vec![AlertUpdate {
+        day: 3,
+        minute: 1020,
+        txns: ids(txns),
+        measured,
+    }];
+    let game = replay(fixture(), &[end_day()]).expect("legal");
+    let view = build_view(&Prepared::new(scenario), &GameId::new("g1"), &game);
+    view.alerts[0].updates[0].rationale.clone()
+}
+
+#[test]
+fn a_foreign_rationale_is_in_pounds_and_names_the_currencies() {
+    // t20 and t39 are in A$; t21 is pounds into euros. The home currency isn't foreign. $9,100
+    // against $700 a day before.
+    let measured = Measured::ForeignActivity {
+        foreign_usd: 9_100.0,
+        previous_average_usd: 700.0,
+    };
+    assert_eq!(
+        made_up_rationale(measured, &["t20", "t21", "t39"]),
+        Rationale::ForeignActivity {
+            window_from: 3,
+            window_to: 3,
+            foreign_home: 7_280.0,
+            currencies: vec![Currency::AUD, Currency::EUR],
+            previous_average_home: 560.0,
+            min_multiple: 3.0,
+            min_foreign_home: 8_000.0,
+        }
+    );
+}
+
+#[test]
+fn a_similar_amounts_rationale_is_in_pounds() {
+    let measured = Measured::SimilarAmounts {
+        direction: Direction::In,
+        count: 5,
+        total_usd: 12_500.0,
+        lowest_usd: 2_400.0,
+        highest_usd: 2_600.0,
+    };
+    let Rationale::SimilarAmounts {
+        total_home,
+        lowest_home,
+        highest_home,
+        min_total_home,
+        ..
+    } = made_up_rationale(measured, &["t38"])
+    else {
+        panic!("a similar amounts rationale");
+    };
+    assert_eq!(
+        [total_home, lowest_home, highest_home, min_total_home],
+        [10_000.0, 1_920.0, 2_080.0, 8_000.0]
     );
 }
 

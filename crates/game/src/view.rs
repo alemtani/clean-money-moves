@@ -136,8 +136,8 @@ pub struct CounterpartyView {
     pub bank_name: String,
 }
 
-/// One released transaction: every dataset column except the label, plus the reference and USD
-/// equivalents worked out by the server.
+/// One released transaction: every dataset column except the label, plus the reference and its
+/// amounts in the bank's home currency, worked out by the server.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct TxnView {
@@ -150,8 +150,8 @@ pub struct TxnView {
     pub currency_paid: Currency,
     pub amount_received: f64,
     pub currency_received: Currency,
-    pub usd_paid: f64,
-    pub usd_received: f64,
+    pub home_paid: f64,
+    pub home_received: f64,
     pub format: PaymentFormat,
     pub reference: String,
     /// The alerts of open clients it belongs to, through the view's day.
@@ -191,20 +191,21 @@ pub enum AlertChange {
     Updated,
 }
 
-/// What the rule measured at an update, against its thresholds.
+/// What the rule measured at an update, against its thresholds. Rules measure in USD; amounts
+/// here are converted to the bank's home currency, as the KYC card's are.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "rule", rename_all = "snake_case")]
 #[ts(export)]
 pub enum Rationale {
-    /// `share_out` of `money_in_usd` went out over days `window_from` to `window_to`.
+    /// `share_out` of `money_in_home` went out over days `window_from` to `window_to`.
     RapidMovement {
         window_from: Day,
         window_to: Day,
-        money_in_usd: f64,
-        money_out_usd: f64,
+        money_in_home: f64,
+        money_out_home: f64,
         share_out: f64,
         min_share_out: f64,
-        min_money_in_usd: f64,
+        min_money_in_home: f64,
     },
     /// `senders` paid in over the window, `new_senders` of them new.
     FunnelIn {
@@ -224,16 +225,15 @@ pub enum Rationale {
         min_recipients: u32,
         min_new: u32,
     },
-    /// The day's money in and out against the KYC card's expected daily amounts, in USD, and
-    /// which of the two went over.
+    /// The day's money in and out against the KYC card's expected daily amounts, and which of the two went over.
     AboveExpectedProfile {
         window_from: Day,
         window_to: Day,
-        money_in_usd: f64,
-        expected_in_usd: f64,
+        money_in_home: f64,
+        expected_in_home: f64,
         in_over: bool,
-        money_out_usd: f64,
-        expected_out_usd: f64,
+        money_out_home: f64,
+        expected_out_home: f64,
         out_over: bool,
         max_share: f64,
     },
@@ -241,23 +241,23 @@ pub enum Rationale {
     ChangeFromPrevious {
         window_from: Day,
         window_to: Day,
-        volume_usd: f64,
-        previous_average_usd: f64,
+        volume_home: f64,
+        previous_average_home: f64,
         min_multiple: f64,
-        min_volume_usd: f64,
+        min_volume_home: f64,
     },
-    /// `count` payments one way over the window, from `lowest_usd` to `highest_usd`.
+    /// `count` payments one way over the window, from `lowest_home` to `highest_home`.
     SimilarAmounts {
         window_from: Day,
         window_to: Day,
         direction: Direction,
         count: u32,
-        total_usd: f64,
-        lowest_usd: f64,
-        highest_usd: f64,
+        total_home: f64,
+        lowest_home: f64,
+        highest_home: f64,
         min_count: u32,
         max_spread: f64,
-        min_total_usd: f64,
+        min_total_home: f64,
     },
     /// `count` payments over the window in exact multiples of `unit`.
     RoundAmounts {
@@ -271,10 +271,12 @@ pub enum Rationale {
     ForeignActivity {
         window_from: Day,
         window_to: Day,
-        foreign_usd: f64,
-        previous_average_usd: f64,
+        foreign_home: f64,
+        /// The currencies in it, each once, by code.
+        currencies: Vec<Currency>,
+        previous_average_home: f64,
         min_multiple: f64,
-        min_foreign_usd: f64,
+        min_foreign_home: f64,
     },
 }
 
@@ -309,10 +311,8 @@ pub struct ClientDaily {
 #[ts(export)]
 pub struct DailyTotals {
     pub day: Day,
-    pub money_in_usd: f64,
-    pub money_out_usd: f64,
-    /// Money in minus money out, summed from day 1. Not a balance: there's no opening balance.
-    pub net_flow_usd: f64,
+    pub money_in_home: f64,
+    pub money_out_home: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -431,7 +431,7 @@ pub struct FlowEdge {
     pub to: AccountId,
     pub day: Day,
     pub minute: Minute,
-    pub amount_usd: f64,
+    pub amount_home: f64,
     /// Whether the bank could see this hop during play.
     pub visible: bool,
 }

@@ -212,7 +212,7 @@ async fn the_whole_debrief_is_served() {
         body["flow"]["edges"][1],
         json!({
             "from": "acc_h_u1", "to": "acc_x_s2", "day": 1, "minute": 1380,
-            "amount_usd": 1562.5, "visible": false
+            "amount_home": 1250.0, "visible": false
         })
     );
     assert_eq!(body["walkthrough"].as_array().unwrap().len(), 5);

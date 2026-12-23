@@ -97,7 +97,7 @@ test("selecting an edge shows its details under the graph", async ({ page }, inf
   await expect(card(page).getByRole("paragraph")).toHaveText([
     "A. Pennyworth → ···0006",
     "£900.00 · ACH",
-    "d1 14:00 · ≈ US$1,125.00",
+    "d1 14:00",
     "@ Kestrel Test Bank",
     "First seen day 1",
     "In an alert",
@@ -112,13 +112,13 @@ test("selecting an edge shows its details under the graph", async ({ page }, inf
   await expect(card(page).getByRole("paragraph")).toHaveText([
     "LessonBook Test Ltd → ···0006",
     "2× · £100.00",
-    "Credit card · d1–2 · ≈ US$125.00",
+    "Credit card · d1–2",
     "@ Northgate Test Bank",
     "First seen day 1",
     "In an alert",
   ]);
 
-  // Day 3: €2,000 out to a new recipient, tagged FX (not GBP), with its USD; t21 adds no edge.
+  // Day 3: €2,000 out to a new recipient, tagged FX (not GBP), with its value in pounds; t21 adds no edge.
   await endDay(page, "Day 3 · Saturday");
   await expect(graph(page).getByRole("button")).toHaveCount(5);
   await graph(page).getByRole("button", { name: "···0006 to Rhein Fahrzeuge Test GmbH" }).focus();
@@ -126,7 +126,7 @@ test("selecting an edge shows its details under the graph", async ({ page }, inf
   await expect(card(page).getByRole("paragraph")).toHaveText([
     "···0006 → Rhein Fahrzeuge Test GmbH",
     "€2,000.00 FX · ACH",
-    "d3 09:05 · ≈ US$2,200.00",
+    "d3 09:05 · ≈ £1,760.00",
     "@ Rhine Test Bank",
     "First seen today",
     "In an alert",

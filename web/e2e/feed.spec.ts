@@ -30,13 +30,13 @@ async function playToDay3(page: Page) {
 test("a client's day is a row per counterparty, the latest first", async ({ page }, info) => {
   await playToDay3(page);
   await tab(page, "Fixture School of Motoring").click();
-  // EXPECTED.md, daily totals for E: day 3 in $62.50 (t25), out $2,200 (t22); t21 is internal.
+  // EXPECTED.md, daily totals for E: day 3 in £50 (t25), out £1,760 (t22); t21 is internal.
   await expect(parties(page)).toContainText("Who moved money today");
-  await expect(parties(page)).toContainText("US$63 in, US$2.2k out.");
+  await expect(parties(page)).toContainText("£50 in, £1.76k out.");
   // t25 at 12:00, t22 at 09:05, t21 at 09:00. LessonBook's £50 came on each of the three days.
   await expect(party(page).locator("summary")).toHaveText([
     "←LessonBook Test Ltd£150 in3 payments, 1 today12:00",
-    "→Rhein Fahrzeuge Test GmbHNew€2k out1 payment09:05",
+    "→Rhein Fahrzeuge Test GmbHNew£1.76k out1 payment09:05",
     "⇄Own accounts£1.8k1 payment09:00",
   ]);
   await shot(page, "parties", info.project.name);
@@ -123,7 +123,7 @@ test("filters narrow every payment, which keeps every column", async ({ page }, 
   await filter(page, "Counterparty").selectOption({ label: "LessonBook Test Ltd" });
   await expect(raw).toHaveCount(3); // t25, t14, t04
   await expect(raw.first()).toHaveText(
-    "312:00LessonBook Test LtdFixture School of Motoring£50.00≈ US$62.50£50.00≈ US$62.50" +
+    "312:00LessonBook Test LtdFixture School of Motoring£50.00£50.00" +
       "Credit cardLESSONBOOK",
   );
   await shot(page, "raw", info.project.name);
@@ -135,9 +135,9 @@ test("filters narrow every payment, which keeps every column", async ({ page }, 
 });
 
 // The raw feed sorts by any column (PRD §3.3); a second tap reverses it. E through day 3: t21
-// £1,800 ($2,250, FX CONVERSION), t22 €2,000 ($2,200, VEHICLE PURCHASE), t15 £1,200 ($1,500,
-// LESSONS X10), t05 £900 ($1,125, BLOCK BOOKING), t16 £700 ($875, INTENSIVE COURSE), and t25,
-// t14, t04 £50 each ($62.50, LESSONBOOK), ties in latest-first order.
+// £1,800 (FX CONVERSION), t22 €2,000 (£1,760, VEHICLE PURCHASE), t15 £1,200
+// (LESSONS X10), t05 £900 (BLOCK BOOKING), t16 £700 (INTENSIVE COURSE), and t25,
+// t14, t04 £50 each (LESSONBOOK), ties in latest-first order.
 test("the raw feed sorts by a column, and back the other way", async ({ page }, info) => {
   await playToDay3(page);
   await tab(page, "Fixture School of Motoring").click();

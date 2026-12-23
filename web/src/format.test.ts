@@ -9,7 +9,7 @@ import {
   formatTime,
   fxTag,
   ownAccountNote,
-  usdEquivalent,
+  homeEquivalent,
 } from "./format";
 
 describe("formatTime", () => {
@@ -93,16 +93,16 @@ describe("formatPayment", () => {
   });
 });
 
-describe("usdEquivalent", () => {
-  // Fixture rates (EXPECTED.md): GBP 1.25, EUR 1.1, AUD 0.7 USD per unit.
-  it("gives the USD the server worked out for an amount in another currency", () => {
-    expect(usdEquivalent(1250, "GBP")).toBe("≈ US$1,250.00"); // t01's £1,000
-    expect(usdEquivalent(2200, "EUR")).toBe("≈ US$2,200.00"); // t26's €2,000 received
-    expect(usdEquivalent(700, "AUD")).toBe("≈ US$700.00"); // t03's A$1,000
+describe("homeEquivalent", () => {
+  // Fixture rates (EXPECTED.md) at $1.25 a pound: a euro is £0.88, an Australian dollar £0.56.
+  it("gives the home-currency value the server worked out for a foreign amount", () => {
+    expect(homeEquivalent(1760, "EUR", "GBP")).toBe("≈ £1,760.00"); // t26's €2,000 received
+    expect(homeEquivalent(560, "AUD", "GBP")).toBe("≈ £560.00"); // t02's A$1,000
+    expect(homeEquivalent(1200, "USD", "GBP")).toBe("≈ £1,200.00"); // t30's $1,500
   });
 
-  it("is nothing for an amount already in USD", () => {
-    expect(usdEquivalent(1500, "USD")).toBeNull(); // t36
+  it("is nothing for an amount already in the home currency", () => {
+    expect(homeEquivalent(1000, "GBP", "GBP")).toBeNull(); // t01
   });
 });
 

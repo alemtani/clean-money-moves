@@ -1,5 +1,6 @@
 import type { AlertView } from "../api/generated/AlertView";
 import type { ClientView } from "../api/generated/ClientView";
+import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
 import { accountName, formatAmount, formatTime } from "../format";
@@ -77,7 +78,7 @@ function AlertItem({
     <li className="alert" aria-label={`${name} alert`}>
       <details>
         <summary>
-          <strong>{shortText(last.rationale)}</strong>
+          <strong>{shortText(last.rationale, view.case.home_currency)}</strong>
           {mark ? (
             <span className={`alert-mark ${mark}`}>{mark === "new" ? "New" : "Updated"}</span>
           ) : (
@@ -86,7 +87,7 @@ function AlertItem({
           <span className="alert-rule">{name}</span>
         </summary>
         <p>{ruleMeaning(alert.rule)}</p>
-        <p>{rationaleText(last.rationale)}</p>
+        <p>{rationaleText(last.rationale, view.case.home_currency)}</p>
         <p className="sub">{alertMeta(alert)}</p>
         <ul className="alert-txns">
           {txns.map((t) => (
@@ -109,12 +110,12 @@ function txnLine(view: GameView, client: ClientView, t: TxnView): string {
 }
 
 /** The alerts holding one transaction, each with its rule and what it measured. */
-export function TxnAlerts({ alerts }: { alerts: AlertView[] }) {
+export function TxnAlerts({ alerts, home }: { alerts: AlertView[]; home: Currency }) {
   return (
     <ul className="txn-alerts" aria-label="Alerts on this transaction">
       {alerts.map((a) => (
         <li key={a.id}>
-          <strong>{ruleName(a.rule)}</strong> · {shortText(latestUpdate(a).rationale)}
+          <strong>{ruleName(a.rule)}</strong> · {shortText(latestUpdate(a).rationale, home)}
         </li>
       ))}
     </ul>

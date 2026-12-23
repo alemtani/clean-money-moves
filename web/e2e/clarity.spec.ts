@@ -39,14 +39,14 @@ test("P1.1: the case list names your bank and its country", async ({
   await shot(page, "p1-1-case-list-bank", info.project.name);
 });
 
-test("P1.2: amounts show their USD equivalent, except amounts in USD", async ({ page }, info) => {
+test("P1.2: an amount in the home currency stands alone", async ({ page }, info) => {
   await openTheGame(page);
-  // t08, the latest: £1,000 = $1,250.
+  // t08, the latest: £1,000.
   await expect(rows(page).first().locator("td.amount")).toHaveText([
-    "£1,000.00≈ US$1,250.00",
-    "£1,000.00≈ US$1,250.00",
+    "£1,000.00",
+    "£1,000.00",
   ]);
-  await shot(page, "p1-2-usd", info.project.name);
+  await shot(page, "p1-2-home", info.project.name);
 });
 
 test("P1.3: transactions that stay with the client are noted", async ({ page }, info) => {
@@ -54,10 +54,10 @@ test("P1.3: transactions that stay with the client are noted", async ({ page }, 
   await endDay(page, "Day 3 · Saturday");
 
   await tab(page, "Fixture School of Motoring").click();
-  // t21: E converts £1,800 ($2,250) into €2,000 ($2,200) within its one account.
+  // t21: E converts £1,800 into €2,000 (£1,760) within its one account.
   await expect(rows(page).filter({ hasText: "FX CONVERSION" })).toHaveText(
     "309:00Fixture School of MotoringFixture School of Motoring(same account)" +
-      "£1,800.00≈ US$2,250.00€2,000.00FX≈ US$2,200.00ACHFX CONVERSION",
+      "£1,800.00€2,000.00FX≈ £1,760.00ACHFX CONVERSION",
   );
   await shot(page, "p1-3-same-account", info.project.name);
 
