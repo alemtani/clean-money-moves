@@ -70,7 +70,7 @@ test("the whole flow, themed", async ({ page }, info) => {
   await endTheDay(page);
   await expect(day(page)).toHaveText("Day 3 · Saturday");
   await expect(page.getByRole("status")).toHaveText(
-    "Testmoor Athletic FC isn't the launderer. They're cleared.",
+    "Your SAR on Testmoor Athletic FC came back clean.",
   );
   await shot(page, "05-day-3-cleared", project);
 

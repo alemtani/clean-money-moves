@@ -278,7 +278,8 @@ async fn reading_a_game_replays_its_stored_actions() {
     assert_eq!(ids(&view["resolved"], "client"), ["C"]);
     assert_eq!(
         view["banner"],
-        json!({ "client": "C", "result": "innocent" })
+        json!({ "result": "innocent",
+                "text": "Your SAR on Testmoor Athletic FC came back clean." })
     );
     // C's t10–t13 and t26 aren't in the view.
     let mut expected = txns_through(28);

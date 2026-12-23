@@ -76,7 +76,7 @@ function Playing({
     </p>
   );
   if (status.state === "ended")
-    return <Verdict view={view} verdict={status.verdict} notice={stale} />;
+    return <Verdict view={view} status={status} notice={stale} />;
   const missing = missingReasons(view, today);
   const sar = sarToday(view, today);
   const everyone = closesEveryone(view, today);

@@ -223,8 +223,8 @@ fn sample_view(status: Status) -> GameView {
             reason: "burst".into(),
         }],
         banner: Some(SarBanner {
-            client: ClientId::new("D"),
             result: SarResult::Innocent,
+            text: "Your SAR on Test Travel came back clean.".into(),
         }),
         clients: vec![sample_client()],
         resolved: vec![ResolvedView {
@@ -305,7 +305,7 @@ fn a_playing_view_has_this_shape() {
                 "sars_left": 1
             },
             "sars": [{ "index": 1, "day": 2, "client": "D", "result": "innocent", "reason": "burst" }],
-            "banner": { "client": "D", "result": "innocent" },
+            "banner": { "result": "innocent", "text": "Your SAR on Test Travel came back clean." },
             "clients": [{
                 "id": "B",
                 "name": "Robin Testwell",
@@ -368,7 +368,7 @@ fn an_ended_status_carries_the_outcome_and_verdict() {
             headline: "The money's gone".into(),
             detail: "Too late.".into(),
         },
-        due_out: None,
+        near_miss: Some("Just in time.".into()),
     };
     assert_eq!(
         to_value(&status),
@@ -377,7 +377,7 @@ fn an_ended_status_carries_the_outcome_and_verdict() {
             "outcome": "money_gone",
             "last_day": 3,
             "verdict": { "headline": "The money's gone", "detail": "Too late." },
-            "due_out": null
+            "near_miss": "Just in time."
         })
     );
 }
