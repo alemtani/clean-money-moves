@@ -163,11 +163,11 @@ fn sample_alert() -> AlertView {
             rationale: Rationale::RapidMovement {
                 window_from: 1,
                 window_to: 1,
-                money_in_usd: 12_500.0,
-                money_out_usd: 10_000.0,
+                money_in_home: 12_500.0,
+                money_out_home: 10_000.0,
                 share_out: 0.8,
                 min_share_out: 0.8,
-                min_money_in_usd: 10_000.0,
+                min_money_in_home: 10_000.0,
             },
         }],
     }
@@ -188,11 +188,11 @@ fn sample_alert_json() -> Value {
                 "rule": "rapid_movement",
                 "window_from": 1,
                 "window_to": 1,
-                "money_in_usd": 12500.0,
-                "money_out_usd": 10000.0,
+                "money_in_home": 12500.0,
+                "money_out_home": 10000.0,
                 "share_out": 0.8,
                 "min_share_out": 0.8,
-                "min_money_in_usd": 10000.0
+                "min_money_in_home": 10000.0
             }
         }]
     })
@@ -248,8 +248,8 @@ fn sample_view(status: Status) -> GameView {
             currency_paid: Currency::GBP,
             amount_received: 2000.0,
             currency_received: Currency::GBP,
-            usd_paid: 2500.0,
-            usd_received: 2500.0,
+            home_paid: 2500.0,
+            home_received: 2500.0,
             format: PaymentFormat::Ach,
             reference: "SALARY".into(),
             alerts: vec![AlertId::new("al_1")],
@@ -263,9 +263,8 @@ fn sample_view(status: Status) -> GameView {
                 client: ClientId::new("B"),
                 days: vec![DailyTotals {
                     day: 1,
-                    money_in_usd: 2500.0,
-                    money_out_usd: 0.0,
-                    net_flow_usd: 2500.0,
+                    money_in_home: 2500.0,
+                    money_out_home: 0.0,
                 }],
             }],
             first_seen: vec![FirstSeen {
@@ -341,7 +340,7 @@ fn a_playing_view_has_this_shape() {
                 "to": "acc_b1",
                 "amount_paid": 2000.0, "currency_paid": "GBP",
                 "amount_received": 2000.0, "currency_received": "GBP",
-                "usd_paid": 2500.0, "usd_received": 2500.0,
+                "home_paid": 2500.0, "home_received": 2500.0,
                 "format": "ach",
                 "reference": "SALARY",
                 "alerts": ["al_1"]
@@ -350,7 +349,7 @@ fn a_playing_view_has_this_shape() {
                 "days": [{ "day": 1, "weekday": "thursday" }],
                 "daily": [{
                     "client": "B",
-                    "days": [{ "day": 1, "money_in_usd": 2500.0, "money_out_usd": 0.0, "net_flow_usd": 2500.0 }]
+                    "days": [{ "day": 1, "money_in_home": 2500.0, "money_out_home": 0.0 }]
                 }],
                 "first_seen": [{ "client": "B", "counterparty": "acc_x_employer", "day": 1 }]
             }
@@ -439,7 +438,7 @@ fn flow_nodes_and_edges_have_this_shape() {
             to: AccountId::new("acc_x_s2"),
             day: 1,
             minute: 1380,
-            amount_usd: 1562.5,
+            amount_home: 1562.5,
             visible: false,
         }],
     };
@@ -449,7 +448,7 @@ fn flow_nodes_and_edges_have_this_shape() {
             "nodes": [{ "account": "acc_h_u1", "label": "Upstream Holder", "role": "hidden" }],
             "edges": [{
                 "from": "acc_h_u1", "to": "acc_x_s2", "day": 1, "minute": 1380,
-                "amount_usd": 1562.5, "visible": false
+                "amount_home": 1562.5, "visible": false
             }]
         })
     );

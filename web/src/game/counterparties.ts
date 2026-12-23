@@ -11,7 +11,7 @@ import {
   formatPayment,
   formatTime,
   fxTag,
-  usdEquivalent,
+  homeEquivalent,
   withTag,
 } from "../format";
 import type { Detail } from "../graph/GraphCard";
@@ -116,7 +116,7 @@ function counterpartyNode(
 /** One edge for a counterparty's payments to or from one account, labelled with the amount,
  * format, day and time of one payment, or the count, total, formats and days of repeats, drawn
  * without the formats, which can run wider than the gap. The amount is tagged FX when foreign,
- * with its USD equivalent when not in USD. It's marked alerted when any of its payments is in
+ * with its home-currency equivalent. It's marked alerted when any of its payments is in
  * an alert, and muted, as any edge, when the counterparty is quiet today. */
 function moneyEdge(
   id: string,
@@ -127,8 +127,8 @@ function moneyEdge(
 ): GraphEdge {
   const first = group[0]!;
   const amounts = group.map(amountOf);
-  const usd = amounts.reduce((sum, a) => sum + a.usd, 0);
-  const shown = total(amounts, usd);
+  const inHome = amounts.reduce((sum, a) => sum + a.home, 0);
+  const shown = total(amounts, inHome, home);
   const amount = withTag(
     formatAmount(shown.value, shown.currency),
     fxTag(
@@ -136,7 +136,7 @@ function moneyEdge(
       amounts.map((a) => a.currency),
     ),
   );
-  const equivalent = usdEquivalent(usd, shown.currency);
+  const equivalent = homeEquivalent(inHome, shown.currency, home);
   const days = dayRange(group);
   const repeat = (line: string) => [`${group.length}× · ${amount}`, after(line, equivalent)];
   const label =
@@ -149,7 +149,7 @@ function moneyEdge(
     to: first.into ? first.own : first.other,
     label,
     ...(group.length > 1 && { short: repeat(days) }),
-    width: edgeWidth(usd),
+    width: edgeWidth(inHome, home),
     tone: tone(
       group.some((p) => p.txn.alerts.length > 0),
       marks.get(first.other) === "muted",
@@ -165,28 +165,29 @@ function tone(alerted: boolean, quiet: boolean): EdgeTone {
 }
 
 /** What moved on the client's side: received when paid in, paid when paid out. */
-function amountOf(p: Payment): { value: number; currency: Currency; usd: number } {
+function amountOf(p: Payment): { value: number; currency: Currency; home: number } {
   return p.into
-    ? { value: p.txn.amount_received, currency: p.txn.currency_received, usd: p.txn.usd_received }
-    : { value: p.txn.amount_paid, currency: p.txn.currency_paid, usd: p.txn.usd_paid };
+    ? { value: p.txn.amount_received, currency: p.txn.currency_received, home: p.txn.home_received }
+    : { value: p.txn.amount_paid, currency: p.txn.currency_paid, home: p.txn.home_paid };
 }
 
-/** The total in the payments' currency, or in USD when they differ. */
+/** The total in the payments' currency, or in the home one when they differ. */
 function total(
   amounts: { value: number; currency: Currency }[],
-  usd: number,
+  inHome: number,
+  home: Currency,
 ): { value: number; currency: Currency } {
   const currency = amounts[0]!.currency;
   return amounts.every((a) => a.currency === currency)
     ? { value: amounts.reduce((sum, a) => sum + a.value, 0), currency }
-    : { value: usd, currency: "USD" };
+    : { value: inHome, currency: home };
 }
 
 function when(t: TxnView): string {
   return `d${t.day} ${formatTime(t.minute)}`;
 }
 
-/** A label line, with the USD equivalent after it if there is one. */
+/** A label line, with the home-currency equivalent after it if there is one. */
 function after(line: string, equivalent: string | null): string {
   return equivalent === null ? line : `${line} · ${equivalent}`;
 }

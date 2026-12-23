@@ -25,14 +25,15 @@ type Fixture = {
   }[];
   case: { home_currency: string };
   clients: { id: string; name: string }[];
-  transactions: Omit<TxnView, "usd_paid" | "usd_received">[];
+  transactions: Omit<TxnView, "home_paid" | "home_received">[];
   usd_rates: Record<string, number>;
 };
 const fixture: Fixture = JSON.parse(
   readFileSync(new URL("../../../fixtures/scenarios/fixture/v1.json", import.meta.url), "utf8"),
 );
 const bank = (id: string) => fixture.banks.find((b) => b.id === id)?.name ?? id;
-const rate = (currency: string) => fixture.usd_rates[currency] ?? 1;
+/** Pounds, the fixture's home currency, per unit. */
+const rate = (currency: string) => (fixture.usd_rates[currency] ?? 1) / 1.25;
 const mine = new Set(["acc_e1"]);
 
 const hop = (
@@ -40,9 +41,9 @@ const hop = (
   to: string,
   day: number,
   minute: number,
-  amount_usd: number,
+  amount_home: number,
   visible = true,
-): FlowEdge => ({ from, to, day, minute, amount_usd, visible });
+): FlowEdge => ({ from, to, day, minute, amount_home, visible });
 
 // The flow as the server sends it (crates/game/src/debrief.rs): nodes in order of first
 // appearance, hops in time order.
@@ -58,13 +59,13 @@ const FLOW: FlowGraph = {
     { account: "acc_x_r3", label: "Northern Car Exports Test", role: "counterparty" },
   ],
   edges: [
-    hop("acc_x_s1", "acc_e1", 1, 840, 1125),
-    hop("acc_h_u1", "acc_x_s2", 1, 1380, 1562.5, false),
-    hop("acc_x_s2", "acc_e1", 2, 930, 1500),
-    hop("acc_x_s3", "acc_e1", 2, 970, 875),
-    hop("acc_e1", "acc_x_r1", 3, 545, 2200),
-    hop("acc_e1", "acc_x_r2", 4, 40, 1500),
-    hop("acc_e1", "acc_x_r3", 5, 50, 1250),
+    hop("acc_x_s1", "acc_e1", 1, 840, 900),
+    hop("acc_h_u1", "acc_x_s2", 1, 1380, 1250, false),
+    hop("acc_x_s2", "acc_e1", 2, 930, 1200),
+    hop("acc_x_s3", "acc_e1", 2, 970, 700),
+    hop("acc_e1", "acc_x_r1", 3, 545, 1760),
+    hop("acc_e1", "acc_x_r2", 4, 40, 1200),
+    hop("acc_e1", "acc_x_r3", 5, 50, 1000),
   ],
 };
 
@@ -72,8 +73,8 @@ const transactions: TxnView[] = fixture.transactions
   .filter((t) => mine.has(t.from) || mine.has(t.to))
   .map((t) => ({
     ...t,
-    usd_paid: t.amount_paid * rate(t.currency_paid),
-    usd_received: t.amount_received * rate(t.currency_received),
+    home_paid: t.amount_paid * rate(t.currency_paid),
+    home_received: t.amount_received * rate(t.currency_received),
   }));
 
 const debrief = {
@@ -192,46 +193,52 @@ describe("debriefFlow", () => {
     expect(model.span).toBe("d1 → d5");
   });
 
-  it("labels a seen hop from its transaction, and a hidden hop in USD", () => {
+  it("labels a seen hop from its transaction, and a hidden hop in the home currency", () => {
     expect(edge(1)).toEqual({
       id: "hop-1",
       from: "acc_x_s1",
       to: "acc_e1",
-      label: ["£900.00 · ACH", "d1 14:00 · ≈ US$1,125.00"],
-      width: edgeWidth(1125),
+      label: ["£900.00 · ACH", "d1 14:00"],
+      width: edgeWidth(900, "GBP"),
       tone: "laundering",
       labelAt: 0.3, // towards the launderer: near its sender, clear of the others
       step: 1,
     });
-    expect(edge(2)?.label).toEqual(["hidden hop", "d1 23:00 · US$1,562.50"]);
+    expect(edge(2)?.label).toEqual(["hidden hop", "d1 23:00 · £1,250.00"]);
     // Foreign to the case's GBP: tagged. Away from the launderer: near its recipient.
     expect(edge(5)).toMatchObject({
-      label: ["€2,000.00 FX · ACH", "d3 09:05 · ≈ US$2,200.00"],
+      label: ["€2,000.00 FX · ACH", "d3 09:05 · ≈ £1,760.00"],
       labelAt: 0.7,
     });
-    // Already in USD: no USD equivalent.
-    expect(edge(6)?.label).toEqual(["US$1,500.00 FX · ACH", "d4 00:40"]);
-    expect(edge(7)?.label).toEqual(["£1,000.00 · ACH", "d5 00:50 · ≈ US$1,250.00"]);
+    // Only an amount in foreign currency has its value in pounds.
+    expect(edge(6)?.label).toEqual(["US$1,500.00 FX · ACH", "d4 00:40 · ≈ £1,200.00"]);
+    expect(edge(7)?.label).toEqual(["£1,000.00 · ACH", "d5 00:50"]);
   });
 
-  it("sorts hops by day and minute, and labels a hop with no matching transaction in USD", () => {
+  it("sorts hops by day and minute, and labels a hop with no matching transaction in the home currency", () => {
     const [first, ...rest] = FLOW.edges;
     const odd = { ...first!, minute: 841 };
-    const m = debriefFlow(view, { ...debrief, flow: { ...FLOW, edges: [...rest, odd] } });
-    expect(m.input.edges[0]).toMatchObject({ step: 1, label: ["US$1,125.00", "d1 14:01"] });
+    const m = debriefFlow(view, {
+      ...debrief,
+      flow: { ...FLOW, edges: [...rest, odd] },
+    });
+    expect(m.input.edges[0]).toMatchObject({
+      step: 1,
+      label: ["£900.00", "d1 14:01"],
+    });
     expect(m.input.edges[6]).toMatchObject({ step: 7, tone: "cashout" });
   });
 
   it("spreads repeated hops between two accounts and draws only their step numbers", () => {
-    const again = hop("acc_x_s3", "acc_e1", 3, 0, 875);
+    const again = hop("acc_x_s3", "acc_e1", 3, 0, 700);
     const m = debriefFlow(view, { ...debrief, flow: { ...FLOW, edges: [...FLOW.edges, again] } });
     const s3 = m.input.edges.filter((e) => e.from === "acc_x_s3");
     expect(s3.map((e) => e.labelAt)).toEqual([0.2, 0.8]);
-    // Their text stays in the card: t16 Marchetti → E £700 (d2 16:10), then the copy in USD.
+    // Their text stays in the card: t16 Marchetti → E £700 (d2 16:10), then the copy.
     expect(s3.map((e) => e.short)).toEqual([[], []]);
     expect(s3.map((e) => e.label)).toEqual([
-      ["£700.00 · ACH", "d2 16:10 · ≈ US$875.00"],
-      ["US$875.00", "d3 00:00"],
+      ["£700.00 · ACH", "d2 16:10"],
+      ["£700.00", "d3 00:00"],
     ]);
     expect(m.input.edges.find((e) => e.from === "acc_x_s1")?.short).toBeUndefined();
   });
@@ -240,17 +247,14 @@ describe("debriefFlow", () => {
     expect(model.details.get("hop-2")).toEqual({
       heading: "Hop 2 of 7",
       title: "Upstream Holder [leak:hidden-account] → B. Okonkwo-Hale",
-      lines: ["hidden hop", "d1 23:00 · US$1,562.50", "Between other banks: hidden from you"],
+      lines: ["hidden hop", "d1 23:00 · £1,250.00", "Between other banks: hidden from you"],
     });
     expect(model.details.get("hop-7")).toEqual({
       heading: "Hop 7 of 7",
       title: "Fixture School of Motoring → Northern Car Exports Test",
-      lines: ["£1,000.00 · ACH", "d5 00:50 · ≈ US$1,250.00", "The cash-out: the last payment"],
+      lines: ["£1,000.00 · ACH", "d5 00:50", "The cash-out: the last payment"],
     });
-    expect(model.details.get("hop-1")?.lines).toEqual([
-      "£900.00 · ACH",
-      "d1 14:00 · ≈ US$1,125.00",
-    ]);
+    expect(model.details.get("hop-1")?.lines).toEqual(["£900.00 · ACH", "d1 14:00"]);
     // Only hops are selectable: the boxes have no details.
     const hops = ["hop-1", "hop-2", "hop-3", "hop-4", "hop-5", "hop-6", "hop-7"];
     expect([...model.details.keys()]).toEqual(hops);

@@ -127,7 +127,7 @@ const READING: Point[] = [
   ["From, To.", "One side is always your client. (same account) means the money stayed put."],
   [
     "Paid, Received.",
-    "Each in its own currency, with a rough US dollar value under any not in dollars.",
+    "Each in its own currency, with a rough value in your bank's own under any other.",
   ],
   ["FX.", "Not in your bank's home currency, named at the top of the case."],
   ["Format.", "How the money moved: see Learn more."],
@@ -157,12 +157,8 @@ function ExampleTransaction() {
             <td>09:14</td>
             <td>Penny Lane Bakery</td>
             <td>Hollis Flour Mills</td>
-            <td className="amount">
-              £1,240.00<span className="sub">≈ US$1,550.00</span>
-            </td>
-            <td className="amount">
-              £1,240.00<span className="sub">≈ US$1,550.00</span>
-            </td>
+            <td className="amount">£1,240.00</td>
+            <td className="amount">£1,240.00</td>
             <td>ACH</td>
             <td>INV 2210 FLOUR</td>
           </tr>

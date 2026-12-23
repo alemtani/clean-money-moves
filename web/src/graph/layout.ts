@@ -1,4 +1,6 @@
 // Layout for a layered graph of boxes and money edges (DECISIONS.md: plain SVG, own layout).
+import type { Currency } from "../api/generated/Currency";
+
 export type NodeTone = "normal" | "muted" | "hidden" | "client" | "launderer";
 export type EdgeTone =
   | "normal"
@@ -144,9 +146,15 @@ export function pointAt(c: Curve, t: number): Point {
   return [sum(0), sum(1)];
 }
 
-/** Stroke width from a USD amount: 1 at $10 and under, then 1.1 more per power of ten. */
-export function edgeWidth(usd: number): number {
-  return 1 + 1.1 * Math.log10(Math.max(usd, 10) / 10);
+/** Stroke width from an amount: 1 at 1,000 of its currency's smallest units (£10, ¥1,000) and
+ * under, then 1.1 more per power of ten. */
+export function edgeWidth(amount: number, currency: Currency): number {
+  const { maximumFractionDigits } = new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency,
+  }).resolvedOptions();
+  const thin = 1000 / 10 ** (maximumFractionDigits ?? 2);
+  return 1 + 1.1 * Math.log10(Math.max(amount, thin) / thin);
 }
 
 export type Plate = { x: number; y: number; w: number; h: number; lines: string[]; step?: number };

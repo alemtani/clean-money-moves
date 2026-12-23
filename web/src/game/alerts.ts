@@ -5,6 +5,7 @@ import type { AlertRule } from "../api/generated/AlertRule";
 import type { AlertUpdateView } from "../api/generated/AlertUpdateView";
 import type { AlertView } from "../api/generated/AlertView";
 import type { ClientId } from "../api/generated/ClientId";
+import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
 import type { Rationale } from "../api/generated/Rationale";
 import type { TxnView } from "../api/generated/TxnView";
@@ -65,14 +66,16 @@ export function alertTxnIds(alert: AlertView): string[] {
   return alert.updates.flatMap((u) => u.txns);
 }
 
-/** What an alert measured, in one short line; `rationaleText` has the exact numbers and the rule. */
-export function shortText(rationale: Rationale): string {
+/** What an alert measured, in one short line; `rationaleText` has the exact numbers and the rule.
+ * The server gives every amount in the bank's `home` currency. */
+export function shortText(rationale: Rationale, home: Currency): string {
+  const short = (amount: number) => formatShort(amount, home);
   const days = count(rationale.window_to - rationale.window_from + 1, "day");
   switch (rationale.rule) {
     case "rapid_movement":
       return (
-        `${short(rationale.money_in_usd)} came in, ` +
-        `${short(rationale.money_out_usd)} went straight out`
+        `${short(rationale.money_in_home)} came in, ` +
+        `${short(rationale.money_out_home)} went straight out`
       );
     case "funnel_in":
       return `${count(rationale.senders, "sender")} in ${days}, ${rationale.new_senders} new`;
@@ -86,20 +89,20 @@ export function shortText(rationale: Rationale): string {
         `${short(amount)} ${way}, ${short(expected)} expected`;
       return [
         ...(rationale.in_over
-          ? [over(rationale.money_in_usd, rationale.expected_in_usd, "in")]
+          ? [over(rationale.money_in_home, rationale.expected_in_home, "in")]
           : []),
         ...(rationale.out_over
-          ? [over(rationale.money_out_usd, rationale.expected_out_usd, "out")]
+          ? [over(rationale.money_out_home, rationale.expected_out_home, "out")]
           : []),
       ].join("; ");
     }
     case "change_from_previous":
       return (
-        `${short(rationale.volume_usd)} moved, ` +
-        usualDay(rationale.volume_usd, rationale.previous_average_usd)
+        `${short(rationale.volume_home)} moved, ` +
+        usualDay(rationale.volume_home, rationale.previous_average_home)
       );
     case "similar_amounts": {
-      const [low, high] = [short(rationale.lowest_usd), short(rationale.highest_usd)];
+      const [low, high] = [short(rationale.lowest_home), short(rationale.highest_home)];
       const size = low === high ? low : `${low} to ${high}`;
       return `${count(rationale.count, "payment")} ${rationale.direction}, ${size} each`;
     }
@@ -107,21 +110,28 @@ export function shortText(rationale: Rationale): string {
       return `${count(rationale.count, "payment")} in round thousands`;
     case "foreign_activity":
       return (
-        `${short(rationale.foreign_usd)} in foreign currency, ` +
-        usualDay(rationale.foreign_usd, rationale.previous_average_usd)
+        `${short(rationale.foreign_home)} in foreign currency (${rationale.currencies.join(", ")}), ` +
+        usualDay(rationale.foreign_home, rationale.previous_average_home)
       );
   }
 }
 
-/** The measured numbers against the rule, in words. */
-export function rationaleText(rationale: Rationale): string {
+/** The measured numbers against the rule, in words, in the bank's `home` currency. A threshold is
+ * rounded: rules are set in US dollars. */
+export function rationaleText(rationale: Rationale, home: Currency): string {
+  const exact = (amount: number) => formatAmount(amount, home);
+  const least = (amount: number) => formatShort(amount, home);
+  const against = (amount: number, average: number) =>
+    average === 0
+      ? "with none on the days before"
+      : `${times(amount / average)} the ${exact(average)} daily average before it`;
   const days = span(rationale.window_from, rationale.window_to);
   switch (rationale.rule) {
     case "rapid_movement":
       return (
-        `${percent(rationale.share_out)} of ${usd(rationale.money_in_usd)} received went out ` +
+        `${percent(rationale.share_out)} of ${exact(rationale.money_in_home)} received went out ` +
         `within ${days} (rule: ${percent(rationale.min_share_out)}, ` +
-        `with at least ${usd(rationale.min_money_in_usd)} in)`
+        `with at least ${least(rationale.min_money_in_home)} in)`
       );
     case "funnel_in":
       return (
@@ -136,27 +146,27 @@ export function rationaleText(rationale: Rationale): string {
       );
     case "above_expected_profile": {
       const over = (amount: number, expected: number, way: string) =>
-        `${usd(amount)} ${way} on ${days}, against the card's ${usd(expected)} a day`;
+        `${exact(amount)} ${way} on ${days}, against the card's ${exact(expected)} a day`;
       const parts = [
-        rationale.in_over ? over(rationale.money_in_usd, rationale.expected_in_usd, "in") : null,
+        rationale.in_over ? over(rationale.money_in_home, rationale.expected_in_home, "in") : null,
         rationale.out_over
-          ? over(rationale.money_out_usd, rationale.expected_out_usd, "out")
+          ? over(rationale.money_out_home, rationale.expected_out_home, "out")
           : null,
       ].filter((p) => p !== null);
       return `${parts.join("; ")} (rule: over ${percent(rationale.max_share)})`;
     }
     case "change_from_previous":
       return (
-        `${usd(rationale.volume_usd)} in and out on ${days}, ` +
-        `${against(rationale.volume_usd, rationale.previous_average_usd)} ` +
-        `(rule: ${times(rationale.min_multiple)}, at least ${usd(rationale.min_volume_usd)})`
+        `${exact(rationale.volume_home)} in and out on ${days}, ` +
+        `${against(rationale.volume_home, rationale.previous_average_home)} ` +
+        `(rule: ${times(rationale.min_multiple)}, at least ${least(rationale.min_volume_home)})`
       );
     case "similar_amounts":
       return (
         `${count(rationale.count, "payment")} ${rationale.direction} from ` +
-        `${usd(rationale.lowest_usd)} to ${usd(rationale.highest_usd)} on ${days}, ` +
-        `${usd(rationale.total_usd)} together (rule: ${rationale.min_count} within ` +
-        `${percent(rationale.max_spread)} of each other, at least ${usd(rationale.min_total_usd)})`
+        `${exact(rationale.lowest_home)} to ${exact(rationale.highest_home)} on ${days}, ` +
+        `${exact(rationale.total_home)} together (rule: ${rationale.min_count} within ` +
+        `${percent(rationale.max_spread)} of each other, at least ${least(rationale.min_total_home)})`
       );
     case "round_amounts":
       return (
@@ -165,9 +175,9 @@ export function rationaleText(rationale: Rationale): string {
       );
     case "foreign_activity":
       return (
-        `${usd(rationale.foreign_usd)} in foreign currencies on ${days}, ` +
-        `${against(rationale.foreign_usd, rationale.previous_average_usd)} ` +
-        `(rule: ${times(rationale.min_multiple)}, at least ${usd(rationale.min_foreign_usd)})`
+        `${exact(rationale.foreign_home)} in foreign currencies (${rationale.currencies.join(", ")}) on ${days}, ` +
+        `${against(rationale.foreign_home, rationale.previous_average_home)} ` +
+        `(rule: ${times(rationale.min_multiple)}, at least ${least(rationale.min_foreign_home)})`
       );
   }
 }
@@ -175,14 +185,6 @@ export function rationaleText(rationale: Rationale): string {
 /** "day 3" or "days 2–4". */
 function span(from: number, to: number): string {
   return from === to ? `day ${to}` : `days ${from}–${to}`;
-}
-
-function usd(amount: number): string {
-  return formatAmount(amount, "USD");
-}
-
-function short(amount: number): string {
-  return formatShort(amount, "USD");
 }
 
 /** A day's amount as a multiple of the average day before it: "15×", or "4.4×" under ten. */
@@ -202,13 +204,6 @@ function count(n: number, noun: string): string {
 /** A multiple to one decimal place, as "3.0×". */
 function times(multiple: number): string {
   return `${multiple.toFixed(1)}×`;
-}
-
-/** A day's amount against the daily average before it, or against nothing at all. */
-function against(amount: number, average: number): string {
-  return average === 0
-    ? "with none on the days before"
-    : `${times(amount / average)} the ${usd(average)} daily average before it`;
 }
 
 /** The window the alert covers so far, its last update and how many transactions it holds. */

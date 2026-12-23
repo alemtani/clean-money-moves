@@ -16,7 +16,8 @@ import {
 } from "./alerts";
 
 // The fixture's rapid movement alert, al_9 on D, as EXPECTED.md ("Alerts") works it out: opened
-// at 17:00 on day 3 measuring days 2–3, updated at 17:00 on day 4 measuring days 3–4.
+// at 17:00 on day 3 measuring days 2–3, updated at 17:00 on day 4 measuring days 3–4. Amounts are in
+// the fixture's home currency, at $1.25 a pound.
 const opened: AlertUpdateView = {
   day: 3,
   minute: 1020,
@@ -26,11 +27,11 @@ const opened: AlertUpdateView = {
     rule: "rapid_movement",
     window_from: 2,
     window_to: 3,
-    money_in_usd: 11250,
-    money_out_usd: 9100,
+    money_in_home: 9000,
+    money_out_home: 7280,
     share_out: 9100 / 11250,
     min_share_out: 0.8,
-    min_money_in_usd: 10000,
+    min_money_in_home: 8000,
   },
 };
 const updated: AlertUpdateView = {
@@ -42,11 +43,11 @@ const updated: AlertUpdateView = {
     rule: "rapid_movement",
     window_from: 3,
     window_to: 4,
-    money_in_usd: 21250,
-    money_out_usd: 17500,
+    money_in_home: 17000,
+    money_out_home: 14000,
     share_out: 17500 / 21250,
     min_share_out: 0.8,
-    min_money_in_usd: 10000,
+    min_money_in_home: 8000,
   },
 };
 const onDay3: AlertView = {
@@ -59,135 +60,157 @@ const onDay4: AlertView = { ...onDay3, updates: [opened, updated] };
 
 describe("rationaleText", () => {
   it("gives the share that went out, of what came in, against the rule", () => {
-    expect(rationaleText(opened.rationale)).toBe(
-      "81% of US$11,250.00 received went out within days 2–3 (rule: 80%, with at least US$10,000.00 in)",
+    expect(rationaleText(opened.rationale, "GBP")).toBe(
+      "81% of £9,000.00 received went out within days 2–3 (rule: 80%, with at least £8k in)",
     );
-    expect(rationaleText(updated.rationale)).toBe(
-      "82% of US$21,250.00 received went out within days 3–4 (rule: 80%, with at least US$10,000.00 in)",
+    expect(rationaleText(updated.rationale, "GBP")).toBe(
+      "82% of £17,000.00 received went out within days 3–4 (rule: 80%, with at least £8k in)",
     );
   });
 
   it("names a single day on day 1, where the window can't start earlier", () => {
     const day1 = { ...opened.rationale, window_from: 1, window_to: 1 };
-    expect(rationaleText(day1)).toContain("within day 1 (");
+    expect(rationaleText(day1, "GBP")).toContain("within day 1 (");
   });
 
   // The other rules' numbers are the fixture's (EXPECTED.md, "Alerts") where it raises them,
   // and made up where it doesn't.
   it("gives a funnel's counterparties and how many are new", () => {
     expect(
-      rationaleText({
-        rule: "funnel_in",
-        window_from: 2,
-        window_to: 4,
-        senders: 6,
-        new_senders: 4,
-        min_senders: 5,
-        min_new: 3,
-      }),
+      rationaleText(
+        {
+          rule: "funnel_in",
+          window_from: 2,
+          window_to: 4,
+          senders: 6,
+          new_senders: 4,
+          min_senders: 5,
+          min_new: 3,
+        },
+        "GBP",
+      ),
     ).toBe("6 senders on days 2–4, 4 of them new (rule: 5 senders, 3 of them new)");
     expect(
-      rationaleText({
-        rule: "funnel_out",
-        window_from: 1,
-        window_to: 3,
-        recipients: 5,
-        new_recipients: 3,
-        min_recipients: 5,
-        min_new: 3,
-      }),
+      rationaleText(
+        {
+          rule: "funnel_out",
+          window_from: 1,
+          window_to: 3,
+          recipients: 5,
+          new_recipients: 3,
+          min_recipients: 5,
+          min_new: 3,
+        },
+        "GBP",
+      ),
     ).toBe("5 recipients on days 1–3, 3 of them new (rule: 5 recipients, 3 of them new)");
   });
 
   it("names only the way that went over the card, or both", () => {
-    // al_2, D: on day 1 only its $700 out was over; on day 3 both ways were.
+    // al_2, D: on day 1 only its £560 out was over; on day 3 both ways were.
     const day = (window: number, moneyIn: number, inOver: boolean, moneyOut: number) =>
-      rationaleText({
-        rule: "above_expected_profile",
-        window_from: window,
-        window_to: window,
-        money_in_usd: moneyIn,
-        expected_in_usd: 625,
-        in_over: inOver,
-        money_out_usd: moneyOut,
-        expected_out_usd: 437.5,
-        out_over: true,
-        max_share: 1.5,
-      });
-    expect(day(1, 625, false, 700)).toBe(
-      "US$700.00 out on day 1, against the card's US$437.50 a day (rule: over 150%)",
+      rationaleText(
+        {
+          rule: "above_expected_profile",
+          window_from: window,
+          window_to: window,
+          money_in_home: moneyIn,
+          expected_in_home: 500,
+          in_over: inOver,
+          money_out_home: moneyOut,
+          expected_out_home: 350,
+          out_over: true,
+          max_share: 1.5,
+        },
+        "GBP",
+      );
+    expect(day(1, 500, false, 560)).toBe(
+      "£560.00 out on day 1, against the card's £350.00 a day (rule: over 150%)",
     );
-    expect(day(3, 10625, true, 9100)).toBe(
-      "US$10,625.00 in on day 3, against the card's US$625.00 a day; " +
-        "US$9,100.00 out on day 3, against the card's US$437.50 a day (rule: over 150%)",
+    expect(day(3, 8500, true, 7280)).toBe(
+      "£8,500.00 in on day 3, against the card's £500.00 a day; " +
+        "£7,280.00 out on day 3, against the card's £350.00 a day (rule: over 150%)",
     );
   });
 
   it("gives a day's volume against the average before it", () => {
     // al_10, D on day 3.
     expect(
-      rationaleText({
-        rule: "change_from_previous",
-        window_from: 3,
-        window_to: 3,
-        volume_usd: 19725,
-        previous_average_usd: 1325,
-        min_multiple: 3,
-        min_volume_usd: 10000,
-      }),
+      rationaleText(
+        {
+          rule: "change_from_previous",
+          window_from: 3,
+          window_to: 3,
+          volume_home: 15780,
+          previous_average_home: 1060,
+          min_multiple: 3,
+          min_volume_home: 8000,
+        },
+        "GBP",
+      ),
     ).toBe(
-      "US$19,725.00 in and out on day 3, 14.9× the US$1,325.00 daily average before it " +
-        "(rule: 3.0×, at least US$10,000.00)",
+      "£15,780.00 in and out on day 3, 14.9× the £1,060.00 daily average before it " +
+        "(rule: 3.0×, at least £8k)",
     );
   });
 
   it("says when a foreign day had nothing foreign before it", () => {
     const foreign = (previous: number) =>
-      rationaleText({
-        rule: "foreign_activity",
-        window_from: 2,
-        window_to: 2,
-        foreign_usd: 10500,
-        previous_average_usd: previous,
-        min_multiple: 3,
-        min_foreign_usd: 10000,
-      });
+      rationaleText(
+        {
+          rule: "foreign_activity",
+          window_from: 2,
+          window_to: 2,
+          foreign_home: 8400,
+          currencies: ["AUD", "EUR"],
+          previous_average_home: previous,
+          min_multiple: 3,
+          min_foreign_home: 8000,
+        },
+        "GBP",
+      );
     expect(foreign(0)).toBe(
-      "US$10,500.00 in foreign currencies on day 2, with none on the days before " +
-        "(rule: 3.0×, at least US$10,000.00)",
+      "£8,400.00 in foreign currencies (AUD, EUR) on day 2, with none on the days before " +
+        "(rule: 3.0×, at least £8k)",
     );
-    expect(foreign(3500)).toContain("3.0× the US$3,500.00 daily average before it");
+    expect(foreign(2800)).toContain("3.0× the £2,800.00 daily average before it");
   });
 
   it("gives similar payments' range and total, and round amounts' count", () => {
     expect(
-      rationaleText({
-        rule: "similar_amounts",
-        window_from: 1,
-        window_to: 3,
-        direction: "in",
-        count: 3,
-        total_usd: 10418.75,
-        lowest_usd: 3375,
-        highest_usd: 3543.75,
-        min_count: 3,
-        max_spread: 0.05,
-        min_total_usd: 10000,
-      }),
+      rationaleText(
+        {
+          rule: "similar_amounts",
+          window_from: 1,
+          window_to: 3,
+          direction: "in",
+          count: 3,
+          total_home: 8335,
+          lowest_home: 2700,
+          highest_home: 2835,
+          min_count: 3,
+          max_spread: 0.05,
+          min_total_home: 8000,
+        },
+        "GBP",
+      ),
     ).toBe(
-      "3 payments in from US$3,375.00 to US$3,543.75 on days 1–3, US$10,418.75 together " +
-        "(rule: 3 within 5% of each other, at least US$10,000.00)",
+      "3 payments in from £2,700.00 to £2,835.00 on days 1–3, £8,335.00 together " +
+        "(rule: 3 within 5% of each other, at least £8k)",
     );
     // al_8, D on day 3.
     expect(
-      rationaleText({
-        rule: "round_amounts",
-        window_from: 1,
-        window_to: 3,
-        count: 5,
-        min_count: 3,
-        unit: 1000,
-      }),
+      rationaleText(
+        {
+          rule: "round_amounts",
+          window_from: 1,
+          window_to: 3,
+          count: 5,
+          min_count: 3,
+          unit: 1000,
+        },
+        "GBP",
+      ),
     ).toBe("5 payments in exact multiples of 1,000 on days 1–3 (rule: 3)");
   });
 });
@@ -195,107 +218,129 @@ describe("rationaleText", () => {
 describe("shortText", () => {
   // Each line is the same measurement as the full rationale's, without the rule's thresholds.
   it("says what came in and went out, or who paid and how many are new", () => {
-    expect(shortText(opened.rationale)).toBe("US$11.3k came in, US$9.1k went straight out");
+    expect(shortText(opened.rationale, "GBP")).toBe("£9k came in, £7.28k went straight out");
     expect(
-      shortText({
-        rule: "funnel_in",
-        window_from: 2,
-        window_to: 4,
-        senders: 6,
-        new_senders: 4,
-        min_senders: 5,
-        min_new: 3,
-      }),
+      shortText(
+        {
+          rule: "funnel_in",
+          window_from: 2,
+          window_to: 4,
+          senders: 6,
+          new_senders: 4,
+          min_senders: 5,
+          min_new: 3,
+        },
+        "GBP",
+      ),
     ).toBe("6 senders in 3 days, 4 new");
     expect(
-      shortText({
-        rule: "funnel_out",
-        window_from: 1,
-        window_to: 2,
-        recipients: 5,
-        new_recipients: 3,
-        min_recipients: 5,
-        min_new: 3,
-      }),
+      shortText(
+        {
+          rule: "funnel_out",
+          window_from: 1,
+          window_to: 2,
+          recipients: 5,
+          new_recipients: 3,
+          min_recipients: 5,
+          min_new: 3,
+        },
+        "GBP",
+      ),
     ).toBe("5 recipients in 2 days, 3 new");
   });
 
   it("names only the way that went over the card, or both", () => {
     const profile = (inOver: boolean, outOver: boolean) =>
-      shortText({
-        rule: "above_expected_profile",
-        window_from: 3,
-        window_to: 3,
-        money_in_usd: 10625,
-        expected_in_usd: 625,
-        in_over: inOver,
-        money_out_usd: 9100,
-        expected_out_usd: 437.5,
-        out_over: outOver,
-        max_share: 1.5,
-      });
-    expect(profile(true, false)).toBe("US$10.6k in, US$625 expected");
-    expect(profile(false, true)).toBe("US$9.1k out, US$438 expected");
-    expect(profile(true, true)).toBe("US$10.6k in, US$625 expected; US$9.1k out, US$438 expected");
+      shortText(
+        {
+          rule: "above_expected_profile",
+          window_from: 3,
+          window_to: 3,
+          money_in_home: 8500,
+          expected_in_home: 500,
+          in_over: inOver,
+          money_out_home: 7280,
+          expected_out_home: 350,
+          out_over: outOver,
+          max_share: 1.5,
+        },
+        "GBP",
+      );
+    expect(profile(true, false)).toBe("£8.5k in, £500 expected");
+    expect(profile(false, true)).toBe("£7.28k out, £350 expected");
+    expect(profile(true, true)).toBe("£8.5k in, £500 expected; £7.28k out, £350 expected");
   });
 
   it("compares a day with the average before it, or says there was nothing before", () => {
     const change = (previous: number) =>
-      shortText({
-        rule: "change_from_previous",
-        window_from: 3,
-        window_to: 3,
-        volume_usd: 19725,
-        previous_average_usd: previous,
-        min_multiple: 3,
-        min_volume_usd: 10000,
-      });
-    expect(change(1325)).toBe("US$19.7k moved, 15× its usual day");
-    expect(change(4500)).toBe("US$19.7k moved, 4.4× its usual day");
-    expect(change(0)).toBe("US$19.7k moved, none before");
+      shortText(
+        {
+          rule: "change_from_previous",
+          window_from: 3,
+          window_to: 3,
+          volume_home: 15780,
+          previous_average_home: previous,
+          min_multiple: 3,
+          min_volume_home: 8000,
+        },
+        "GBP",
+      );
+    expect(change(1060)).toBe("£15.8k moved, 15× its usual day");
+    expect(change(3600)).toBe("£15.8k moved, 4.4× its usual day");
+    expect(change(0)).toBe("£15.8k moved, none before");
     const foreign = (previous: number) =>
-      shortText({
-        rule: "foreign_activity",
-        window_from: 2,
-        window_to: 2,
-        foreign_usd: 10500,
-        previous_average_usd: previous,
-        min_multiple: 3,
-        min_foreign_usd: 10000,
-      });
-    expect(foreign(3500)).toBe("US$10.5k in foreign currency, 3× its usual day");
-    expect(foreign(0)).toBe("US$10.5k in foreign currency, none before");
+      shortText(
+        {
+          rule: "foreign_activity",
+          window_from: 2,
+          window_to: 2,
+          foreign_home: 8400,
+          currencies: ["AUD", "EUR"],
+          previous_average_home: previous,
+          min_multiple: 3,
+          min_foreign_home: 8000,
+        },
+        "GBP",
+      );
+    expect(foreign(2800)).toBe("£8.4k in foreign currency (AUD, EUR), 3× its usual day");
+    expect(foreign(0)).toBe("£8.4k in foreign currency (AUD, EUR), none before");
   });
 
   it("gives similar payments' size, or their range once rounding shows one", () => {
     const similar = (lowest: number, highest: number) =>
-      shortText({
-        rule: "similar_amounts",
-        window_from: 1,
-        window_to: 3,
-        direction: "in",
-        count: 3,
-        total_usd: 10418.75,
-        lowest_usd: lowest,
-        highest_usd: highest,
-        min_count: 3,
-        max_spread: 0.05,
-        min_total_usd: 10000,
-      });
-    expect(similar(3500, 3500)).toBe("3 payments in, US$3.5k each");
-    expect(similar(3375, 3543.75)).toBe("3 payments in, US$3.38k to US$3.54k each");
+      shortText(
+        {
+          rule: "similar_amounts",
+          window_from: 1,
+          window_to: 3,
+          direction: "in",
+          count: 3,
+          total_home: 8335,
+          lowest_home: lowest,
+          highest_home: highest,
+          min_count: 3,
+          max_spread: 0.05,
+          min_total_home: 8000,
+        },
+        "GBP",
+      );
+    expect(similar(2800, 2800)).toBe("3 payments in, £2.8k each");
+    expect(similar(2700, 2835)).toBe("3 payments in, £2.7k to £2.84k each");
   });
 
   it("counts round payments", () => {
     expect(
-      shortText({
-        rule: "round_amounts",
-        window_from: 1,
-        window_to: 3,
-        count: 5,
-        min_count: 3,
-        unit: 1000,
-      }),
+      shortText(
+        {
+          rule: "round_amounts",
+          window_from: 1,
+          window_to: 3,
+          count: 5,
+          min_count: 3,
+          unit: 1000,
+        },
+        "GBP",
+      ),
     ).toBe("5 payments in round thousands");
   });
 });

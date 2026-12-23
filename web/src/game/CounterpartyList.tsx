@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ClientView } from "../api/generated/ClientView";
+import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
 import { formatAmount, formatPayment, formatShort, formatTime } from "../format";
@@ -26,6 +27,7 @@ export function CounterpartyList({
   today: number;
 }) {
   const [all, setAll] = useState(false);
+  const home = view.case.home_currency;
   const list = counterpartyList(view, client, day);
   const shown = all ? list.today : list.today.slice(0, ROWS);
   const more = list.today.length - shown.length;
@@ -34,7 +36,7 @@ export function CounterpartyList({
   const rows = (items: CounterpartyRow[]) => (
     <ul className="party-list">
       {items.map((row) => (
-        <Row key={row.key} client={client} row={row} day={day} when={when} />
+        <Row key={row.key} client={client} row={row} home={home} day={day} when={when} />
       ))}
     </ul>
   );
@@ -43,7 +45,7 @@ export function CounterpartyList({
       <h4 id="parties-title">Who moved money {day === today ? "today" : `on day ${day}`}</h4>
       {totals && list.today.length > 0 && (
         <p className="sub">
-          {formatShort(totals.money_in_usd, "USD")} in, {formatShort(totals.money_out_usd, "USD")}{" "}
+          {formatShort(totals.money_in_home, home)} in, {formatShort(totals.money_out_home, home)}{" "}
           out. Each row adds up every payment since day 1.
         </p>
       )}
@@ -55,7 +57,9 @@ export function CounterpartyList({
       )}
       {list.quiet.length > 0 && (
         <details className="quiet">
-          <summary>{list.quiet.length} quiet {when}</summary>
+          <summary>
+            {list.quiet.length} quiet {when}
+          </summary>
           {rows(list.quiet)}
         </details>
       )}
@@ -68,11 +72,13 @@ export function CounterpartyList({
 function Row({
   client,
   row,
+  home,
   day,
   when,
 }: {
   client: ClientView;
   row: CounterpartyRow;
+  home: Currency;
   day: number;
   when: string;
 }) {
@@ -90,7 +96,7 @@ function Row({
             {row.name}
             {row.isNew && <span className="new">New</span>}
           </span>
-          <span className="amount">{row.totals.map(short).join(", ")}</span>
+          <span className="amount">{row.totals.map((t) => short(t, home)).join(", ")}</span>
           <span className="sub">
             {count === 1 ? "1 payment" : `${count} payments`}
             {row.today > 0 && row.today < count && `, ${row.today} ${when}`}
@@ -110,8 +116,8 @@ function Row({
   );
 }
 
-function short(total: Total): string {
-  return formatShort(total.value, total.currency) + WAY[total.direction];
+function short(total: Total, home: Currency): string {
+  return formatShort(total.value, home) + WAY[total.direction];
 }
 
 /** One payment, exactly: when, what the payer wrote, how it was paid and how much. */

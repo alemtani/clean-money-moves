@@ -107,11 +107,14 @@ describe("pointAt", () => {
 });
 
 describe("edgeWidth", () => {
-  it("grows with log10 of the USD amount, from 1 at $10 and under", () => {
-    expect(edgeWidth(5)).toBe(1);
-    expect(edgeWidth(10)).toBe(1);
-    expect(edgeWidth(100)).toBeCloseTo(2.1);
-    expect(edgeWidth(1000)).toBeCloseTo(3.2);
+  it("grows with log10 of the amount, from 1 at 1,000 of its smallest units and under", () => {
+    expect(edgeWidth(5, "GBP")).toBe(1);
+    expect(edgeWidth(10, "GBP")).toBe(1);
+    expect(edgeWidth(100, "GBP")).toBeCloseTo(2.1);
+    expect(edgeWidth(1000, "GBP")).toBeCloseTo(3.2);
+    // Yen have no pence: ¥1,000 is as thin as £10.
+    expect(edgeWidth(1000, "JPY")).toBe(1);
+    expect(edgeWidth(100_000, "JPY")).toBeCloseTo(3.2);
   });
 });
 

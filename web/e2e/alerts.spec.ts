@@ -29,19 +29,19 @@ const filter = (page: Page) => page.getByRole("combobox", { name: "Alerts" });
 const edges = (page: Page) => page.locator(".graph-scroll g.edge");
 
 const DAY_3 =
-  "81% of US$11,250.00 received went out within days 2–3 (rule: 80%, with at least US$10,000.00 in)";
+  "81% of £9,000.00 received went out within days 2–3 (rule: 80%, with at least £8k in)";
 const PROFILE_DAY_2 =
-  "US$700.00 out on day 2, against the card's US$437.50 a day (rule: over 150%)";
+  "£560.00 out on day 2, against the card's £350.00 a day (rule: over 150%)";
 const CHANGE_DAY_3 =
-  "US$19,725.00 in and out on day 3, 14.9× the US$1,325.00 daily average before it (rule: 3.0×, at least US$10,000.00)";
+  "£15,780.00 in and out on day 3, 14.9× the £1,060.00 daily average before it (rule: 3.0×, at least £8k)";
 const ROUND_DAY_3 = "5 payments in exact multiples of 1,000 on days 1–3 (rule: 3)";
 const DAY_4 =
-  "82% of US$21,250.00 received went out within days 3–4 (rule: 80%, with at least US$10,000.00 in)";
+  "82% of £17,000.00 received went out within days 3–4 (rule: 80%, with at least £8k in)";
 
 // The short lines: the same measurements, to three figures, without the rule.
-const SHORT_RAPID_DAY_3 = "US$11.3k came in, US$9.1k went straight out";
-const SHORT_PROFILE_DAY_3 = "US$10.6k in, US$625 expected; US$9.1k out, US$438 expected";
-const SHORT_CHANGE_DAY_3 = "US$19.7k moved, 15× its usual day";
+const SHORT_RAPID_DAY_3 = "£9k came in, £7.28k went straight out";
+const SHORT_PROFILE_DAY_3 = "£8.5k in, £500 expected; £7.28k out, £350 expected";
+const SHORT_CHANGE_DAY_3 = "£15.8k moved, 15× its usual day";
 const SHORT_ROUND_DAY_3 = "5 payments in round thousands";
 
 async function endDay(page: Page, next: string) {
@@ -64,7 +64,7 @@ test("on day 2 every client's card has raised an alert", async ({ page }, info) 
   const alert = items(page).first();
   await expect(alert).toContainText("Activity above expected profile");
   await expect(alert.locator(".alert-mark")).toHaveText("Updated");
-  await expect(alert.locator("summary strong")).toHaveText("US$700 out, US$438 expected");
+  await expect(alert.locator("summary strong")).toHaveText("£560 out, £350 expected");
   // The exact numbers, the rule and the transactions are a tap away.
   await expect(alert.getByText(PROFILE_DAY_2)).toBeHidden();
   await alert.locator("summary").click();
@@ -82,7 +82,7 @@ test("on day 2 every client's card has raised an alert", async ({ page }, info) 
   const club = items(page).first();
   await expect(club.locator(".alert-mark")).toHaveText("New");
   await expect(club).toContainText(
-    "US$2,500.00 in on day 2, against the card's US$375.00 a day (rule: over 150%)",
+    "£2,000.00 in on day 2, against the card's £300.00 a day (rule: over 150%)",
   );
   await expect(club).toContainText("Day 2 · opened day 2, 11:00 · 4 transactions");
   for (const name of ["Test Street Bakery", "Robin Testwell", "Fixture School of Motoring"]) {

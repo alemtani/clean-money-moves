@@ -10,7 +10,7 @@ The fixture is PRD §3.6's worked example: five clients A to E, E the launderer,
 - Launderer: **E** (Fixture School of Motoring). Decoys: A (cash), C (burst of senders), D (foreign currency, and a school trip whose money goes straight on to the tour operator). B is a quiet individual.
 - Weekdays: day 1 Thursday, day 2 Friday, day 3 Saturday, day 4 Sunday, day 5 Monday.
 - USD per unit: GBP 1.25, EUR 1.1, AUD 0.7, USD 1.0.
-- Rules from DECISIONS.md "Contract (M0)": money in uses the amount received, money out the amount paid, both in USD. A transaction with both sides in the same client's accounts (`t21`, `t26`, `t29`) counts as neither, and its counterparty isn't a new counterparty. `t24` (B pays A) is money out for B and money in for A.
+- Rules from DECISIONS.md "Contract (M0)": money in uses the amount received, money out the amount paid, both converted. A transaction with both sides in the same client's accounts (`t21`, `t26`, `t29`) counts as neither, and its counterparty isn't a new counterparty. `t24` (B pays A) is money out for B and money in for A.
 
 ## Client cards
 
@@ -49,37 +49,37 @@ D's school trip, `t38` to `t41`, was added after the rest, so its IDs come last 
 
 A new game opens on day 2, so its view holds t01–t18. Same-minute order: `t25` and `t26` are both at 12:00 on day 3, and `t23` and `t38` both at 10:00; the transaction ID breaks the tie. Day 3 runs t19–t23, t38, t24–t26, t39, t27, t28; day 4 runs t29–t32, t40, t33, t41, t34, t35.
 
-## Daily totals (USD)
+## Daily totals (£)
 
-Net flow is money in minus money out, summed from day 1.
+In pounds, the home currency: a euro is £0.88, an Australian dollar £0.56 and a US dollar £0.80. The alert rules below measure the same totals in USD, at $1.25 a pound.
 
-| Client | Day | Money in | Money out | Net flow | Worked out |
-|---|---|---|---|---|---|
-| A | 1 | 125 | 1,250 | −1,125 | in t07 £100; out t01 £1,000 |
-| A | 2 | 125 | 1,250 | −2,250 | in t18; out t08 |
-| A | 3 | 150 | 1,250 | −3,350 | in t28 £100 + t24 £20; out t19 |
-| A | 4 | 125 | 1,250 | −4,475 | in t35; out t31 |
-| A | 5 | 0 | 1,250 | −5,725 | out t37 (debrief only) |
-| B | 1 | 2,500 | 0 | 2,500 | in t03 £2,000 |
-| B | 2 | 0 | 0 | 2,500 | quiet day, still a point (no gaps) |
-| B | 3 | 0 | 1,025 | 1,475 | out t23 £800 + t24 £20 |
-| B | 4 | 0 | 0 | 1,475 | |
-| B | 5 | 0 | 0 | 1,475 | (debrief only) |
-| C | 1 | 0 | 0 | 0 | quiet day |
-| C | 2 | 2,500 | 0 | 2,500 | in t10–t13, 4 × £500 |
-| C | 3 | 0 | 0 | 2,500 | t26 internal (club to ground fund) |
-| C | 4 | 0 | 0 | 2,500 | |
-| C | 5 | 0 | 0 | 2,500 | (debrief only) |
-| D | 1 | 625 | 700 | −75 | in t06 £500; out t02 A$1,000 |
-| D | 2 | 625 | 700 | −150 | in t17; out t09 |
-| D | 3 | 10,625 | 9,100 | 1,375 | in t27 £500 + t38 £8,000; out t20 A$1,000 + t39 A$12,000 |
-| D | 4 | 10,625 | 9,100 | 2,900 | in t34 £500 + t40 £8,000; out t32 A$1,000 + t41 A$12,000 |
-| D | 5 | 0 | 0 | 2,900 | (debrief only) |
-| E | 1 | 1,187.5 | 0 | 1,187.5 | in t04 £50 + t05 £900 |
-| E | 2 | 2,437.5 | 0 | 3,625 | in t14 £50 + t15 £1,200 + t16 £700 |
-| E | 3 | 62.5 | 2,200 | 1,487.5 | in t25 £50; out t22 €2,000; t21 internal |
-| E | 4 | 62.5 | 1,500 | 50 | in t33 £50; out t30 $1,500; t29 internal |
-| E | 5 | 0 | 1,250 | −1,200 | out t36 £1,000 (debrief only) |
+| Client | Day | Money in | Money out | Worked out |
+|---|---|---|---|---|
+| A | 1 | 100 | 1,000 | in t07 £100; out t01 £1,000 |
+| A | 2 | 100 | 1,000 | in t18; out t08 |
+| A | 3 | 120 | 1,000 | in t28 £100 + t24 £20; out t19 |
+| A | 4 | 100 | 1,000 | in t35; out t31 |
+| A | 5 | 0 | 1,000 | out t37 (debrief only) |
+| B | 1 | 2,000 | 0 | in t03 £2,000 |
+| B | 2 | 0 | 0 | quiet day, still a point (no gaps) |
+| B | 3 | 0 | 820 | out t23 £800 + t24 £20 |
+| B | 4 | 0 | 0 | |
+| B | 5 | 0 | 0 | (debrief only) |
+| C | 1 | 0 | 0 | quiet day |
+| C | 2 | 2,000 | 0 | in t10–t13, 4 × £500 |
+| C | 3 | 0 | 0 | t26 internal (club to ground fund) |
+| C | 4 | 0 | 0 | |
+| C | 5 | 0 | 0 | (debrief only) |
+| D | 1 | 500 | 560 | in t06 £500; out t02 A$1,000 |
+| D | 2 | 500 | 560 | in t17; out t09 |
+| D | 3 | 8,500 | 7,280 | in t27 £500 + t38 £8,000; out t20 A$1,000 + t39 A$12,000 |
+| D | 4 | 8,500 | 7,280 | in t34 £500 + t40 £8,000; out t32 A$1,000 + t41 A$12,000 |
+| D | 5 | 0 | 0 | (debrief only) |
+| E | 1 | 950 | 0 | in t04 £50 + t05 £900 |
+| E | 2 | 1,950 | 0 | in t14 £50 + t15 £1,200 + t16 £700 |
+| E | 3 | 50 | 1,760 | in t25 £50; out t22 €2,000; t21 internal |
+| E | 4 | 50 | 1,200 | in t33 £50; out t30 $1,500; t29 internal |
+| E | 5 | 0 | 1,000 | out t36 £1,000 (debrief only) |
 
 ## First appearance of each counterparty, per client
 
@@ -119,7 +119,7 @@ E's own account (`t21`, `t29`) and C's second account (`t26`) are never counterp
 
 ## Alerts
 
-Rulebook 2 (PRD §3.8, DECISIONS.md "Senior analyst game"). Every rule is measured at the end of each day *d* on which a client moved money, in USD as in "Daily totals", and a move between a client's own accounts (`t21`, `t26`, `t29`) counts as neither. An alert holds every transaction its totals count. A breach the day after the alert's last update adds the transactions it doesn't hold yet; any other breach opens a new alert. The update's time is its latest transaction's. Alerts are numbered by the day and time they open, then client; a tie keeps rule order.
+Rulebook 2 (PRD §3.8, DECISIONS.md "Senior analyst game"). Every rule is measured at the end of each day *d* on which a client moved money, in USD, over the same money in and out as "Daily totals", and a move between a client's own accounts (`t21`, `t26`, `t29`) counts as neither. An alert holds every transaction its totals count. A breach the day after the alert's last update adds the transactions it doesn't hold yet; any other breach opens a new alert. The update's time is its latest transaction's. Alerts are numbered by the day and time they open, then client; a tie keeps rule order.
 
 ### Activity above expected profile
 
