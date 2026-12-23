@@ -1282,6 +1282,10 @@ tr.alert-detail td {
 .party.alerted {
   padding-inline: 10px;
 }
+.payments li.alerted {
+  margin-left: -10px;
+  padding-left: 10px;
+}
 .party .rule {
   color: var(--red);
 }
