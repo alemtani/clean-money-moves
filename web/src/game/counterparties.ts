@@ -22,6 +22,7 @@ import {
   type GraphInput,
   type GraphNode,
 } from "../graph/layout";
+import { ruleNames, singledOut } from "./alerts";
 import { clientTransactions } from "./clients";
 
 export type CounterpartyMark = "new" | "active" | "muted";
@@ -87,8 +88,19 @@ export function clientGraph(view: GameView, client: ClientView, day: number): Cl
   }));
   const below = side("both");
   const belowIds = new Set(below.map((n) => n.id));
-  const edges = groupBy(all, (p) => (p.into ? `${p.other}>${p.own}` : `${p.own}>${p.other}`)).map(
-    ([id, group]) => moneyEdge(id, group, marks, belowIds, view.case.home_currency),
+  const groups = groupBy(all, (p) => (p.into ? `${p.other}>${p.own}` : `${p.own}>${p.other}`));
+  const singled = singledOut(view, client.id, day);
+  const rules = new Map(
+    groups.map(([id, group]) => [
+      id,
+      ruleNames(
+        singled,
+        group.map((p) => p.txn.id),
+      ),
+    ]),
+  );
+  const edges = groups.map(([id, group]) =>
+    moneyEdge(id, group, marks, belowIds, view.case.home_currency, rules.get(id)!.length > 0),
   );
   const input = {
     columns: [side(true), accounts, side(false)],
@@ -96,7 +108,7 @@ export function clientGraph(view: GameView, client: ClientView, day: number): Cl
     edges,
     group: { label: client.name, ids: client.accounts.map((a) => a.id) },
   };
-  return { input, details: details(view, client, input, marks) };
+  return { input, details: details(view, client, input, marks, rules) };
 }
 
 function counterpartyNode(
@@ -116,14 +128,15 @@ function counterpartyNode(
 /** One edge for a counterparty's payments to or from one account, labelled with the amount,
  * format, day and time of one payment, or the count, total, formats and days of repeats, drawn
  * without the formats, which can run wider than the gap. The amount is tagged FX when foreign,
- * with its home-currency equivalent. It's marked alerted when any of its payments is in
- * an alert, and muted, as any edge, when the counterparty is quiet today. */
+ * with its home-currency equivalent. It's red when `alerted`, and muted, as any
+ * edge, when the counterparty is quiet today. */
 function moneyEdge(
   id: string,
   group: Payment[],
   marks: Map<AccountId, CounterpartyMark>,
   below: Set<AccountId>,
   home: Currency,
+  alerted: boolean,
 ): GraphEdge {
   const first = group[0]!;
   const amounts = group.map(amountOf);
@@ -150,15 +163,12 @@ function moneyEdge(
     label,
     ...(group.length > 1 && { short: repeat(days) }),
     width: edgeWidth(inHome, home),
-    tone: tone(
-      group.some((p) => p.txn.alerts.length > 0),
-      marks.get(first.other) === "muted",
-    ),
+    tone: tone(alerted, marks.get(first.other) === "muted"),
     labelAt: below.has(first.other) ? 0.5 : first.into ? 0.3 : 0.7,
   };
 }
 
-/** An edge's tone: red when in an alert, faded when quiet today, or both. */
+/** An edge's tone: red when today's alerts single it out, faded when quiet today, or both. */
 function tone(alerted: boolean, quiet: boolean): EdgeTone {
   if (alerted) return quiet ? "alerted-muted" : "alerted";
   return quiet ? "muted" : "normal";
@@ -202,12 +212,14 @@ function dayRange(group: Payment[]): string {
   return firstDay === lastDay ? `d${firstDay}` : `d${firstDay}–${lastDay}`;
 }
 
-/** Each edge's label, its counterparty's bank and the day that counterparty was first seen. */
+/** Each edge's label, its counterparty's bank, the day that counterparty was first seen, and the
+ * rules singling the edge out today. */
 function details(
   view: GameView,
   client: ClientView,
   input: GraphInput,
   marks: Map<AccountId, CounterpartyMark>,
+  rules: Map<string, string[]>,
 ): Map<string, Detail> {
   const out = new Map<string, Detail>();
   const nodes = [...input.columns.flat(), ...(input.below ?? [])];
@@ -219,7 +231,8 @@ function details(
     const other = marks.has(e.from) ? e.from : e.to;
     const seen =
       marks.get(other) === "new" ? "First seen today" : `First seen day ${firstDay.get(other)}`;
-    const alerted = e.tone === "alerted" || e.tone === "alerted-muted" ? ["In an alert"] : [];
+    const names = rules.get(e.id)!;
+    const alerted = names.length > 0 ? [`Alert: ${names.join(", ")}`] : [];
     const lines = [...e.label, `@ ${account(view, other).bank}`, seen, ...alerted];
     const title = `${name.get(e.from)} → ${name.get(e.to)}`;
     out.set(e.id, { heading: "Selected edge", title, lines });

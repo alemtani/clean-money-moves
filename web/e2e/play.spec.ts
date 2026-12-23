@@ -18,7 +18,6 @@ const t01 = [
   "£1,000.00",
   "Cash",
   "BREAD ORDER",
-  "Alert", // over A's card of £600 out a day (EXPECTED.md, "Alerts")
 ].join("");
 
 const rows = (page: Page) => page.getByRole("table", { name: "Transactions" }).locator("tbody tr");

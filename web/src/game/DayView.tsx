@@ -96,7 +96,7 @@ export function DayView({
               day={lastDay(shown)}
             />
             <Fold title="Every payment">
-              {() => <ClientFeed key={client.id} view={shown} client={client} />}
+              {() => <ClientFeed key={client.id} view={shown} client={client} day={n} />}
             </Fold>
           </div>
         </>

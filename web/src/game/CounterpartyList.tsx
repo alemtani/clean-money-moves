@@ -5,6 +5,7 @@ import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
 import { formatAmount, formatPayment, formatShort, formatTime } from "../format";
 import { MaybeTerm } from "../Term";
+import { ruleNames, type SingledOut, singledOut } from "./alerts";
 import { clientDaily } from "./clients";
 import { clientSide, counterpartyList, type CounterpartyRow, type Total } from "./counterpartyList";
 import { type Direction, directionOf } from "./feed";
@@ -15,7 +16,8 @@ const ARROW: Record<Direction, string> = { in: "←", out: "→", own: "⇄" };
 const WAY: Record<Direction, string> = { in: " in", out: " out", own: "" };
 
 /** Who the client dealt with on `day`, one row each, opening into every payment since day 1; the
- * counterparties quiet that day are folded underneath. `today` is the game's day. */
+ * counterparties quiet that day are folded underneath. Red marks what that day's
+ * alerts single out. `today` is the game's day. */
 export function CounterpartyList({
   view,
   client,
@@ -33,11 +35,20 @@ export function CounterpartyList({
   const shown = all ? list.today : list.today.slice(0, ROWS);
   const more = list.today.length - shown.length;
   const totals = clientDaily(view, client.id).find((d) => d.day === day);
+  const singled = singledOut(view, client.id, day);
   const when = day === today ? "today" : "that day";
   const rows = (items: CounterpartyRow[]) => (
     <ul className="party-list">
       {items.map((row) => (
-        <Row key={row.key} client={client} row={row} home={home} day={day} when={when} />
+        <Row
+          key={row.key}
+          client={client}
+          row={row}
+          home={home}
+          day={day}
+          when={when}
+          singled={singled}
+        />
       ))}
     </ul>
   );
@@ -76,18 +87,24 @@ function Row({
   home,
   day,
   when,
+  singled,
 }: {
   client: ClientView;
   row: CounterpartyRow;
   home: Currency;
   day: number;
   when: string;
+  singled: SingledOut;
 }) {
   const latest = row.payments[0]!;
   const count = row.payments.length;
+  const rules = ruleNames(
+    singled,
+    row.payments.map((t) => t.id),
+  );
   const ways = row.totals.map((t) => t.direction);
   return (
-    <li className="party">
+    <li className={rules.length > 0 ? "party alerted" : "party"}>
       <details>
         <summary>
           <span className={`way ${ways.length > 1 ? "both" : ways[0]}`} aria-hidden="true">
@@ -101,6 +118,7 @@ function Row({
           <span className="sub">
             {count === 1 ? "1 payment" : `${count} payments`}
             {row.today > 0 && row.today < count && `, ${row.today} ${when}`}
+            {rules.length > 0 && <span className="rule"> · {rules.join(", ")}</span>}
           </span>
           <span className="sub when">
             {latest.day === day ? formatTime(latest.minute) : `day ${latest.day}`}
@@ -109,7 +127,7 @@ function Row({
         {row.bank !== null && <p className="sub">Banks with {row.bank}</p>}
         <ul className="payments">
           {row.payments.map((t) => (
-            <Payment key={t.id} client={client} txn={t} />
+            <Payment key={t.id} client={client} txn={t} alerted={singled.has(t.id)} />
           ))}
         </ul>
       </details>
@@ -121,12 +139,13 @@ function short(total: Total, home: Currency): string {
   return formatShort(total.value, home) + WAY[total.direction];
 }
 
-/** One payment, exactly: when, what the payer wrote, how it was paid and how much. */
-function Payment({ client, txn }: { client: ClientView; txn: TxnView }) {
+/** One payment, exactly: when, what the payer wrote, how it was paid and how much. Red when
+ * `alerted`. */
+function Payment({ client, txn, alerted }: { client: ClientView; txn: TxnView; alerted: boolean }) {
   const direction = directionOf(client, txn);
   const side = clientSide(direction, txn);
   return (
-    <li>
+    <li className={alerted ? "alerted" : undefined}>
       <span>
         d{txn.day} {formatTime(txn.minute)}
       </span>

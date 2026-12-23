@@ -27,6 +27,8 @@ const details = (page: Page) =>
   table(page).getByRole("list", { name: "Alerts on this transaction" });
 const filter = (page: Page) => page.getByRole("combobox", { name: "Alerts" });
 const edges = (page: Page) => page.locator(".graph-scroll g.edge");
+const redEdges = (page: Page) => page.locator(".graph-scroll g.edge.edge-alerted");
+const redParties = (page: Page) => page.locator(".party.alerted");
 
 const DAY_3 =
   "81% of £9,000.00 received went out within days 2–3 (rule: 80%, with at least £8k in)";
@@ -70,11 +72,12 @@ test("on day 2 every client's card has raised an alert", async ({ page }, info) 
   await alert.locator("summary").click();
   await expect(alert.getByText(PROFILE_DAY_2)).toBeVisible();
   await expect(alert).toContainText("Days 1–2 · updated day 2, 08:00 · 2 transactions");
-  // Every payment: the tour operator's on each day alerted, the card company's not.
+  // The card's alert is about the client's whole day, so it turns nothing red.
   await open(page, "Every payment");
   await expect(rows(page)).toHaveCount(4);
-  await expect(alerted(page)).toHaveCount(2);
-  await expect(alerted(page).nth(0)).toContainText("Outback Tours Test Pty");
+  await expect(alerted(page)).toHaveCount(0);
+  await expect(redParties(page)).toHaveCount(0);
+  await expect(redEdges(page)).toHaveCount(0);
   await shot(page, "day-2", info.project.name);
 
   // C: four sponsors' £500 on day 2, $2,500 against $375 a day.
@@ -130,16 +133,27 @@ test("on day 3 new alerts open with their rationales, most recently updated firs
     "d3 17:00 · in ← Holiday Card Settlements Test · £500.00",
   ]);
 
-  // 8 payments through day 3, all in an alert but day 1's card payment (t06), which no rule
-  // counts.
+  // 8 payments through day 3. Red are the five in round thousands: t02, t09, t20, t38, t39. The
+  // other three alerts measure the client's whole day, so they single out none.
   await open(page, "Every payment");
   await expect(rows(page)).toHaveCount(8);
-  await expect(alerted(page)).toHaveCount(7);
-  await expect(alerted(page).getByRole("button", { name: "Alert" })).toHaveCount(7);
+  await expect(alerted(page)).toHaveCount(5);
+  await expect(alerted(page).getByRole("button", { name: "Alert" })).toHaveCount(5);
   await expect(rows(page).last()).not.toHaveClass(/alerted/); // day 1, t06
-  // In the graph, D's three edges carry alerted payments.
+  // So are the tour operator and the school, in the list and the graph, but not the card company.
+  await expect(redParties(page)).toHaveCount(2);
+  await expect(redParties(page).nth(0)).toContainText("Outback Tours Test Pty");
+  await expect(redParties(page).nth(0)).toContainText("4 payments, 2 today · Round amounts");
+  await expect(redParties(page).nth(1)).toContainText("Harrowfield Test School");
+  await redParties(page).nth(0).locator("summary").click();
+  await expect(redParties(page).nth(0).locator(".payments li.alerted")).toHaveCount(4);
   await expect(edges(page)).toHaveCount(3);
-  await expect(page.locator(".graph-scroll g.edge.edge-alerted")).toHaveCount(3);
+  await expect(redEdges(page)).toHaveCount(2);
+  await edges(page)
+    .and(page.getByRole("button", { name: /Harrowfield Test School/ }))
+    .focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Alert: Round amounts")).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -147,24 +161,24 @@ test("on day 3 new alerts open with their rationales, most recently updated firs
   await shot(page, "day-3", info.project.name);
 });
 
-test("the feed filters to alerted rows, and a tap shows a row's alerts", async ({ page }, info) => {
+test("the feed filters to alerted rows, and a tap on a red one shows why it's red", async ({
+  page,
+}, info) => {
   await start(page);
   await endDay(page, "Day 3 · Saturday");
   await tab(page, "Test Travel").click();
 
   await open(page, "Every payment");
   await filter(page).selectOption({ label: "Alerted only" });
+  // Every payment in an alert, red or not: all but t06.
   await expect(rows(page)).toHaveCount(7);
-  await expect(alerted(page)).toHaveCount(7);
+  await expect(alerted(page)).toHaveCount(5);
   await expect(rows(page).nth(1)).toContainText("Harrowfield Test School");
 
-  // A tap on the school's row opens its four alerts under it; another closes them.
+  // A tap on the school's row opens the alert that singles it out; another closes it.
   await rows(page).nth(1).click();
   await expect(details(page)).toHaveCount(1);
   await expect(details(page).getByRole("listitem")).toHaveText([
-    `Rapid movement of funds · ${SHORT_RAPID_DAY_3}`,
-    `Activity above expected profile · ${SHORT_PROFILE_DAY_3}`,
-    `Change from previous activity · ${SHORT_CHANGE_DAY_3}`,
     `Round amounts · ${SHORT_ROUND_DAY_3}`,
   ]);
   await expect(rows(page).nth(1).getByRole("button", { name: "Alert" })).toHaveAttribute(
@@ -175,11 +189,11 @@ test("the feed filters to alerted rows, and a tap shows a row's alerts", async (
   await rows(page).nth(1).getByRole("button", { name: "Alert" }).click();
   await expect(details(page)).toHaveCount(0);
 
-  // Every alerted payment opens its alerts.
+  // The card company's payment (t27) is in alerts but not red, so a tap opens nothing.
+  await rows(page).nth(3).click();
+  await expect(details(page)).toHaveCount(0);
   await rows(page).filter({ hasText: "GROUP YR9 DEPOSIT" }).click();
-  await expect(details(page).getByRole("listitem").first()).toHaveText(
-    `Rapid movement of funds · ${SHORT_RAPID_DAY_3}`,
-  );
+  await expect(details(page)).toHaveCount(1);
   await shot(page, "raw", info.project.name);
 
   await filter(page).selectOption({ label: "All" });
@@ -214,6 +228,7 @@ test("on day 4 the alert is updated, and the window shows it as it stood", async
   await expect(rapid.locator(".alert-mark")).toHaveText("New");
   await expect(rapid).toContainText(DAY_3);
   await expect(rapid).toContainText("Days 2–3 · opened day 3, 17:00 · 5 transactions");
+  await expect(redParties(page)).toHaveCount(2);
   // Back to day 2: only the profile alert had opened.
   await page.getByRole("button", { name: "Day 2", exact: true }).click();
   await expect(alerts(page)).toContainText("Alerts on day 2 · 1");

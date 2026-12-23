@@ -178,6 +178,10 @@ pub struct AlertUpdateView {
     pub change: AlertChange,
     /// The transactions it adds, in time order.
     pub txns: Vec<TxnId>,
+    /// Those of `txns` the rule is about, rather than the client's whole day: payments with a new
+    /// counterparty for a funnel, every one for similar or round amounts or foreign activity, none for other
+    /// rules.
+    pub singled_out: Vec<TxnId>,
     pub rationale: Rationale,
 }
 

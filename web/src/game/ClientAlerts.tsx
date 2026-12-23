@@ -107,7 +107,7 @@ function txnLine(view: GameView, client: ClientView, t: TxnView): string {
   return `d${t.day} ${formatTime(t.minute)} · ${way} · ${amount}`;
 }
 
-/** The alerts holding one transaction, each with its rule and what it measured. */
+/** The alerts that single out one transaction, each with its rule and what it measured. */
 export function TxnAlerts({ alerts, home }: { alerts: AlertView[]; home: Currency }) {
   return (
     <ul className="txn-alerts" aria-label="Alerts on this transaction">

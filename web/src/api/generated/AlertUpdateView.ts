@@ -11,4 +11,10 @@ minute: number, change: AlertChange,
 /**
  * The transactions it adds, in time order.
  */
-txns: Array<TxnId>, rationale: Rationale, };
+txns: Array<TxnId>, 
+/**
+ * Those of `txns` the rule is about, rather than the client's whole day: payments with a new
+ * counterparty for a funnel, every one for similar or round amounts or foreign activity, none for other
+ * rules.
+ */
+singled_out: Array<TxnId>, rationale: Rationale, };

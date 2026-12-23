@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
+import type { AlertRule } from "../api/generated/AlertRule";
 import type { AlertUpdateView } from "../api/generated/AlertUpdateView";
 import type { AlertView } from "../api/generated/AlertView";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
 import {
   alertMeta,
-  alertsOf,
   alertTxnIds,
   clientAlerts,
   marker,
   rationaleText,
   ruleName,
+  ruleNames,
   shortText,
+  singledOut,
   splitByDay,
 } from "./alerts";
 
@@ -23,6 +25,7 @@ const opened: AlertUpdateView = {
   minute: 1020,
   change: "opened",
   txns: ["t17", "t20", "t38", "t39", "t27"],
+  singled_out: [],
   rationale: {
     rule: "rapid_movement",
     window_from: 2,
@@ -39,6 +42,7 @@ const updated: AlertUpdateView = {
   minute: 1020,
   change: "updated",
   txns: ["t32", "t40", "t41", "t34"],
+  singled_out: [],
   rationale: {
     rule: "rapid_movement",
     window_from: 3,
@@ -416,10 +420,37 @@ describe("clientAlerts", () => {
   });
 });
 
-describe("alertsOf", () => {
-  it("is the alerts the transaction names", () => {
-    const view = { alerts: [onDay3] } as unknown as GameView;
-    expect(alertsOf(view, { alerts: ["al_9"] } as TxnView)).toEqual([onDay3]);
-    expect(alertsOf(view, { alerts: [] as string[] } as TxnView)).toEqual([]);
+describe("singledOut", () => {
+  // D's round amounts al_8 as EXPECTED.md ("Singled out") has it: five payments on day 3, three
+  // more on day 4. Rapid movement measures the whole client, so it singles out none.
+  const update = (day: number, singled_out: string[]) => ({ day, singled_out }) as AlertUpdateView;
+  const alert = (id: string, client: string, rule: AlertRule, updates: AlertUpdateView[]) =>
+    ({ id, client, rule, updates }) as AlertView;
+  const rapid = alert("al_9", "D", "rapid_movement", [update(3, []), update(4, [])]);
+  const round = alert("al_8", "D", "round_amounts", [
+    update(3, ["t02", "t09", "t20", "t38", "t39"]),
+    update(4, ["t32", "t40", "t41"]),
+  ]);
+  const similar = alert("al_x", "D", "similar_amounts", [update(4, ["t32"])]);
+  const other = alert("al_6", "A", "round_amounts", [update(3, ["t01", "t08", "t19"])]);
+  const view = { alerts: [rapid, round, similar, other] } as unknown as GameView;
+
+  it("is the payments the client's alerts single out that day, each with those alerts", () => {
+    expect([...singledOut(view, "D", 4)]).toEqual([
+      ["t32", [round, similar]],
+      ["t40", [round]],
+      ["t41", [round]],
+    ]);
+    expect([...singledOut(view, "D", 3).keys()]).toEqual(["t02", "t09", "t20", "t38", "t39"]);
+    expect([...singledOut(view, "D", 2)]).toEqual([]);
+  });
+
+  it("names the rules over several payments once each", () => {
+    const day4 = singledOut(view, "D", 4);
+    expect(ruleNames(day4, ["t40", "t32", "t41"])).toEqual([
+      "Round amounts",
+      "Same or similar amounts",
+    ]);
+    expect(ruleNames(day4, ["t34"])).toEqual([]);
   });
 });

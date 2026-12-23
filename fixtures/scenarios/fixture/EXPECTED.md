@@ -184,6 +184,12 @@ Money in over days *d* − 1 and *d*, and money out after the window's first mon
 
 So the view on day 2 holds `al_1` to `al_5`, one per client; on day 3 `al_6` to `al_10` open, `al_9` with its first update only, and `t09`, out before any money came in, isn't in `al_9`; on day 4 `al_9` is updated. A wrong SAR on D at the end of day 2 clears D, and with it `al_2` and every alert D would have opened.
 
+### Singled out
+
+Each update singles out the transactions its rule is about (PRD §3.8). For the two round amounts alerts that's every one an update adds: `al_6` d3 t01, t08, t19, d4 t31, d5 t37; `al_8` d3 t02, t09, t20, t38, t39, d4 t32, t40, t41. Every other alert here measures the client's whole day, so it singles out none. No funnel fires on the fixture; one on D on day 3 would single out t38, its only payment with a counterparty first seen after day 1 (`acc_x_school`, day 3).
+
+So on day 3, D's page has the tour operator and the school in red, not the card company.
+
 ## The state machine on the fixture
 
 Each day ends with one batch of decisions: a close or a SAR on any open client, each with a reason; a client left out stays on EDD. The rows of DESIGN.md §6.1 are tried in order: a close on E, a SAR on E, a second SAR on an innocent client, the end of day 4, otherwise the next day.
