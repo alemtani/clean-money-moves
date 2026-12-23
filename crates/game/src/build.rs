@@ -96,17 +96,23 @@ fn status(game: &Game, scenario: &Scenario, facts: &Facts) -> Status {
             outcome: *outcome,
             last_day: *last_day,
             verdict: (*outcome).into(),
-            due_out: due_out(scenario, *outcome, *last_day),
+            near_miss: near_miss(scenario, *outcome, *last_day),
         },
     }
 }
 
-/// The cash-out's time, when the game was caught on the last day of play (DESIGN.md §2.1).
-fn due_out(scenario: &Scenario, outcome: Outcome, ended_on: Day) -> Option<Minute> {
+/// How close the cash-out was, when the game was caught on the last day of play (DESIGN.md §2.1).
+fn near_miss(scenario: &Scenario, outcome: Outcome, ended_on: Day) -> Option<String> {
     if outcome != Outcome::Caught || ended_on != last_day(scenario) {
         return None;
     }
-    Some(cash_out_minute(scenario))
+    let due_out = cash_out_minute(scenario);
+    Some(format!(
+        "Your SAR went in at close of business on day {ended_on}. \
+         The last payment was due out at {:02}:{:02}.",
+        due_out / 60,
+        due_out % 60
+    ))
 }
 
 /// The cash-out transaction's time. Lint guarantees it's in the scenario.
@@ -156,21 +162,28 @@ fn resolved(scenario: &Scenario, decisions: &[Decided]) -> Vec<ResolvedView> {
         .collect()
 }
 
-/// The result of a SAR filed at the end of the previous day, while the game is playing.
+/// The result of the SAR filed last night: at the end of yesterday, or of the day the game ended.
 fn banner(game: &Game, scenario: &Scenario) -> Option<SarBanner> {
-    let Game::Playing { day, decisions } = game else {
-        return None;
+    let (last_night, decisions) = match game {
+        Game::Playing { day, decisions } => (day - 1, decisions),
+        Game::Ended {
+            last_day,
+            decisions,
+            ..
+        } => (*last_day, decisions),
     };
-    let yesterday: Day = day - 1;
-    decisions
+    let sar = decisions
         .iter()
-        .filter(|d| d.day == yesterday && d.kind == DecisionKind::Sar)
-        .find_map(|d| {
-            Some(SarBanner {
-                client: d.client.clone(),
-                result: d.sar_result(scenario)?,
-            })
-        })
+        .find(|d| d.day == last_night && d.kind == DecisionKind::Sar)?;
+    let result = sar.sar_result(scenario)?;
+    let name = &scenario.client(&sar.client)?.name;
+    let text = match result {
+        SarResult::Innocent => format!("Your SAR on {name} came back clean."),
+        SarResult::Launderer => {
+            format!("Your SAR on {name} came back: they're the launderer.")
+        }
+    };
+    Some(SarBanner { result, text })
 }
 
 fn bank_name(scenario: &Scenario, bank: &BankId) -> String {

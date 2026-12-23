@@ -119,7 +119,7 @@ fn ended(outcome: Outcome, last_day: Day) -> Status {
         outcome,
         last_day,
         verdict: verdict(outcome),
-        due_out: None,
+        near_miss: None,
     }
 }
 
@@ -129,7 +129,10 @@ fn caught_just_in_time() -> Status {
         outcome: Outcome::Caught,
         last_day: 4,
         verdict: verdict(Outcome::Caught),
-        due_out: Some(50),
+        near_miss: Some(
+            "Your SAR went in at close of business on day 4. The last payment was due out at 00:50."
+                .into(),
+        ),
     }
 }
 
@@ -143,10 +146,18 @@ fn sar_view(index: u8, day: Day, client: &str, result: SarResult) -> SarView {
     }
 }
 
-fn banner(client: &str, result: SarResult) -> Option<SarBanner> {
+fn came_back_clean(client: &str) -> Option<SarBanner> {
     Some(SarBanner {
-        client: ClientId::new(client),
-        result,
+        result: SarResult::Innocent,
+        text: format!("Your SAR on {client} came back clean."),
+    })
+}
+
+/// E is the Fixture School of Motoring.
+fn e_is_the_launderer() -> Option<SarBanner> {
+    Some(SarBanner {
+        result: SarResult::Launderer,
+        text: "Your SAR on Fixture School of Motoring came back: they're the launderer.".into(),
     })
 }
 
@@ -334,7 +345,7 @@ fn a_sar_on_e_at_the_end_of_day_2_catches_them() {
     // A SAR on the launderer resolves nobody: E stays among the clients.
     assert_eq!(v.resolved, vec![]);
     assert_eq!(open(&v), ids(&ALL));
-    assert_eq!(v.banner, None);
+    assert_eq!(v.banner, e_is_the_launderer());
     assert_released_through(&v, 18);
 }
 
@@ -374,7 +385,7 @@ fn a_wrong_sar_on_c_shows_the_banner_on_day_3_with_1_sar_left() {
     let v = view(&after_wrong_sar_on_c());
     assert_eq!(v.status, playing(3, Weekday::Saturday, 1));
     assert_eq!(v.version, 1);
-    assert_eq!(v.banner, banner("C", SarResult::Innocent));
+    assert_eq!(v.banner, came_back_clean(TESTMOOR));
     assert_eq!(open(&v), ids(&["A", "B", "D", "E"]));
     assert_eq!(v.resolved, vec![resolved("C", TESTMOOR, 2)]);
     assert_eq!(v.sars, vec![sar_view(1, 2, "C", SarResult::Innocent)]);
@@ -416,7 +427,7 @@ fn then_a_sar_on_a_runs_out_of_sars() {
         v.resolved,
         vec![resolved("C", TESTMOOR, 2), resolved("A", BAKERY, 3)]
     );
-    assert_eq!(v.banner, None);
+    assert_eq!(v.banner, came_back_clean(BAKERY));
 }
 
 #[test]
@@ -432,7 +443,7 @@ fn then_a_sar_on_e_catches_them() {
         ]
     );
     assert_eq!(v.resolved, vec![resolved("C", TESTMOOR, 2)]);
-    assert_eq!(v.banner, None);
+    assert_eq!(v.banner, e_is_the_launderer());
 }
 
 #[test]
@@ -462,7 +473,7 @@ fn a_wrong_first_sar_on_day_4_lets_the_money_go_with_no_extra_day() {
     assert_eq!(open(&v), ids(&["A", "B", "C", "E"]));
     // D's transactions: t02, t06, t09, t17, t20, t27, t32, t34 and the school trip, t38–t41.
     assert_released_through_except(&v, 35, &[2, 6, 9, 17, 20, 27, 32, 34, 38, 39, 40, 41]);
-    assert_eq!(v.banner, None);
+    assert_eq!(v.banner, came_back_clean("Test Travel"));
 }
 
 // ── Give up ─────────────────────────────────────────────────────────────────────────────────
@@ -552,7 +563,7 @@ fn closes_and_a_sar_the_same_night_resolve_in_batch_order() {
             resolved("A", BAKERY, 2),
         ]
     );
-    assert_eq!(v.banner, banner("C", SarResult::Innocent));
+    assert_eq!(v.banner, came_back_clean(TESTMOOR));
 }
 
 #[test]
@@ -583,7 +594,7 @@ fn closing_e_beside_a_wrong_sar_plays_on_until_the_sars_run_out() {
     ]);
     let v = view(std::slice::from_ref(&batch));
     assert_eq!(v.status, playing(3, Weekday::Saturday, 1));
-    assert_eq!(v.banner, banner("C", SarResult::Innocent));
+    assert_eq!(v.banner, came_back_clean(TESTMOOR));
     assert_eq!(open(&v), ids(&["A", "B", "D"]));
     let v = view(&[batch, sar("A")]);
     assert_eq!(v.status, ended(Outcome::ClosedLaunderer, 3));

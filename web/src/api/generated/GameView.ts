@@ -24,7 +24,8 @@ version: number, case: CaseHeader, status: Status,
  */
 sars: Array<SarView>, 
 /**
- * The morning banner: the result of a SAR filed at the end of the previous day.
+ * The result of last night's SAR: the morning banner, or, when the game ended that night, the
+ * verdict screen's.
  */
 banner: SarBanner | null, 
 /**

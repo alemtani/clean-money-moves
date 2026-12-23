@@ -171,7 +171,7 @@ test("out_of_sars: two wrong SARs, with the banner and the cleared client", asyn
   await endDay(page, "Day 3 · Saturday");
 
   await expect(page.getByText("1 report left")).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText(`${C} isn't the launderer. They're cleared.`);
+  await expect(page.getByRole("status")).toHaveText(`Your SAR on ${C} came back clean.`);
   await expect(tab(page, C)).toHaveCount(0);
   await expect(resolved(page).first()).toContainText(`Day 2 · ${C}`);
   await shot(page, "banner-cleared", info.project.name);

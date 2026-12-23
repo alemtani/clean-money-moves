@@ -25,7 +25,8 @@ pub struct GameView {
     pub status: Status,
     /// SARs filed so far, in order.
     pub sars: Vec<SarView>,
-    /// The morning banner: the result of a SAR filed at the end of the previous day.
+    /// The result of last night's SAR: the morning banner, or, when the game ended that night, the
+    /// verdict screen's.
     pub banner: Option<SarBanner>,
     /// The open clients: the ones that can still be decided on. Each has a tab.
     pub clients: Vec<ClientView>,
@@ -64,13 +65,13 @@ pub enum Status {
         weekday: Weekday,
         sars_left: u8,
     },
-    /// `due_out` is the near miss (DESIGN.md §2.1): on a catch on the last day of play, the
-    /// time the launderer's last payment was due out the next morning. `None` otherwise.
+    /// `near_miss` (DESIGN.md §2.1) says when the launderer's last payment was due out, on a
+    /// catch on the last day of play. `None` otherwise.
     Ended {
         outcome: Outcome,
         last_day: Day,
         verdict: Verdict,
-        due_out: Option<Minute>,
+        near_miss: Option<String>,
     },
 }
 
@@ -140,8 +141,8 @@ pub struct ResolvedView {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct SarBanner {
-    pub client: ClientId,
     pub result: SarResult,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

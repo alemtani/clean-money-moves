@@ -46,7 +46,7 @@ test("a SAR in one tab, then a SAR in the other: the second says it wasn't appli
   await expect(heading(b)).toHaveText("Day 3 · Saturday");
   await expect(b.getByText("1 report left")).toBeVisible();
   await expect(b.getByRole("status")).toHaveText(
-    "Testmoor Athletic FC isn't the launderer. They're cleared.",
+    "Your SAR on Testmoor Athletic FC came back clean.",
   );
   await shot(b, "stale-sar", info.project.name);
 

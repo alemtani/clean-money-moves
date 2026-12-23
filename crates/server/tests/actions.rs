@@ -458,13 +458,20 @@ async fn a_reason_is_at_most_500_characters() {
 /// An ended status, with its verdict.
 fn ended(outcome: &str, last_day: u8) -> Value {
     json!({ "state": "ended", "outcome": outcome, "last_day": last_day,
-            "verdict": common::verdict(outcome), "due_out": null })
+            "verdict": common::verdict(outcome), "near_miss": null })
+}
+
+/// The SAR's result, as the screen shows it.
+fn banner(result: &str, text: &str) -> Value {
+    json!({ "result": result, "text": text })
 }
 
 /// Caught on day 4, the last day of play: the cash-out `t36` was due out at 00:50 on day 5.
 fn caught_just_in_time() -> Value {
     let mut status = ended("caught", 4);
-    status["due_out"] = json!(50);
+    status["near_miss"] = json!(
+        "Your SAR went in at close of business on day 4. The last payment was due out at 00:50."
+    );
     status
 }
 
@@ -523,7 +530,13 @@ async fn a_sar_on_e_at_the_end_of_day_2_is_caught() {
     assert_eq!(view["status"], ended("caught", 2));
     assert_eq!(view["sars"], json!([sar(1, 2, "E", "launderer", WHY_E)]));
     assert_eq!(view["resolved"], json!([]));
-    assert_eq!(view["banner"], json!(null));
+    assert_eq!(
+        view["banner"],
+        banner(
+            "launderer",
+            "Your SAR on Fixture School of Motoring came back: they're the launderer."
+        )
+    );
     assert_eq!(txn_ids(&view), txns_through(18));
 }
 
@@ -617,7 +630,10 @@ async fn a_wrong_sar_on_day_2_clears_c_and_moves_to_day_3() {
     assert_eq!(view["status"], playing(3, "saturday", 1));
     assert_eq!(
         view["banner"],
-        json!({ "client": "C", "result": "innocent" })
+        banner(
+            "innocent",
+            "Your SAR on Testmoor Athletic FC came back clean."
+        )
     );
     assert_eq!(ids(&view, "clients"), ["A", "B", "D", "E"]);
     assert_eq!(
@@ -639,7 +655,13 @@ async fn a_second_wrong_sar_is_out_of_sars() {
     let view = ok_view(play(&s, &token, &id, &steps).await, 2).await;
     assert_eq!(view["status"], ended("out_of_sars", 3));
     assert_eq!(ids(&view, "resolved"), ["C", "A"]);
-    assert_eq!(view["banner"], json!(null));
+    assert_eq!(
+        view["banner"],
+        banner(
+            "innocent",
+            "Your SAR on Test Street Bakery came back clean."
+        )
+    );
     let sars = json!([
         sar(1, 2, "C", "innocent", "why C"),
         sar(2, 3, "A", "innocent", "why A")
@@ -668,6 +690,7 @@ async fn end_day_3_and_4_after_a_wrong_sar_is_money_gone() {
     let steps = [file_sar("C", "why C"), end_day(), end_day()];
     let view = ok_view(play(&s, &token, &id, &steps).await, 3).await;
     assert_eq!(view["status"], ended("money_gone", 4));
+    assert_eq!(view["banner"], json!(null));
     assert_eq!(ids(&view, "resolved"), ["C"]);
 }
 
@@ -678,6 +701,13 @@ async fn a_wrong_first_sar_on_day_4_is_money_gone_with_no_extra_day() {
     let steps = [end_day(), end_day(), file_sar("C", "why C")];
     let view = ok_view(play(&s, &token, &id, &steps).await, 3).await;
     assert_eq!(view["status"], ended("money_gone", 4));
+    assert_eq!(
+        view["banner"],
+        banner(
+            "innocent",
+            "Your SAR on Testmoor Athletic FC came back clean."
+        )
+    );
     assert_eq!(view["sars"], json!([sar(1, 4, "C", "innocent", "why C")]));
 }
 
