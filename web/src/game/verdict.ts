@@ -1,31 +1,6 @@
 import type { GameView } from "../api/generated/GameView";
-import type { Outcome } from "../api/generated/Outcome";
 import type { SarView } from "../api/generated/SarView";
 import { formatTime } from "../format";
-
-/** What each ending says, the same in every case: a headline and the line under it. */
-export const ENDINGS: Record<Outcome, { headline: string; detail: string }> = {
-  caught: {
-    headline: "You caught the launderer",
-    detail: "Your report went in before the money got away.",
-  },
-  closed_launderer: {
-    headline: "You cleared the launderer",
-    detail: "You closed their case without a report, and the money got away.",
-  },
-  out_of_sars: {
-    headline: "You're out of reports",
-    detail: "Both went to innocent clients, and the launderer got away.",
-  },
-  money_gone: {
-    headline: "The money's gone",
-    detail: "The launderer cashed out before you reported them.",
-  },
-  gave_up: {
-    headline: "You gave up",
-    detail: "The case is closed, and the launderer got away.",
-  },
-};
 
 /** The SAR that ended the game, if one did: the last SAR, filed on the game's last day. Its
  * result would have come the next morning, so the verdict screen is the only place it shows. */

@@ -106,6 +106,25 @@ fn the_launderer_role_is_a_leak_unless_the_game_ended_on_them() {
 }
 
 #[test]
+fn an_ending_may_say_launderer_in_its_own_verdict_only() {
+    let money_gone = r#"{"detail":"The launderer cashed out before you reported them."}"#;
+    assert_eq!(scan(money_gone, ended(Outcome::MoneyGone, 4)), vec![]);
+    for moment in [on_day(3), ended(Outcome::GaveUp, 3)] {
+        assert_eq!(
+            scan(money_gone, moment),
+            vec![Leak::LaundererRole],
+            "{moment:?}"
+        );
+    }
+    let and_more =
+        r#"["The launderer cashed out before you reported them.",{"result":"launderer"}]"#;
+    assert_eq!(
+        scan(and_more, ended(Outcome::MoneyGone, 4)),
+        vec![Leak::LaundererRole]
+    );
+}
+
+#[test]
 fn the_launderer_role_is_found_in_any_case() {
     assert_eq!(
         scan(r#"{"text":"The Launderer"}"#, on_day(2)),

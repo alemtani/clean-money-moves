@@ -13,7 +13,6 @@ import { clientName } from "../game/clients";
 import { formatTime } from "../format";
 import type { Go } from "../route";
 import { GRADING_POLL_MS } from "../game/score";
-import { ENDINGS } from "../game/verdict";
 import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
 
@@ -62,8 +61,8 @@ export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }
     <main>
       <CaseLine header={game.case} />
       <h1>Debrief</h1>
-      <h2>{ENDINGS[debrief.outcome].headline}</h2>
-      <p>{ENDINGS[debrief.outcome].detail}</p>
+      <h2>{debrief.verdict.headline}</h2>
+      <p>{debrief.verdict.detail}</p>
       <p>Ended on day {debrief.last_day}</p>
       <ScoreCard view={game} debrief={debrief} />
       <p>

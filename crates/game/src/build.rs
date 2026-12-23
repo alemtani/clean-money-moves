@@ -45,7 +45,7 @@ impl Prepared {
 
 /// Everything the player can see of `game`. Before the game ends this holds nothing hidden:
 /// no launderer, labels, cash-out day or future days. Once it has ended it shows days 1 to the
-/// last day played and the outcome; the rest is the debrief's.
+/// last day played and the verdict; the rest is the debrief's.
 pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameView {
     let scenario = &prepared.scenario;
     let (day, decisions) = game.shown();
@@ -80,7 +80,7 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
     }
 }
 
-/// Playing with today's SAR options, or ended with the outcome. `facts` are the view's,
+/// Playing with today's SAR options, or ended with the verdict. `facts` are the view's,
 /// for today's weekday.
 fn status(game: &Game, scenario: &Scenario, facts: &Facts) -> Status {
     match game {
@@ -95,6 +95,7 @@ fn status(game: &Game, scenario: &Scenario, facts: &Facts) -> Status {
         } => Status::Ended {
             outcome: *outcome,
             last_day: *last_day,
+            verdict: (*outcome).into(),
             due_out: due_out(scenario, *outcome, *last_day),
         },
     }

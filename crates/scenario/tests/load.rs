@@ -220,7 +220,7 @@ fn a_file_without_reason_criteria_is_a_parse_error() {
     assert!(matches!(err, LoadError::Parse(_)), "{err:?}");
 }
 
-/// Files made before the app worded the endings carry `verdicts`; they load as if they didn't.
+/// Files made before the game worded the endings carry `verdicts`; they load as if they didn't.
 #[test]
 fn an_older_files_verdict_lines_are_ignored() {
     let with_lines = load_edited(|v| {

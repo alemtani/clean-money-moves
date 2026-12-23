@@ -299,7 +299,7 @@ Day 3: close A and a SAR on E, every credit 1. A earns 2 + 2 × 2 ÷ 2 = 4, B, C
 Every hidden text in the fixture carries a `[leak:…]` marker: the typology text, the launderer text, the walkthrough, the decoy explanations, each client's reason criteria (its first criterion, first misconception, model answer and first right sample), the hidden account's name and its bank's name, and the reference of `t36`. The leak test checks:
 
 - No response but the debrief contains `[leak:`. While the game is playing, none contains the launderer's role, `cash_out`, or the ID of a transaction, account or alert first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`; `al_6` to `al_10` before day 3). On day 3, `al_9` shows none of its day-4 update.
-- Only a game that ended on the launderer (caught, or closed them) may say "launderer".
+- Only a game that ended on the launderer (caught, or closed them) may say "launderer"; any other ending may say it in its own verdict's words only.
 
 ## Reason grading
 

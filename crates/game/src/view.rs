@@ -69,8 +69,49 @@ pub enum Status {
     Ended {
         outcome: Outcome,
         last_day: Day,
+        verdict: Verdict,
         due_out: Option<Minute>,
     },
+}
+
+/// How the game ended, in words, the same in every case (DESIGN.md §2.2): the app shows them as
+/// they come.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Verdict {
+    pub headline: String,
+    pub detail: String,
+}
+
+impl From<Outcome> for Verdict {
+    fn from(outcome: Outcome) -> Self {
+        let (headline, detail) = match outcome {
+            Outcome::Caught => (
+                "You caught the launderer",
+                "Your report went in before the money got away.",
+            ),
+            Outcome::ClosedLaunderer => (
+                "You cleared the launderer",
+                "You closed their case without a report, and the money got away.",
+            ),
+            Outcome::OutOfSars => (
+                "You're out of reports",
+                "Both went to innocent clients, and the launderer got away.",
+            ),
+            Outcome::MoneyGone => (
+                "The money's gone",
+                "The launderer cashed out before you reported them.",
+            ),
+            Outcome::GaveUp => (
+                "You gave up",
+                "The case is closed, and the launderer got away.",
+            ),
+        };
+        Verdict {
+            headline: headline.into(),
+            detail: detail.into(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -336,6 +377,7 @@ pub struct DebriefView {
     pub game_id: GameId,
     pub outcome: Outcome,
     pub last_day: Day,
+    pub verdict: Verdict,
     pub launderer: ClientId,
     pub cash_out: CashOut,
     pub typology: Typology,

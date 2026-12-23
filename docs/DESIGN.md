@@ -46,7 +46,7 @@ A close on the launderer ends nothing: the client leaves the tabs like any other
 
 ### 2.2 Verdict lines
 
-The app words each ending the same way in every case, in plain English. The API sends only which ending it was.
+Each ending reads the same in every case, in plain English. The backend holds the words and sends them with the outcome; the app shows them as they come.
 
 | Ending | Headline | Line under it |
 |---|---|---|
@@ -280,7 +280,7 @@ Why a version and not the day: "End day" moves the day forward, but give up does
 
 What `GET /games/{id}` and every action return. It's the whole visible state each time (about 100 KB of JSON for days 1–7, about 15 KB compressed), so there are no partial updates to get out of sync.
 
-- **Status:** `playing` with the current day, or `ended` with the outcome, which the app puts into words (§2.2). SARs left, and last night's SAR result for the morning banner.
+- **Status:** `playing` with the current day, or `ended` with the outcome and the verdict's words (§2.2). SARs left, and last night's SAR result for the morning banner.
 - **Open clients:** name, KYC card (individual or business, category, number of accounts, expected activity, word on the street), accounts.
 - **Resolved clients:** a list with each one's name, the day, and the reason given. No card, transactions or alerts: they have no tab.
 - **Alerts of open clients, as each stood at the end of day *d*:** rule, window, the transactions in it through day *d*, the rationale's measured numbers against the threshold, the time of the latest of those transactions (its last update), and "new" (opened on day *d*) or "updated" (updated on day *d*). An update on a later day isn't in the view, not even as a marker. The scenario file holds each alert as its updates, each with its day, time, the transactions it adds and its rationale, computed at build by the rulebook version the file names (PRD §3.8); the view takes the updates through day *d*. Each update in the view also lists which of its transactions it singles out (`singled_out`, PRD §3.8), worked out from its rule and the client's first appearances, not stored in the file.
@@ -300,7 +300,7 @@ Players inactive for 180 days are deleted with their games (a default; there's n
 
 ### 6.7 Debrief
 
-**Deterministic part.** Rendered from (scenario version, the game's decisions) whenever it's asked for: the launderer, cash-out day and time; the laundering transactions highlighted in the launderer's history, alerted or not; typology and flow graph; every client's verdict (the player's decision, day and reason against the right decision, the model answer and a sentence on why, decoys framed as their misconception); the analyst's walkthrough day by day with its score (§6.1); the bracket, with the rubric that set it; the outcome. Never generated, never cached across games. Under 1 s.
+**Deterministic part.** Rendered from (scenario version, the game's decisions) whenever it's asked for: the launderer, cash-out day and time; the laundering transactions highlighted in the launderer's history, alerted or not; typology and flow graph; every client's verdict (the player's decision, day and reason against the right decision, the model answer and a sentence on why, decoys framed as their misconception); the analyst's walkthrough day by day with its score (§6.1); the bracket, with the rubric that set it; the verdict's words (§2.2). Never generated, never cached across games. Under 1 s.
 
 **Once the game has ended**, two stages run in the background, in order, and the app polls `GET /games/{id}/debrief` about once a second while either is `pending`. The action that ends the game starts grading: its pending row is stored in the same transaction as the action, so no ended game is left without one for the sweeper to find, and the round itself runs in the background without holding the response. So the score is usually in by the time the player opens the debrief from the verdict screen. Grading never runs during play: a game abandoned halfway costs no model calls.
 

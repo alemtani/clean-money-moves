@@ -384,7 +384,7 @@ pub struct AnswerKey {
     pub decoys: Vec<Decoy>,
     /// Each client's reason criteria, model answer and sample reasons.
     pub reasons: Vec<ReasonCriteria>,
-    /// An older file's lines for each ending. The app words the endings now, so they're read past
+    /// An older file's lines for each ending. The game words the endings now, so they're read past
     /// and never written.
     #[serde(default, skip_serializing)]
     pub verdicts: IgnoredAny,

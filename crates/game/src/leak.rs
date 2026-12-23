@@ -7,6 +7,7 @@
 
 use scenario::{Account, AccountId, AlertId, Day, Holder, Scenario, TxnId};
 
+use crate::view::Verdict;
 use crate::{Game, Outcome};
 
 /// When a response was made: what it may show.
@@ -45,7 +46,7 @@ pub enum Leak {
     /// A `[leak:…]` marker.
     Marker(String),
     /// The word "launderer", in any case, which only a game that ended on the launderer (caught,
-    /// or closed them) may show.
+    /// or closed them) may show. Any other ending may say it in its own verdict only.
     LaundererRole,
     /// `cash_out`.
     CashOut,
@@ -129,17 +130,22 @@ impl LeakScanner {
     }
 }
 
-/// The launderer's role, unless the game ended on them, the cash-out and the score.
+/// The launderer's role, unless the game ended on them or its verdict says it, the cash-out and
+/// the score.
 fn word_leaks(json: &str, moment: Moment) -> Vec<Leak> {
-    let on_launderer = matches!(
-        moment,
+    let names_launderer = match moment {
+        Moment::Playing { .. } => json.to_lowercase().contains("launderer"),
         Moment::Ended {
             outcome: Outcome::Caught | Outcome::ClosedLaunderer,
             ..
-        }
-    );
+        } => false,
+        Moment::Ended { outcome, .. } => json
+            .replace(&Verdict::from(outcome).detail, "")
+            .to_lowercase()
+            .contains("launderer"),
+    };
     let mut leaks = Vec::new();
-    if !on_launderer && json.to_lowercase().contains("launderer") {
+    if names_launderer {
         leaks.push(Leak::LaundererRole);
     }
     if json.contains("cash_out") {

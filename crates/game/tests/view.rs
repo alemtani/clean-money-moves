@@ -8,7 +8,7 @@ mod common;
 use common::{fixture, view_of};
 use game::view::{
     AccountView, CaseHeader, ClientView, CounterpartyView, GameView, ResolvedView, SarBanner,
-    SarView, Status,
+    SarView, Status, Verdict,
 };
 use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult, replay};
 use scenario::{
@@ -84,10 +84,41 @@ const BAKERY: &str = "Test Street Bakery";
 const ROBIN: &str = "Robin Testwell";
 const TESTMOOR: &str = "Testmoor Athletic FC";
 
+/// DESIGN.md §2.2's words for `outcome`.
+fn verdict(outcome: Outcome) -> Verdict {
+    let (headline, detail) = match outcome {
+        Outcome::Caught => (
+            "You caught the launderer",
+            "Your report went in before the money got away.",
+        ),
+        Outcome::ClosedLaunderer => (
+            "You cleared the launderer",
+            "You closed their case without a report, and the money got away.",
+        ),
+        Outcome::OutOfSars => (
+            "You're out of reports",
+            "Both went to innocent clients, and the launderer got away.",
+        ),
+        Outcome::MoneyGone => (
+            "The money's gone",
+            "The launderer cashed out before you reported them.",
+        ),
+        Outcome::GaveUp => (
+            "You gave up",
+            "The case is closed, and the launderer got away.",
+        ),
+    };
+    Verdict {
+        headline: headline.into(),
+        detail: detail.into(),
+    }
+}
+
 fn ended(outcome: Outcome, last_day: Day) -> Status {
     Status::Ended {
         outcome,
         last_day,
+        verdict: verdict(outcome),
         due_out: None,
     }
 }
@@ -97,6 +128,7 @@ fn caught_just_in_time() -> Status {
     Status::Ended {
         outcome: Outcome::Caught,
         last_day: 4,
+        verdict: verdict(Outcome::Caught),
         due_out: Some(50),
     }
 }

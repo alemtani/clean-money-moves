@@ -360,10 +360,14 @@ fn a_playing_view_has_this_shape() {
 }
 
 #[test]
-fn an_ended_status_carries_the_outcome() {
+fn an_ended_status_carries_the_outcome_and_verdict() {
     let status = Status::Ended {
         outcome: Outcome::MoneyGone,
         last_day: 3,
+        verdict: Verdict {
+            headline: "The money's gone".into(),
+            detail: "Too late.".into(),
+        },
         due_out: None,
     };
     assert_eq!(
@@ -372,6 +376,7 @@ fn an_ended_status_carries_the_outcome() {
             "state": "ended",
             "outcome": "money_gone",
             "last_day": 3,
+            "verdict": { "headline": "The money's gone", "detail": "Too late." },
             "due_out": null
         })
     );

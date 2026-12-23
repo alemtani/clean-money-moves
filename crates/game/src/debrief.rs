@@ -44,6 +44,7 @@ pub fn build_debrief(
         game_id: game_id.clone(),
         outcome: *outcome,
         last_day: *last_day,
+        verdict: (*outcome).into(),
         launderer: answer.launderer.clone(),
         cash_out: CashOut {
             day: answer.cash_out_day,

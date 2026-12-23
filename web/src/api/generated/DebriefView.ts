@@ -12,13 +12,14 @@ import type { Outcome } from "./Outcome";
 import type { TxnId } from "./TxnId";
 import type { TxnView } from "./TxnView";
 import type { Typology } from "./Typology";
+import type { Verdict } from "./Verdict";
 import type { WalkthroughStep } from "./WalkthroughStep";
 
 /**
  * The end-of-game debrief (PRD §3.6), its deterministic part. Only served once the game has
  * ended. The tailored feedback's state joins it with the LLM feedback (DECISIONS.md).
  */
-export type DebriefView = { game_id: GameId, outcome: Outcome, last_day: number, launderer: ClientId, cash_out: CashOut, typology: Typology, typology_text: string, launderer_text: LaundererText, 
+export type DebriefView = { game_id: GameId, outcome: Outcome, last_day: number, verdict: Verdict, launderer: ClientId, cash_out: CashOut, typology: Typology, typology_text: string, launderer_text: LaundererText, 
 /**
  * The launderer's transactions, days 1 to *k*: either side in one of its accounts.
  */
