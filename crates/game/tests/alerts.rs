@@ -350,6 +350,17 @@ fn similar_amounts_single_out_every_payment() {
     assert_eq!(update.singled_out, ids(&["t38", "t27"]));
 }
 
+#[test]
+fn foreign_activity_singles_out_every_payment_it_counts() {
+    // An alert that holds only the foreign payments of D's day 3: t20 and t39, in A$.
+    let measured = Measured::ForeignActivity {
+        foreign_usd: 9_100.0,
+        previous_average_usd: 700.0,
+    };
+    let update = made_up_update("D", measured, &["t20", "t39"]);
+    assert_eq!(update.singled_out, ids(&["t20", "t39"]));
+}
+
 // ── Alert IDs on transactions ───────────────────────────────────────────────────────────────
 
 /// The alerts on transaction `id`, sorted.

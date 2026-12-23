@@ -90,7 +90,8 @@ fn update_view(
 }
 
 /// The update's transactions its rule is about: a funnel's with a new counterparty, all of them for
-/// similar or round amounts. The other rules measure the client's whole day, so single out none.
+/// similar or round amounts and foreign activity, which hold only payments of that kind. The other
+/// rules measure the client's whole day, so single out none.
 fn singled_out(
     scenario: &Scenario,
     update: &AlertUpdate,
@@ -105,11 +106,12 @@ fn singled_out(
             .filter(|txn| is_new(&txn.from) || is_new(&txn.to))
             .map(|txn| txn.id.clone())
             .collect(),
-        Measured::SimilarAmounts { .. } | Measured::RoundAmounts { .. } => update.txns.clone(),
+        Measured::SimilarAmounts { .. }
+        | Measured::RoundAmounts { .. }
+        | Measured::ForeignActivity { .. } => update.txns.clone(),
         Measured::RapidMovement { .. }
         | Measured::AboveExpectedProfile { .. }
-        | Measured::ChangeFromPrevious { .. }
-        | Measured::ForeignActivity { .. } => vec![],
+        | Measured::ChangeFromPrevious { .. } => vec![],
     }
 }
 
