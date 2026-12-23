@@ -86,10 +86,11 @@ jobs:
         run: docker build --build-context scenarios="$RUNNER_TEMP/scenarios" -t "$IMAGE" .
 
       # The server refuses to start on a scenario file it can't load, so this fails before the
-      # running machine is touched.
+      # running machine is touched. The key is a placeholder: with one set, as in production, the
+      # server builds its HTTPS client, and a fresh database has no game to grade with it.
       - name: Smoke test the image
         run: |
-          docker run -d --name smoke -p 8080:8080 "$IMAGE"
+          docker run -d --name smoke -p 8080:8080 -e OPENROUTER_API_KEY=smoke-test "$IMAGE"
           for _ in $(seq 30); do
             curl -fsS http://localhost:8080/api/v1/health && break
             sleep 1
