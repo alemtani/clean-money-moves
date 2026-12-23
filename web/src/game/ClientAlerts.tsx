@@ -11,6 +11,7 @@ import {
   latestUpdate,
   marker,
   rationaleText,
+  ruleMeaning,
   ruleName,
   shortText,
   splitByDay,
@@ -55,7 +56,7 @@ export function ClientAlerts({
 }
 
 /** One alert: what it measured in a short line, its rule and its marker on `day`, or the day it
- * was last updated. A tap opens the exact numbers against the rule, and its transactions. */
+ * was last updated. A tap opens what the rule looks for, the exact numbers against it, and its transactions. */
 function AlertItem({
   view,
   client,
@@ -83,6 +84,7 @@ function AlertItem({
           )}
           <span className="alert-rule">{name}</span>
         </summary>
+        <p>{ruleMeaning(alert.rule)}</p>
         <p>{rationaleText(last.rationale, view.case.home_currency)}</p>
         <p className="sub">{alertMeta(alert)}</p>
         <ul className="alert-txns">

@@ -48,7 +48,7 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
 
   // The game opens on day 2, with days 1 and 2 in the feed.
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
-  await expect(page.getByText("2 SARs left")).toBeVisible();
+  await expect(page.getByText("2 reports left")).toBeVisible();
   await expect(rows(page)).toHaveCount(4);
   // Latest day first, in time order within a day: day 2's t08 and t18, then day 1's t01 and t07.
   await expect(rows(page).first()).toContainText("206:00Test Street Bakery"); // t08

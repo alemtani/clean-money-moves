@@ -3,6 +3,7 @@ import { api } from "../api";
 import type { CaseListItem } from "../api/generated/CaseListItem";
 import type { GameId } from "../api/generated/GameId";
 import type { Go } from "../route";
+import { Term } from "../Term";
 import { useOverlay } from "../overlay";
 import { errorMessage, useLoaded } from "./useLoaded";
 
@@ -17,9 +18,9 @@ export function CaseList({ onOpen, notice }: { onOpen: Go; notice: string | null
     <main>
       <h1>Your cases</h1>
       <p>
-        One of your five clients is laundering money. Find them before the money's gone.{" "}
+        One of your five clients is <Term word="laundering money" />. Find them before the money's gone.{" "}
         <button className="link" onClick={() => open("help")}>
-          About the game and how to play
+          How to play
         </button>
       </p>
       {notice !== null && (

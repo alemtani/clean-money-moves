@@ -46,7 +46,7 @@ async function catchEOnDay2(page: Page) {
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.getByRole("button", { name: "Start day 2" }).click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
-  await decide(page, "Fixture School of Motoring", "SAR", "Strangers paying in once.");
+  await decide(page, "Fixture School of Motoring", "Report", "Strangers paying in once.");
   await endTheDay(page);
   await page.getByRole("link", { name: "See the debrief" }).click();
 }

@@ -25,7 +25,7 @@ async function twoTabsOnDay2(context: BrowserContext): Promise<[Page, Page]> {
 }
 
 async function fileSarOn(page: Page, client: string) {
-  await decide(page, client, "SAR", "A hunch.");
+  await decide(page, client, "Report", "A hunch.");
   await endTheDay(page);
 }
 
@@ -44,7 +44,7 @@ test("a SAR in one tab, then a SAR in the other: the second says it wasn't appli
   await expect(b.getByRole("alert")).toHaveClass("banner warning");
   // Redrawn as now: A's SAR, not B's, used one of the two.
   await expect(heading(b)).toHaveText("Day 3 · Saturday");
-  await expect(b.getByText("1 SAR left")).toBeVisible();
+  await expect(b.getByText("1 report left")).toBeVisible();
   await expect(b.getByRole("status")).toHaveText(
     "Testmoor Athletic FC isn't the launderer. They're cleared.",
   );

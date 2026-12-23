@@ -46,15 +46,15 @@ describe("kycHeadline", () => {
 describe("expectedLines", () => {
   it("shows the daily amounts in the case's home currency and each line as given", () => {
     expect(expectedLines(club, "GBP")).toEqual([
-      ["Money in a day", "£300.00"],
-      ["Money out a day", "£150.00"],
-      ["Usual payments", "ACH"],
-      ["Usual counterparties", "Local businesses that sponsor the club or rent its boxes."],
-      ["Source of funds", "Sponsorship, box renewals and gate money."],
+      ["Money in a day", ["£300.00"]],
+      ["Money out a day", ["£150.00"]],
+      ["Usual payments", ["ACH"]],
+      ["Usual counterparties", ["Local businesses that sponsor the club or rent its boxes."]],
+      ["Source of funds", ["Sponsorship, box renewals and gate money."]],
     ]);
   });
 
   it("lists several payment formats in the card's order", () => {
-    expect(expectedLines(robin, "GBP")[2]).toEqual(["Usual payments", "ACH, Credit card"]);
+    expect(expectedLines(robin, "GBP")[2]).toEqual(["Usual payments", ["ACH", "Credit card"]]);
   });
 });

@@ -155,10 +155,11 @@ Scores compare only within a scenario. Ranking scores across players is out of s
    - current balance of each account the client holds at your bank
    - full transaction history since day 1, sortable and filterable by direction, format, currency, counterparty and alerted or not
    - the KYC card and the client's alerts
-6. **Info tab** (always available):
-   - the glossary (§2, player-facing wording)
-   - **the alert rules**: what each rule measures and why banks run it
-   - **"Red flags vs. traps"**: short bullets on things that really point to laundering, and things that look suspicious but often aren't (e.g. "an alert is a lead, not a verdict: most alerts are false positives"). The aim is to teach *why* a pattern is a red flag: a change against the client's own baseline and their KYC card, sustained over several days, with new counterparties that pay once and never return, and money that moves on. It must be written so that it doesn't give away any specific scenario.
+6. **Help, just in time.** A new player knows nothing about AML. Each thing is explained where it comes up, in plain words, instead of being taught up front:
+   - **Hints** belong to guided practice only. A ranked case shows none: whoever plays one is expected to know the game.
+   - **Words:** an underlined word says what it means in a one-sentence bubble when tapped. An alert opens into what its rule looks for.
+   - **Help page** (always available): one short page with the rules, four lines on what to look for, and the credits. It must not give away any specific scenario.
+   - Red flags against traps are taught by guided practice and the debrief, not by a list.
 7. **Tools, and noisy leads.** The player gets tools that organize visible data (graph, grouping, a first-appearance marker for counterparties, filters, the day window). Alerts are the bank's monitoring output and are deliberately noisy: they fire on legitimate activity and can miss laundering. Nothing else ranks or scores clients.
 
 ### 3.8 Alerts
@@ -213,16 +214,9 @@ This is where most of the learning happens.
 - If the player made no decision with a reason (every client left open), the LLM call is skipped.
 - If the call fails, the deterministic debrief is still shown.
 
-### 3.10 Onboarding: 60-second explainer
+### 3.10 Onboarding
 
-A skippable 3–5 card intro covering:
-- who you are (a senior analyst with 5 escalated clients, one of them laundering)
-- your decisions each day: EDD, close or SAR (2 SARs, at most 1 a day), and that closing the launderer loses the game, though you only find out at the end
-- that alerts are leads, not verdicts
-- the score in one line: catch the launderer as early as you can, on your first SAR; clear the others early and for the right reason
-- how to read a client's graph and the day window, and that you can only see your own bank
-
-End on a sample transaction with a callout of each field, and point to the info tab. Target reading time is 60 seconds or less.
+A new game opens on the case's story and a Start button, with nothing to learn first. The rest is explained just in time (§3.7). The decisions are labeled **Keep watching**, **Close** and **Report**: plain words for EDD, a close and a SAR. An alert is described as a lead, and "many" alerts as false alarms, never "most", which gives too much away.
 
 ### 3.11 Rules summary (canonical)
 
@@ -320,7 +314,7 @@ The bar is first-SAR accuracy, measured in playtests. The second SAR is a safety
 
 ## 9. Scope
 
-**In scope (Phase 1):** day-by-day single-player game as a senior analyst (KYC cards, alerts from a rulebook, a decision per client each day with a free-text reason, the bracket score), 3 curated scenarios, the 60-second explainer, the info tab (glossary, alert rules, red flags vs. traps), the debrief with tailored feedback, a mobile-friendly web UI, durable sessions, and the Jev checks.
+**In scope (Phase 1):** day-by-day single-player game as a senior analyst (KYC cards, alerts from a rulebook, a decision per client each day with a free-text reason, the bracket score), 3 curated scenarios, words explained on a tap and a short help page, the debrief with tailored feedback, a mobile-friendly web UI, durable sessions, and the Jev checks.
 
 **Out of scope:** how crypto exchanges work (crypto transactions are shown, but there's no special mechanic for them); playing *as* the launderer in single player; a native mobile app; real EDD and CDD workflows (requests for information, documents); ranking scores across players (percentiles, leaderboards); denying or blocking transactions; user accounts and sign-in, progress tracking, analytics; any model call during gameplay (Jev's grading and the debrief both run at game end); an AI agent that plays scenarios end to end; cash-threshold reporting (CTR) and structuring, which need per-country rules and data that structures (a scenario-specific threshold, shown only where its cash clearly structures, is a possible extension); ML model training (GNN, GBDT, etc.); collecting multiplayer data.
 
@@ -351,7 +345,7 @@ The bar is first-SAR accuracy, measured in playtests. The second SAR is a safety
   - NeurIPS proceedings page: https://proceedings.neurips.cc/paper_files/paper/2023/hash/5f38404edff6f3f642d6fa5892479c42-Abstract.html
 - IBM AMLSim (an older, separate AML simulator; reference only): https://github.com/IBM/AMLSim
 
-**AML domain (for the glossary, the info tab, and debrief wording)**
+**AML domain (for the help, guided practice and debrief wording)**
 - FFIEC BSA/AML Examination Manual (US regulators' reference on CTRs, SARs, and red flags): https://bsaaml.ffiec.gov/manual
 - FinCEN guidance on CTR aggregation: https://www.fincen.gov/resources/statutes-regulations/guidance/currency-transaction-report-aggregation-businesses-common
 - Federal Reserve BSA/OFAC resources (SAR and CTR FAQs): https://www.federalreserve.gov/supervisionreg/topics/bsa.htm

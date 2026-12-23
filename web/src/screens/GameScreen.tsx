@@ -98,8 +98,8 @@ function Playing({
       )}
       {everyone && (
         <p className="hint">
-          You can't close every client: that ends the game with no catch. Keep one open, or file a
-          SAR.
+          You can't close every client: that ends the game with no catch. Keep one open, or
+          report one.
         </p>
       )}
       {stale}
@@ -127,7 +127,7 @@ function Playing({
     />
   );
   const marks = Object.fromEntries(
-    batch(view, today).map((d) => [d.client, d.decision === "sar" ? "SAR" : "Close"]),
+    batch(view, today).map((d) => [d.client, d.decision === "sar" ? "Report" : "Close"]),
   );
   // The open tab is in the URL, replaced rather than added, so Back doesn't step through tabs.
   const openClient = (client: ClientId) =>
@@ -144,15 +144,15 @@ function Playing({
   );
 }
 
-/** What End day will send: each close and SAR chosen so far, or every client on EDD. */
+/** What End day will send: each close and SAR chosen so far, or that every client stays watched. */
 function DaySummary({ view, choices }: { view: GameView; choices: Choices }) {
   const decided = batch(view, choices);
   return (
     <p className="day-summary">
       {decided.length === 0
-        ? "Everyone stays on EDD tonight."
+        ? "You'll keep watching everyone tonight."
         : `Tonight: ${decided
-            .map((d) => `${d.decision === "sar" ? "SAR on" : "close"} ${clientName(view, d.client)}`)
+            .map((d) => `${d.decision === "sar" ? "report" : "close"} ${clientName(view, d.client)}`)
             .join(", ")}.`}
     </p>
   );

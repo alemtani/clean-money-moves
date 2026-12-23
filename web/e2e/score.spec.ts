@@ -47,7 +47,7 @@ test("a first-attempt catch on day 2 scores 559, with its bracket and rubric", a
   page,
 }) => {
   await openTheGame(page);
-  await decide(page, E, "SAR", "Strangers paying in once.");
+  await decide(page, E, "Report", "Strangers paying in once.");
   await endTheDay(page);
   await seeTheDebrief(page);
 
@@ -79,9 +79,9 @@ test("the worked example, C's reason graded 0.45, scores 164", async ({ page }, 
   await decide(page, B, "Close", "Wages in, rent out, as his card says.");
   await endDay(page, 3);
   await decide(page, C, "Close", "One day of renewals, the money stayed put. [p=0.45]");
-  await decide(page, D, "SAR", "Lots of foreign payments.");
+  await decide(page, D, "Report", "Lots of foreign payments.");
   await endDay(page, 4);
-  await decide(page, E, "SAR", "Strangers paying in once, then money going abroad.");
+  await decide(page, E, "Report", "Strangers paying in once, then money going abroad.");
   await endTheDay(page);
   await seeTheDebrief(page);
 
