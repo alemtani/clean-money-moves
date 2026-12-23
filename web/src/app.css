@@ -165,6 +165,64 @@ button.link::after {
   color: var(--muted);
 }
 
+/* The story keeps its paragraphs. */
+.story {
+  white-space: pre-line;
+  line-height: 1.6;
+}
+
+/* A word that says what it means when tapped, in a small bubble. */
+button.term {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
+  color: inherit;
+  background: none;
+  box-shadow: none;
+  text-decoration: underline dotted var(--accent);
+  text-underline-offset: 4px;
+}
+button.term:hover {
+  color: var(--bright);
+  filter: none;
+}
+/* 280px is WIDTH in Term.tsx, which places it. */
+.bubble {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: 280px;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: normal;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+}
+/* The words of the table under it that have a bubble. */
+.table-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 12px 14px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+/* What something means, the first time it comes up. */
+.moment-hint {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border-left: 2px solid var(--accent);
+}
+
 /* The briefing and help: over the screen, which stays dimmed behind. */
 dialog {
   width: min(680px, calc(100% - 24px));
@@ -465,7 +523,9 @@ td .sub {
 }
 .decision .choices {
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  white-space: nowrap;
 }
 .decision .choices label {
   display: flex;
@@ -475,6 +535,7 @@ td .sub {
   color: var(--bright);
 }
 .decision .choices input {
+  margin-left: 0;
   accent-color: var(--accent);
 }
 .decision .choices label:has(input:disabled) {
@@ -621,19 +682,20 @@ details.typology summary {
   padding: 12px 0;
   color: var(--accent);
 }
-/* Help: a page at a time from its menu, each section folded until tapped. */
+/* Help: one short page, the credits in small print. */
 .help {
   max-width: 720px;
   line-height: 1.5;
 }
-.help details {
+.credits {
+  margin: 20px 0;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
-  padding: 4px 0;
+  color: var(--muted);
+  font-size: 12px;
 }
-.help summary {
-  font-weight: 600;
-  padding: 10px 0;
-  cursor: pointer;
+.credits p {
+  margin: 4px 0;
 }
 /* Plain bullets, not the theme's list cards. */
 .points {
@@ -641,8 +703,7 @@ details.typology summary {
   padding-left: 20px;
   gap: 6px;
 }
-.points li,
-.menu li {
+.points li {
   background: none;
   border: none;
   padding: 0;

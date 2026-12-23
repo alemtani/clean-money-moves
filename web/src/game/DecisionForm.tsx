@@ -1,13 +1,17 @@
 import type { ClientView } from "../api/generated/ClientView";
 import { type Choice, EDD, REASON_MAX } from "./decisions";
+import { Hint } from "./Hint";
 
 const KINDS: Array<{ kind: Choice["kind"]; label: string }> = [
-  { kind: "edd", label: "EDD" },
+  { kind: "edd", label: "Keep watching" },
   { kind: "close", label: "Close" },
-  { kind: "sar", label: "SAR" },
+  { kind: "sar", label: "Report" },
 ];
 
-/** One open client's decision for the day: EDD (the default), Close or SAR, the last two with a
+/** What an empty reason box asks. */
+const PROMPT = { close: "What matches their card?", sar: "What looks wrong?" };
+
+/** One open client's decision for the day: Keep watching (EDD, the default), Close or Report (SAR), the last two with a
  * reason, capped at 500 with a counter. `sarElsewhere` names the client that already has today's
  * SAR, if another one has: one SAR a day. Nothing is sent until End day. */
 export function DecisionForm({
@@ -44,16 +48,18 @@ export function DecisionForm({
           </label>
         ))}
       </div>
+      <Hint of={["edd", "close", "sar"]} />
       {sarElsewhere !== null && (
-        <p className="hint">One SAR a day: today's is on {sarElsewhere}.</p>
+        <p className="hint">One report per day: today's is on {sarElsewhere}.</p>
       )}
       {choice.kind !== "edd" && (
         <>
-          <label htmlFor={reasonId}>Why {choice.kind === "sar" ? "file a SAR" : "close"}</label>
+          <label htmlFor={reasonId}>Why {choice.kind === "sar" ? "report" : "close"}</label>
           <textarea
             id={reasonId}
             rows={3}
             maxLength={REASON_MAX}
+            placeholder={PROMPT[choice.kind]}
             value={reason}
             onChange={(e) => onChoice({ kind: choice.kind, reason: e.target.value })}
           />

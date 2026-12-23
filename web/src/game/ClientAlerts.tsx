@@ -10,11 +10,13 @@ import {
   latestUpdate,
   marker,
   rationaleText,
+  ruleMeaning,
   ruleName,
   shortText,
   splitByDay,
 } from "./alerts";
 import { directionOf } from "./feed";
+import { Hint } from "./Hint";
 
 /** The client's alerts on `day`, one short line each, most recently updated first; the ones last
  * updated before it are folded underneath. `today` is the game's day, which `day` may be before. */
@@ -42,6 +44,7 @@ export function ClientAlerts({
       <h4 id="alerts-title">
         Alerts {day === today ? "today" : `on day ${day}`} · {split.today.length || "none"}
       </h4>
+      <Hint of={["alert"]} />
       {split.today.length > 0 && list(split.today)}
       {split.earlier.length > 0 && (
         <details className="alerts-earlier">
@@ -54,7 +57,7 @@ export function ClientAlerts({
 }
 
 /** One alert: what it measured in a short line, its rule and its marker on `day`, or the day it
- * was last updated. A tap opens the exact numbers against the rule, and its transactions. */
+ * was last updated. A tap opens what the rule looks for, the exact numbers against it, and its transactions. */
 function AlertItem({
   view,
   client,
@@ -82,6 +85,7 @@ function AlertItem({
           )}
           <span className="alert-rule">{name}</span>
         </summary>
+        <p>{ruleMeaning(alert.rule)}</p>
         <p>{rationaleText(last.rationale)}</p>
         <p className="sub">{alertMeta(alert)}</p>
         <ul className="alert-txns">

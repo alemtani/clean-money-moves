@@ -10,11 +10,12 @@ import { ClientTabs } from "./ClientTabs";
 import { ResolvedList } from "./ResolvedList";
 import { SarBanner } from "./SarBanner";
 import { ClientGraph } from "./ClientGraph";
-import { lastDay } from "./clients";
+import { lastDay, openClient } from "./clients";
 import { DayWindowControl } from "./DayWindowControl";
 import { ClientFeed } from "./ClientFeed";
 import { CounterpartyList } from "./CounterpartyList";
 import { Fold } from "./Fold";
+import { Hint } from "./Hint";
 import { type DayWindow, through, windowView } from "./window";
 
 /** The case header, the day, the actions, the morning banner, the resolved clients, the open
@@ -37,7 +38,7 @@ export function DayView({
   onOpen: (client: ClientId) => void;
 }) {
   const { status } = view;
-  const client = view.clients.find((c) => c.id === open) ?? view.clients[0];
+  const client = openClient(view, open);
   // The day window is view state: it moves what the panel shows, not the game.
   const [win, setWin] = useState<DayWindow | null>(null);
   const today = view.facts.days.length;
@@ -55,9 +56,10 @@ export function DayView({
           <h2>
             Day {status.day} · {capitalise(status.weekday)}
           </h2>
-          <span>{status.sars_left === 1 ? "1 SAR left" : `${status.sars_left} SARs left`}</span>
+          <span>{status.sars_left === 1 ? "1 report left" : `${status.sars_left} reports left`}</span>
         </div>
       )}
+      <Hint of={["cashout"]} />
       {actions}
       <SarBanner view={view} />
       <ResolvedList view={view} />

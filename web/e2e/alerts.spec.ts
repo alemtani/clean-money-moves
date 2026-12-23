@@ -223,7 +223,7 @@ test("on day 4 the alert is updated, and the window shows it as it stood", async
 
 test("a client cleared by a wrong SAR takes its alerts with it", async ({ page }) => {
   await start(page);
-  await decide(page, "Test Travel", "SAR", "Money in, straight out.");
+  await decide(page, "Test Travel", "Report", "Money in, straight out.");
   await endTheDay(page);
   // The SAR ends day 2; on day 3 D is cleared, and with it its four alerts.
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");

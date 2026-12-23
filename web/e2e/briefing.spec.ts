@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// The briefing is a pop-up over day 2, where the game opens, with the primer (How to play) open the first time, and
-// reopens from the case line on any day.
+// The briefing is a pop-up over day 2, where the game opens: the case's story, and nothing to learn
+// first. It reopens from the case line on any day.
 
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({ path: `test-results/screenshots/${name}-${project}.png` });
@@ -15,43 +15,17 @@ async function start(page: Page) {
   await expect(briefing(page)).toBeVisible();
 }
 
-test("starting a case opens the briefing over day 2, with How to play open", async ({
+test("starting a case opens on its story and a Start button, nothing else", async ({
   page,
 }, info) => {
   await start(page);
-  await expect(
-    briefing(page).getByRole("heading", { name: "Five on Fixture Street" }),
-  ).toBeVisible();
-  await expect(briefing(page)).toContainText("Your bank: Fixture Bank (United Kingdom)");
-  await expect(page).toHaveURL(/#\/games\/[^/]+$/);
-  await expect(briefing(page).locator("summary")).toHaveText([
-    "How to play",
-    "Reading a transaction",
+  await expect(briefing(page).locator("p, summary, li, h1, button")).toHaveText([
+    "Five on Fixture Street",
+    "Word is that one of your five clients is moving money for a syndicate. Find them before the money's gone.",
+    "Start day 2",
   ]);
-  for (const point of [
-    "You're the senior analyst.",
-    "One day at a time.",
-    "EDD, Close or SAR.",
-    "One SAR a day, two in all.",
-    "Never close the launderer.",
-    "Alerts are leads, not answers.",
-    "You only see your bank.",
-    "The score.",
-  ]) {
-    await expect(briefing(page).getByText(point)).toBeVisible();
-  }
-  await expect(briefing(page)).toContainText("To close, name exactly what matches it.");
-  await expect(briefing(page)).toContainText("Help has the glossary, the alert rules");
-  await expect(briefing(page)).toContainText("signs a client is fine to close");
-  await shot(page, "briefing-first", info.project.name);
-
-  // The primer ends on a sample transaction, folded until tapped.
-  const example = briefing(page).getByRole("table", { name: "Example transaction" });
-  await expect(example).toBeHidden();
-  await briefing(page).getByText("Reading a transaction").click();
-  await expect(example).toBeVisible();
-  await expect(briefing(page).getByText("Reference.")).toBeVisible();
-  await shot(page, "briefing-reading", info.project.name);
+  await expect(page).toHaveURL(/#\/games\/[^/]+$/);
+  await shot(page, "briefing", info.project.name);
 
   await briefing(page).getByRole("button", { name: "Start day 2" }).click();
   await expect(briefing(page)).toBeHidden();
@@ -82,7 +56,7 @@ test("a refresh keeps the briefing open", async ({ page }) => {
   await expect(briefing(page)).toBeVisible();
 });
 
-test("the briefing reopens later, with How to play folded", async ({ page }, info) => {
+test("the briefing reopens later, from the case line", async ({ page }) => {
   await start(page);
   await briefing(page).getByRole("button", { name: "Start day 2" }).click();
   await page.getByRole("button", { name: "End day" }).click();
@@ -90,8 +64,7 @@ test("the briefing reopens later, with How to play folded", async ({ page }, inf
 
   await page.getByRole("button", { name: "Briefing" }).click();
   await expect(briefing(page)).toBeVisible();
-  await expect(briefing(page).getByText("One day at a time.")).toBeHidden();
-  await shot(page, "briefing-reopened", info.project.name);
+  await expect(briefing(page)).toContainText("Word is that one of your five clients");
   await briefing(page).getByRole("button", { name: "Close" }).click();
   await expect(day(page)).toHaveText("Day 3 · Saturday");
 });

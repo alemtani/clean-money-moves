@@ -65,7 +65,7 @@ test("the whole flow, themed", async ({ page }, info) => {
   await shot(page, "03-day-2", project);
 
   await decide(page, "Test Street Bakery", "Close", "Same supplier, same cash, both days.");
-  await decide(page, "Testmoor Athletic FC", "SAR", "Burst of new senders after the match.");
+  await decide(page, "Testmoor Athletic FC", "Report", "Burst of new senders after the match.");
   await shot(page, "04-decisions", project);
   await endTheDay(page);
   await expect(day(page)).toHaveText("Day 3 · Saturday");
@@ -78,7 +78,7 @@ test("the whole flow, themed", async ({ page }, info) => {
   await page.getByRole("button", { name: "Give up" }).click();
   await shot(page, "06-give-up-confirm", project);
   await page.getByRole("button", { name: "Cancel" }).click();
-  await decide(page, "Fixture School of Motoring", "SAR", "Strangers paying in once.");
+  await decide(page, "Fixture School of Motoring", "Report", "Strangers paying in once.");
   await endTheDay(page);
   await expect(page.getByRole("status")).toHaveText(
     "Your SAR on Fixture School of Motoring came back: they're the launderer.",

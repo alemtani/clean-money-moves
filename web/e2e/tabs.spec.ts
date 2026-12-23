@@ -88,7 +88,7 @@ test("the game opens on day 2 and each client's tab shows its KYC card", async (
     "Cash, Credit card",
     "A flour mill, and card takings from the till.",
     "Sales of bread and cakes.",
-  ]);
+  ], { useInnerText: true });
   await shot(page, "kyc-test-street-bakery", info.project.name);
 
   await tab(page, "Fixture School of Motoring").click();
@@ -101,7 +101,7 @@ test("the game opens on day 2 and each client's tab shows its KYC card", async (
     "Credit card, ACH",
     "A lesson booking platform, and pupils paying for lessons.",
     "Lesson fees.",
-  ]);
+  ], { useInnerText: true });
   await expect(card(page)).toContainText("Pupils say the instructor will knock a bit off for cash.");
   // No account numbers: the table names accounts by holder, so a number here would match nothing.
   await expect(card(page)).not.toContainText("10-00-01 41000006");
@@ -117,7 +117,7 @@ test("the game opens on day 2 and each client's tab shows its KYC card", async (
     "ACH, Credit card",
     "An employer, a landlord and local shops.",
     "A monthly salary.",
-  ]);
+  ], { useInnerText: true });
   await expect(card(page)).toContainText(
     "Neighbours say Robin was seen leaving a card game with a thick envelope.",
   );
@@ -131,7 +131,7 @@ test("the game opens on day 2 and each client's tab shows its KYC card", async (
     "ACH",
     "Local businesses that sponsor the club or rent its boxes.",
     "Sponsorship, box renewals and gate money.",
-  ]);
+  ], { useInnerText: true });
   await expect(card(page)).toContainText(
     "Fans whisper that the chairman's loans to the club never get paid back.",
   );
@@ -144,7 +144,7 @@ test("the game opens on day 2 and each client's tab shows its KYC card", async (
     "Wire, Credit card",
     "Tour operators in Australia, a card settlement company, and schools booking group trips.",
     "Holiday bookings paid by card, and school trips paid by bank transfer.",
-  ]);
+  ], { useInnerText: true });
   await expect(card(page)).toContainText("Word is the owner spends more time in Australia");
   await shot(page, "kyc-test-travel", info.project.name);
 });

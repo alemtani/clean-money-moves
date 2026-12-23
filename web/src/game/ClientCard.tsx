@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { ClientView } from "../api/generated/ClientView";
 import type { Currency } from "../api/generated/Currency";
+import { MaybeTerm, Term } from "../Term";
+import { Hint } from "./Hint";
 import { expectedLines, kycHeadline } from "./kyc";
 
 /** The client's KYC card: kind, category and accounts, description, expected activity (folded),
@@ -18,22 +20,34 @@ export function ClientCard({
   return (
     <section aria-label="Client" className="client-card">
       <h3>{client.name}</h3>
+      <Hint of={["card"]} />
       <p className="kind">{kycHeadline(client)}</p>
       <p>{client.description}</p>
       {/* Folded, so the card stays short; once opened it stays open across tabs, to compare. */}
       <details className="expected">
         <summary>Expected activity</summary>
         <dl aria-label="Expected activity">
-          {expectedLines(client, home).map(([label, value]) => (
+          {expectedLines(client, home).map(([label, values]) => (
             <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
+              <dt>
+                <MaybeTerm text={label} />
+              </dt>
+              <dd>
+                {values.map((value, i) => (
+                  <Fragment key={value}>
+                    {i > 0 && ", "}
+                    <MaybeTerm text={value} />
+                  </Fragment>
+                ))}
+              </dd>
             </div>
           ))}
         </dl>
       </details>
       <p>
-        <strong>Word on the street:</strong> {client.word_on_street}
+        <strong>
+          <Term word="Word on the street" />:
+        </strong> {client.word_on_street}
       </p>
       {actions}
     </section>

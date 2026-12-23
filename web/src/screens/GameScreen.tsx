@@ -8,7 +8,8 @@ import { GiveUp } from "../game/GiveUp";
 import { useEffect, useState } from "react";
 import { DecisionForm } from "../game/DecisionForm";
 import { Verdict } from "../game/Verdict";
-import { clientName, staleNotice } from "../game/clients";
+import { clientAlerts } from "../game/alerts";
+import { clientName, openClient, staleNotice } from "../game/clients";
 import {
   batch,
   closesEveryone,
@@ -18,6 +19,7 @@ import {
   missingReasons,
   sarToday,
 } from "../game/decisions";
+import { Hints } from "../game/Hint";
 import { forgetOtherDays, keepChoices, keptChoices } from "../game/kept";
 import { useAction } from "../game/useAction";
 import type { Go } from "../route";
@@ -98,8 +100,8 @@ function Playing({
       )}
       {everyone && (
         <p className="hint">
-          You can't close every client: that ends the game with no catch. Keep one open, or file a
-          SAR.
+          You can't close every client: that ends the game with no catch. Keep one open, or
+          report one.
         </p>
       )}
       {stale}
@@ -127,32 +129,41 @@ function Playing({
     />
   );
   const marks = Object.fromEntries(
-    batch(view, today).map((d) => [d.client, d.decision === "sar" ? "SAR" : "Close"]),
+    batch(view, today).map((d) => [d.client, d.decision === "sar" ? "Report" : "Close"]),
   );
   // The open tab is in the URL, replaced rather than added, so Back doesn't step through tabs.
-  const openClient = (client: ClientId) =>
+  const showClient = (client: ClientId) =>
     onOpen({ screen: "game", gameId: view.game_id, client }, { replace: true });
+  const shown = openClient(view, openId);
+  const moment = {
+    // Only a choice the player made: Keep watching is where every client starts.
+    choice: (shown && today[shown.id]?.kind) ?? null,
+    dayEnded: view.version > 0,
+    alerted: shown !== undefined && clientAlerts(view, shown.id).length > 0,
+  };
   return (
-    <DayView
-      view={view}
-      actions={actions}
-      decision={decision}
-      marks={marks}
-      open={openId}
-      onOpen={openClient}
-    />
+    <Hints moment={moment}>
+      <DayView
+        view={view}
+        actions={actions}
+        decision={decision}
+        marks={marks}
+        open={openId}
+        onOpen={showClient}
+      />
+    </Hints>
   );
 }
 
-/** What End day will send: each close and SAR chosen so far, or every client on EDD. */
+/** What End day will send: each close and SAR chosen so far, or that every client stays watched. */
 function DaySummary({ view, choices }: { view: GameView; choices: Choices }) {
   const decided = batch(view, choices);
   return (
     <p className="day-summary">
       {decided.length === 0
-        ? "Everyone stays on EDD tonight."
+        ? "You'll keep watching everyone tonight."
         : `Tonight: ${decided
-            .map((d) => `${d.decision === "sar" ? "SAR on" : "close"} ${clientName(view, d.client)}`)
+            .map((d) => `${d.decision === "sar" ? "report" : "close"} ${clientName(view, d.client)}`)
             .join(", ")}.`}
     </p>
   );

@@ -34,10 +34,10 @@ test("the day's unfinished decisions come back after a reload, and go when the d
   await expect(heading(page)).toHaveText("Day 2 · Friday");
 
   await decide(page, A, "Close", "Same supplier, same amounts, both days.");
-  await decide(page, C, "SAR", "Strangers paying in once.");
+  await decide(page, C, "Report", "Strangers paying in once.");
   // Unfinished: a close with no reason yet.
   await decide(page, D, "Close");
-  await expect(page.getByText(`Tonight: close ${A}, SAR on ${C}, close ${D}.`)).toBeVisible();
+  await expect(page.getByText(`Tonight: close ${A}, report ${C}, close ${D}.`)).toBeVisible();
 
   await page.reload();
   await expect(heading(page)).toHaveText("Day 2 · Friday");
@@ -46,31 +46,31 @@ test("the day's unfinished decisions come back after a reload, and go when the d
   await expect(choice(page, D, "Close")).toBeChecked();
   await expect(reasonBox(page, "Close")).toHaveValue("");
   await expect(page.getByText(`Add a reason for ${D} to end the day.`)).toBeVisible();
-  await expect(page.getByText(`Tonight: close ${A}, SAR on ${C}, close ${D}.`)).toBeVisible();
+  await expect(page.getByText(`Tonight: close ${A}, report ${C}, close ${D}.`)).toBeVisible();
   await expect(tab(page, A)).toContainText("· Close");
-  await expect(tab(page, C)).toContainText("· SAR");
+  await expect(tab(page, C)).toContainText("· Report");
   await shot(page, "kept-after-reload", info.project.name);
   await tab(page, A).click();
   await expect(choice(page, A, "Close")).toBeChecked();
   await expect(reasonBox(page, "Close")).toHaveValue("Same supplier, same amounts, both days.");
   await tab(page, C).click();
-  await expect(choice(page, C, "SAR")).toBeChecked();
-  await expect(reasonBox(page, "SAR")).toHaveValue("Strangers paying in once.");
+  await expect(choice(page, C, "Report")).toBeChecked();
+  await expect(reasonBox(page, "Report")).toHaveValue("Strangers paying in once.");
 
   // Back to EDD for D: that's kept too.
-  await decide(page, D, "EDD");
+  await decide(page, D, "Keep watching");
   await page.reload();
-  await expect(choice(page, D, "EDD")).toBeChecked();
-  await expect(page.getByText(`Tonight: close ${A}, SAR on ${C}.`)).toBeVisible();
+  await expect(choice(page, D, "Keep watching")).toBeChecked();
+  await expect(page.getByText(`Tonight: close ${A}, report ${C}.`)).toBeVisible();
 
   await endTheDay(page);
   await expect(heading(page)).toHaveText("Day 3 · Saturday");
   expect(await keptKeys(page)).toEqual([]);
   await page.reload();
   await expect(heading(page)).toHaveText("Day 3 · Saturday");
-  await expect(page.getByText("Everyone stays on EDD tonight.")).toBeVisible();
+  await expect(page.getByText("You'll keep watching everyone tonight.")).toBeVisible();
   await expect(tab(page, D)).not.toContainText("·");
-  await expect(choice(page, D, "EDD")).toBeChecked();
+  await expect(choice(page, D, "Keep watching")).toBeChecked();
   expect(await keptKeys(page)).toEqual([]);
   await shot(page, "kept-next-day", info.project.name);
 });

@@ -35,3 +35,8 @@ export function staleNotice(action: Action): string {
 export function clientDaily(view: GameView, id: ClientId): DailyTotals[] {
   return view.facts.daily.find((c) => c.client === id)?.days ?? [];
 }
+
+/** The client whose tab is open: the one named, or the first if it's none or no longer open. */
+export function openClient(view: GameView, open: ClientId | undefined): ClientView | undefined {
+  return view.clients.find((c) => c.id === open) ?? view.clients[0];
+}
