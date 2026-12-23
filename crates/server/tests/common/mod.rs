@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
+use serde_json::{Value, json};
 use server::{ApiKey, Clock, Config, Deps, IdSource, JevConfig, StartupError};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
@@ -19,6 +20,34 @@ pub mod jev;
 
 /// The fixture scenario file, as shipped.
 pub const FIXTURE: &str = include_str!("../../../../fixtures/scenarios/fixture/v1.json");
+
+/// DESIGN.md §2.2's words for `outcome`.
+pub fn verdict(outcome: &str) -> Value {
+    let (headline, detail) = match outcome {
+        "caught" => (
+            "You caught the launderer",
+            "Your report went in before the money got away.",
+        ),
+        "closed_launderer" => (
+            "You cleared the launderer",
+            "You closed their case without a report, and the money got away.",
+        ),
+        "out_of_sars" => (
+            "You're out of reports",
+            "Both went to innocent clients, and the launderer got away.",
+        ),
+        "money_gone" => (
+            "The money's gone",
+            "The launderer cashed out before you reported them.",
+        ),
+        "gave_up" => (
+            "You gave up",
+            "The case is closed, and the launderer got away.",
+        ),
+        _ => unreachable!("{outcome}"),
+    };
+    json!({ "headline": headline, "detail": detail })
+}
 
 /// The clock's starting time: 2023-11-14 22:13:20 UTC.
 pub const START_MS: i64 = 1_700_000_000_000;

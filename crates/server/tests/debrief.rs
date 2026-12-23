@@ -39,41 +39,13 @@ fn with_note(mut sar: Value, misconception: &str, explanation: &str) -> Value {
     sar
 }
 
-/// DESIGN.md §2.2's words for `outcome`.
-fn verdict(outcome: &str) -> Value {
-    let (headline, detail) = match outcome {
-        "caught" => (
-            "You caught the launderer",
-            "Your report went in before the money got away.",
-        ),
-        "closed_launderer" => (
-            "You cleared the launderer",
-            "You closed their case without a report, and the money got away.",
-        ),
-        "out_of_sars" => (
-            "You're out of reports",
-            "Both went to innocent clients, and the launderer got away.",
-        ),
-        "money_gone" => (
-            "The money's gone",
-            "The launderer cashed out before you reported them.",
-        ),
-        "gave_up" => (
-            "You gave up",
-            "The case is closed, and the launderer got away.",
-        ),
-        _ => unreachable!("{outcome}"),
-    };
-    json!({ "headline": headline, "detail": detail })
-}
-
 /// The parts of game `g-1`'s debrief that depend on how it ended; its launderer is E.
 fn stub(outcome: &str, last_day: u8, sars: Value) -> Value {
     json!({
         "game_id": "g-1",
         "outcome": outcome,
         "last_day": last_day,
-        "verdict": verdict(outcome),
+        "verdict": common::verdict(outcome),
         "launderer": "E",
         "sars": sars,
     })

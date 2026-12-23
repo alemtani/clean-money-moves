@@ -455,38 +455,10 @@ async fn a_reason_is_at_most_500_characters() {
     assert_eq!(view["sars"][0]["reason"], json!(longest));
 }
 
-/// DESIGN.md §2.2's words for `outcome`.
-fn verdict(outcome: &str) -> Value {
-    let (headline, detail) = match outcome {
-        "caught" => (
-            "You caught the launderer",
-            "Your report went in before the money got away.",
-        ),
-        "closed_launderer" => (
-            "You cleared the launderer",
-            "You closed their case without a report, and the money got away.",
-        ),
-        "out_of_sars" => (
-            "You're out of reports",
-            "Both went to innocent clients, and the launderer got away.",
-        ),
-        "money_gone" => (
-            "The money's gone",
-            "The launderer cashed out before you reported them.",
-        ),
-        "gave_up" => (
-            "You gave up",
-            "The case is closed, and the launderer got away.",
-        ),
-        _ => unreachable!("{outcome}"),
-    };
-    json!({ "headline": headline, "detail": detail })
-}
-
 /// An ended status, with its verdict.
 fn ended(outcome: &str, last_day: u8) -> Value {
     json!({ "state": "ended", "outcome": outcome, "last_day": last_day,
-            "verdict": verdict(outcome), "due_out": null })
+            "verdict": common::verdict(outcome), "due_out": null })
 }
 
 /// Caught on day 4, the last day of play: the cash-out `t36` was due out at 00:50 on day 5.
