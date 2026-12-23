@@ -493,14 +493,13 @@ impl Scenario {
     /// opens when it does is hidden information.
     pub fn opening_day(&self) -> Day {
         let laundering = &self.answer.laundering_txns;
-        let first = self
-            .transactions
+        self.transactions
             .iter()
-            .filter(|t| laundering.contains(&t.id));
-        first
+            .filter(|t| laundering.contains(&t.id))
             .map(|t| t.day)
             .min()
-            .map_or(EARLIEST_OPENING_DAY, |day| day.max(EARLIEST_OPENING_DAY))
+            .unwrap_or(EARLIEST_OPENING_DAY)
+            .max(EARLIEST_OPENING_DAY)
     }
 
     /// A client's reason criteria.
