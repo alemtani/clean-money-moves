@@ -8,8 +8,7 @@ import { GiveUp } from "../game/GiveUp";
 import { useEffect, useState } from "react";
 import { DecisionForm } from "../game/DecisionForm";
 import { Verdict } from "../game/Verdict";
-import { clientAlerts } from "../game/alerts";
-import { clientName, openClient, staleNotice } from "../game/clients";
+import { clientName, staleNotice } from "../game/clients";
 import {
   batch,
   closesEveryone,
@@ -19,7 +18,6 @@ import {
   missingReasons,
   sarToday,
 } from "../game/decisions";
-import { Hints } from "../game/Hint";
 import { forgetOtherDays, keepChoices, keptChoices } from "../game/kept";
 import { useAction } from "../game/useAction";
 import type { Go } from "../route";
@@ -132,26 +130,17 @@ function Playing({
     batch(view, today).map((d) => [d.client, d.decision === "sar" ? "Report" : "Close"]),
   );
   // The open tab is in the URL, replaced rather than added, so Back doesn't step through tabs.
-  const showClient = (client: ClientId) =>
+  const openClient = (client: ClientId) =>
     onOpen({ screen: "game", gameId: view.game_id, client }, { replace: true });
-  const shown = openClient(view, openId);
-  const moment = {
-    // Only a choice the player made: Keep watching is where every client starts.
-    choice: (shown && today[shown.id]?.kind) ?? null,
-    dayEnded: view.version > 0,
-    alerted: shown !== undefined && clientAlerts(view, shown.id).length > 0,
-  };
   return (
-    <Hints moment={moment}>
-      <DayView
-        view={view}
-        actions={actions}
-        decision={decision}
-        marks={marks}
-        open={openId}
-        onOpen={showClient}
-      />
-    </Hints>
+    <DayView
+      view={view}
+      actions={actions}
+      decision={decision}
+      marks={marks}
+      open={openId}
+      onOpen={openClient}
+    />
   );
 }
 

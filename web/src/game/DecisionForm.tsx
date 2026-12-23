@@ -1,6 +1,5 @@
 import type { ClientView } from "../api/generated/ClientView";
 import { type Choice, EDD, REASON_MAX } from "./decisions";
-import { Hint } from "./Hint";
 
 const KINDS: Array<{ kind: Choice["kind"]; label: string }> = [
   { kind: "edd", label: "Keep watching" },
@@ -48,7 +47,6 @@ export function DecisionForm({
           </label>
         ))}
       </div>
-      <Hint of={["edd", "close", "sar"]} />
       {sarElsewhere !== null && (
         <p className="hint">One report per day: today's is on {sarElsewhere}.</p>
       )}

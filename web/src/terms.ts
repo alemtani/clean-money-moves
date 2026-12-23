@@ -5,6 +5,7 @@ import type { TxnView } from "./api/generated/TxnView";
 const MEANING = {
   "laundering money":
     "Passing dirty money through ordinary-looking accounts until nobody can tell where it came from.",
+  SAR: "Each one files a suspicious activity report (SAR).",
   "Word on the street": "Gossip about a client, not evidence.",
   "Money in a day": "What the client said to expect. Real banks set this by the month.",
   "Money out a day": "What the client said to expect. Real banks set this by the month.",

@@ -17,7 +17,6 @@ import {
   splitByDay,
 } from "./alerts";
 import { directionOf } from "./feed";
-import { Hint } from "./Hint";
 
 /** The client's alerts on `day`, one short line each, most recently updated first; the ones last
  * updated before it are folded underneath. `today` is the game's day, which `day` may be before. */
@@ -45,7 +44,6 @@ export function ClientAlerts({
       <h4 id="alerts-title">
         Alerts {day === today ? "today" : `on day ${day}`} · {split.today.length || "none"}
       </h4>
-      <Hint of={["alert"]} />
       {split.today.length > 0 && list(split.today)}
       {split.earlier.length > 0 && (
         <details className="alerts-earlier">

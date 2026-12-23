@@ -59,7 +59,7 @@ Each scenario file carries five short verdict lines (caught, closed the laundere
 ### Functional
 1. The journey in §2, with the end states in §2.1.
 2. **Case list:** the player picks a scenario. Each player gets one game per scenario (§6.3). The list shows the player's status for each case: not started, in progress, finished.
-3. **Briefing and help:** the case's story at the start of a game, hints as things first come up, and the briefing and Help reachable at any time (PRD §3.7).
+3. **Briefing and help:** the case's story at the start of a game, words explained on a tap, and the briefing and Help reachable at any time (PRD §3.7).
 4. **Decisions:** each day, one decision per open client (EDD, close or SAR, the last two with a reason), sent as one batch when the day ends (PRD §3.3).
 5. **Resume:** leaving and coming back returns you to the same day and state. Unfinished decisions for the day are kept on the device, not on the server.
 6. **Give up** (go straight to the verdict and the debrief), with a confirm. There's no restart and no replay. A dev-only reset exists for testing.

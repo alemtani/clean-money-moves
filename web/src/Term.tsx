@@ -5,10 +5,10 @@ import { isWord, meaning, type Word } from "./terms";
 const WIDTH = 280;
 const GAP = 8;
 
-/** An underlined word that says what it means in a small bubble when clicked, tapped or pressed.
+/** An underlined word, or `text` standing for it, that says what it means in a small bubble when clicked, tapped or pressed.
  * The bubble is a native popover, so Escape, a click elsewhere or a second click closes it; a
  * scroll closes it too, since it doesn't move with its word. */
-export function Term({ word }: { word: Word }) {
+export function Term({ word, text = word }: { word: Word; text?: string }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const bubble = useRef<HTMLSpanElement>(null);
@@ -31,7 +31,7 @@ export function Term({ word }: { word: Word }) {
   return (
     <>
       <button ref={button} type="button" className="term" popoverTarget={id} aria-describedby={id}>
-        {word}
+        {text}
       </button>
       <span
         ref={bubble}

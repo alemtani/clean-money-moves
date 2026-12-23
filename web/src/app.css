@@ -216,12 +216,6 @@ button.term:hover {
   font-size: 12px;
   color: var(--muted);
 }
-/* What something means, the first time it comes up. */
-.moment-hint {
-  margin: 10px 0;
-  padding: 8px 12px;
-  border-left: 2px solid var(--accent);
-}
 
 /* The briefing and help: over the screen, which stays dimmed behind. */
 dialog {
