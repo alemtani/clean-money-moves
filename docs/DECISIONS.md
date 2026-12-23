@@ -14,7 +14,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 - No client's KYC card, read alone before the game, may look more suspicious than another. The card's expected activity is the baseline the player compares against: a mismatch between card and activity is a clue, and an innocent client's alerts are explained by their card or history (the foreign-currency decoy is an importer).
 - The KYC card is individual or business, category, number of accounts and expected activity (PRD §3.7). No legal form (all three v1 launderers are sole proprietorships, a signal across replays) and no account open date (HI-Small has none; a made-up date looks like a real risk factor and means nothing).
-- The card's expected activity is money in and money out per day in the home currency, the payment formats, and one line each for the usual counterparties and the source of funds. Real KYC files state monthly figures; daily ones match the game's timeline, and Help says this is a simplification.
+- The card's expected activity is money in and money out per day in the home currency, the payment formats, and one line each for the usual counterparties and the source of funds. Real KYC files state monthly figures; daily ones match the game's timeline, and the bubble on the expected amounts says so.
 - The launderer's cover is an ordinary small domestic business that fits its non-laundering activity, so the laundering shows as a change against its own baseline.
 - Names are parodies of well-known names from the bank's country ("Barkleys" for Barclays), for every client, launderer included, so the style singles no one out. The launderer's name is never the funniest or most pointed of the set. Client and bank names use no real place; briefings and card descriptions may.
 - Every client card has one "Word on the street" line: a rumour of about the same weight for every client, launderer included, describing reputation, not the transactions. Lesson: rumours and risk factors aren't evidence; a change in the transactions is. A decoy's rumour may be half true (the payment it hints at is real, what it implies is wrong; the debrief shows the innocent reading). The launderer's rumour may echo its laundering only after the pattern has already given it away, never before its first laundering payment out.
@@ -43,7 +43,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 ## Typologies
 
-- v1 uses fan-in, fan-out and gather-scatter. Scatter-gather is excluded: from one bank it looks like plain fan-in or fan-out. Cycle, stack, bipartite and random appear only in the info tab and debrief explanations.
+- v1 uses fan-in, fan-out and gather-scatter. Scatter-gather is excluded: from one bank it looks like plain fan-in or fan-out. Cycle, stack, bipartite and random appear only in debrief explanations.
 
 ## Cash (no CTR)
 
@@ -89,7 +89,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 ## Senior analyst game (design)
 
 - Closed and cleared clients leave the day view's tabs for one resolved list: name, the day and the reason given. It has no closed or cleared label, since both mean the client is done. The morning banner needs the name, and they still appear as counterparties of open clients.
-- EDD stands for real EDD's closer monitoring, not its requests to the client: every client was escalated, so the analyst already sees all their activity, and waiting another day is what remains. Help sets it in the context of CDD and says so.
+- EDD stands for real EDD's closer monitoring, not its requests to the client: every client was escalated, so the analyst already sees all their activity, and waiting another day is what remains. The player sees it as **Keep watching**.
 - A day's decisions are one `end_day` action holding a list of (client, decision, reason); a client left out stays on EDD. A list, not an object keyed by client, because a JSON object silently keeps the last of two equal keys; a duplicate client is rejected.
 - The counterparty graph's default is one setting for the whole game, never per client (a client drawn differently would point at itself) or per scenario: collapsed to alerted counterparties only if the shipped alerts show every v1 launderer's pattern by day *k* − 1, otherwise every counterparty. It's measured by running this repository's alert rules on the shipped scenarios locally, never committed, and the rulebook is never tuned toward that coverage.
 - Jev is called from Rust over HTTP through OpenRouter's Decisions API, pinned to a dated snapshot recorded with every result, so no Python runs outside `spike/`. The game's reason criteria and the admin repository's Jev checks may send private scenario content to TypeSafe's API through OpenRouter: a leak there spoils a case, nothing more.
@@ -116,7 +116,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - **Default.** The counterparty graph is plain SVG with its own layered layout, no graph library.
 - SQLite through `rusqlite`, one connection behind a mutex, on `spawn_blocking`. A shipped migration is never edited: a schema change is a new migration.
 - This repository is public. Scenario files, extractor configs, seeds and drafts live in the private admin repository and reach the server at deploy; the public repo has a hand-written fixture. Git history and the public dataset can still give answers away; accepted, since a cheater only spoils their own game (DESIGN.md §6.9).
-- HI-Small is CDLA-Sharing-1.0: the game credits IBM's AMLworld and links the licence on an About screen and in the README.
+- HI-Small is CDLA-Sharing-1.0: the game credits IBM's AMLworld and links the licence in Help's credits and in the README.
 
 ## Implementation plan (step 4)
 
@@ -137,7 +137,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - **Track C** (the browser displays, never decides; every rule it shows comes from the view):
   - The app keeps its screen in the URL hash, so a refresh returns to the same screen; the open client tab is React state, kept across End day.
   - The day view has five client tabs and no combined tab (PRD §3.7's feed is the five together). A tab holds the client's card and every transaction touching its accounts. The card lists no accounts: those belong in the columns of the table of every payment.
-  - Each open client's card holds its decision for the day: EDD (the default), Close or SAR, the last two with a reason box. Unfinished decisions are kept in browser storage per game and day, and cleared when the day ends. A closed or cleared client leaves the tabs for the resolved list (name, day, reason); the morning banner sits above the tabs.
+  - Each open client's card holds its decision for the day: Keep watching (EDD, the default), Close or Report (a SAR), the last two with a reason box. Unfinished decisions are kept in browser storage per game and day, and cleared when the day ends. A closed or cleared client leaves the tabs for the resolved list (name, day, reason); the morning banner sits above the tabs.
   - An ended game shows its verdict screen in place of the day view. The debrief has its own route.
   - Give up, after its confirm, also lands on the verdict screen, not straight on the debrief (DESIGN.md §3, functional 5): the scenario's gave-up verdict line is shown like every other ending's.
   - The transaction table shows the latest day first, each day in time order.
@@ -145,8 +145,8 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
   - The reason box is capped at 500 with a counter; Close and SAR can't be set without a reason.
   - The app retries an action only when no response came back, with the same key. A `5xx` is shown, and a `401` forgets the token.
   - The dev reset has a "Discard game" button on the case list, which learns dev mode from the list's `dev_mode`.
-  - The briefing and help are pop-ups (native `<dialog>`) over the screen, not screens of their own. Which one is open is kept in the history entry, not the hash, so Back closes it, a refresh keeps it open, and the screen under it keeps its route. A new game opens with the briefing over its opening day. How to play is open in the briefing until the first one is closed on that device, and folded after.
-  - Help (getting started, strategy, learn more, acknowledgments) is static text in the app, the same for every case, so it needs no game and gives away none. It isn't scenario content, so it isn't authored in the admin repository. Its red flags are the PRD's general signs, and its traps are general misconceptions, never one case's decoy.
+  - The briefing and help are pop-ups (native `<dialog>`) over the screen, not screens of their own. Which one is open is kept in the history entry, not the hash, so Back closes it, a refresh keeps it open, and the screen under it keeps its route. A new game opens with the briefing over its opening day.
+  - Help and word bubbles are static text in the app, the same for every case, so they need no game and give away none. They aren't scenario content, so they aren't authored in the admin repository. Nothing about them is kept in browser storage, which goes stale; hints belong to guided practice only.
 - **Track D:**
   - The server runs on Fly.io: one always-on machine with a volume for SQLite, a Docker image deployed from CI, and axum serving the built app from the same origin (no CORS until Capacitor). The host must not stand in the way of offline multiplayer later. An ordinary container moves hosts in an afternoon and holds WebSockets.
   - `crates/game` stays runnable on a phone with no server: no clock, disk, network or environment, and randomness only from a seed (CI's wasm32 build and `crates/game/clippy.toml`).

@@ -21,7 +21,7 @@ async function catchEOnDay2(page: Page, reason: string) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start" }).click();
   await page.getByRole("button", { name: "Start day 2" }).click();
-  await decide(page, E, "SAR", reason);
+  await decide(page, E, "Report", reason);
   await endTheDay(page);
   await page.getByRole("link", { name: "See the debrief" }).click();
   await expect(page.getByRole("heading", { name: "Debrief" })).toBeVisible();

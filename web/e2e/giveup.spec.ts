@@ -54,10 +54,10 @@ test("giving up on day 2 asks first; cancel keeps playing", async ({ page }, inf
 
 test("giving up on the last day, after a wrong SAR", async ({ page }, info) => {
   await openTheGame(page);
-  await decide(page, "Testmoor Athletic FC", "SAR", "Many senders in one day.");
+  await decide(page, "Testmoor Athletic FC", "Report", "Many senders in one day.");
   await endTheDay(page);
   await expect(heading(page)).toHaveText("Day 3 · Saturday");
-  await expect(page.getByText("1 SAR left")).toBeVisible();
+  await expect(page.getByText("1 report left")).toBeVisible();
   await page.getByRole("button", { name: "End day" }).click();
   await expect(heading(page)).toHaveText("Day 4 · Sunday");
 

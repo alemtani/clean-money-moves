@@ -11,14 +11,14 @@ export function kycHeadline(client: ClientView): string {
   return [kind, client.category, accounts].filter((part) => part !== null).join(" · ");
 }
 
-/** The expected activity, a label and a value per line, amounts in the case's home currency. */
-export function expectedLines(client: ClientView, home: Currency): [string, string][] {
+/** The expected activity, a label and its values per line, amounts in the case's home currency. */
+export function expectedLines(client: ClientView, home: Currency): [string, string[]][] {
   const e = client.expected;
   return [
-    ["Money in a day", formatAmount(e.daily_in, home)],
-    ["Money out a day", formatAmount(e.daily_out, home)],
-    ["Usual payments", e.formats.map(formatPayment).join(", ")],
-    ["Usual counterparties", e.counterparties],
-    ["Source of funds", e.source_of_funds],
+    ["Money in a day", [formatAmount(e.daily_in, home)]],
+    ["Money out a day", [formatAmount(e.daily_out, home)]],
+    ["Usual payments", e.formats.map(formatPayment)],
+    ["Usual counterparties", [e.counterparties]],
+    ["Source of funds", [e.source_of_funds]],
   ];
 }

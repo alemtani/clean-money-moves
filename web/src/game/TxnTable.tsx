@@ -12,6 +12,8 @@ import {
   ownAccountNote,
   homeEquivalent,
 } from "../format";
+import { Term } from "../Term";
+import { tableWords } from "../terms";
 import { alertsOf } from "./alerts";
 import { TxnAlerts } from "./ClientAlerts";
 import { type FeedSort, LATEST_FIRST, type SortKey, sortTxns } from "./feed";
@@ -55,8 +57,16 @@ export function TxnTable({
         ? { key, descending: !sort.descending }
         : { key, descending: DESCENDING_FIRST.has(key) },
     );
+  const words = tableWords(transactions, view.case.home_currency);
   return (
     <div className="table-scroll raw-scroll">
+      {words.length > 0 && (
+        <p className="table-words">
+          {words.map((word) => (
+            <Term key={word} word={word} />
+          ))}
+        </p>
+      )}
       <table className="raw">
         <caption>Transactions</caption>
         <thead>

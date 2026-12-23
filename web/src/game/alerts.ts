@@ -26,6 +26,22 @@ export function ruleName(rule: AlertRule): string {
   return RULE[rule];
 }
 
+/** What each rule looks for. The thresholds are in the rationale, never here. */
+const MEANING: Record<AlertRule, string> = {
+  rapid_movement: "Most of the money that came in went out again within days.",
+  funnel_in: "Many senders within a few days, most of them new.",
+  funnel_out: "Many recipients within a few days, most of them new.",
+  above_expected_profile: "A day well above what the client's card says.",
+  change_from_previous: "A day several times the client's own average.",
+  similar_amounts: "Several payments of nearly the same size within days.",
+  round_amounts: "Several payments in whole thousands within days.",
+  foreign_activity: "A day with several times the usual foreign currency.",
+};
+
+export function ruleMeaning(rule: AlertRule): string {
+  return MEANING[rule];
+}
+
 /** "New" on the day an alert opened, "Updated" on a later day it grew; else nothing. */
 export type AlertMarker = "new" | "updated" | null;
 

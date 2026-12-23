@@ -29,7 +29,7 @@ async function endDay(page: Page, nextDay: string) {
   await expect(day(page)).toHaveText(nextDay);
 }
 
-test("P1.1: the case list and the briefing name your bank and its country", async ({
+test("P1.1: the case list names your bank and its country", async ({
   page,
 }, info) => {
   await page.goto("/");
@@ -37,9 +37,6 @@ test("P1.1: the case list and the briefing name your bank and its country", asyn
     "Five on Fixture Street · Your bank: Fixture Bank (United Kingdom)",
   );
   await shot(page, "p1-1-case-list-bank", info.project.name);
-  await startTheCase(page);
-  await expect(page.getByText("Your bank: Fixture Bank (United Kingdom)")).toBeVisible();
-  await shot(page, "p1-1-briefing-bank", info.project.name);
 });
 
 test("P1.2: an amount in the home currency stands alone", async ({ page }, info) => {

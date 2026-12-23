@@ -22,11 +22,8 @@ async function start(page: Page) {
   await page.getByRole("button", { name: "Start", exact: true }).click();
 }
 
-test("the briefing and the case header name the home currency", async ({ page }, info) => {
+test("the case header names the home currency", async ({ page }, info) => {
   await start(page);
-  await expect(page.getByRole("dialog", { name: "Briefing" })).toContainText(
-    "Your bank: Fixture Bank (United Kingdom). Its home currency is GBP: an amount in any other is tagged FX.",
-  );
   await page.getByRole("button", { name: "Start day 2" }).click();
   await expect(
     page.getByText("Five on Fixture Street · Fixture Bank · home currency GBP"),

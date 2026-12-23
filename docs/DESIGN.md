@@ -16,7 +16,7 @@ Five clients at UK Bank #29, the dataset's name; the shipped game shows a genera
 | # | Step | What the player sees and does | Scenario 28 example |
 |---|---|---|---|
 | 1 | **Pick a case** | A list of cases: story title, bank and country. Nothing that hints at the typology or the answer. A case you've already played shows "Resume" or "See debrief" instead of "Start". | "Five on the High Street, UK Bank #29, United Kingdom." (Placeholder title. It names no client.) |
-| 2 | **Start** | Story briefing, then the skippable 60-second primer (PRD §3.10). | "The junior analyst has escalated five clients to you. One of them is washing money for a syndicate. Find them before the money's gone." You can only see transactions that touch your bank. |
+| 2 | **Start** | Story briefing and a Start button; the rest is explained just in time (PRD §3.10). | "The junior analyst has escalated five clients to you. One of them is washing money for a syndicate. Find them before the money's gone." You can only see transactions that touch your bank. |
 | 3 | **The opening day** | The game opens at the end of the first laundering day, or of day 2 if that's later (28 opens on day 2), with every day so far in the feed. One tab per open client: KYC card, alerts (a short line each, today's first with "new" and "updated" marked, earlier ones folded), who moved money that day (a row per counterparty, opening into its payments), the counterparty graph, and, folded, the table of every payment (alerted rows red, filterable to alerted only). Each client's decision: **EDD** (the default), **Close** or **SAR**, each of the last two with a reason. | Primrose pays the same supplier the same way on both days, as its card expects. Hartree takes lesson fees and a few payments from one-off senders at other banks. |
 | 4 | **End day** | Decisions stay editable until **End day**, and unfinished ones survive a refresh on the same device. End day sends the day's decisions as one batch. The next morning brings any SAR result, then the next day's transactions and alerts for the clients still open. | End of day 2: close Primrose, "same supplier, same amounts both days, matches its card." Everyone else stays on EDD. |
 | 5 | **Days 3–5** | Same. A closed client leaves the tabs and joins the resolved list: name, day, and the reason given. | Day 4: Hartree starts paying out to new recipients in EUR, USD, CAD and CNY. Day 5: Hartree pays out €2.5M, **and** Brackenmoor receives 42 one-off transfers from 22 banks (£2.4M). That's the trap. |
@@ -59,7 +59,7 @@ Each scenario file carries five short verdict lines (caught, closed the laundere
 ### Functional
 1. The journey in §2, with the end states in §2.1.
 2. **Case list:** the player picks a scenario. Each player gets one game per scenario (§6.3). The list shows the player's status for each case: not started, in progress, finished.
-3. **Primer and briefing:** a skippable intro at the start of a game, and both reachable at any time (info tab).
+3. **Briefing and help:** the case's story at the start of a game, words explained on a tap, and the briefing and Help reachable at any time (PRD §3.7).
 4. **Decisions:** each day, one decision per open client (EDD, close or SAR, the last two with a reason), sent as one batch when the day ends (PRD §3.3).
 5. **Resume:** leaving and coming back returns you to the same day and state. Unfinished decisions for the day are kept on the device, not on the server.
 6. **Give up** (go straight to the verdict and the debrief), with a confirm. There's no restart and no replay. A dev-only reset exists for testing.
@@ -150,7 +150,7 @@ Tests: the warp keeps day membership and order on every scenario; the bank and a
 
 ### 5.4 Licence and credit
 
-HI-Small is published on Kaggle under the Community Data License Agreement – Sharing 1.0 (CDLA-Sharing-1.0). It allows using and sharing the data, including modified data, provided the licence terms travel with it and no further restrictions are added. The game serves parts of the data to players, so it credits IBM's AMLworld dataset (Altman et al., NeurIPS 2023) and links the licence on an About screen in the app and in the README. Keeping the full scenario files unpublished is allowed: the licence doesn't oblige publishing. (A plain reading of the licence, not legal advice.)
+HI-Small is published on Kaggle under the Community Data License Agreement – Sharing 1.0 (CDLA-Sharing-1.0). It allows using and sharing the data, including modified data, provided the licence terms travel with it and no further restrictions are added. The game serves parts of the data to players, so it credits IBM's AMLworld dataset (Altman et al., NeurIPS 2023) and links the licence in Help's credits and in the README. Keeping the full scenario files unpublished is allowed: the licence doesn't oblige publishing. (A plain reading of the licence, not legal advice.)
 
 ## 6. Architecture
 

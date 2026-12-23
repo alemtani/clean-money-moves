@@ -4,6 +4,7 @@ import type { ClientId } from "../api/generated/ClientId";
 import type { ClientView } from "../api/generated/ClientView";
 import type { GameView } from "../api/generated/GameView";
 import { capitalise } from "../format";
+import { Term } from "../Term";
 import { ClientAlerts } from "./ClientAlerts";
 import { ClientCard } from "./ClientCard";
 import { ClientTabs } from "./ClientTabs";
@@ -55,7 +56,10 @@ export function DayView({
           <h2>
             Day {status.day} · {capitalise(status.weekday)}
           </h2>
-          <span>{status.sars_left === 1 ? "1 SAR left" : `${status.sars_left} SARs left`}</span>
+          <Term
+            word="SAR"
+            text={status.sars_left === 1 ? "1 report left" : `${status.sars_left} reports left`}
+          />
         </div>
       )}
       {actions}

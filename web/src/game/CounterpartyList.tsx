@@ -4,6 +4,7 @@ import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
 import { formatAmount, formatPayment, formatShort, formatTime } from "../format";
+import { MaybeTerm } from "../Term";
 import { clientDaily } from "./clients";
 import { clientSide, counterpartyList, type CounterpartyRow, type Total } from "./counterpartyList";
 import { type Direction, directionOf } from "./feed";
@@ -131,7 +132,7 @@ function Payment({ client, txn }: { client: ClientView; txn: TxnView }) {
       </span>
       <span>
         {txn.reference && `${txn.reference} · `}
-        {formatPayment(txn.format)}
+        <MaybeTerm text={formatPayment(txn.format)} />
       </span>
       <strong>
         {formatAmount(side.value, side.currency)}
