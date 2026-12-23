@@ -30,6 +30,9 @@ COPY web/ ./
 RUN npm run build
 
 FROM debian:trixie-slim
+# The slim image has no CA certificates, and the server's HTTPS client (Jev's) won't start
+# without them. The Rust image has them.
+COPY --from=server /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=server /server /usr/local/bin/server
 COPY --from=web /web/dist /app/web
 COPY --from=scenarios / /app/scenarios/

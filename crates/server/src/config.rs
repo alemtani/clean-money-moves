@@ -29,7 +29,7 @@ pub struct JevConfig {
     /// `JEV_URL`: the Decisions API. Defaults to OpenRouter's; tests point it at a stub.
     pub url: String,
     /// `OPENROUTER_API_KEY`. Unset or empty, every grading round fails, so the debrief shows
-    /// the score as unavailable; the server still starts (the deploy's smoke test has no key).
+    /// the score as unavailable; the server still starts (a local run needs no key).
     pub key: Option<ApiKey>,
     /// `JEV_TIMEOUT_SECS`: a request's safety timeout. Defaults to 60 s.
     pub timeout: Duration,
