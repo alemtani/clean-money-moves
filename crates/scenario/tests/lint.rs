@@ -306,7 +306,13 @@ fn rules_must_leave_at_least_one_winning_sar_day() {
     // SAR days run from the opening day, 2, to k − 1. With the cash-out moved to day 3 the
     // player still decides on day 2; on day 2 there's no day left to decide on.
     clean(|v| cash_out_on(v, 3));
-    refused(|v| cash_out_on(v, 2), Problem::NoWinningSarDay(2));
+    refused(
+        |v| cash_out_on(v, 2),
+        Problem::NoWinningSarDay {
+            opening_day: 2,
+            cash_out_day: 2,
+        },
+    );
 }
 
 /// Moves k and the cash-out (t36) to `day`, dropping every other transaction from that day on
@@ -555,7 +561,10 @@ fn a_scenario_has_exactly_five_clients() {
         six,
         vec![
             Problem::ClientCount(6),
-            Problem::NoAlertByOpeningDay(ClientId::new("F"))
+            Problem::NoAlertByOpeningDay {
+                client: ClientId::new("F"),
+                opening_day: 2
+            }
         ]
     );
 }
@@ -835,7 +844,11 @@ fn content_problem_messages_say_what_and_where() {
         "client A's expected daily money in isn't a number of at least 0"
     );
     assert_eq!(
-        Problem::NoWinningSarDay(2).to_string(),
+        Problem::NoWinningSarDay {
+            opening_day: 2,
+            cash_out_day: 2
+        }
+        .to_string(),
         "no day to decide on: the game opens on day 2, not before the cash-out day 2"
     );
 }
@@ -928,7 +941,11 @@ fn alert_problem_messages_say_what_and_where() {
         "rulebook version 3 is unknown to this lint"
     );
     assert_eq!(
-        Problem::NoAlertByOpeningDay(ClientId::new("C")).to_string(),
+        Problem::NoAlertByOpeningDay {
+            client: ClientId::new("C"),
+            opening_day: 2
+        }
+        .to_string(),
         "client C has no alert by day 2: change the scenario's data, never the rules"
     );
 }
@@ -946,7 +963,13 @@ fn a_client_with_no_alert_by_the_opening_day_is_refused() {
         txn(v, "t03")["amount_paid"] = json!(100.0);
         txn(v, "t03")["amount_received"] = json!(100.0);
     });
-    assert_eq!(late, vec![Problem::NoAlertByOpeningDay(ClientId::new("B"))]);
+    assert_eq!(
+        late,
+        vec![Problem::NoAlertByOpeningDay {
+            client: ClientId::new("B"),
+            opening_day: 2
+        }]
+    );
 }
 
 #[test]

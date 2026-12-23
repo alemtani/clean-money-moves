@@ -487,6 +487,11 @@ impl Scenario {
         self.accounts.iter().find(|a| &a.id == id)
     }
 
+    /// The day the game opens at the end of, and the first the player decides on.
+    pub fn opening_day(&self) -> Day {
+        OPENING_DAY
+    }
+
     /// A client's reason criteria.
     pub fn reasons(&self, id: &ClientId) -> Option<&ReasonCriteria> {
         self.answer.reasons.iter().find(|r| &r.client == id)

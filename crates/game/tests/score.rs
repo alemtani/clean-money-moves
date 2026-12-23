@@ -410,7 +410,7 @@ fn any_plan_for_e() -> impl Strategy<Value = Option<(DecisionKind, Day)>> {
 fn any_game() -> impl Strategy<Value = Game> {
     (prop::collection::vec(any_plan(), 4), any_plan_for_e()).prop_map(|(mut plans, e)| {
         plans.push(e);
-        let mut game = Game::start();
+        let mut game = Game::start(fixture());
         for day in 2..=4u8 {
             let batch: Vec<Decision> = ["A", "B", "C", "D", "E"]
                 .iter()

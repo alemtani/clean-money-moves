@@ -15,7 +15,7 @@ use std::fmt::{self, Write as _};
 use crate::alerts::{compute_rules, rulebook};
 use crate::model::{
     Account, AccountId, Alert, AlertId, AlertUpdate, BankId, ClientId, Currency, Day, Holder,
-    Minute, OPENING_DAY, Scenario, Txn, TxnId,
+    Minute, Scenario, Txn, TxnId,
 };
 use crate::model::{MAX_REASON_CHARS, ReasonCriteria, SampleReasons};
 use crate::money::approx_eq;
@@ -65,9 +65,10 @@ pub enum Problem {
     #[error("max_sars is 0")]
     NoSars,
     #[error(
-        "no day to decide on: the game opens on day {OPENING_DAY}, not before the cash-out day {0}"
+        "no day to decide on: the game opens on day {opening_day}, not before the cash-out day \
+         {cash_out_day}"
     )]
-    NoWinningSarDay(Day),
+    NoWinningSarDay { opening_day: Day, cash_out_day: Day },
     #[error("cash-out transaction {0} isn't labelled laundering")]
     CashOutNotLaundering(TxnId),
     #[error("cash-out transaction {txn} is on day {day}, not the cash-out day {cash_out_day}")]
@@ -109,9 +110,10 @@ pub enum Problem {
     #[error("alert {0} isn't what the file's rulebook computes from the transactions")]
     AlertsDiffer(AlertId),
     #[error(
-        "client {0} has no alert by day {OPENING_DAY}: change the scenario's data, never the rules"
+        "client {client} has no alert by day {opening_day}: change the scenario's data, never the \
+         rules"
     )]
-    NoAlertByOpeningDay(ClientId),
+    NoAlertByOpeningDay { client: ClientId, opening_day: Day },
     #[error("client {0} has no reason criteria")]
     NoReasonCriteria(ClientId),
     #[error("client {0}'s reason criteria are listed twice")]
@@ -420,8 +422,10 @@ fn usd_rates(ctx: &Ctx) -> Vec<Problem> {
 /// At least one SAR, and at least one winning SAR day (the opening day to k − 1).
 fn rules_leave_a_winning_day(ctx: &Ctx) -> Vec<Problem> {
     let mut p = unless(ctx.s.rules.max_sars > 0, || Problem::NoSars);
-    p.extend(unless(OPENING_DAY < ctx.k, || {
-        Problem::NoWinningSarDay(ctx.k)
+    let opening_day = ctx.s.opening_day();
+    p.extend(unless(opening_day < ctx.k, || Problem::NoWinningSarDay {
+        opening_day,
+        cash_out_day: ctx.k,
     }));
     p
 }
@@ -798,13 +802,17 @@ fn every_client_alerted_by_opening_day(ctx: &Ctx) -> Vec<Problem> {
     if s.rulebook_version < 2 {
         return Vec::new();
     }
+    let opening_day = s.opening_day();
     s.clients
         .iter()
         .filter(|c| {
             !s.alerts.iter().any(|a| {
-                a.client == c.id && a.updates.first().is_some_and(|u| u.day <= OPENING_DAY)
+                a.client == c.id && a.updates.first().is_some_and(|u| u.day <= opening_day)
             })
         })
-        .map(|c| Problem::NoAlertByOpeningDay(c.id.clone()))
+        .map(|c| Problem::NoAlertByOpeningDay {
+            client: c.id.clone(),
+            opening_day,
+        })
         .collect()
 }

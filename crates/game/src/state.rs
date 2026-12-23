@@ -3,7 +3,7 @@
 //! The state is only what the player did. The launderer and *k* stay in the scenario, so a
 //! state can be stored, logged and replayed without holding hidden information.
 
-use scenario::{ClientId, Day, OPENING_DAY, Scenario};
+use scenario::{ClientId, Day, Scenario};
 use thiserror::Error;
 
 use crate::{Action, Decision, DecisionKind, Outcome, SarResult};
@@ -51,20 +51,21 @@ pub enum Rejected {
 }
 
 impl Game {
-    /// A new game: open at the end of day 2 ([`OPENING_DAY`]), no decisions.
-    pub fn start() -> Self {
+    /// A new game: open at the end of the scenario's opening day, no decisions.
+    pub fn start(scenario: &Scenario) -> Self {
         Game::Playing {
-            day: OPENING_DAY,
+            day: scenario.opening_day(),
             decisions: Vec::new(),
         }
     }
 
     /// The number of actions applied so far (the `ETag`). Every action but giving up moves the
     /// day on, and every ending action counts once, so the state carries it.
-    pub fn version(&self) -> u32 {
+    pub fn version(&self, scenario: &Scenario) -> u32 {
+        let opening_day = scenario.opening_day();
         match self {
-            Game::Playing { day, .. } => u32::from(*day - OPENING_DAY),
-            Game::Ended { last_day, .. } => u32::from(*last_day - OPENING_DAY) + 1,
+            Game::Playing { day, .. } => u32::from(*day - opening_day),
+            Game::Ended { last_day, .. } => u32::from(*last_day - opening_day) + 1,
         }
     }
 
@@ -113,9 +114,11 @@ pub fn apply(game: &Game, action: Action, scenario: &Scenario) -> Result<Game, R
 
 /// Rebuild a game from its stored actions, stopping at the first one that is rejected.
 pub fn replay(scenario: &Scenario, actions: &[Action]) -> Result<Game, Rejected> {
-    actions.iter().try_fold(Game::start(), |game, action| {
-        apply(&game, action.clone(), scenario)
-    })
+    actions
+        .iter()
+        .try_fold(Game::start(scenario), |game, action| {
+            apply(&game, action.clone(), scenario)
+        })
 }
 
 /// The last day of play: the day before the cash-out (*k* − 1).

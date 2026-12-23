@@ -74,9 +74,9 @@ const CLIENTS: [&str; 5] = ["A", "B", "C", "D", "E"];
 
 #[test]
 fn a_new_game_opens_on_day_2_with_no_decisions_at_version_0() {
-    let game = Game::start();
+    let game = Game::start(fixture());
     assert_eq!(game, playing(2, vec![]));
-    assert_eq!(game.version(), 0);
+    assert_eq!(game.version(fixture()), 0);
     assert_eq!(game.sars_left(fixture()), 2);
     assert_eq!(play(&[]), game);
 }
@@ -87,7 +87,7 @@ fn on_day_2_any_client_can_be_closed_or_get_a_sar() {
         for decision in [close(client), sar(client)] {
             assert!(
                 apply(
-                    &Game::start(),
+                    &Game::start(fixture()),
                     end_day(std::slice::from_ref(&decision)),
                     fixture()
                 )
@@ -101,11 +101,11 @@ fn on_day_2_any_client_can_be_closed_or_get_a_sar() {
 #[test]
 fn day_2_ends_with_everyone_on_edd_or_with_giving_up() {
     assert_eq!(
-        apply(&Game::start(), edd(), fixture()),
+        apply(&Game::start(fixture()), edd(), fixture()),
         Ok(playing(3, vec![]))
     );
     assert_eq!(
-        apply(&Game::start(), give_up(), fixture()),
+        apply(&Game::start(fixture()), give_up(), fixture()),
         Ok(ended(Outcome::GaveUp, vec![], 2))
     );
 }
@@ -340,7 +340,7 @@ fn refused(game: &Game, batch: &[Decision]) -> Rejected {
 #[test]
 fn a_decision_on_an_unknown_client_is_refused() {
     assert_eq!(
-        refused(&Game::start(), &[close("A"), close("Z")]),
+        refused(&Game::start(fixture()), &[close("A"), close("Z")]),
         Rejected::UnknownClient(ClientId::new("Z"))
     );
 }
@@ -372,11 +372,14 @@ fn a_decision_on_a_closed_client_is_refused() {
 #[test]
 fn two_decisions_for_one_client_are_refused() {
     assert_eq!(
-        refused(&Game::start(), &[close("A"), sar("A")]),
+        refused(&Game::start(fixture()), &[close("A"), sar("A")]),
         Rejected::Twice(ClientId::new("A"))
     );
     assert_eq!(
-        refused(&Game::start(), &[close("A"), close("B"), close("A")]),
+        refused(
+            &Game::start(fixture()),
+            &[close("A"), close("B"), close("A")]
+        ),
         Rejected::Twice(ClientId::new("A"))
     );
 }
@@ -384,7 +387,7 @@ fn two_decisions_for_one_client_are_refused() {
 #[test]
 fn two_sars_in_one_batch_are_refused() {
     assert_eq!(
-        refused(&Game::start(), &[sar("A"), close("B"), sar("E")]),
+        refused(&Game::start(fixture()), &[sar("A"), close("B"), sar("E")]),
         Rejected::TwoSars
     );
 }
@@ -393,7 +396,7 @@ fn two_sars_in_one_batch_are_refused() {
 fn a_day_that_closes_every_open_client_is_refused() {
     // Closing them all would end the game with no catch possible: keep one open, or file a SAR.
     assert_eq!(
-        refused(&Game::start(), &CLIENTS.map(close)),
+        refused(&Game::start(fixture()), &CLIENTS.map(close)),
         Rejected::ClosesEveryone
     );
     let after = play(&[end_day(&[close("A"), sar("B"), close("C")])]);
@@ -413,7 +416,7 @@ fn a_blank_reason_is_refused() {
             ..close("D")
         };
         assert_eq!(
-            refused(&Game::start(), &[close("A"), blank]),
+            refused(&Game::start(fixture()), &[close("A"), blank]),
             Rejected::BlankReason(ClientId::new("D")),
             "{reason:?}"
         );
@@ -423,7 +426,7 @@ fn a_blank_reason_is_refused() {
 #[test]
 fn a_refused_batch_applies_nothing_even_its_launderer_decision() {
     // The SAR on E would catch them, but the batch also has two SARs.
-    let game = Game::start();
+    let game = Game::start(fixture());
     assert_eq!(
         apply(&game, end_day(&[sar("E"), sar("A")]), fixture()),
         Err(Rejected::TwoSars)
@@ -487,7 +490,7 @@ fn each_applied_action_adds_1_to_the_version() {
         (vec![edd(), edd(), edd()], 3),
     ];
     for (actions, version) in cases {
-        assert_eq!(play(&actions).version(), version, "{actions:?}");
+        assert_eq!(play(&actions).version(fixture()), version, "{actions:?}");
     }
 }
 
@@ -516,7 +519,7 @@ fn any_action() -> impl Strategy<Value = Action> {
 
 /// Applies `actions` one by one as the server does, keeping the accepted ones.
 fn apply_all(actions: &[Action]) -> (Game, Vec<Action>) {
-    let mut game = Game::start();
+    let mut game = Game::start(fixture());
     let mut accepted = Vec::new();
     for action in actions {
         if let Ok(next) = apply(&game, action.clone(), fixture()) {
@@ -558,7 +561,7 @@ proptest! {
         actions in prop::collection::vec(any_action(), 0..8)
     ) {
         let (game, accepted) = apply_all(&actions);
-        prop_assert_eq!(game.version() as usize, accepted.len());
+        prop_assert_eq!(game.version(fixture()) as usize, accepted.len());
     }
 
     /// Any run of legal batches ends by day k − 1 = 4, uses at most 2 SARs, and decides each

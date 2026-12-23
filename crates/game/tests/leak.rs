@@ -30,7 +30,7 @@ fn scan(json: &str, moment: Moment) -> Vec<Leak> {
 
 #[test]
 fn a_game_gives_its_moment() {
-    assert_eq!(Moment::from(&Game::start()), on_day(2));
+    assert_eq!(Moment::from(&Game::start(fixture())), on_day(2));
     let caught = Game::Ended {
         outcome: Outcome::Caught,
         decisions: vec![],
@@ -320,7 +320,7 @@ fn every_action() -> Vec<Action> {
 /// Every game reachable on the fixture, from the start, through accepted actions only.
 fn every_game() -> Vec<Game> {
     let mut games = Vec::new();
-    let mut todo = vec![Game::start()];
+    let mut todo = vec![Game::start(fixture())];
     while let Some(game) = todo.pop() {
         for action in every_action() {
             if let Ok(next) = apply(&game, action, fixture()) {
