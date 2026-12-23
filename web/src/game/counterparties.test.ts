@@ -76,6 +76,19 @@ const view = {
       home_received: t.amount_received * rate(t.currency_received),
       alerts: AL_9_DAY_3.includes(t.id) ? ["al_9"] : [],
     })),
+  // EXPECTED.md, "Singled out": al_8's and al_9's day 3.
+  alerts: [
+    {
+      client: "D",
+      rule: "rapid_movement",
+      updates: [{ day: 3, singled_out: [] }],
+    },
+    {
+      client: "D",
+      rule: "round_amounts",
+      updates: [{ day: 3, singled_out: ["t02", "t09", "t20", "t38", "t39"] }],
+    },
+  ],
   facts: {
     first_seen: FIRST_SEEN.map(([client, counterparty, day]) => ({ client, counterparty, day })),
   },
@@ -249,30 +262,25 @@ describe("clientGraph", () => {
     expect(a3.details.get("acc_b1>acc_a1")?.title).toBe("Robin Testwell → ···0001");
   });
 
-  it("marks an edge alerted when any of its payments is in an alert, and says so", () => {
-    // Through day 2, al_9 hasn't opened: D's edges are plain. Through day 3 it holds t20 and t39
-    // to the tours (not t09, paid before any money came in), t17 and t27 from the card company, and t38 from the school.
+  it("marks an edge red when today's alerts single out one of its payments, and names the rule", () => {
+    // On day 3 D's round amounts alert singles out t02, t09, t20 and t39 to the tours and t38 from
+    // the school. Rapid movement holds the card company's t17 and t27 too, but singles out none.
     const d3 = clientGraph(view, client("D"), 3);
     expect(d3.input.edges.map((e) => [e.id, e.tone])).toEqual([
       ["acc_d1>acc_x_tours", "alerted"],
-      ["acc_x_holcards>acc_d1", "alerted"],
+      ["acc_x_holcards>acc_d1", "normal"],
       ["acc_x_school>acc_d1", "alerted"],
     ]);
-    expect(d3.details.get("acc_x_school>acc_d1")?.lines.at(-1)).toBe("In an alert");
+    expect(d3.details.get("acc_x_school>acc_d1")?.lines.at(-1)).toBe("Alert: Round amounts");
+    expect(d3.details.get("acc_x_holcards>acc_d1")?.lines.at(-1)).toBe("First seen day 1");
     const e3edges = clientGraph(view, client("E"), 3).input.edges;
     expect(e3edges.filter((e) => e.tone === "alerted")).toEqual([]);
   });
 
-  it("mutes an alerted edge whose counterparty is quiet today, keeping it red", () => {
-    // As if the day after day 3 brought D nothing: its three counterparties are quiet, and their
-    // edges, in al_9 from day 3, are muted like any quiet edge, but stay red and say so.
+  it("leaves an edge plain on a day whose alerts single out none of its payments", () => {
+    // As if day 4 brought D nothing: day 3's alert is no longer today's.
     const quiet = clientGraph(view, client("D"), 4);
-    expect(quiet.input.edges.map((e) => [e.id, e.tone])).toEqual([
-      ["acc_d1>acc_x_tours", "alerted-muted"],
-      ["acc_x_holcards>acc_d1", "alerted-muted"],
-      ["acc_x_school>acc_d1", "alerted-muted"],
-    ]);
-    expect(quiet.details.get("acc_x_school>acc_d1")?.lines.at(-1)).toBe("In an alert");
+    expect(quiet.input.edges.map((e) => e.tone)).toEqual(["muted", "muted", "muted"]);
   });
 
   it("gives the boxes no details: only edges are selectable", () => {
@@ -313,6 +321,7 @@ describe("clientGraph, both ways", () => {
     clients: [x],
     counterparties: [{ account: "acc_p", name: "P. Partner", number: "9", bank_name: "Other" }],
     transactions: [txn("u1", 1, "acc_p", "acc_x", 100), txn("u2", 2, "acc_x", "acc_p", 40)],
+    alerts: [],
     facts: { first_seen: [{ client: "X", counterparty: "acc_p", day: 1 }] },
   } as unknown as GameView;
 
@@ -329,6 +338,18 @@ describe("clientGraph, both ways", () => {
     expect(clientGraph(mixed as GameView, x, 2).input.edges[0]?.label).toEqual([
       "2× · £180.00 FX",
       "Wire · d1–2",
+    ]);
+  });
+
+  it("mutes a red edge whose counterparty is quiet today", () => {
+    // Round amounts opens on day 3 over days 1 to 3, singling out day 1's payment from P.
+    const alerts = [
+      { client: "X", rule: "round_amounts", updates: [{ day: 3, singled_out: ["u1"] }] },
+    ];
+    const g = clientGraph({ ...both, alerts } as unknown as GameView, x, 3);
+    expect(g.input.edges.map((e) => [e.id, e.tone])).toEqual([
+      ["acc_p>acc_x", "alerted-muted"],
+      ["acc_x>acc_p", "muted"],
     ]);
   });
 

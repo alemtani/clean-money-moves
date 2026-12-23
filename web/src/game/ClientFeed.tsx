@@ -2,12 +2,22 @@ import { useState } from "react";
 import type { ClientView } from "../api/generated/ClientView";
 import type { GameView } from "../api/generated/GameView";
 import { formatPayment } from "../format";
+import { singledOut } from "./alerts";
 import { clientTransactions } from "./clients";
 import { type FeedFilter, filterFeed, filterOptions, NO_FILTER } from "./feed";
 import { TxnTable } from "./TxnTable";
 
-/** Every payment of the client in the view, with every column, filtered. */
-export function ClientFeed({ view, client }: { view: GameView; client: ClientView }) {
+/** Every payment of the client in the view, with every column, filtered. The ones `day`'s alerts
+ * single out are red. */
+export function ClientFeed({
+  view,
+  client,
+  day,
+}: {
+  view: GameView;
+  client: ClientView;
+  day: number;
+}) {
   const [filter, setFilter] = useState<FeedFilter>(NO_FILTER);
   const all = clientTransactions(view, client);
   const txns = filterFeed(client, all, filter);
@@ -17,7 +27,7 @@ export function ClientFeed({ view, client }: { view: GameView; client: ClientVie
         <Filters options={filterOptions(view, client, all)} filter={filter} onChange={setFilter} />
       </div>
       {txns.length === 0 && <p className="hint">No matching payments</p>}
-      <TxnTable view={view} transactions={txns} />
+      <TxnTable view={view} transactions={txns} singled={singledOut(view, client.id, day)} />
     </section>
   );
 }

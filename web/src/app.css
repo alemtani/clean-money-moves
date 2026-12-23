@@ -1273,6 +1273,18 @@ tr.alert-detail td {
 .party + .party {
   border-top: 1px solid var(--line);
 }
+/* What the day's alerts single out: a counterparty, and its payments they mean. */
+.party.alerted,
+.payments li.alerted {
+  background: rgba(255, 93, 108, 0.1);
+  box-shadow: inset 4px 0 0 var(--red);
+}
+.party.alerted {
+  padding-inline: 10px;
+}
+.party .rule {
+  color: var(--red);
+}
 .party summary {
   display: grid;
   grid-template-columns: 1.4em minmax(0, 1fr) auto;

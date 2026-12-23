@@ -1,5 +1,5 @@
 // Alerts as the player reads them (PRD §3.7–3.8): each client's list, the words of a rationale,
-// and the alerts behind a transaction. The server decides every alert and its numbers; this only
+// and the payments a day's alerts single out. The server decides every alert and its numbers; this only
 // orders and words what the view holds.
 import type { AlertRule } from "../api/generated/AlertRule";
 import type { AlertUpdateView } from "../api/generated/AlertUpdateView";
@@ -8,7 +8,7 @@ import type { ClientId } from "../api/generated/ClientId";
 import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
 import type { Rationale } from "../api/generated/Rationale";
-import type { TxnView } from "../api/generated/TxnView";
+import type { TxnId } from "../api/generated/TxnId";
 import { formatAmount, formatShort, formatTime } from "../format";
 
 const RULE: Record<AlertRule, string> = {
@@ -219,9 +219,23 @@ export function alertMeta(alert: AlertView): string {
   );
 }
 
-/** The alerts holding the transaction, in the view's order. */
-export function alertsOf(view: GameView, txn: TxnView): AlertView[] {
-  return view.alerts.filter((a) => txn.alerts.includes(a.id));
+/** The payments a day's alerts single out, each with the alerts that do. */
+export type SingledOut = ReadonlyMap<TxnId, AlertView[]>;
+
+/** What the client's alerts opened or updated on `day` single out, as the server lists it, in the
+ * view's order. It's what turns red. */
+export function singledOut(view: GameView, client: ClientId, day: number): SingledOut {
+  const out = new Map<TxnId, AlertView[]>();
+  for (const alert of view.alerts.filter((a) => a.client === client)) {
+    const update = alert.updates.find((u) => u.day === day);
+    for (const id of update?.singled_out ?? []) out.set(id, [...(out.get(id) ?? []), alert]);
+  }
+  return out;
+}
+
+/** The names of the rules that single out any of the payments, once each. */
+export function ruleNames(singled: SingledOut, txns: TxnId[]): string[] {
+  return [...new Set(txns.flatMap((id) => singled.get(id) ?? []).map((a) => ruleName(a.rule)))];
 }
 
 /** A whole percentage, as a rationale states it. */

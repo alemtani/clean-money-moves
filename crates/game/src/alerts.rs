@@ -8,20 +8,26 @@ use scenario::alerts::{
     similar_amounts, window_start,
 };
 use scenario::{
-    Alert, AlertId, AlertUpdate, ClientId, Currency, Day, Direction, Measured, Scenario, TxnId,
+    AccountId, Alert, AlertId, AlertUpdate, ClientId, Currency, Day, Direction, Measured, Scenario,
+    Txn, TxnId,
 };
 
-use crate::view::{AlertChange, AlertUpdateView, AlertView, Rationale, TxnView};
+use crate::view::{AlertChange, AlertUpdateView, AlertView, FirstSeen, Rationale, TxnView};
 use crate::visibility::usd_to_home;
 
 /// The alerts of the `open` clients, with their updates through `day`, most recently updated
-/// first. Ties keep the scenario's order: rulebook order, then the order they opened.
-pub(crate) fn alert_views(scenario: &Scenario, day: Day, open: &[&ClientId]) -> Vec<AlertView> {
+/// first. `first_seen` is the view's: the day each client met each counterparty. Ties keep the scenario's order: rulebook order, then the order they opened.
+pub(crate) fn alert_views(
+    scenario: &Scenario,
+    day: Day,
+    open: &[&ClientId],
+    first_seen: &[FirstSeen],
+) -> Vec<AlertView> {
     let mut views: Vec<AlertView> = scenario
         .alerts
         .iter()
         .filter(|alert| open.contains(&&alert.client))
-        .filter_map(|alert| as_of(scenario, alert, day))
+        .filter_map(|alert| as_of(scenario, alert, day, first_seen))
         .collect();
     views.sort_by_key(|view| view.rule);
     // Stable: equal times keep rulebook order, then opening order.
@@ -31,13 +37,23 @@ pub(crate) fn alert_views(scenario: &Scenario, day: Day, open: &[&ClientId]) -> 
 
 /// `alert` as it stood at the end of `day`; `None` before it opened. Every update on the day it
 /// opened is its opening; an update on a later day is an update.
-fn as_of(scenario: &Scenario, alert: &Alert, day: Day) -> Option<AlertView> {
+fn as_of(
+    scenario: &Scenario,
+    alert: &Alert,
+    day: Day,
+    first_seen: &[FirstSeen],
+) -> Option<AlertView> {
     let opened = alert.updates.first()?.day;
+    let met: HashMap<&AccountId, Day> = first_seen
+        .iter()
+        .filter(|seen| seen.client == alert.client)
+        .map(|seen| (&seen.counterparty, seen.day))
+        .collect();
     let updates: Vec<AlertUpdateView> = alert
         .updates
         .iter()
         .take_while(|update| update.day <= day)
-        .map(|update| update_view(scenario, update, update.day == opened))
+        .map(|update| update_view(scenario, update, update.day == opened, &met))
         .collect();
     (!updates.is_empty()).then(|| AlertView {
         id: alert.id.clone(),
@@ -52,7 +68,13 @@ fn latest(view: &AlertView) -> (Day, u16) {
     view.updates.last().map_or((0, 0), |u| (u.day, u.minute))
 }
 
-fn update_view(scenario: &Scenario, update: &AlertUpdate, first: bool) -> AlertUpdateView {
+/// `met` is the day the alert's client first dealt with each counterparty.
+fn update_view(
+    scenario: &Scenario,
+    update: &AlertUpdate,
+    first: bool,
+    met: &HashMap<&AccountId, Day>,
+) -> AlertUpdateView {
     AlertUpdateView {
         day: update.day,
         minute: update.minute,
@@ -62,8 +84,44 @@ fn update_view(scenario: &Scenario, update: &AlertUpdate, first: bool) -> AlertU
             AlertChange::Updated
         },
         txns: update.txns.clone(),
+        singled_out: singled_out(scenario, update, met),
         rationale: rationale(scenario, update),
     }
+}
+
+/// The update's transactions its rule is about: a funnel's with a new counterparty, all of them for
+/// similar or round amounts. The other rules measure the client's whole day, so single out none.
+fn singled_out(
+    scenario: &Scenario,
+    update: &AlertUpdate,
+    met: &HashMap<&AccountId, Day>,
+) -> Vec<TxnId> {
+    let is_new = |account| {
+        met.get(account)
+            .is_some_and(|&first| funnel::is_new(first, update.day))
+    };
+    match update.measured {
+        Measured::FunnelIn { .. } | Measured::FunnelOut { .. } => transactions(scenario, update)
+            .filter(|txn| is_new(&txn.from) || is_new(&txn.to))
+            .map(|txn| txn.id.clone())
+            .collect(),
+        Measured::SimilarAmounts { .. } | Measured::RoundAmounts { .. } => update.txns.clone(),
+        Measured::RapidMovement { .. }
+        | Measured::AboveExpectedProfile { .. }
+        | Measured::ChangeFromPrevious { .. }
+        | Measured::ForeignActivity { .. } => vec![],
+    }
+}
+
+/// The transactions an update adds, in time order.
+fn transactions<'a>(
+    scenario: &'a Scenario,
+    update: &'a AlertUpdate,
+) -> impl Iterator<Item = &'a Txn> {
+    scenario
+        .transactions
+        .iter()
+        .filter(|txn| update.txns.contains(&txn.id))
 }
 
 /// The measured numbers against the rule's thresholds, over the rule's window. Rules measure in
@@ -188,10 +246,7 @@ fn change_rationale(
 
 /// The currencies other than the home one in the update's transactions, each once, by code.
 fn foreign_currencies(scenario: &Scenario, update: &AlertUpdate) -> Vec<Currency> {
-    let currencies: BTreeSet<Currency> = scenario
-        .transactions
-        .iter()
-        .filter(|txn| update.txns.contains(&txn.id))
+    let currencies: BTreeSet<Currency> = transactions(scenario, update)
         .flat_map(|txn| [txn.currency_paid, txn.currency_received])
         .filter(|currency| *currency != scenario.case.home_currency)
         .collect();

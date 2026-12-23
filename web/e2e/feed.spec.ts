@@ -143,45 +143,39 @@ test("the raw feed sorts by a column, and back the other way", async ({ page }, 
   await tab(page, "Fixture School of Motoring").click();
   await open(page, "Every payment");
   const references = table(page).locator("tbody td:nth-child(8)");
-  // A reference cell also holds the Alert tag of an alerted row (E's card alerts most of them).
-  const refs = (...texts: string[]) => texts.map((t) => new RegExp(`^${t}(Alert)?$`));
   const header = (name: string) => table(page).getByRole("columnheader", { name });
   await expect(header("Day")).toHaveAttribute("aria-sort", "descending");
 
   await header("Paid").getByRole("button").click();
   await expect(header("Paid")).toHaveAttribute("aria-sort", "descending");
   await expect(header("Day")).not.toHaveAttribute("aria-sort");
-  await expect(references).toHaveText(
-    refs(
-      "FX CONVERSION",
-      "VEHICLE PURCHASE",
-      "LESSONS X10",
-      "BLOCK BOOKING",
-      "INTENSIVE COURSE",
-      "LESSONBOOK",
-      "LESSONBOOK",
-      "LESSONBOOK",
-    ),
-  );
+  await expect(references).toHaveText([
+    "FX CONVERSION",
+    "VEHICLE PURCHASE",
+    "LESSONS X10",
+    "BLOCK BOOKING",
+    "INTENSIVE COURSE",
+    "LESSONBOOK",
+    "LESSONBOOK",
+    "LESSONBOOK",
+  ]);
   await header("Paid").getByRole("button").click();
   await expect(header("Paid")).toHaveAttribute("aria-sort", "ascending");
-  await expect(references.first()).toHaveText(refs("LESSONBOOK")[0]!);
-  await expect(references.last()).toHaveText(refs("FX CONVERSION")[0]!);
+  await expect(references.first()).toHaveText("LESSONBOOK");
+  await expect(references.last()).toHaveText("FX CONVERSION");
 
   await header("Reference").getByRole("button").click();
   await expect(header("Reference")).toHaveAttribute("aria-sort", "ascending");
-  await expect(references).toHaveText(
-    refs(
-      "BLOCK BOOKING",
-      "FX CONVERSION",
-      "INTENSIVE COURSE",
-      "LESSONBOOK",
-      "LESSONBOOK",
-      "LESSONBOOK",
-      "LESSONS X10",
-      "VEHICLE PURCHASE",
-    ),
-  );
+  await expect(references).toHaveText([
+    "BLOCK BOOKING",
+    "FX CONVERSION",
+    "INTENSIVE COURSE",
+    "LESSONBOOK",
+    "LESSONBOOK",
+    "LESSONBOOK",
+    "LESSONS X10",
+    "VEHICLE PURCHASE",
+  ]);
   await shot(page, "raw-sorted", info.project.name);
 });
 

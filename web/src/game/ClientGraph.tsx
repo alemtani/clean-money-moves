@@ -26,8 +26,8 @@ export function ClientGraph({
     <section className="graph-panel" aria-labelledby="graph-title">
       <h4 id="graph-title">Counterparty graph · through day {day}</h4>
       <p className="graph-legend">
-        NEW first seen today · muted: not active today · red: in an alert · thicker: more money ·
-        senders ← client → recipients · both ways underneath
+        NEW first seen today · muted: not active today · red: singled out by today's alerts ·
+        thicker: more money · senders ← client → recipients · both ways underneath
       </p>
       <LayeredGraph
         input={input}

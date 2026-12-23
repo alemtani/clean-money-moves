@@ -62,7 +62,7 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
         counterparties,
         facts,
     } = visible_to(scenario, day, &open);
-    let alerts = alert_views(scenario, day, &open);
+    let alerts = alert_views(scenario, day, &open, &facts.first_seen);
     tag_transactions(&mut transactions, &alerts);
     GameView {
         game_id: game_id.clone(),

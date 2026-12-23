@@ -12,7 +12,7 @@ import {
   ownAccountNote,
   homeEquivalent,
 } from "../format";
-import { alertsOf } from "./alerts";
+import type { SingledOut } from "./alerts";
 import { TxnAlerts } from "./ClientAlerts";
 import { type FeedSort, LATEST_FIRST, type SortKey, sortTxns } from "./feed";
 
@@ -31,15 +31,18 @@ const DESCENDING_FIRST = new Set<SortKey>(["day", "paid", "received"]);
 
 /** The given transactions, the latest day first, in time order within a day, or sorted by the
  * column whose heading was tapped; a second tap reverses it. Rows in `laundering` (the
- * debrief's) are marked. A row in an alert is red, and a tap on it shows its alerts. */
+ * debrief's) are marked. A row in `singled` is red, and a tap on it shows the alerts that single it
+ * out. */
 export function TxnTable({
   view,
   transactions,
   laundering,
+  singled,
 }: {
   view: GameView;
   transactions: TxnView[];
   laundering?: ReadonlySet<TxnId>;
+  singled?: SingledOut;
 }) {
   const [sort, setSort] = useState<FeedSort>(LATEST_FIRST);
   const [open, setOpen] = useState<ReadonlySet<TxnId>>(new Set());
@@ -80,8 +83,8 @@ export function TxnTable({
           {sorted.map((t) => (
             <Fragment key={t.id}>
               <tr
-                className={rowClass(t, laundering)}
-                onClick={t.alerts.length > 0 ? () => toggle(t.id) : undefined}
+                className={rowClass(t, laundering, singled)}
+                onClick={singled?.has(t.id) ? () => toggle(t.id) : undefined}
               >
                 <td className="day">{t.day}</td>
                 <td className="time">{formatTime(t.minute)}</td>
@@ -108,16 +111,16 @@ export function TxnTable({
                 <td className="format">{formatPayment(t.format)}</td>
                 <td className="reference">
                   {t.reference}
-                  {t.alerts.length > 0 && (
+                  {singled?.has(t.id) && (
                     <AlertTag open={open.has(t.id)} onToggle={() => toggle(t.id)} />
                   )}
                   {laundering?.has(t.id) && <span className="sub laundering-tag">Laundering</span>}
                 </td>
               </tr>
-              {open.has(t.id) && (
+              {open.has(t.id) && singled?.has(t.id) && (
                 <tr className="alert-detail">
                   <td colSpan={COLUMNS.length}>
-                    <TxnAlerts alerts={alertsOf(view, t)} home={view.case.home_currency} />
+                    <TxnAlerts alerts={singled.get(t.id)!} home={view.case.home_currency} />
                   </td>
                 </tr>
               )}
@@ -129,15 +132,19 @@ export function TxnTable({
   );
 }
 
-function rowClass(t: TxnView, laundering: ReadonlySet<TxnId> | undefined): string | undefined {
+function rowClass(
+  t: TxnView,
+  laundering: ReadonlySet<TxnId> | undefined,
+  singled: SingledOut | undefined,
+): string | undefined {
   const classes = [
     ...(laundering?.has(t.id) ? ["laundering"] : []),
-    ...(t.alerts.length > 0 ? ["alerted"] : []),
+    ...(singled?.has(t.id) ? ["alerted"] : []),
   ];
   return classes.length > 0 ? classes.join(" ") : undefined;
 }
 
-/** The word "Alert" on an alerted row, so colour isn't the only mark; it opens the row's
+/** The word "Alert" on a red row, so colour isn't the only mark; it opens the row's
  * alerts. The row's own tap does the same, so the button stops the tap going on to it. */
 export function AlertTag({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
