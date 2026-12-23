@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::fixture;
+use common::{fixture, opening_on_day_3};
 use game::{Action, Decided, Decision, DecisionKind, Game, Outcome, Rejected, apply, replay};
 use proptest::prelude::*;
 use scenario::{ClientId, Day};
@@ -492,6 +492,31 @@ fn each_applied_action_adds_1_to_the_version() {
     for (actions, version) in cases {
         assert_eq!(play(&actions).version(fixture()), version, "{actions:?}");
     }
+}
+
+// ── Opening later ───────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn a_case_whose_laundering_starts_on_day_3_opens_on_day_3_at_version_0() {
+    let late = opening_on_day_3();
+    let game = Game::start(&late);
+    assert_eq!(game, playing(3, vec![]));
+    assert_eq!(game.version(&late), 0);
+    assert_eq!(replay(&late, &[]).unwrap(), game);
+}
+
+#[test]
+fn after_a_late_opening_each_action_still_adds_1_to_the_version() {
+    let late = opening_on_day_3();
+    let day_4 = replay(&late, &[edd()]).unwrap();
+    assert_eq!(
+        (day_4.clone(), day_4.version(&late)),
+        (playing(4, vec![]), 1)
+    );
+    // Day 4 is the last day of play, k − 1.
+    let over = replay(&late, &[edd(), edd()]).unwrap();
+    assert_eq!(over, ended(Outcome::MoneyGone, vec![], 4));
+    assert_eq!(over.version(&late), 2);
 }
 
 // ── Properties ──────────────────────────────────────────────────────────────────────────────

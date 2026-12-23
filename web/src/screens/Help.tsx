@@ -105,7 +105,7 @@ export function ReadingATransaction() {
 
 export const HOW_TO_PLAY: Point[] = [
   ["You're the senior analyst.", "Five clients were escalated to you. One is laundering money."],
-  ["One day at a time.", "The case opens at the end of day 2. Read each tab, then press End day."],
+  ["One day at a time.", "The case opens with its first days in. Read each tab, then press End day."],
   [
     "Start from the KYC card.",
     "What the client told the bank to expect. A mismatch is a clue. To close, name exactly what " +

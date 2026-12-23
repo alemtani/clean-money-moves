@@ -180,7 +180,7 @@ fn rankings_cover_every_baseline_on_every_sar_day() {
 
 #[test]
 fn sar_days_run_from_the_opening_day_to_the_day_before_cash_out() {
-    // The game opens on day 2 whatever the scenario: with k = 3 only day 2 is left, with k = 2
+    // The fixture's laundering starts on day 1, so the game opens on day 2: with k = 3 only day 2 is left, with k = 2
     // none. Only the answer key moves; the rankings don't check the transactions' days.
     let mut v = fixture_value();
     v["answer"]["cash_out_day"] = 3.into();
@@ -188,6 +188,16 @@ fn sar_days_run_from_the_opening_day_to_the_day_before_cash_out() {
     assert_eq!(days, [2; 6]);
     v["answer"]["cash_out_day"] = 2.into();
     assert!(rankings(&load(&v)).is_empty());
+}
+
+#[test]
+fn sar_days_start_on_the_first_laundering_day_when_it_is_after_day_2() {
+    // E's laundering starting on day 3 (t21) opens the game that day; k = 5.
+    let mut v = fixture_value();
+    v["answer"]["laundering_txns"] = serde_json::json!(["t21", "t22", "t29", "t30", "t36"]);
+    let mut days: Vec<u8> = rankings(&load(&v)).iter().map(|r| r.day).collect();
+    days.dedup();
+    assert_eq!(days, [3, 4]);
 }
 
 #[test]

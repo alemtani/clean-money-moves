@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::fixture;
+use common::{fixture, opening_on_day_3};
 use game::view::{Bracket, BracketRow, ClientPoints, PointsRule, Score};
 use game::{
     Action, Decided, Decision, DecisionKind, Game, apply, bracket, brackets, credit_of, graded,
@@ -385,6 +385,48 @@ fn a_longer_case_scores_on_its_own_n() {
         total: 759,
     };
     assert_score(&score(&longer, &game, sure).unwrap(), &expected);
+}
+
+// ── A case that opens later ─────────────────────────────────────────────────────────────────
+
+#[test]
+fn a_case_opening_on_day_3_has_no_bracket_before_it() {
+    assert_eq!(
+        brackets(&opening_on_day_3()),
+        vec![
+            caught(1, 3, 300),
+            caught(1, 4, 200),
+            caught(2, 4, 100),
+            not_caught(),
+        ]
+    );
+}
+
+#[test]
+fn a_case_opening_on_day_3_scores_on_the_two_days_it_can_be_decided_on() {
+    // N = 2, max = 10N = 20. A closed on day 3 with r = 2: 2 + 2 × 2 ÷ 2 = 4. B, C and D open:
+    // 2 each. E: 2N × 1 = 4. 300 + ⌊99 × 14 ÷ 20⌋ = 300 + ⌊69.3⌋.
+    let late = opening_on_day_3();
+    let game = replay(&late, &[end_day(&[close("A"), sar("E")])]).unwrap();
+    let open = |client| points(client, PointsRule::OpenInnocent, 2.0);
+    let e = PointsRule::Caught {
+        day: 3,
+        credit: 1.0,
+    };
+    let expected = Score {
+        decision_days: 2,
+        clients: vec![
+            closed("A", 3, 2, 1.0, 4.0),
+            open("B"),
+            open("C"),
+            open("D"),
+            points("E", e, 4.0),
+        ],
+        earned: 14.0,
+        max: 20.0,
+        total: 369,
+    };
+    assert_score(&score(&late, &game, sure).unwrap(), &expected);
 }
 
 // ── Properties ──────────────────────────────────────────────────────────────────────────────
