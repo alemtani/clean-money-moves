@@ -9,7 +9,7 @@
 mod common;
 
 use common::fixture_value;
-use scenario::alerts::compute_rules;
+use scenario::alerts::{compute_rules, funnel};
 use scenario::{
     Alert, AlertId, AlertRule, AlertUpdate, ClientId, Day, Direction, Measured, Minute, Scenario,
     TxnId, from_json,
@@ -193,6 +193,24 @@ fn a_recipient_paid_before_is_no_new_sender() {
         alerts[0].updates[0],
         update(2, 700, &["i1", "i2", "i3", "i4", "i5"], funnel_in(5, 3))
     );
+}
+
+#[test]
+fn a_counterparty_is_new_within_3_days_but_never_from_day_1() {
+    // (first seen, day): day 4's window is days 2 to 4.
+    for (first_seen, day, new) in [
+        (2, 4, true),
+        (2, 5, false),
+        (3, 3, true),
+        (1, 2, false),
+        (1, 3, false),
+    ] {
+        assert_eq!(
+            funnel::is_new(first_seen, day),
+            new,
+            "{first_seen} on {day}"
+        );
+    }
 }
 
 #[test]

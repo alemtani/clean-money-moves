@@ -65,6 +65,11 @@ pub mod funnel {
     pub const MIN_NEW: u32 = 3;
     /// Day 1 is history: every counterparty first appears then, so none is new.
     pub const HISTORY_DAYS: Day = 1;
+
+    /// Whether a counterparty first seen on `first_seen` is new to the window that ends on `day`.
+    pub fn is_new(first_seen: Day, day: Day) -> bool {
+        first_seen >= super::window_start(day, WINDOW_DAYS) && first_seen > HISTORY_DAYS
+    }
 }
 
 /// Activity above expected profile: a day's money in, or money out, above a share of the KYC
@@ -346,22 +351,21 @@ fn rapid_movement<'a>(mine: &[&Movement<'a>], days: &[Day]) -> Vec<Breach<'a>> {
 /// Funnel in or out: distinct counterparties paying in (or paid out) over the window, and how
 /// many of them are new. The alert holds the window's payments that way.
 fn funnel<'a>(mine: &[&Movement<'a>], days: &[Day], direction: Direction) -> Vec<Breach<'a>> {
-    use funnel::{HISTORY_DAYS, MIN_COUNTERPARTIES, MIN_NEW, WINDOW_DAYS};
+    use funnel::{MIN_COUNTERPARTIES, MIN_NEW, WINDOW_DAYS, is_new};
     let mut first_seen: HashMap<&AccountId, Day> = HashMap::new();
     for m in mine {
         first_seen.entry(m.counterparty).or_insert(m.txn.day);
     }
     let mut breaches = Vec::new();
     for &day in days {
-        let from = window_start(day, WINDOW_DAYS);
-        let window: Vec<&Movement> = between(mine, from, day)
+        let window: Vec<&Movement> = between(mine, window_start(day, WINDOW_DAYS), day)
             .into_iter()
             .filter(|m| m.is(direction))
             .collect();
         let parties: BTreeSet<&AccountId> = window.iter().map(|m| m.counterparty).collect();
         let new = parties
             .iter()
-            .filter(|p| first_seen[*p] >= from && first_seen[*p] > HISTORY_DAYS)
+            .filter(|p| is_new(first_seen[*p], day))
             .count();
         let (parties, new) = (parties.len() as u32, new as u32);
         if parties >= MIN_COUNTERPARTIES && new >= MIN_NEW {
