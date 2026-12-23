@@ -8,7 +8,7 @@ import type { ClientId } from "../api/generated/ClientId";
 import type { GameView } from "../api/generated/GameView";
 import type { Rationale } from "../api/generated/Rationale";
 import type { TxnView } from "../api/generated/TxnView";
-import { formatAmount, formatTime } from "../format";
+import { formatAmount, formatShort, formatTime } from "../format";
 
 const RULE: Record<AlertRule, string> = {
   rapid_movement: "Rapid movement of funds",
@@ -49,9 +49,68 @@ export function clientAlerts(view: GameView, client: ClientId): AlertView[] {
   return view.alerts.filter((a) => a.client === client).sort((a, b) => at(b) - at(a));
 }
 
+/** The alerts opened or updated on `day`, apart from those last updated before it. */
+export function splitByDay(
+  alerts: AlertView[],
+  day: number,
+): { today: AlertView[]; earlier: AlertView[] } {
+  return {
+    today: alerts.filter((a) => latestUpdate(a).day === day),
+    earlier: alerts.filter((a) => latestUpdate(a).day !== day),
+  };
+}
+
 /** Every transaction the alert holds so far, in the order its updates added them. */
 export function alertTxnIds(alert: AlertView): string[] {
   return alert.updates.flatMap((u) => u.txns);
+}
+
+/** What an alert measured, in one short line; `rationaleText` has the exact numbers and the rule. */
+export function shortText(rationale: Rationale): string {
+  const days = count(rationale.window_to - rationale.window_from + 1, "day");
+  switch (rationale.rule) {
+    case "rapid_movement":
+      return (
+        `${short(rationale.money_in_usd)} came in, ` +
+        `${short(rationale.money_out_usd)} went straight out`
+      );
+    case "funnel_in":
+      return `${count(rationale.senders, "sender")} in ${days}, ${rationale.new_senders} new`;
+    case "funnel_out":
+      return (
+        `${count(rationale.recipients, "recipient")} in ${days}, ` +
+        `${rationale.new_recipients} new`
+      );
+    case "above_expected_profile": {
+      const over = (amount: number, expected: number, way: string) =>
+        `${short(amount)} ${way}, ${short(expected)} expected`;
+      return [
+        ...(rationale.in_over
+          ? [over(rationale.money_in_usd, rationale.expected_in_usd, "in")]
+          : []),
+        ...(rationale.out_over
+          ? [over(rationale.money_out_usd, rationale.expected_out_usd, "out")]
+          : []),
+      ].join("; ");
+    }
+    case "change_from_previous":
+      return (
+        `${short(rationale.volume_usd)} moved, ` +
+        usualDay(rationale.volume_usd, rationale.previous_average_usd)
+      );
+    case "similar_amounts": {
+      const [low, high] = [short(rationale.lowest_usd), short(rationale.highest_usd)];
+      const size = low === high ? low : `${low} to ${high}`;
+      return `${count(rationale.count, "payment")} ${rationale.direction}, ${size} each`;
+    }
+    case "round_amounts":
+      return `${count(rationale.count, "payment")} in round thousands`;
+    case "foreign_activity":
+      return (
+        `${short(rationale.foreign_usd)} in foreign currency, ` +
+        usualDay(rationale.foreign_usd, rationale.previous_average_usd)
+      );
+  }
 }
 
 /** The measured numbers against the rule, in words. */
@@ -120,6 +179,19 @@ function span(from: number, to: number): string {
 
 function usd(amount: number): string {
   return formatAmount(amount, "USD");
+}
+
+function short(amount: number): string {
+  return formatShort(amount, "USD");
+}
+
+/** A day's amount as a multiple of the average day before it: "15×", or "4.4×" under ten. */
+function usualDay(amount: number, average: number): string {
+  if (average === 0) return "none before";
+  const multiple = (amount / average).toLocaleString("en-GB", {
+    maximumFractionDigits: amount / average < 10 ? 1 : 0,
+  });
+  return `${multiple}× its usual day`;
 }
 
 /** "1 sender", "6 senders". */

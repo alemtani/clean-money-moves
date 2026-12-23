@@ -16,6 +16,16 @@ export function formatAmount(amount: number, currency: Currency): string {
   return new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(amount);
 }
 
+/** An amount to read at a glance: "£607", "£2.8k", "£2.28m". Its exact figure is a tap away. */
+export function formatShort(amount: number, currency: Currency): string {
+  return new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency,
+    notation: "compact",
+    ...(amount < 1000 ? { maximumFractionDigits: 0 } : { maximumSignificantDigits: 3 }),
+  }).format(amount);
+}
+
 const PAYMENT: Record<PaymentFormat, string> = {
   ach: "ACH",
   bitcoin: "Bitcoin",
