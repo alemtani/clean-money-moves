@@ -1,14 +1,15 @@
-// A pop-up over the current screen: the case's briefing, or help. Which one is open is view state,
+// A pop-up over the current screen: the case's briefing, help, or the player's account. Which one is open is view state,
 // kept in the history entry rather than the hash: Back closes it, a refresh keeps it open, and the
 // screen under it keeps its own route.
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
-export type Overlay = "briefing" | "help";
+const OVERLAYS = ["briefing", "help", "account"] as const;
+export type Overlay = (typeof OVERLAYS)[number];
 
 /** The overlay a history entry's state names, if any. */
 export function overlayOf(state: unknown): Overlay | null {
   const overlay = (state as { overlay?: unknown } | null)?.overlay;
-  return overlay === "briefing" || overlay === "help" ? overlay : null;
+  return OVERLAYS.find((known) => known === overlay) ?? null;
 }
 
 interface Overlays {

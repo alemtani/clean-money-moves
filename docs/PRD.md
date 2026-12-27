@@ -285,7 +285,8 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 - **Web:** an axum JSON API and a mobile-first TypeScript (React) browser app that holds the days already released and draws them locally. The north star is an app-store mobile app (out of scope now), wrapping the same app or reusing the same API. axum supports SSE and WebSockets natively for multiplayer later. Details: `docs/DESIGN.md` §6.
 - **Model calls, at game end only:** Jev grades the reasons (§3.6), and the Claude API writes the debrief's feedback (§3.9). There is no model call during gameplay. API keys stay on the server.
 - **Hidden information stays on the server.** The browser never receives the launderer's identity, laundering labels, the cash-out day, the right decisions and reasons, or future days' transactions and alert updates before the debrief.
-- **Durable sessions:** a game in progress survives a page refresh and a server restart. No accounts or sign-in, but every request is authorized with an anonymous session token, and a player can only reach their own games.
+- **Durable sessions:** a game in progress survives a page refresh and a server restart. Every request is authorized with a session token, and a player can only reach their own games.
+- **Sign-in is optional.** Anyone can play as a guest. Signing in with Google keeps a player's games across devices and gives them a unique alias, the only name other players may see. The email address is stored and never shown; a privacy page says what's kept.
 - Architecture, storage, and data flow are settled in the design review (§10, step 3) before implementation.
 
 ## 6. Testing and evals
@@ -314,9 +315,9 @@ The bar is first-SAR accuracy, measured in playtests. The second SAR is a safety
 
 ## 9. Scope
 
-**In scope (Phase 1):** day-by-day single-player game as a senior analyst (KYC cards, alerts from a rulebook, a decision per client each day with a free-text reason, the bracket score), 3 curated scenarios, words explained on a tap and a short help page, the debrief with tailored feedback, a mobile-friendly web UI, durable sessions, and the Jev checks.
+**In scope (Phase 1):** day-by-day single-player game as a senior analyst (KYC cards, alerts from a rulebook, a decision per client each day with a free-text reason, the bracket score), 3 curated scenarios, words explained on a tap and a short help page, the debrief with tailored feedback, a mobile-friendly web UI, durable sessions, signing in with Google, and the Jev checks.
 
-**Out of scope:** how crypto exchanges work (crypto transactions are shown, but there's no special mechanic for them); playing *as* the launderer in single player; a native mobile app; real EDD and CDD workflows (requests for information, documents); ranking scores across players (percentiles, leaderboards); denying or blocking transactions; user accounts and sign-in, progress tracking, analytics; any model call during gameplay (Jev's grading and the debrief both run at game end); an AI agent that plays scenarios end to end; cash-threshold reporting (CTR) and structuring, which need per-country rules and data that structures (a scenario-specific threshold, shown only where its cash clearly structures, is a possible extension); ML model training (GNN, GBDT, etc.); collecting multiplayer data.
+**Out of scope:** how crypto exchanges work (crypto transactions are shown, but there's no special mechanic for them); playing *as* the launderer in single player; a native mobile app; real EDD and CDD workflows (requests for information, documents); ranking scores across players (percentiles, leaderboards); denying or blocking transactions; signing in with an email and password or anyone but Google, progress tracking, analytics; any model call during gameplay (Jev's grading and the debrief both run at game end); an AI agent that plays scenarios end to end; cash-threshold reporting (CTR) and structuring, which need per-country rules and data that structures (a scenario-specific threshold, shown only where its cash clearly structures, is a possible extension); ML model training (GNN, GBDT, etc.); collecting multiplayer data.
 
 ## 10. Dev plan (Phase 1)
 

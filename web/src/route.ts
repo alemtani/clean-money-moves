@@ -58,12 +58,12 @@ function remember(hash: string): Route {
   return route;
 }
 
-/** The current route, the notice the last `go` left for it, and a way to go to another one. */
-export function useRoute(): { route: Route; notice: string | null; go: Go } {
+/** The current route (opening with `firstNotice`), the notice the last `go` left for it, and a way to go to another one. */
+export function useRoute(firstNotice: string | null = null): { route: Route; notice: string | null; go: Go } {
   const [state, setState] = useState(() => {
     const hash = startHash(location.hash, localStorage.getItem(LAST_ROUTE_KEY));
     if (hash !== location.hash) history.replaceState(null, "", hash);
-    return { route: remember(hash), notice: null as string | null };
+    return { route: remember(hash), notice: firstNotice };
   });
   // Back, Forward and links: no notice.
   useEffect(() => {
