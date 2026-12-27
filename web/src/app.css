@@ -817,8 +817,7 @@ details.typology summary {
 .alert details[open] .alert-rule::after {
   content: " ▾" / "";
 }
-.alert p,
-.alert-txns {
+.alert p {
   margin: 0 0 6px;
   padding-left: 12px;
   font-size: 12px;
@@ -845,15 +844,19 @@ details.typology summary {
   color: var(--accent);
   cursor: pointer;
 }
-.alert-txns {
-  display: grid;
-  gap: 2px;
+/* Who an alert counted, in groups. */
+.alert-parties {
+  margin: 0 0 10px;
 }
-.alert-txns li {
-  padding: 0;
-  color: var(--muted);
-  background: none;
-  border: 0;
+.alert-parties h5 {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--bright);
+}
+.alert-parties .sub {
+  margin: 0;
+  font-size: 12px;
 }
 .txn-alerts {
   margin: 6px 0 0;

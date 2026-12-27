@@ -1,12 +1,10 @@
+import { type ReactNode, useState } from "react";
 import type { AlertView } from "../api/generated/AlertView";
 import type { ClientView } from "../api/generated/ClientView";
 import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
-import type { TxnView } from "../api/generated/TxnView";
-import { accountName, formatAmount, formatTime } from "../format";
 import {
   alertMeta,
-  alertTxnIds,
   clientAlerts,
   latestUpdate,
   marker,
@@ -16,7 +14,11 @@ import {
   shortText,
   splitByDay,
 } from "./alerts";
-import { directionOf } from "./feed";
+import { PartyRow, totalText } from "./CounterpartyList";
+import { alertParties, type CounterpartyRow, type Total, totals } from "./counterpartyList";
+
+/** Rows shown in each group of an alert before the rest fold into "N more". */
+const ROWS = 5;
 
 /** The client's alerts on `day`, one short line each, most recently updated first; the ones last
  * updated before it are folded underneath. `today` is the game's day, which `day` may be before. */
@@ -35,7 +37,7 @@ export function ClientAlerts({
   const list = (alerts: AlertView[]) => (
     <ul className="alert-list">
       {alerts.map((a) => (
-        <AlertItem key={a.id} view={view} client={client} alert={a} day={day} />
+        <AlertItem key={a.id} view={view} client={client} alert={a} day={day} today={today} />
       ))}
     </ul>
   );
@@ -56,22 +58,24 @@ export function ClientAlerts({
 }
 
 /** One alert: what it measured in a short line, its rule and its marker on `day`, or the day it
- * was last updated. A tap opens what the rule looks for, the exact numbers against it, and its transactions. */
+ * was last updated. A tap opens what the rule looks for, the exact
+ * numbers against it, and who it counted. */
 function AlertItem({
   view,
   client,
   alert,
   day,
+  today,
 }: {
   view: GameView;
   client: ClientView;
   alert: AlertView;
   day: number;
+  today: number;
 }) {
   const mark = marker(alert, day);
   const name = ruleName(alert.rule);
   const last = latestUpdate(alert);
-  const txns = alertTxnIds(alert).flatMap((id) => view.transactions.filter((t) => t.id === id));
   return (
     <li className="alert" aria-label={`${name} alert`}>
       <details>
@@ -87,24 +91,91 @@ function AlertItem({
         <p>{ruleMeaning(alert.rule)}</p>
         <p>{rationaleText(last.rationale, view.case.home_currency)}</p>
         <p className="sub">{alertMeta(alert)}</p>
-        <ul className="alert-txns">
-          {txns.map((t) => (
-            <li key={t.id}>{txnLine(view, client, t)}</li>
-          ))}
-        </ul>
+        <AlertParties view={view} client={client} alert={alert} today={today} />
       </details>
     </li>
   );
 }
 
-/** "d3 15:00 · out → Outback Tours Test Pty · A$12,000.00", on the client's side. */
-function txnLine(view: GameView, client: ClientView, t: TxnView): string {
-  const into = directionOf(client, t) === "in";
-  const amount = into
-    ? formatAmount(t.amount_received, t.currency_received)
-    : formatAmount(t.amount_paid, t.currency_paid);
-  const way = into ? `in ← ${accountName(view, t.from)}` : `out → ${accountName(view, t.to)}`;
-  return `d${t.day} ${formatTime(t.minute)} · ${way} · ${amount}`;
+/** Who the alert counted, a row each: first those who are new in the days it measured, then those
+ * seen before, each with the most money first. Without both there's nothing to tell apart, so no
+ * headings. */
+function AlertParties({
+  view,
+  client,
+  alert,
+  today,
+}: {
+  view: GameView;
+  client: ClientView;
+  alert: AlertView;
+  today: number;
+}) {
+  const { fresh, known } = alertParties(view, client, alert);
+  const last = latestUpdate(alert).day;
+  const singled = new Map(alert.updates.flatMap((u) => u.singled_out).map((id) => [id, alert]));
+  const group = (rows: CounterpartyRow[], title: string) =>
+    rows.length > 0 && (
+      <PartyGroup
+        title={fresh.length > 0 && known.length > 0 ? `${rows.length} ${title}` : null}
+        totals={totals(
+          client,
+          rows.flatMap((r) => r.payments),
+        )}
+        rows={rows}
+        home={view.case.home_currency}
+        row={(r) => (
+          <PartyRow
+            key={r.key}
+            client={client}
+            row={r}
+            home={view.case.home_currency}
+            day={last}
+            when={last === today ? "today" : `on day ${last}`}
+            singled={singled}
+          />
+        )}
+      />
+    );
+  return (
+    <>
+      {group(fresh, "new")}
+      {group(known, "seen before")}
+    </>
+  );
+}
+
+function PartyGroup({
+  title,
+  totals,
+  rows,
+  home,
+  row,
+}: {
+  title: string | null;
+  totals: Total[];
+  rows: CounterpartyRow[];
+  home: Currency;
+  row: (r: CounterpartyRow) => ReactNode;
+}) {
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, ROWS);
+  const more = rows.length - shown.length;
+  return (
+    <div className="alert-parties">
+      {title !== null && (
+        <h5>
+          {title} · {totalText(totals, home)}
+        </h5>
+      )}
+      <ul className="party-list">{shown.map(row)}</ul>
+      {more > 0 && (
+        <button className="unfold" onClick={() => setAll(true)}>
+          {more} more
+        </button>
+      )}
+    </div>
+  );
 }
 
 /** The alerts that single out one transaction, each with its rule and what it measured. */
