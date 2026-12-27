@@ -74,7 +74,6 @@ s = pd.read_parquet(d.INTERIM / "client_stats.parquet")
 m = m[m.laundering_accts > 1].join(s[["n_accts", "n_txn"]])
 print("clients with >=2 accounts touching laundering:", len(m))
 print("of those with a playable feed (<= 400 txns in days 1-10):", (m.n_txn <= 400).sum())
-m.sort_values("labeled_txns", ascending=False).head(8)
 
 # %%
 cells = pl.groupby(["pattern_id", "typology", "bank"]).agg(entities=("entity", "nunique"), visible=("txn_id", "nunique")).reset_index()
@@ -87,7 +86,7 @@ multi.typology.value_counts()
 # Innocent AMLworld activity is highly **recurring**: the same counterparty and the same amount, day after day.
 # Laundering hops are almost all **one-off**. Counting a client's one-off (counterparty, amount) transactions
 # separates launderers from innocents better than any PRD §6 heuristic. It's the "real red flag" the game can
-# teach, and it also needs to become a baseline and a decoy target (see 03).
+# teach, and it also needs to become a baseline and a decoy target.
 
 # %%
 cand = pd.read_parquet(d.INTERIM / "candidates_filtered.parquet")

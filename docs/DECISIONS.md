@@ -8,7 +8,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 ## Clients
 
-- **Default.** A client is an entity from `HI-Small_accounts.csv` and may hold several accounts at the bank (pattern 183's launderer does). No pattern routes through two accounts of one entity, so separate entities are never merged into one client.
+- **Default.** A client is an entity from `HI-Small_accounts.csv` and may hold several accounts at the bank. No pattern routes through two accounts of one entity, so separate entities are never merged into one client.
 
 ## Profiles and decoys
 
@@ -22,7 +22,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - **Default.** No client gets a sector AML guidance treats as high risk (car dealers, precious metals, casinos, money transfer, real estate, art, crypto), nor a themed one that is (bookies, bingo halls, arcades, charity shops, bureaux de change, launderettes). No client or counterparty name uses shell-company words ("Holdings", "Capital", "Global", "Trading", "Consulting"), and no counterparty name carries a legal-form suffix ("LLC", "Inc", "GmbH", "Ltd"). Checked in the content review.
 - Banks get names fitting their country, accounts get numbers in their country's style, so a game can't be looked up in the public dataset. Bank-name lists (parodies topped up with invented names) are content in the admin repository; account-number styles are code, as facts about a country. Our bank's name comes from the content; every other bank's comes from a seeded shuffle blind to what its accounts do.
 - Timestamps go through one monotone time-of-day warp per scenario: same day, same order, same regularity, different times (DESIGN.md §5.3).
-- Each scenario has at least 2 hard decoys, each targeting a recorded misconception (PRD §4.2). No decoy is built to imitate the one-off-counterparty signal. A naturally busy innocent client with many new counterparties is one decoy type, not required (v1 uses it in 211 and 28); its lesson is to look for counterparties that pay once and never return, arriving over several days, with money that moves on. Decoys first picked for near-$10k cash stay, as "cash-heavy means suspicious" decoys.
+- Each scenario has at least 2 hard decoys, each targeting a recorded misconception (PRD §4.2). No decoy is built to imitate the one-off-counterparty signal. A naturally busy innocent client with many new counterparties is one decoy type, not required; its lesson is to look for counterparties that pay once and never return, arriving over several days, with money that moves on. Decoys first picked for near-$10k cash stay, as "cash-heavy means suspicious" decoys.
 - Scenario 28 has a British theme (cast in the admin repository's draft). At most two food and drink clients per set. Both cash-heavy decoys (A and B) stay; swap one if playtests show the case is too obvious. The football club decoy stays: football isn't on the high-risk list, and the UK's 2025 risk assessment calling clubs an emerging risk makes it better bait.
 
 ## Time
@@ -43,7 +43,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 ## Typologies
 
-- v1 uses fan-in, fan-out and gather-scatter. Scatter-gather is excluded: from one bank it looks like plain fan-in or fan-out. Cycle, stack, bipartite and random appear only in debrief explanations.
+- A case's typology is one a single bank can see whole: fan-in, fan-out or gather-scatter. Scatter-gather is excluded: from one bank it looks like plain fan-in or fan-out. Cycle, stack, bipartite and random appear only in debrief explanations.
 
 ## Cash (no CTR)
 
@@ -73,8 +73,8 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 ## Scenario picks
 
-- v1: fan-in 183 (Germany Bank #18), fan-out 211 (Japan Bank #8), gather-scatter 28 (UK Bank #29). 28 was chosen over 15 (only 2 inflows before paying out, *k* = 5). 211's set uses `800A60A40` in place of `800A5D9E0`, so no baseline picks its launderer. Every scenario must pass all five baselines (A5) on every SAR day. Drafts are in the admin repository.
-- 28 goes first: reviewed, frozen and built end to end before 183 and 211 are reviewed.
+- v1 has three cases. Scenario 28 (UK Bank #29) is gather-scatter, chosen over 15 (only 2 inflows before paying out, *k* = 5). The picks for the others, with their reasons, are in the admin repository. Every scenario must pass all five baselines (A5) on every SAR day.
+- 28 goes first: reviewed, frozen and built end to end before the other two are reviewed.
 - A scenario doesn't ship every dataset transaction. The extractor thins each client's background activity to what a player can read in one day's graph and table, keeping its shape (regular counterparties, formats, rhythm), and keeps every laundering transaction. Lint and the baselines run on what ships. The amount kept is set per scenario at freeze and tuned in playtests. "Nothing is dropped" above is about the display, not extraction.
 
 ## Game flow (design step 3)
@@ -117,14 +117,15 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - A reason over 500 characters is `400` at the request, not a game rule in `apply`: a lower cap later must never stop a stored game from replaying. A missing or blank reason on a close or SAR is a game rule (`422`).
 - **Default.** The counterparty graph is plain SVG with its own layered layout, no graph library.
 - SQLite through `rusqlite`, one connection behind a mutex, on `spawn_blocking`. A shipped migration is never edited: a schema change is a new migration.
-- This repository is public. Scenario files, extractor configs, seeds and drafts live in the private admin repository and reach the server at deploy; the public repo has a hand-written fixture. Git history and the public dataset can still give answers away; accepted, since a cheater only spoils their own game (DESIGN.md §6.9).
+- This repository is public. Scenario files, extractor configs, seeds and drafts live in the private admin repository and reach the server at deploy; the public repo has a hand-written fixture. The public dataset can still give answers away; accepted, since a cheater only spoils their own game (DESIGN.md §6.9).
+- Nothing public gives a ranked case away: docs, commits, PRs, issues and screenshots never name its pattern, cash-out day or clients. Scenario 28 is guided practice, so it may be shown. Public evidence uses the fixture or 28; anything from a ranked case goes to the user privately.
 - HI-Small is CDLA-Sharing-1.0: the game credits IBM's AMLworld and links the licence in Help's credits and in the README.
 
 ## Implementation plan (step 4)
 
 - Milestones: M0 contract → M1 core flow end to end on the fixture (tracks A data, B Rust core, C web, D deploy) → M2 → M3 → step 5. The core flow includes tokens, ownership, storage with resume by replay, `If-Match`, idempotency and the dev reset, since every endpoint depends on them.
   - **M2, features** (parallel): the theme; visualizations (graph, day slider, grouping, first-appearance and muted markers); the deterministic debrief (reveal, highlighted laundering, typology and flow graph, walkthrough, decoys, SAR timeline); LLM feedback (background call, polling, retry, grounding check; `debriefs` is migration 2); the give-up button with its `gave_up` E2E test, and the full case list; primer, info tab and About screen.
-  - **M3, content and freeze:** rich content for 28, reviewed, then frozen (its profiles are agreed; its debrief text, walkthrough, F's cash cover story and E's cheque direction are settled before freeze); then 183 and 211: review, content, lint and baselines, freeze.
+  - **M3, content and freeze:** rich content for 28, reviewed, then frozen (its profiles are agreed; its debrief text, walkthrough, F's cash cover story and E's cheque direction are settled before freeze); then the other two: review, content, lint and baselines, freeze.
   - **Step 5:** feedback eval, the Jev checks, phone playtests.
 - **Name.** The product is Clean Money Moves everywhere a player or reader sees it, repository names included (GitHub redirects the old ones). The browser storage keys (`ftml.*`) and the Fly app keep the old name: renaming the token's key would drop every existing player's identity, and a new app name means a new Fly app.
 - **Theme.** Dark only: a trading desk lettered like a console (JetBrains Mono throughout, capitals for headings, buttons and labels, one teal accent, red for a wrong SAR and the confirm of something that can't be undone). Fonts are bundled with the app (`@fontsource`), not fetched from a font service.
