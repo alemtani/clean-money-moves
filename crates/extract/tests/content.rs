@@ -88,7 +88,7 @@ fn content_toml_gives_every_section() {
     assert_eq!(c.debrief.decoys.len(), 2);
     assert_eq!(c.debrief.reasons.len(), 5);
     assert_eq!(c.debrief.reasons[4].samples.vague, ["something's off"]);
-    assert_eq!(c.debrief.walkthrough[1].day, 4);
+    assert_eq!(c.debrief.walkthrough[1].day, 3);
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn a_reference_keyed_by_anything_but_a_row_is_refused() {
 #[test]
 fn the_case_comes_from_content_and_the_players_bank() {
     let (d, s) = joined();
-    assert_eq!(s.format_version, 6);
+    assert_eq!(s.format_version, 7);
     assert_eq!(s.id, ScenarioId::new("synthetic"));
     assert_eq!(s.version, 1);
     assert_eq!(s.case.title, "Five on Synthetic Street");
@@ -387,6 +387,7 @@ fn the_debrief_text_comes_from_content() {
     assert_eq!(s.answer.typology_text, c.typology_text);
     assert_eq!(s.answer.launderer_text, c.launderer_text);
     assert_eq!(s.answer.walkthrough, c.walkthrough);
+    assert_eq!(s.answer.report_from_day, Some(4));
     assert_eq!(s.answer.decoys, c.decoys);
     assert_eq!(s.answer.reasons, c.reasons);
 }

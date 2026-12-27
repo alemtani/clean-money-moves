@@ -128,12 +128,14 @@ source_of_funds = "Tea sales."
 
 [debrief]
 typology_text = "Gather-scatter: money gathered from several senders, then scattered."
+report_from_day = 4
 
 [debrief.launderer_text]
-normal = "Small card sales."
-changed = ["Large payments in from abroad", "Paid straight back out the same day"]
 why = "The shop was a pass-through."
-when_visible = "From day 3."
+
+[[debrief.walkthrough]]
+day = 2
+text = "Small card sales, as every day."
 
 [[debrief.walkthrough]]
 day = 3
@@ -142,6 +144,10 @@ text = "A large payment arrives from a German account."
 [[debrief.walkthrough]]
 day = 4
 text = "Two more large payments arrive."
+
+[[debrief.walkthrough]]
+day = 5
+text = "The last of the money goes out."
 
 [[debrief.decoys]]
 client = "A"

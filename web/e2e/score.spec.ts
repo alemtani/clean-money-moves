@@ -25,6 +25,9 @@ const points = (page: Page) =>
   page.getByRole("list", { name: "Points by client" }).getByRole("listitem");
 const brackets = (page: Page) => page.getByRole("table", { name: "Brackets" }).getByRole("row");
 
+/** The score opens to how it was worked out. */
+const openTheScore = (page: Page) => page.locator("section.score summary").click();
+
 async function openTheGame(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start" }).click();
@@ -41,6 +44,8 @@ async function seeTheDebrief(page: Page) {
   await expect(heading(page)).toHaveText("You caught the launderer");
   await page.getByRole("link", { name: "See the debrief" }).click();
   await expect(page.getByRole("heading", { name: "Debrief" })).toBeVisible();
+  await expect(page.getByText(/^Bracket:/)).toBeHidden();
+  await openTheScore(page);
 }
 
 test("a first-attempt catch on day 2 scores 559, with its bracket and rubric", async ({
@@ -104,6 +109,7 @@ test("giving up scores in the bottom bracket, the launderer never reported", asy
   await page.getByRole("button", { name: "Give up" }).click();
   await page.getByRole("button", { name: "Confirm give up" }).click();
   await page.getByRole("link", { name: "See the debrief" }).click();
+  await openTheScore(page);
   await expect(page.getByRole("heading", { name: "Your score: 39" })).toBeVisible();
   await expect(page.getByText("Bracket: Not caught (0–99).")).toBeVisible();
   await expect(points(page).last()).toHaveText(`${E} · 0 pointsNever reported, the launderer: 0`);

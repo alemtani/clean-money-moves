@@ -1,5 +1,5 @@
 {
-  "format_version": 6,
+  "format_version": 7,
   "id": "fixture",
   "version": 1,
   "case": {
@@ -214,13 +214,7 @@
       { "day": 1, "minute": 1380, "from": "acc_h_u1", "to": "acc_x_s2", "amount_paid": 1250.0, "currency_paid": "GBP", "format": "ach" }
     ],
     "launderer_text": {
-      "normal": "About £50 a day in lesson fees from one booking platform. [leak:launderer-normal]",
-      "changed": [
-        "Days 1–2: three strangers each paid in once, from three different banks. [leak:launderer-changed]",
-        "Days 3–4: money converted to euros and dollars and paid to new recipients abroad."
-      ],
-      "why": "A small, steady business suddenly gathered money from strangers and sent it abroad. [leak:launderer-why]",
-      "when_visible": "Strangers paying once were visible from day 2; the payments abroad on days 3 and 4. [leak:launderer-when]"
+      "why": "A small, steady business suddenly gathered money from strangers and sent it abroad. [leak:launderer-why]"
     },
     "walkthrough": [
       { "day": 1, "text": "Everything is new on day 1. [leak:walkthrough-1]" },
@@ -229,6 +223,7 @@
       { "day": 4, "text": "It converts to dollars and pays another new recipient abroad. [leak:walkthrough-4]" },
       { "day": 5, "text": "Cash-out: pounds go to a new recipient at 00:50. [leak:walkthrough-5]" }
     ],
+    "report_from_day": 3,
     "decoys": [
       { "client": "A", "misconception": "Lots of cash means suspicious.", "explanation": "The same cash payment to the same supplier every day. [leak:decoy-A]" },
       { "client": "C", "misconception": "Many senders in a day means fan-in.", "explanation": "One day of renewals, and the money stayed put. [leak:decoy-C]" },

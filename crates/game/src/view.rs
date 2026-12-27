@@ -6,8 +6,7 @@
 
 use scenario::{
     AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, Day, Direction,
-    ExpectedActivity, LaundererText, Minute, PaymentFormat, ScenarioId, TxnId, Typology,
-    WalkthroughStep, Weekday,
+    ExpectedActivity, Minute, PaymentFormat, ScenarioId, TxnId, Typology, Weekday,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -380,18 +379,20 @@ pub struct DebriefView {
     pub last_day: Day,
     pub verdict: Verdict,
     pub launderer: ClientId,
+    /// Who it was, in words.
+    pub reveal: String,
     pub cash_out: CashOut,
     pub typology: Typology,
     pub typology_text: String,
-    pub launderer_text: LaundererText,
     /// The launderer's transactions, days 1 to *k*: either side in one of its accounts.
     pub launderer_transactions: Vec<TxnView>,
     /// The external accounts in `launderer_transactions`, in order of first appearance.
     pub counterparties: Vec<CounterpartyView>,
     pub laundering_txns: Vec<TxnId>,
     pub flow: FlowGraph,
-    pub walkthrough: Vec<WalkthroughStep>,
-    pub sars: Vec<DebriefSar>,
+    pub trail: Trail,
+    /// The innocent clients, in the scenario's order.
+    pub others: Vec<OtherClient>,
     /// The game's bracket: when, and on which attempt, the launderer was caught.
     pub bracket: BracketRow,
     /// Every bracket the scenario has, highest first: the rubric that set `bracket`.
@@ -416,21 +417,62 @@ pub enum Grading {
     Failed,
 }
 
-/// A SAR in the debrief, with its decoy's note when it was a wrong SAR on a decoy.
+/// The launderer's days, with the player's own moves on them, in words (PRD §3.9).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct DebriefSar {
-    #[serde(flatten)]
-    pub sar: SarView,
-    pub decoy: Option<DecoyNote>,
+pub struct Trail {
+    /// The days up to the player's last move on the launderer, then those after it.
+    pub sections: Vec<TrailSection>,
+    /// What the money was for.
+    pub ending: String,
 }
 
-/// Why a decoy looked suspicious, and why it isn't a red flag here.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct DecoyNote {
-    pub misconception: String,
-    pub explanation: String,
+pub struct TrailSection {
+    pub heading: Option<String>,
+    pub days: Vec<TrailDay>,
+}
+
+/// One day of the trail, in the order it's read.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TrailDay {
+    pub day: Day,
+    /// The alerts that opened on the launderer that day, each in a few words.
+    pub new_alerts: Vec<String>,
+    /// What the launderer did.
+    pub text: String,
+    /// Only on the first day with enough evidence to report.
+    pub report_here: Option<ReportHere>,
+    /// What the player did about the launderer; `None` once they no longer could.
+    pub you: Option<PlayerMove>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ReportHere {
+    pub line: String,
+    /// The reason a strong report would give.
+    pub strong_reason: String,
+}
+
+/// What the player did about a client, with the reason they gave if it needed one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PlayerMove {
+    pub line: String,
+    pub reason: Option<String>,
+}
+
+/// An innocent client in the debrief: what the player did, then what a right reason says.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct OtherClient {
+    pub client: ClientId,
+    pub name: String,
+    pub you: PlayerMove,
+    pub right_reason: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

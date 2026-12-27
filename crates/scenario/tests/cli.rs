@@ -47,11 +47,11 @@ fn a_file_with_a_lint_problem_fails_and_names_it() {
 
 #[test]
 fn a_file_that_does_not_parse_fails() {
-    let bad = broken_copy(|t| t.replace(r#""format_version": 6"#, r#""format_version": 7"#));
+    let bad = broken_copy(|t| t.replace(r#""format_version": 7"#, r#""format_version": 8"#));
     let out = run(&[&bad.path]);
     assert_eq!(out.status.code(), Some(1));
     assert!(
-        stdout(&out).contains("format version 7"),
+        stdout(&out).contains("format version 8"),
         "{}",
         stdout(&out)
     );

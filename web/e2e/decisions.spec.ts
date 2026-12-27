@@ -25,6 +25,10 @@ const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 const tabs = (page: Page) => page.getByRole("tab");
 const heading = (page: Page) => page.getByRole("heading", { level: 2 });
 const endDayButton = (page: Page) => page.getByRole("button", { name: "End day" });
+const trail = (page: Page) =>
+  page.getByRole("list", { name: "The trail", exact: true }).getByRole("listitem");
+const others = (page: Page) =>
+  page.getByRole("list", { name: "The other four" }).getByRole("listitem");
 const sars = (page: Page) => page.getByRole("list", { name: "Your SARs" }).getByRole("listitem");
 const resolved = (page: Page) => page.getByRole("list", { name: "Resolved" }).getByRole("listitem");
 // The verdict screen's line on the SAR that ended the game, the first status on the page.
@@ -72,8 +76,12 @@ test("caught: a SAR on the launderer and a close, the same night", async ({ page
   await shot(page, "verdict-caught", info.project.name);
 
   await page.getByRole("link", { name: "See the debrief" }).click();
-  await expect(page.getByText("Ended on day 2")).toBeVisible();
-  await expect(sars(page).first()).toContainText("Strangers paying in once, from different banks.");
+  await expect(trail(page).last()).toContainText(
+    `You reported ${E}. Caught.“Strangers paying in once, from different banks.”`,
+  );
+  await expect(others(page).first()).toContainText(
+    `${A}You closed this case on day 2.“Same supplier, same amounts, both days.”`,
+  );
 });
 
 test("caught on the last day (k - 1 = 4): the near miss", async ({ page }, info) => {
@@ -115,8 +123,11 @@ test("closed_launderer: closing E says nothing until the game ends", async ({ pa
   await shot(page, "verdict-closed-launderer", info.project.name);
 
   await page.getByRole("link", { name: "See the debrief" }).click();
-  await expect(page.getByText("Ended on day 4")).toBeVisible();
-  await expect(page.getByText(`The launderer was ${E}.`)).toBeVisible();
+  await expect(page.getByText(`It was ${E}.`)).toBeVisible();
+  // Closed on day 3, the first with enough evidence, though the game ran to day 4.
+  await expect(trail(page).last()).toContainText("You could have reported it here.");
+  await expect(trail(page).last()).toContainText(`You closed ${E}, and the money got away.`);
+  await expect(page.getByRole("list", { name: `After you closed ${E}` })).toContainText("Day 4");
   await shot(page, "debrief-closed-launderer", info.project.name);
 });
 
@@ -187,11 +198,13 @@ test("out_of_sars: two wrong SARs, with the banner and the cleared client", asyn
   await shot(page, "verdict-out-of-sars", info.project.name);
 
   await page.getByRole("link", { name: "See the debrief" }).click();
-  await expect(page.getByText("Ended on day 3")).toBeVisible();
-  await expect(sars(page)).toHaveCount(2);
-  await expect(sars(page).nth(0)).toContainText("Many senders in one day.");
-  // Each wrong SAR on a decoy explains it (v1.json's decoys C and A).
-  await expect(page.getByText("Looked suspicious:")).toHaveCount(2);
+  await expect(trail(page).last()).toContainText("You kept watching.");
+  await expect(page.getByRole("list", { name: "After your last report" })).toBeVisible();
+  // C is third of the other four, after A and B.
+  await expect(others(page).nth(2)).toContainText(
+    `${C}You reported this client on day 2, and they were innocent.“Many senders in one day.”` +
+      "The right reason: Four local businesses paid box renewals",
+  );
 });
 
 test("money_gone: a first, wrong SAR on the last day (k - 1 = 4)", async ({ page }, info) => {
@@ -211,8 +224,9 @@ test("money_gone: a first, wrong SAR on the last day (k - 1 = 4)", async ({ page
   await shot(page, "verdict-money-gone", info.project.name);
 
   await page.getByRole("link", { name: "See the debrief" }).click();
-  await expect(page.getByText("Ended on day 4")).toBeVisible();
-  await expect(page.getByText(`The launderer was ${E}.`)).toBeVisible();
+  await expect(page.getByText(`It was ${E}.`)).toBeVisible();
+  await expect(trail(page)).toHaveCount(4);
+  await expect(page.getByRole("list", { name: "After your last day" })).toContainText("Day 5");
   await shot(page, "debrief-money-gone", info.project.name);
 });
 

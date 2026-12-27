@@ -13,7 +13,8 @@ const heading = (page: Page) => page.getByRole("heading", { level: 2 });
 const giveUp = (page: Page) => page.getByRole("button", { name: "Give up" });
 const confirm = (page: Page) => page.getByRole("button", { name: "Confirm give up" });
 const question = (page: Page) => page.getByText("Give up this case? It ends as a loss.");
-const sars = (page: Page) => page.getByRole("list", { name: "Your SARs" }).getByRole("listitem");
+const trail = (page: Page) =>
+  page.getByRole("list", { name: "The trail", exact: true }).getByRole("listitem");
 
 async function openTheGame(page: Page) {
   await page.goto("/");
@@ -47,9 +48,9 @@ test("giving up on day 2 asks first; cancel keeps playing", async ({ page }, inf
   await expect(heading(page)).toHaveText("You gave up");
 
   await page.getByRole("link", { name: "See the debrief" }).click();
-  await expect(page.getByText("Ended on day 2")).toBeVisible();
-  await expect(page.getByText("The launderer was Fixture School of Motoring.")).toBeVisible();
-  await expect(page.getByText("You filed no SARs.")).toBeVisible();
+  await expect(page.getByText("It was Fixture School of Motoring.")).toBeVisible();
+  await expect(trail(page).last()).toContainText("Day 2");
+  await expect(trail(page).last()).toContainText("You gave up.");
 });
 
 test("giving up on the last day, after a wrong SAR", async ({ page }, info) => {
@@ -68,8 +69,10 @@ test("giving up on the last day, after a wrong SAR", async ({ page }, info) => {
   await expect(page.getByRole("status")).toHaveCount(0);
 
   await page.getByRole("link", { name: "See the debrief" }).click();
-  await expect(page.getByText("Ended on day 4")).toBeVisible();
-  await expect(sars(page)).toHaveCount(1);
-  await expect(sars(page).first()).toContainText("Day 2 · Testmoor Athletic FC · Wrong");
+  await expect(trail(page).last()).toContainText("Day 4");
+  await expect(trail(page).last()).toContainText("You gave up.");
+  await expect(page.getByRole("list", { name: "The other four" })).toContainText(
+    "You reported this client on day 2, and they were innocent.",
+  );
   await shot(page, "debrief-gave-up", info.project.name);
 });

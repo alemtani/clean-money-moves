@@ -3,23 +3,26 @@ import type { BracketRow } from "./BracketRow";
 import type { CashOut } from "./CashOut";
 import type { ClientId } from "./ClientId";
 import type { CounterpartyView } from "./CounterpartyView";
-import type { DebriefSar } from "./DebriefSar";
 import type { FlowGraph } from "./FlowGraph";
 import type { GameId } from "./GameId";
 import type { Grading } from "./Grading";
-import type { LaundererText } from "./LaundererText";
+import type { OtherClient } from "./OtherClient";
 import type { Outcome } from "./Outcome";
+import type { Trail } from "./Trail";
 import type { TxnId } from "./TxnId";
 import type { TxnView } from "./TxnView";
 import type { Typology } from "./Typology";
 import type { Verdict } from "./Verdict";
-import type { WalkthroughStep } from "./WalkthroughStep";
 
 /**
  * The end-of-game debrief (PRD §3.6), its deterministic part. Only served once the game has
  * ended. The tailored feedback's state joins it with the LLM feedback (DECISIONS.md).
  */
-export type DebriefView = { game_id: GameId, outcome: Outcome, last_day: number, verdict: Verdict, launderer: ClientId, cash_out: CashOut, typology: Typology, typology_text: string, launderer_text: LaundererText, 
+export type DebriefView = { game_id: GameId, outcome: Outcome, last_day: number, verdict: Verdict, launderer: ClientId, 
+/**
+ * Who it was, in words.
+ */
+reveal: string, cash_out: CashOut, typology: Typology, typology_text: string, 
 /**
  * The launderer's transactions, days 1 to *k*: either side in one of its accounts.
  */
@@ -27,7 +30,11 @@ launderer_transactions: Array<TxnView>,
 /**
  * The external accounts in `launderer_transactions`, in order of first appearance.
  */
-counterparties: Array<CounterpartyView>, laundering_txns: Array<TxnId>, flow: FlowGraph, walkthrough: Array<WalkthroughStep>, sars: Array<DebriefSar>, 
+counterparties: Array<CounterpartyView>, laundering_txns: Array<TxnId>, flow: FlowGraph, trail: Trail, 
+/**
+ * The innocent clients, in the scenario's order.
+ */
+others: Array<OtherClient>, 
 /**
  * The game's bracket: when, and on which attempt, the launderer was caught.
  */

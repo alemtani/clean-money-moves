@@ -12,7 +12,7 @@ use crate::model::Scenario;
 /// the scenario version they started on. The exception is the switch to the senior analyst
 /// game: until it ships, a format change reads the old format only until the admin repository
 /// has the new one, then drops it and wipes the games (DECISIONS.md, "Contract (M0)").
-pub const SUPPORTED_FORMAT_VERSIONS: &[u32] = &[6];
+pub const SUPPORTED_FORMAT_VERSIONS: &[u32] = &[6, 7];
 
 #[derive(Debug, Error, PartialEq)]
 pub enum LoadError {

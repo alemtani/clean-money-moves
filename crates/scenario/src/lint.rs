@@ -114,6 +114,21 @@ pub enum Problem {
          rules"
     )]
     NoAlertByOpeningDay { client: ClientId, opening_day: Day },
+    #[error("report_from_day is missing")]
+    NoReportDay,
+    #[error(
+        "report_from_day is day {day}, outside the days the player can report on, {opening_day} to \
+         {last_day}"
+    )]
+    ReportDayOutsidePlay {
+        day: Day,
+        opening_day: Day,
+        last_day: Day,
+    },
+    #[error("the walkthrough has no step for day {0}")]
+    NoWalkthroughStep(Day),
+    #[error("the walkthrough's step for day {0} is out of order or repeated")]
+    WalkthroughOutOfOrder(Day),
     #[error("client {0} has no reason criteria")]
     NoReasonCriteria(ClientId),
     #[error("client {0}'s reason criteria are listed twice")]
@@ -133,6 +148,9 @@ const CLIENTS: usize = 5;
 
 /// Hard decoys per scenario, at least (DECISIONS.md, "Profiles and decoys").
 const MIN_DECOYS: usize = 2;
+
+/// The first format whose walkthrough is the debrief's trail.
+const TRAIL_FORMAT_VERSION: u32 = 7;
 
 /// Every problem in `s`. Empty means the file can be deployed.
 pub fn lint(s: &Scenario) -> Vec<Problem> {
@@ -162,6 +180,7 @@ const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
     alerts_as_computed,
     every_client_alerted_by_opening_day,
     reason_criteria,
+    trail,
 ];
 
 /// The scenario with the indexes the rules share, built once.
@@ -591,6 +610,32 @@ fn sample_kinds(s: &SampleReasons) -> [(&'static str, &[String]); 5] {
         ("vague", &s.vague),
         ("wrong", &s.wrong),
     ]
+}
+
+/// What the debrief's trail needs, from format 7: a day in play marked as the first to report on,
+/// and one walkthrough step for every day from the opening day to the cash-out, in day order.
+/// Steps for the days before it are optional.
+fn trail(ctx: &Ctx) -> Vec<Problem> {
+    let s = ctx.s;
+    if s.format_version < TRAIL_FORMAT_VERSION {
+        return Vec::new();
+    }
+    let opening_day = s.opening_day();
+    let in_play = opening_day..ctx.k;
+    let mut p = match s.answer.report_from_day {
+        None => vec![Problem::NoReportDay],
+        Some(day) => unless(in_play.contains(&day), || Problem::ReportDayOutsidePlay {
+            day,
+            opening_day,
+            last_day: ctx.k.saturating_sub(1),
+        }),
+    };
+    let days: Vec<Day> = s.answer.walkthrough.iter().map(|step| step.day).collect();
+    let missing = (opening_day..=ctx.k).filter(|day| !days.contains(day));
+    p.extend(missing.map(Problem::NoWalkthroughStep));
+    let unordered = days.windows(2).filter(|pair| pair[1] <= pair[0]);
+    p.extend(unordered.map(|pair| Problem::WalkthroughOutOfOrder(pair[1])));
+    p
 }
 
 /// Every client has one entry of reason criteria, with at least one criterion and

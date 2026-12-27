@@ -3,16 +3,17 @@
 
 use std::collections::HashSet;
 
-use scenario::{AccountId, ClientId, Holder, Scenario};
+use scenario::{AccountId, Holder, Scenario};
 
-use crate::build::{cash_out_minute, sar_views};
+use crate::build::{cash_out_minute, client_name};
 use crate::score::{bracket, brackets};
+use crate::trail::{others, trail};
 use crate::view::{
-    CashOut, CounterpartyView, DebriefSar, DebriefView, DecoyNote, FlowEdge, FlowGraph, FlowNode,
-    FlowRole, Grading, TxnView,
+    CashOut, CounterpartyView, DebriefView, FlowEdge, FlowGraph, FlowNode, FlowRole, Grading,
+    TxnView,
 };
 use crate::visibility::to_home;
-use crate::{Decided, Game, GameId, Prepared, SarResult, Visible, visible};
+use crate::{Game, GameId, Prepared, Visible, visible};
 
 /// The debrief of an ended game, with the reasons' grading as it stands; `None` while it's
 /// playing.
@@ -46,6 +47,7 @@ pub fn build_debrief(
         last_day: *last_day,
         verdict: (*outcome).into(),
         launderer: answer.launderer.clone(),
+        reveal: format!("It was {}.", client_name(scenario, &answer.launderer)),
         cash_out: CashOut {
             day: answer.cash_out_day,
             minute: cash_out_minute(scenario),
@@ -53,13 +55,12 @@ pub fn build_debrief(
         },
         typology: answer.typology,
         typology_text: answer.typology_text.clone(),
-        launderer_text: answer.launderer_text.clone(),
         flow: flow_graph(scenario, &transactions),
         launderer_transactions,
         counterparties,
         laundering_txns: answer.laundering_txns.iter().cloned().collect(),
-        walkthrough: answer.walkthrough.clone(),
-        sars: debrief_sars(scenario, decisions),
+        trail: trail(scenario, *outcome, decisions, *last_day),
+        others: others(scenario, decisions),
         bracket: bracket(scenario, game)?,
         brackets: brackets(scenario),
         grading,
@@ -91,33 +92,6 @@ fn launderers_part(
         .filter(|c| met.contains(&c.account))
         .collect();
     (theirs, counterparties)
-}
-
-/// The SARs, each wrong one on a decoy with that decoy's note.
-fn debrief_sars(scenario: &Scenario, decisions: &[Decided]) -> Vec<DebriefSar> {
-    sar_views(scenario, decisions)
-        .into_iter()
-        .map(|sar| {
-            let decoy = match sar.result {
-                SarResult::Innocent => decoy_note(scenario, &sar.client),
-                SarResult::Launderer => None,
-            };
-            DebriefSar { sar, decoy }
-        })
-        .collect()
-}
-
-/// The client's decoy note, if it's a decoy.
-fn decoy_note(scenario: &Scenario, client: &ClientId) -> Option<DecoyNote> {
-    let decoy = scenario
-        .answer
-        .decoys
-        .iter()
-        .find(|d| &d.client == client)?;
-    Some(DecoyNote {
-        misconception: decoy.misconception.clone(),
-        explanation: decoy.explanation.clone(),
-    })
 }
 
 /// The laundering transactions that move money between two accounts (a conversion inside one

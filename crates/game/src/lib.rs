@@ -2,8 +2,8 @@
 //!
 //! The state machine (DESIGN.md §6.1) is in [`state`]; what the bank can see on a day and the
 //! facts computed from it are in [`visibility`]; the player view built from both is in
-//! [`build`], the debrief of an ended game in [`debrief`] with its score from [`score`], and
-//! [`leak`] checks a response for hidden information. This crate is pure: no I/O, no clock, no
+//! [`build`], the debrief of an ended game in [`debrief`] with its day-by-day [`trail`]
+//! and its score from [`score`], and [`leak`] checks a response for hidden information. This crate is pure: no I/O, no clock, no
 //! randomness.
 
 use scenario::ClientId;
@@ -16,6 +16,7 @@ mod debrief;
 pub mod leak;
 mod score;
 mod state;
+mod trail;
 pub mod view;
 mod visibility;
 

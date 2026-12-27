@@ -6,12 +6,11 @@ import type { GameId } from "../api/generated/GameId";
 import type { GameView } from "../api/generated/GameView";
 import type { Typology } from "../api/generated/Typology";
 import { DebriefFlow } from "../game/DebriefFlow";
+import { Fold } from "../game/Fold";
 import { TxnTable } from "../game/TxnTable";
-import { SarList } from "../game/SarList";
 import { ScoreCard } from "../game/ScoreCard";
-import { clientName } from "../game/clients";
-import { formatTime } from "../format";
-import type { Go } from "../route";
+import { OtherClients, Trail } from "../game/Trail";
+import { type Go, routeHash } from "../route";
 import { GRADING_POLL_MS } from "../game/score";
 import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
@@ -27,8 +26,9 @@ const TYPOLOGIES: Record<Typology, string> = {
   random: "random",
 };
 
-/** The deterministic debrief (PRD §3.6), rendered as the server sends it. The game's view gives
- * the clients' names. */
+/** The deterministic debrief (PRD §3.9), rendered as the server words it: the result, the trail, the
+ * other clients, then the whole scheme for the curious. The game's view names the clients in the
+ * score, the graph and the payments. */
 export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }) {
   const loaded = useLoaded(() => Promise.all([api.getGame(gameId), api.getDebrief(gameId)]));
   // The reasons' grading starts when the game ends; ask again while it's pending.
@@ -56,84 +56,34 @@ export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }
   // Names for the debrief's rows: the game's clients, and the debrief's counterparties, which
   // reach the cash-out day.
   const names: GameView = { ...game, counterparties: debrief.counterparties };
-  const launderer = clientName(game, debrief.launderer);
   return (
     <main>
       <CaseLine header={game.case} />
       <h1>Debrief</h1>
       <h2>{debrief.verdict.headline}</h2>
       <p>{debrief.verdict.detail}</p>
-      <p>Ended on day {debrief.last_day}</p>
+      <p>{debrief.reveal}</p>
       <ScoreCard view={game} debrief={debrief} />
-      <p>
-        The launderer was <strong>{launderer}</strong>. The last payment went out at{" "}
-        {formatTime(debrief.cash_out.minute)} on day {debrief.cash_out.day}.
-      </p>
+      <Trail trail={debrief.trail} />
+      <OtherClients clients={debrief.others} />
+      <DebriefFlow view={names} debrief={debrief} />
       <details className="typology">
         <summary>The pattern: {TYPOLOGIES[debrief.typology]}</summary>
         <p>{debrief.typology_text}</p>
       </details>
-      <DebriefFlow view={names} debrief={debrief} />
-      <LaundererStory name={launderer} debrief={debrief} />
-      <Walkthrough debrief={debrief} />
-      <SarList view={game} sars={debrief.sars} />
-      <LaundererHistory names={names} name={launderer} debrief={debrief} />
+      <Fold title="Every payment, if you're curious">
+        {() => (
+          <TxnTable
+            view={names}
+            transactions={debrief.launderer_transactions}
+            laundering={new Set(debrief.laundering_txns)}
+          />
+        )}
+      </Fold>
+      <p>
+        <a href={routeHash({ screen: "cases" })}>Back to the cases</a>
+      </p>
     </main>
   );
 }
 
-/** What was normal for the launderer, what changed, and why it was laundering. */
-function LaundererStory({ name, debrief }: { name: string; debrief: DebriefView }) {
-  const story = debrief.launderer_text;
-  return (
-    <section aria-labelledby="story">
-      <h3 id="story">What {name} was doing</h3>
-      <p>Normally: {story.normal}</p>
-      <ul aria-label="What changed">
-        {story.changed.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-      <p>{story.why}</p>
-      <p>{story.when_visible}</p>
-    </section>
-  );
-}
-
-/** The money timeline: how the laundered money moved, day by day, through the cash-out. */
-function Walkthrough({ debrief }: { debrief: DebriefView }) {
-  return (
-    <section aria-labelledby="walkthrough">
-      <h3 id="walkthrough">The money timeline</h3>
-      <ol aria-labelledby="walkthrough" className="plain">
-        {debrief.walkthrough.map((step) => (
-          <li key={step.day}>
-            <strong>Day {step.day}:</strong> {step.text}
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-/** The launderer's transactions through the cash-out, as sent, with the laundering ones marked. */
-function LaundererHistory({
-  names,
-  name,
-  debrief,
-}: {
-  names: GameView;
-  name: string;
-  debrief: DebriefView;
-}) {
-  return (
-    <section aria-labelledby="history">
-      <h3 id="history">{name}'s transactions</h3>
-      <TxnTable
-        view={names}
-        transactions={debrief.launderer_transactions}
-        laundering={new Set(debrief.laundering_txns)}
-      />
-    </section>
-  );
-}

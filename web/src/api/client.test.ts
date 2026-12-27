@@ -149,7 +149,7 @@ describe("reads", () => {
 
 describe("the debrief", () => {
   it("reads an ended game's debrief", async () => {
-    const body = { game_id: "g-7", outcome: "caught", last_day: 2, launderer: "C", sars: [] };
+    const body = { game_id: "g-7", outcome: "caught", last_day: 2, launderer: "C", others: [] };
     const { api, calls } = client([{ status: 200, body }]);
 
     expect(await api.getDebrief("g-7")).toEqual(body);

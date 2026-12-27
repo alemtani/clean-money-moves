@@ -4,7 +4,7 @@ import type { Score } from "../api/generated/Score";
 import { clientName } from "./clients";
 import { bracketName, bracketRange, gradedScore, num, pointsRule, totalSum } from "./score";
 
-/** The score (PRD §3.6), as the server worked it out: the bracket the catch set, among every
+/** The score (PRD §3.6), which opens to how the server worked it out: the bracket the catch set, among every
  * bracket the case has, then, once the reasons are graded, each client's points with the rule
  * that set them, and the total. */
 export function ScoreCard({ view, debrief }: { view: GameView; debrief: DebriefView }) {
@@ -12,7 +12,10 @@ export function ScoreCard({ view, debrief }: { view: GameView; debrief: DebriefV
   const score = gradedScore(grading);
   return (
     <section aria-labelledby="score" className="score">
-      <h3 id="score">{score === null ? "Your score" : `Your score: ${score.total}`}</h3>
+      <details>
+        <summary>
+          <h3 id="score">{score === null ? "Your score" : `Your score: ${score.total}`}</h3>
+        </summary>
       <p>
         Bracket: <strong>{bracketName(bracket.bracket)}</strong> ({bracketRange(bracket)}). When,
         and on which attempt, you caught the launderer sets the bracket; your decisions on every
@@ -32,9 +35,9 @@ export function ScoreCard({ view, debrief }: { view: GameView; debrief: DebriefV
           })}
         </tbody>
       </table>
-      {score !== null ? (
-        <Points view={view} score={score} debrief={debrief} />
-      ) : (
+        {score !== null && <Points view={view} score={score} debrief={debrief} />}
+      </details>
+      {score === null && (
         <p role="status" className="grading">
           {grading.status === "pending" ? (
             <>

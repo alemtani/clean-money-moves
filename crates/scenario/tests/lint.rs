@@ -333,7 +333,10 @@ fn laundering(v: &mut Value, txns: &[&str]) {
 fn a_case_whose_laundering_starts_on_the_cash_out_day_leaves_no_day_to_decide_on() {
     // t29 and t30 are on day 4, so the game opens on day 4, k − 1: one day to decide on. With
     // t36 alone, on day 5 = k, it would open on the day the money goes.
-    clean(|v| laundering(v, &["t29", "t30", "t36"]));
+    clean(|v| {
+        laundering(v, &["t29", "t30", "t36"]);
+        v["answer"]["report_from_day"] = json!(4);
+    });
     refused(
         |v| laundering(v, &["t36"]),
         Problem::NoWinningSarDay {
@@ -354,6 +357,8 @@ fn cash_out_on(v: &mut Value, day: u8) {
     v["transactions"].as_array_mut().unwrap().retain(kept);
     // The only laundering left before `day` is t05, on day 1.
     v["answer"]["laundering_txns"] = json!(["t05", "t36"]);
+    // The only day a game that opens on day 2 and ends on day 3 can report on.
+    v["answer"]["report_from_day"] = json!(2);
     v["answer"]["walkthrough"]
         .as_array_mut()
         .unwrap()
@@ -745,7 +750,10 @@ fn some_laundering_must_be_visible_before_the_cash_out_day() {
         Problem::NoLaunderingBeforeCashOut { cash_out_day: 5 },
     );
     // t30 is on day 4, k − 1: the evening before the cash-out is still in time.
-    clean(|v| v["answer"]["laundering_txns"] = json!(["t30", "t36"]));
+    clean(|v| {
+        v["answer"]["laundering_txns"] = json!(["t30", "t36"]);
+        v["answer"]["report_from_day"] = json!(4);
+    });
 }
 
 // ── Content: no dataset IDs ─────────────────────────────────────────────────────────────────
@@ -1126,5 +1134,84 @@ fn a_sample_reason_is_at_most_500_characters() {
     refused(
         |v| reasons(v)[0]["samples"]["wrong"][0] = json!("é".repeat(501)),
         Problem::SampleTooLong(ClientId::new("A"), "wrong"),
+    );
+}
+
+// ── The debrief's trail ─────────────────────────────────────────────────────────────────────
+
+/// The fixture is played from day 2 to day 4: k = 5.
+#[test]
+fn the_report_day_must_be_one_the_player_can_report_on() {
+    clean(|v| v["answer"]["report_from_day"] = json!(2));
+    clean(|v| v["answer"]["report_from_day"] = json!(4));
+    for day in [1, 5] {
+        refused(
+            |v| v["answer"]["report_from_day"] = json!(day),
+            Problem::ReportDayOutsidePlay {
+                day,
+                opening_day: 2,
+                last_day: 4,
+            },
+        );
+    }
+}
+
+#[test]
+fn format_7_needs_a_report_day_and_format_6_does_not() {
+    let without = |v: &mut Value| {
+        v["answer"]
+            .as_object_mut()
+            .unwrap()
+            .remove("report_from_day");
+    };
+    refused(without, Problem::NoReportDay);
+    clean(|v| {
+        without(v);
+        v["format_version"] = json!(6);
+    });
+}
+
+#[test]
+fn the_walkthrough_tells_every_day_from_the_opening_to_the_cash_out() {
+    // Day 1 is history: a step for it is the author's choice.
+    clean(|v| {
+        v["answer"]["walkthrough"].as_array_mut().unwrap().remove(0);
+    });
+    // Its steps are days 1 to 5, so index 1 is day 2 and index 4 is day 5.
+    for (index, day) in [(1, 2), (4, 5)] {
+        let missing = |v: &mut Value| {
+            v["answer"]["walkthrough"]
+                .as_array_mut()
+                .unwrap()
+                .remove(index);
+        };
+        refused(missing, Problem::NoWalkthroughStep(day));
+        clean(|v| {
+            missing(v);
+            v["format_version"] = json!(6);
+        });
+    }
+}
+
+#[test]
+fn the_walkthrough_goes_day_by_day() {
+    refused(
+        |v| {
+            v["answer"]["walkthrough"]
+                .as_array_mut()
+                .unwrap()
+                .swap(2, 3)
+        },
+        Problem::WalkthroughOutOfOrder(3),
+    );
+    refused(
+        |v| {
+            let step = v["answer"]["walkthrough"][2].clone();
+            v["answer"]["walkthrough"]
+                .as_array_mut()
+                .unwrap()
+                .insert(3, step);
+        },
+        Problem::WalkthroughOutOfOrder(3),
     );
 }

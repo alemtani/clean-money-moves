@@ -32,6 +32,7 @@ The fixture passes every content check:
 - 3 decoys (A, C, D), each with a misconception and an explanation; at least 2 are needed.
 - No blank text: every client's description, word on the street and card text, all 41 references, and the names of all 18 public external accounts and the hidden one (`acc_h_u1`).
 - Laundering visible before day *k* = 5: `t05` on day 1, `t15`, `t16` (day 2), `t21`, `t22` (day 3), `t29`, `t30` (day 4). Only `t36` is on day 5.
+- The trail has one text for each of days 1 to 5; the opening day (2) to the cash-out day (5) are needed. `report_from_day` is 3, one of the days the player can act on (2 to 4).
 - Every client has an alert by day 2 ("Alerts"): A, B, D and E on day 1, C on day 2.
 - No dataset IDs: no "#" followed by digits in any string, and no nine-hex-digit word starting `80`. The closest is `acc_x_r2`'s routing number `021000000`, which starts `02`.
 
@@ -294,9 +295,25 @@ Opening on day 3: the first view holds t01–t28, `t38` and `t39` at version 0, 
 
 Day 3: close A and a SAR on E, every credit 1. A earns 2 + 2 × 2 ÷ 2 = 4, B, C and D stay open for 2 each, E earns 2 × 2 × 1 = 4: 14 of 20. 300 + ⌊99 × 14 ÷ 20⌋ = 300 + ⌊69.3⌋ = **369**.
 
+## The debrief's trail
+
+The answer key's first day with enough evidence is day 3: three strangers have paid in once (`t05`, `t15`, `t16`) and the money goes out abroad (`t22`). E's only alert, `al_4`, opens on day 1, so day 1 is the only one with a new alert, "more than its card expects".
+
+| Game | Days with the player | What day 3 says | Heading of the days after |
+|---|---|---|---|
+| E reported on day 2 | 1–2 | By now there was enough evidence to report it. | If you hadn't reported Fixture School of Motoring |
+| E reported on day 3 | 1–3 | This was the day to report it. | the same |
+| E reported on day 4 | 1–4 | You could have reported it here. | the same |
+| E closed on day 2, whatever follows | 1–2 | You could have reported it here. | After you closed Fixture School of Motoring |
+| Gave up on day 3 | 1–3 | You could have reported it here. | After you gave up |
+| SARs on C (day 2) and A (day 3) | 1–3 | You could have reported it here. | After your last report |
+| No decision | 1–4 | You could have reported it here. | After your last day |
+
+Day 1 always says the player hadn't taken over yet. Moves on A to D never show in the trail, only under the other four.
+
 ## Leak markers
 
-Every hidden text in the fixture carries a `[leak:…]` marker: the typology text, the launderer text, the walkthrough, the decoy explanations, each client's reason criteria (its first criterion, first misconception, model answer and first right sample), the hidden account's name and its bank's name, and the reference of `t36`. The leak test checks:
+Every hidden text in the fixture carries a `[leak:…]` marker: the typology text, the launderer's `why`, the trail's days, the decoy explanations, each client's reason criteria (its first criterion, first misconception, model answer and first right sample), the hidden account's name and its bank's name, and the reference of `t36`. The leak test checks:
 
 - No response but the debrief contains `[leak:`. While the game is playing, none contains the launderer's role, `cash_out`, or the ID of a transaction, account or alert first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`; `al_6` to `al_10` before day 3). On day 3, `al_9` shows none of its day-4 update.
 - Only a game that ended on the launderer (caught, or closed them) may say "launderer"; any other ending may say it in its own verdict's words only.

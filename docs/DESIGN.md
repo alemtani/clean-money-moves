@@ -23,7 +23,7 @@ Five clients at UK Bank #29, the dataset's name; the shipped game shows a genera
 | 6 | **File a SAR** | At most one SAR per day, two per game. | End of day 5: SAR on Brackenmoor, "42 new senders in one day, looks like fan-in." |
 | 7 | **Wrong SAR** | Next morning: a red banner says the SAR came back clean. 1 SAR left. The client leaves the tabs for the resolved list, marked *Cleared*. | Day 6: "Your SAR on Brackenmoor Athletic FC came back clean." 1 SAR left. |
 | 8 | **Game ends** | No next day. A verdict screen saying how it ended (§2.2), then the debrief. | End of day 6: SAR on Hartree, "strangers paying in once, then money going abroad." Verdict: **"You caught the launderer."** |
-| 9 | **Debrief** | The deterministic part shows at once: the reveal, the bracket, each client's verdict against the right decision, the analyst's walkthrough with its score. The points within the bracket fill in when Jev has graded the reasons, then the tailored feedback when the LLM call returns, each with a spinner on its own section (§6.7). | Bracket: 2nd attempt, day 6 (200–299). Reveal Hartree and day 8. Flow graph: 12 senders → Hartree → 13 recipients. Primrose closed on day 2, credited for its reason. Brackenmoor: 0, with feedback on the fan-in reasoning: one day, and the money stayed put. |
+| 9 | **Debrief** | The deterministic part shows at once: the result, the trail day by day with the player's moves, the other four with their right reasons, the money graph. The points within the bracket fill in when Jev has graded the reasons, then the tailored feedback when the LLM call returns, each with a spinner on its own section (§6.7). | Bracket: 2nd attempt, day 6 (200–299). Reveal Hartree and day 8. Flow graph: 12 senders → Hartree → 13 recipients. Primrose closed on day 2, credited for its reason. Brackenmoor: 0, with feedback on the fan-in reasoning: one day, and the money stayed put. |
 | 10 | **After** | The debrief stays viewable from the case list. No replay of a case you've played: you know the answer. | |
 
 ### 2.1 How a game can end
@@ -66,7 +66,7 @@ Each ending reads the same in every case, in plain English. The backend holds th
 5. **Resume:** leaving and coming back returns you to the same day and state. Unfinished decisions for the day are kept on the device, not on the server.
 6. **Give up** (go straight to the verdict and the debrief), with a confirm. There's no restart and no replay. A dev-only reset exists for testing.
 7. **Day slider:** look at any earlier day's view. It's view only; you can't act on a past day.
-8. **Debrief** as in PRD §3.9: the score with its rubric, each client's verdict, the analyst's walkthrough with its score, and tailored feedback on every decision.
+8. **Debrief** as in PRD §3.9: the score with its rubric, the launderer's trail with the player's moves, the other four clients, the money graph, and tailored feedback on every decision.
 
 ### Non-functional
 1. **Fast:** any day loads in under 1 s. (Scenario 28 has about 740 transactions in total.)
@@ -195,7 +195,7 @@ Transitions, with scenario 28 (k = 8, last day 7). The batch is recorded whichev
 \* Ended(ClosedLaunderer) instead if the launderer was closed on any day so far.
 | Ended | anything | — | rejected (the dev reset is outside the machine) |
 
-**The score** is a pure function in `crates/game`: (scenario, ended game, a credit per graded decision) → the bracket, each client's points and the total (PRD §3.6). The bracket needs no credits, so the debrief shows it at once. The analyst's walkthrough is scored by the same function, with a credit of 1 for each of its reasons.
+**The score** is a pure function in `crates/game`: (scenario, ended game, a credit per graded decision) → the bracket, each client's points and the total (PRD §3.6). The bracket needs no credits, so the debrief shows it at once.
 
 ### 6.2 Stack and shape (agreed)
 
@@ -300,7 +300,7 @@ Players inactive for 180 days are deleted with their games (a default; there's n
 
 ### 6.7 Debrief
 
-**Deterministic part.** Rendered from (scenario version, the game's decisions) whenever it's asked for: the launderer, cash-out day and time; the laundering transactions highlighted in the launderer's history, alerted or not; typology and flow graph; every client's verdict (the player's decision, day and reason against the right decision, the model answer and a sentence on why, decoys framed as their misconception); the analyst's walkthrough day by day with its score (§6.1); the bracket, with the rubric that set it; the verdict's words (§2.2). Never generated, never cached across games. Under 1 s.
+**Deterministic part.** Rendered from (scenario version, the game's decisions) whenever it's asked for: the launderer, cash-out day and time; the trail, as sections of days, each day with its new alerts in words, its text, the player's move on the launderer, and on the case file's `report_from_day` the strong reason (the launderer's model answer); each other client with the player's move, its reason and the client's model answer; typology and flow graph; the laundering transactions highlighted in the launderer's history; the bracket, with the rubric that set it; the verdict's words (§2.2). Never generated, never cached across games. Under 1 s.
 
 **Once the game has ended**, two stages run in the background, in order, and the app polls `GET /games/{id}/debrief` about once a second while either is `pending`. The action that ends the game starts grading: its pending row is stored in the same transaction as the action, so no ended game is left without one for the sweeper to find, and the round itself runs in the background without holding the response. So the score is usually in by the time the player opens the debrief from the verdict screen. Grading never runs during play: a game abandoned halfway costs no model calls.
 

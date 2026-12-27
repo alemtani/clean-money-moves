@@ -37,7 +37,7 @@ fn fixture_loads_with_its_hand_checked_contents() {
 
     assert_eq!(s.id.as_str(), "fixture");
     assert_eq!(s.version, 1);
-    assert_eq!(s.format_version, 6);
+    assert_eq!(s.format_version, 7);
     assert_eq!(s.clients.len(), 5);
     assert_eq!(s.accounts.len(), 24);
     assert_eq!(s.transactions.len(), 41);
@@ -51,6 +51,7 @@ fn fixture_loads_with_its_hand_checked_contents() {
     assert_eq!(s.answer.laundering_txns.len(), 8);
     assert_eq!(s.answer.typology, Typology::GatherScatter);
     assert_eq!(s.answer.decoys.len(), 3);
+    assert_eq!(s.answer.report_from_day, Some(3));
     assert_eq!(s.answer.reasons.len(), 5);
     assert_eq!(s.usd_rates[&Currency::GBP], 1.25);
     assert_eq!(
@@ -150,11 +151,11 @@ fn transactions_are_in_day_minute_id_order_whatever_the_file_order() {
 fn an_unknown_format_version_is_refused_before_parsing_the_rest() {
     // A future format may have different fields, so the version is checked first.
     let err = load_edited(|v| {
-        v["format_version"] = json!(7);
-        v["a_field_from_format_7"] = json!(true);
+        v["format_version"] = json!(8);
+        v["a_field_from_format_8"] = json!(true);
     })
     .unwrap_err();
-    assert_eq!(err, LoadError::UnsupportedFormat(7));
+    assert_eq!(err, LoadError::UnsupportedFormat(8));
 }
 
 #[test]
@@ -181,7 +182,7 @@ fn the_formats_before_the_decision_batch_are_refused() {
     }
     assert_eq!(
         LoadError::UnsupportedFormat(2).to_string(),
-        "format version 2 isn't supported (supported: [6])"
+        "format version 2 isn't supported (supported: [6, 7])"
     );
 }
 
@@ -218,6 +219,31 @@ fn a_file_without_reason_criteria_is_a_parse_error() {
     })
     .unwrap_err();
     assert!(matches!(err, LoadError::Parse(_)), "{err:?}");
+}
+
+/// A format 6 file has no report day, and a summary of the launderer's days that the walkthrough
+/// tells: it loads, the summary read past.
+#[test]
+fn a_format_6_file_loads_without_a_report_day() {
+    let old = load_edited(|v| {
+        v["format_version"] = json!(6);
+        let answer = v["answer"].as_object_mut().unwrap();
+        answer.remove("report_from_day");
+        answer["launderer_text"]["normal"] = json!("Lesson fees.");
+        answer["launderer_text"]["changed"] = json!(["Strangers paid in."]);
+        answer["launderer_text"]["when_visible"] = json!("From day 2.");
+    })
+    .unwrap();
+    assert_eq!(old.answer.report_from_day, None);
+    let saved = serde_json::to_value(&old).unwrap();
+    assert_eq!(
+        saved["answer"]["launderer_text"],
+        json!({
+            "why": "A small, steady business suddenly gathered money from strangers and sent it \
+                    abroad. [leak:launderer-why]"
+        })
+    );
+    assert_eq!(saved["answer"].get("report_from_day"), None);
 }
 
 /// Files made before the game worded the endings carry `verdicts`; they load as if they didn't.
