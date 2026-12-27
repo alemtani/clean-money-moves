@@ -23,3 +23,22 @@ test("starts a session and loads the case list", async ({ page }, testInfo) => {
 
   await page.screenshot({ path: `test-results/screenshots/case-list-${testInfo.project.name}.png` });
 });
+
+test("an expired session goes to the case list, says why, and starts over", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  // The server forgets a session after 90 days; a token it doesn't know looks the same.
+  await page.evaluate(() => localStorage.setItem("ftml.playerToken", "expired"));
+  await page.reload();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Your session has expired, so this game is no longer available.",
+  );
+  await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
+  await page.screenshot({
+    path: `test-results/screenshots/session-expired-${info.project.name}.png`,
+    animations: "disabled",
+  });
+});
