@@ -3,6 +3,8 @@
 //! player's move and the right reason. Every sentence is written here or in the scenario's answer
 //! key, never in the app.
 
+use std::cmp::Ordering;
+
 use scenario::{AlertRule, ClientId, Day, Scenario, WalkthroughStep};
 
 use crate::build::client_name;
@@ -134,12 +136,10 @@ fn in_words(rule: AlertRule) -> &'static str {
 /// What to say on `day`, the first with enough evidence: a player who had caught the launderer by
 /// then couldn't have done it "here".
 fn report_line(ending: &Ending, day: Day) -> &'static str {
-    if ending.caught() && ending.day == day {
-        "This was the day to report it."
-    } else if ending.caught() && ending.day < day {
-        "By now there was enough evidence to report it."
-    } else {
-        "You could have reported it here."
+    match ending.day.cmp(&day) {
+        Ordering::Equal if ending.caught() => "This was the day to report it.",
+        Ordering::Less if ending.caught() => "By now there was enough evidence to report it.",
+        _ => "You could have reported it here.",
     }
 }
 
