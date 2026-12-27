@@ -28,7 +28,7 @@ const details = (page: Page) =>
 const filter = (page: Page) => page.getByRole("combobox", { name: "Alerts" });
 const edges = (page: Page) => page.locator(".graph-scroll g.edge");
 const redEdges = (page: Page) => page.locator(".graph-scroll g.edge.edge-alerted");
-const redParties = (page: Page) => page.locator(".party.alerted");
+const redParties = (page: Page) => page.locator(".parties .party.alerted");
 
 const DAY_3 =
   "81% of £9,000.00 received went out within days 2–3 (rule: 80%, with at least £8k in)";
@@ -69,7 +69,7 @@ test("on day 2 every client's card has raised an alert", async ({ page }, info) 
   await expect(alert.locator("summary strong")).toHaveText("£560 out, £350 expected");
   // The exact numbers, the rule and the transactions are a tap away.
   await expect(alert.getByText(PROFILE_DAY_2)).toBeHidden();
-  await alert.locator("summary").click();
+  await alert.locator("summary").first().click();
   await expect(alert.getByText(PROFILE_DAY_2)).toBeVisible();
   await expect(alert).toContainText("Days 1–2 · updated day 2, 08:00 · 2 transactions");
   // The card's alert is about the client's whole day, so it turns nothing red.
@@ -122,16 +122,28 @@ test("on day 3 new alerts open with their rationales, most recently updated firs
   await expect(items(page).nth(2)).toContainText("Day 3 · opened day 3, 17:00 · 4 transactions");
   await expect(items(page).nth(3)).toContainText(ROUND_DAY_3);
   await expect(items(page).nth(3)).toContainText("Days 1–3 · opened day 3, 15:00 · 5 transactions");
-  // Rapid movement's transactions, in time order: t17 (day 2), t20, t38, t39, t27. Not t09: it
-  // left before any money came in.
-  await rapid.locator("summary").click();
-  await expect(rapid.locator(".alert-txns li")).toHaveText([
-    "d2 17:00 · in ← Holiday Card Settlements Test · £500.00",
-    "d3 08:00 · out → Outback Tours Test Pty · A$1,000.00",
-    "d3 10:00 · in ← Harrowfield Test School · £8,000.00",
-    "d3 15:00 · out → Outback Tours Test Pty · A$12,000.00",
-    "d3 17:00 · in ← Holiday Card Settlements Test · £500.00",
+  // Rapid movement counted t17 (day 2), t20, t38, t39 and t27, but not t09: it left before any
+  // money came in. The school first paid on day 3, so it's new; the others are from day 1. Most
+  // money first: A$13,000 at £0.56, then the card company's two £500.
+  await rapid.locator("summary").first().click();
+  await expect(rapid.getByRole("heading", { level: 5 })).toHaveText([
+    "1 new · £8k in",
+    "2 seen before · £1k in, £7.28k out",
   ]);
+  const counted = rapid.locator(".party");
+  await expect(counted.locator(".who")).toHaveText([
+    /^Harrowfield Test School\s*New$/,
+    "Outback Tours Test Pty",
+    "Holiday Card Settlements Test",
+  ]);
+  await expect(counted.locator(".amount")).toHaveText(["£8k in", "£7.28k out", "£1k in"]);
+  await expect(counted.nth(1)).toContainText("2 payments");
+  await expect(counted.nth(2)).toContainText("2 payments, 1 today");
+  // It measures the whole day, so it singles out nobody; round amounts singles out both of its.
+  await expect(rapid.locator(".party.alerted")).toHaveCount(0);
+  await expect(items(page).nth(3).locator(".party.alerted")).toHaveCount(2);
+  await counted.nth(1).locator("summary").click();
+  await expect(counted.nth(1).locator(".payments li")).toHaveCount(2);
 
   // 8 payments through day 3. Red are the five in round thousands: t02, t09, t20, t38, t39. The
   // other three alerts measure the client's whole day, so they single out none.

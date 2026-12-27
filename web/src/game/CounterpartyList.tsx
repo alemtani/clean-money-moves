@@ -2,10 +2,11 @@ import { useState } from "react";
 import type { ClientView } from "../api/generated/ClientView";
 import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
+import type { TxnId } from "../api/generated/TxnId";
 import type { TxnView } from "../api/generated/TxnView";
 import { formatAmount, formatPayment, formatShort, formatTime } from "../format";
 import { MaybeTerm } from "../Term";
-import { ruleNames, type SingledOut, singledOut } from "./alerts";
+import { ruleNames, singledOut } from "./alerts";
 import { clientDaily } from "./clients";
 import { clientSide, counterpartyList, type CounterpartyRow, type Total } from "./counterpartyList";
 import { type Direction, directionOf } from "./feed";
@@ -40,7 +41,7 @@ export function CounterpartyList({
   const rows = (items: CounterpartyRow[]) => (
     <ul className="party-list">
       {items.map((row) => (
-        <Row
+        <PartyRow
           key={row.key}
           client={client}
           row={row}
@@ -48,6 +49,10 @@ export function CounterpartyList({
           day={day}
           when={when}
           singled={singled}
+          rules={ruleNames(
+            singled,
+            row.payments.map((t) => t.id),
+          )}
         />
       ))}
     </ul>
@@ -80,31 +85,31 @@ export function CounterpartyList({
 }
 
 /** One counterparty: which way the money went, how many payments and how much, and when the last
- * one was. `when` names the day shown: "today" or "that day". */
-function Row({
+ * one was. `when` names the day shown: "today" or "that day". Red when a payment of theirs is
+ * `singled` out; `rules` names the alerts that do, where the list isn't an alert's own. */
+export function PartyRow({
   client,
   row,
   home,
   day,
   when,
   singled,
+  rules = [],
 }: {
   client: ClientView;
   row: CounterpartyRow;
   home: Currency;
   day: number;
   when: string;
-  singled: SingledOut;
+  singled: ReadonlyMap<TxnId, unknown>;
+  rules?: string[];
 }) {
   const latest = row.payments[0]!;
   const count = row.payments.length;
-  const rules = ruleNames(
-    singled,
-    row.payments.map((t) => t.id),
-  );
+  const alerted = row.payments.some((t) => singled.has(t.id));
   const ways = row.totals.map((t) => t.direction);
   return (
-    <li className={rules.length > 0 ? "party alerted" : "party"}>
+    <li className={alerted ? "party alerted" : "party"}>
       <details>
         <summary>
           <span className={`way ${ways.length > 1 ? "both" : ways[0]}`} aria-hidden="true">
@@ -114,7 +119,7 @@ function Row({
             {row.name}
             {row.isNew && <span className="new">New</span>}
           </span>
-          <span className="amount">{row.totals.map((t) => short(t, home)).join(", ")}</span>
+          <span className="amount">{totalText(row.totals, home)}</span>
           <span className="sub">
             {count === 1 ? "1 payment" : `${count} payments`}
             {row.today > 0 && row.today < count && `, ${row.today} ${when}`}
@@ -135,8 +140,9 @@ function Row({
   );
 }
 
-function short(total: Total, home: Currency): string {
-  return formatShort(total.value, home) + WAY[total.direction];
+/** "£500 in, £1.2k out". */
+export function totalText(totals: Total[], home: Currency): string {
+  return totals.map((t) => formatShort(t.value, home) + WAY[t.direction]).join(", ");
 }
 
 /** One payment, exactly: when, what the payer wrote, how it was paid and how much. Red when
