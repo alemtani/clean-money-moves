@@ -73,7 +73,7 @@ docs/ALTERNATIVES.md  options weighed against those rulings and not chosen
 docs/DESIGN.md     single-player design: the senior analyst game (agreed)
 crates/scenario    scenario file format: types, loading, validation
 crates/game        game state machine, visibility and the player view
-crates/server      axum JSON API, SQLite storage, players
+crates/server      axum JSON API, SQLite storage, sessions
 crates/extract     CLI: HI-Small + private config → scenario data (reading, selection, disguise and the authoring stub so far)
 fixtures/          hand-written fixture scenario for tests and CI
 web/               browser app: React + Vite, API client, generated API types

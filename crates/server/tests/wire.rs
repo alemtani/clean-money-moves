@@ -13,10 +13,10 @@ fn to_value<T: serde::Serialize>(t: &T) -> serde_json::Value {
 #[test]
 fn creating_a_player_returns_its_token() {
     assert_eq!(
-        to_value(&CreatePlayerResponse {
-            player_token: "tok".into()
+        to_value(&CreateSessionResponse {
+            token: "tok".into()
         }),
-        json!({ "player_token": "tok" })
+        json!({ "token": "tok" })
     );
 }
 

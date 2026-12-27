@@ -7,11 +7,11 @@ use scenario::ScenarioId;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// `201` from `POST /api/v1/players`.
+/// `201` from `POST /api/v1/sessions`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct CreatePlayerResponse {
-    pub player_token: String,
+pub struct CreateSessionResponse {
+    pub token: String,
 }
 
 /// `200` from `GET /api/v1/scenarios`. Never reveals a typology.
@@ -68,7 +68,7 @@ pub struct ApiError {
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum ErrorCode {
-    /// `401`: missing or unknown player token.
+    /// `401`: missing, unknown or expired session token.
     Unauthorized,
     /// `404`: no such scenario or game, or a game that belongs to someone else.
     NotFound,

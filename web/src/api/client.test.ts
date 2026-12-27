@@ -39,7 +39,7 @@ function stubServer(replies: Reply[]) {
 }
 
 const TOKEN_KEY = "ftml.playerToken";
-const player = { status: 201, body: { player_token: "tok-1" } };
+const session = { status: 201, body: { token: "tok-1" } };
 const cases = { status: 200, body: { cases: [] } };
 
 function client(replies: Reply[], options: Partial<ClientOptions> = {}) {
@@ -60,15 +60,17 @@ function apiError(code: string, extra: object = {}) {
   return { code, message: `${code} message`, game_id: null, current_view: null, ...extra };
 }
 
-describe("player token", () => {
-  it("creates a player once, stores the token and sends it as a bearer token", async () => {
-    const { api, calls, storage } = client([player, cases, cases], { storage: memoryStorage() });
+const unauthorized = { status: 401, body: apiError("unauthorized") };
+
+describe("session token", () => {
+  it("creates a session once, stores the token and sends it as a bearer token", async () => {
+    const { api, calls, storage } = client([session, cases, cases], { storage: memoryStorage() });
 
     await api.listCases();
     await api.listCases();
 
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
-      "POST /api/v1/players",
+      "POST /api/v1/sessions",
       "GET /api/v1/scenarios",
       "GET /api/v1/scenarios",
     ]);
@@ -78,15 +80,15 @@ describe("player token", () => {
     expect(storage.getItem(TOKEN_KEY)).toBe("tok-1");
   });
 
-  it("creates only one player when the first calls run at the same time", async () => {
-    const { api, calls } = client([player, cases, cases], { storage: memoryStorage() });
+  it("creates only one session when the first calls run at the same time", async () => {
+    const { api, calls } = client([session, cases, cases], { storage: memoryStorage() });
 
     await Promise.all([api.listCases(), api.listCases()]);
 
-    expect(calls.filter((c) => c.path === "/api/v1/players")).toHaveLength(1);
+    expect(calls.filter((c) => c.path === "/api/v1/sessions")).toHaveLength(1);
   });
 
-  it("reuses a stored token without creating a player", async () => {
+  it("reuses a stored token without creating a session", async () => {
     const storage = memoryStorage({ [TOKEN_KEY]: "stored" });
     const { api, calls } = client([cases], { storage });
 
@@ -96,23 +98,47 @@ describe("player token", () => {
     expect(calls[0]?.headers.authorization).toBe("Bearer stored");
   });
 
-  it("forgets an unknown token on 401, so the next call creates a new player", async () => {
+  it("loads the case list with a new session when the stored one has expired", async () => {
     const storage = memoryStorage({ [TOKEN_KEY]: "stale" });
-    const { api, calls } = client(
-      [{ status: 401, body: apiError("unauthorized") }, player, cases],
-      { storage },
-    );
+    const { api, calls } = client([unauthorized, session, cases], { storage });
 
-    await expect(api.listCases()).rejects.toMatchObject({ status: 401, code: "unauthorized" });
-    expect(storage.getItem(TOKEN_KEY)).toBeNull();
+    expect(await api.listCases()).toEqual({ cases: [] });
 
-    await api.listCases();
     expect(calls.map((c) => c.path)).toEqual([
       "/api/v1/scenarios",
-      "/api/v1/players",
+      "/api/v1/sessions",
       "/api/v1/scenarios",
     ]);
     expect(calls[2]?.headers.authorization).toBe("Bearer tok-1");
+    expect(storage.getItem(TOKEN_KEY)).toBe("tok-1");
+  });
+
+  it("asks for a new session only once, then reports the failure", async () => {
+    const { api, calls } = client([unauthorized, session, unauthorized]);
+
+    await expect(api.listCases()).rejects.toMatchObject({ status: 401, code: "unauthorized" });
+    expect(calls).toHaveLength(3);
+  });
+
+  it("forgets an expired token when a game can't be read, and reports it", async () => {
+    const { api, storage } = client([unauthorized]);
+
+    await expect(api.getGame("g-7")).rejects.toMatchObject({ status: 401 });
+    expect(storage.getItem(TOKEN_KEY)).toBeNull();
+  });
+
+  it("keeps a token another tab stored while this request was out", async () => {
+    const storage = memoryStorage({ [TOKEN_KEY]: "stale" });
+    const api = createApiClient({
+      storage,
+      fetch: async () => {
+        storage.setItem(TOKEN_KEY, "from-another-tab");
+        return new Response(JSON.stringify(unauthorized.body), { status: 401 });
+      },
+    });
+
+    await expect(api.getGame("g-7")).rejects.toMatchObject({ status: 401 });
+    expect(storage.getItem(TOKEN_KEY)).toBe("from-another-tab");
   });
 });
 

@@ -1,6 +1,6 @@
 [package]
 name = "server"
-description = "axum JSON API, SQLite storage, players and authorization"
+description = "axum JSON API, SQLite storage, sessions and authorization"
 version = "0.1.0"
 edition.workspace = true
 publish.workspace = true

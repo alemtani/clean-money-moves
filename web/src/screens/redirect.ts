@@ -13,6 +13,11 @@ export function redirectFor(error: unknown, gameId: GameId): Redirect | null {
   // Discarded (dev mode), or not this player's.
   if (error.status === 404)
     return { route: { screen: "cases" }, notice: "This game no longer exists." };
+  if (error.status === 401)
+    return {
+      route: { screen: "cases" },
+      notice: "Your session has expired, so this game is no longer available.",
+    };
   // The debrief of a game still playing.
   if (error.code === "game_in_progress") return { route: { screen: "game", gameId } };
   return null;

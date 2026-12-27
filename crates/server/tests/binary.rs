@@ -98,11 +98,11 @@ fn a_bad_port_is_reported() {
     );
 }
 
-/// Start the binary on a free port and wait until `POST /players` answers `201`.
+/// Start the binary on a free port and wait until `POST /sessions` answers `201`.
 async fn serving(dir: &std::path::Path) -> Running {
     let port = free_port();
     let server = Running(command(dir).env("PORT", port.to_string()).spawn().unwrap());
-    let url = format!("http://127.0.0.1:{port}/api/v1/players");
+    let url = format!("http://127.0.0.1:{port}/api/v1/sessions");
     let client = reqwest::Client::new();
     for _ in 0..100 {
         if let Ok(response) = client.post(&url).send().await {

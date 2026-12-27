@@ -205,14 +205,15 @@ async fn the_schema_has_the_storage_tables() {
             "debriefs",
             "games",
             "players",
-            "scenario_versions"
+            "scenario_versions",
+            "sessions"
         ]
     );
     let schema_version: i64 = s
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 8);
+    assert_eq!(schema_version, 9);
 }
 
 #[tokio::test]
@@ -223,15 +224,15 @@ async fn migrations_run_once() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 8);
+    assert_eq!(schema_version, 9);
 }
 
 #[tokio::test]
 async fn a_database_from_a_newer_server_is_refused() {
     let s = TestServer::start().await;
-    s.db().pragma_update(None, "user_version", 9).unwrap();
+    s.db().pragma_update(None, "user_version", 10).unwrap();
     match s.try_restart().await {
-        Err(StartupError::Db(server::db::DbError::TooNew(9))) => {}
+        Err(StartupError::Db(server::db::DbError::TooNew(10))) => {}
         Err(e) => panic!("wrong error: {e}"),
         Ok(_) => panic!("started on a newer database"),
     }
@@ -251,8 +252,22 @@ async fn migrated_from(from: u32) -> TestServer {
     s.restart().await
 }
 
-/// Set the schema version back to `from`, dropping the tables later migrations create.
+/// Set the schema back to version `from`, undoing what later migrations did to the tables.
 fn back_to(s: &TestServer, from: u32) {
+    if from < 9 {
+        s.db()
+            .execute_batch(
+                "PRAGMA foreign_keys = OFF;
+                 CREATE TABLE old (id TEXT PRIMARY KEY, token_hash BLOB NOT NULL UNIQUE,
+                     created_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL) STRICT;
+                 INSERT INTO old SELECT p.id, s.token_hash, p.created_at, s.last_seen_at
+                     FROM players p JOIN sessions s ON s.player_id = p.id;
+                 DROP TABLE sessions;
+                 DROP TABLE players;
+                 ALTER TABLE old RENAME TO players;",
+            )
+            .unwrap();
+    }
     if from < 7 {
         s.db().execute("DROP TABLE debriefs", []).unwrap();
     }
@@ -365,6 +380,77 @@ fn game_ids(s: &TestServer, query: &str) -> Vec<String> {
         .unwrap()
         .collect::<Result<_, _>>()
         .unwrap()
+}
+
+#[tokio::test]
+async fn migrating_to_sessions_keeps_every_game_and_token() {
+    let s = TestServer::start().await;
+    let token = s.new_player().await;
+    s.seed_game(&SeedGame::on_fixture(
+        "g-1",
+        &seq_uuid(1),
+        &[r#"{"type":"end_day","decisions":[]}"#],
+    ));
+    // Seen 5 s after it was created: a session keeps both times.
+    s.clock().advance(5_000);
+    assert_eq!(
+        s.get_as("/api/v1/scenarios", &token)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        200
+    );
+    back_to(&s, 8);
+    let s = s.restart().await;
+    assert_eq!(counts(&s), (1, 1, 1));
+    let session: (String, i64, i64) = s
+        .db()
+        .query_row(
+            "SELECT player_id, created_at, last_seen_at FROM sessions",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(session, (seq_uuid(1), START_MS, START_MS + 5_000));
+    let response = s.get_as("/api/v1/games/g-1", &token).send().await.unwrap();
+    assert_eq!(response.status(), 200);
+}
+
+#[tokio::test]
+async fn after_the_sessions_migration_games_still_belong_to_real_players() {
+    let s = migrated_from(8).await;
+    let columns: Vec<String> = s
+        .db()
+        .prepare("SELECT name FROM pragma_table_info('players')")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(columns, ["id", "created_at"]);
+    let orphan = s.db().execute(
+        "INSERT INTO games (id, player_id, scenario_id, scenario_version, created_at, last_action_at)
+         VALUES ('g-2', 'nobody', 'fixture', 1, 0, 0)",
+        [],
+    );
+    assert!(orphan.is_err());
+}
+
+#[tokio::test]
+async fn a_migration_that_would_leave_a_game_without_its_player_is_refused() {
+    let s = TestServer::start().await;
+    s.new_player().await;
+    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &[]));
+    back_to(&s, 8);
+    s.db()
+        .execute_batch("PRAGMA foreign_keys = OFF; DELETE FROM players;")
+        .unwrap();
+    match s.try_restart().await {
+        Err(StartupError::Db(server::db::DbError::BrokenReferences(1))) => {}
+        Err(e) => panic!("wrong error: {e}"),
+        Ok(_) => panic!("started with a game that belongs to nobody"),
+    }
 }
 
 #[tokio::test]
