@@ -94,7 +94,7 @@ Each ending reads the same in every case, in plain English. The backend holds th
 | A decision on a closed, cleared or unknown client | Not offered in the UI and rejected by the server (`422`). |
 | A close or SAR with no reason, or only spaces | Not offered in the UI (the button needs a reason) and rejected by the server (`422`). |
 | A reason over 500 characters | Capped in the UI with a counter; `400` at the server (DECISIONS.md, Architecture). |
-| Counting the days to guess the deadline | No total is ever shown, and scenarios have different *k* (28 and 183: 8, 211: 9). |
+| Counting the days to guess the deadline | No total is ever shown, and scenarios have different *k*. |
 | Refresh, quit and come back | Resume the same screen with the day's unfinished decisions. The player token is kept on the device. |
 | Server restarts mid-game | Resume. Games are in durable storage. |
 | Browser storage cleared, or a different device | The player token and unfinished decisions are gone, so the server sees a new player with no games. The old games become unreachable, and the new player could replay a case. Accepted without accounts (§9). |
@@ -457,7 +457,7 @@ Scenario files are the answer key, so they live in a separate private repository
 - **How it reaches the server:** the server loads every file in the directory named by `SCENARIOS_DIR` at startup and records each version in SQLite (§6.6). At deploy, that directory is filled from a checkout of the admin repository, using a read-only deploy key kept as a deployment secret. At a few hundred KB, a scenario file is too big for an environment variable or a managed secret, so the variable points at the files.
 - **Format changes touch both repositories:** each file carries a format version, and the loader refuses a version it doesn't know, so a mismatch fails at startup, not mid-game.
 - **This repository ships a fixture scenario** written by hand, not taken from the dataset, so tests, CI and contributors can run the whole game without the private files.
-- **Already public, left alone:** the git history, the drafts that were once in `docs/scenarios/` and `spike/` give scenario 28 away to anyone who digs, and amounts can always be traced to the dataset (§5.3). The drafts now live in the admin repository; the history stays. Anyone who goes that far only spoils their own game.
+- **What stays public:** scenario 28, the guided practice, is described in these docs. Nothing here describes a ranked case (DECISIONS.md, Architecture). Amounts can always be traced to the public dataset (§5.3); anyone who goes that far only spoils their own game.
 
 ## 7. Open items
 
