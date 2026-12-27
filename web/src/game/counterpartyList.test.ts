@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { AlertView } from "../api/generated/AlertView";
 import type { ClientView } from "../api/generated/ClientView";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
-import { counterpartyList, type CounterpartyRow } from "./counterpartyList";
+import { alertParties, counterpartyList, type CounterpartyRow } from "./counterpartyList";
 
 // A hand-made client Z with two accounts, through day 3. Its bank's home currency is the pound; a
 // euro is £0.88 ($1.1 at $1.25 a pound).
@@ -110,5 +111,49 @@ describe("counterpartyList", () => {
   it("names the counterparty's bank, and none for the client's own accounts", () => {
     expect(row(list.today, "Kay Three").bank).toBe("Elsewhere");
     expect(row(list.today, "Own accounts").bank).toBeNull();
+  });
+});
+
+// An alert on Z that opened on day 2 over days 1–2 (a, b, c), and on day 3 measured days 2–3: it
+// adds e, f and g. Its window now holds c (k2, £44 in), e and f (k1, £20 in and £30 out) and
+// g (k3, £1,760 out). Only k3 first appeared in it: k1 and k2 are from day 1.
+const update = (day: number, from: number, txns: string[]) => ({
+  day,
+  txns,
+  rationale: { window_from: from, window_to: day },
+});
+const alertOn = (...updates: ReturnType<typeof update>[]) => ({ updates }) as unknown as AlertView;
+const opened = update(2, 1, ["a", "b", "c"]);
+const names = (rows: CounterpartyRow[]) => rows.map((r) => r.name);
+
+describe("alertParties", () => {
+  const parties = alertParties(view, z, alertOn(opened, update(3, 2, ["e", "f", "g"])));
+
+  it("puts who first appeared in the alert's window apart from who was there before", () => {
+    expect(names(parties.fresh)).toEqual(["Kay Three"]);
+    expect(parties.fresh.map((r) => r.isNew)).toEqual([true]);
+    expect(names(parties.known)).toEqual(["Kay One", "Kay Two"]);
+    expect(parties.known.map((r) => r.isNew)).toEqual([false, false]);
+  });
+
+  it("counts only the payments in the days it last measured", () => {
+    // a (day 1) is out of the window; c (day 2) is still in it.
+    expect(row(parties.known, "Kay One").payments.map((t) => t.id)).toEqual(["f", "e"]);
+    expect(row(parties.known, "Kay One").today).toBe(2);
+    expect(row(parties.known, "Kay Two").payments.map((t) => t.id)).toEqual(["c"]);
+    expect(row(parties.known, "Kay Two").today).toBe(0);
+  });
+
+  it("orders each group by money moved, not by time", () => {
+    // k2 moved £84 by its last payment on day 2, after k1's £100 on day 1.
+    const day2 = alertParties(view, z, alertOn(opened));
+    expect(names(day2.known)).toEqual(["Kay One", "Kay Two"]);
+    // On day 1 k2 paid last, but k1 paid more.
+    const day1 = alertParties(view, z, alertOn(update(1, 1, ["a", "b"])));
+    expect(names(day1.known)).toEqual(["Kay One", "Kay Two"]);
+  });
+
+  it("calls nobody new on day 1, when everyone first appears", () => {
+    expect(alertParties(view, z, alertOn(update(1, 1, ["a", "b"]))).fresh).toEqual([]);
   });
 });
