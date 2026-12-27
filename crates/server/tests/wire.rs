@@ -93,6 +93,9 @@ fn every_error_code_is_snake_case() {
         ErrorCode::IllegalAction,
         ErrorCode::FeedbackNotFailed,
         ErrorCode::RetryLimit,
+        ErrorCode::SignInRefused,
+        ErrorCode::SignInUnavailable,
+        ErrorCode::AliasTaken,
         ErrorCode::Internal,
     ];
     assert_eq!(
@@ -108,6 +111,9 @@ fn every_error_code_is_snake_case() {
             "illegal_action",
             "feedback_not_failed",
             "retry_limit",
+            "sign_in_refused",
+            "sign_in_unavailable",
+            "alias_taken",
             "internal"
         ])
     );

@@ -1,9 +1,9 @@
 //! Sessions and authorization (DESIGN.md §6.3): new session tokens and the bearer-token extractor.
 
-use axum::extract::FromRequestParts;
-use axum::http::HeaderMap;
+use axum::extract::{FromRequestParts, OptionalFromRequestParts};
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
+use axum::http::{HeaderMap, StatusCode};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sha2::{Digest, Sha256};
@@ -25,7 +25,12 @@ pub struct PlayerId(pub String);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Player {
     pub id: PlayerId,
+    /// The session the request came in on, by its token's hash.
+    pub session: TokenHash,
 }
+
+/// SHA-256 of a session's token.
+pub type TokenHash = [u8; 32];
 
 /// A token as the app holds it: 256 random bits, base64url without padding (43 characters).
 pub fn encode_token(bytes: &[u8; 32]) -> String {
@@ -33,7 +38,7 @@ pub fn encode_token(bytes: &[u8; 32]) -> String {
 }
 
 /// What the database stores instead of the token.
-pub fn token_hash(token: &str) -> [u8; 32] {
+pub fn token_hash(token: &str) -> TokenHash {
     Sha256::digest(token.as_bytes()).into()
 }
 
@@ -58,7 +63,23 @@ impl FromRequestParts<AppState> for Player {
             .db
             .call(move |conn| db::touch_session(conn, &hash, now, now - SESSION_IDLE_MS))
             .await?;
-        id.map(|id| Player { id })
+        id.map(|id| Player { id, session: hash })
             .ok_or_else(ApiErrorResponse::unauthorized)
+    }
+}
+
+/// `Option<Player>`: `None` without a good token, for signing in, which needs no session.
+impl OptionalFromRequestParts<AppState> for Player {
+    type Rejection = ApiErrorResponse;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Option<Self>, Self::Rejection> {
+        match <Player as FromRequestParts<AppState>>::from_request_parts(parts, state).await {
+            Ok(player) => Ok(Some(player)),
+            Err(e) if e.0 == StatusCode::UNAUTHORIZED => Ok(None),
+            Err(e) => Err(e),
+        }
     }
 }

@@ -93,6 +93,33 @@ impl ApiErrorResponse {
         )
     }
 
+    /// `400`: Google refused the code, so signing in starts again.
+    pub fn sign_in_refused() -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::SignInRefused,
+            "that sign-in didn't go through, try again",
+        )
+    }
+
+    /// `503`: signing in can't work right now. Everything else does.
+    pub fn sign_in_unavailable() -> Self {
+        Self::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            ErrorCode::SignInUnavailable,
+            "signing in isn't available right now, try again later",
+        )
+    }
+
+    /// `409`: aliases are unique.
+    pub fn alias_taken() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::AliasTaken,
+            "that alias is taken",
+        )
+    }
+
     /// `500`, with no details for the client. The cause goes to the server's log.
     pub fn internal() -> Self {
         Self::new(

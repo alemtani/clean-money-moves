@@ -201,6 +201,7 @@ async fn the_schema_has_the_storage_tables() {
     assert_eq!(
         tables,
         [
+            "accounts",
             "actions",
             "debriefs",
             "games",
@@ -213,7 +214,7 @@ async fn the_schema_has_the_storage_tables() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 9);
+    assert_eq!(schema_version, 10);
 }
 
 #[tokio::test]
@@ -224,15 +225,15 @@ async fn migrations_run_once() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 9);
+    assert_eq!(schema_version, 10);
 }
 
 #[tokio::test]
 async fn a_database_from_a_newer_server_is_refused() {
     let s = TestServer::start().await;
-    s.db().pragma_update(None, "user_version", 10).unwrap();
+    s.db().pragma_update(None, "user_version", 11).unwrap();
     match s.try_restart().await {
-        Err(StartupError::Db(server::db::DbError::TooNew(10))) => {}
+        Err(StartupError::Db(server::db::DbError::TooNew(11))) => {}
         Err(e) => panic!("wrong error: {e}"),
         Ok(_) => panic!("started on a newer database"),
     }
@@ -254,6 +255,11 @@ async fn migrated_from(from: u32) -> TestServer {
 
 /// Set the schema back to version `from`, undoing what later migrations did to the tables.
 fn back_to(s: &TestServer, from: u32) {
+    if from < 10 {
+        s.db()
+            .execute_batch("DROP INDEX sessions_player; DROP TABLE accounts;")
+            .unwrap();
+    }
     if from < 9 {
         s.db()
             .execute_batch(

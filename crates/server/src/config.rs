@@ -8,6 +8,9 @@ use thiserror::Error;
 
 use crate::grading::{DEFAULT_TIMEOUT, SWEEP_EVERY};
 
+const GOOGLE_TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
+const GOOGLE_TIMEOUT: Duration = Duration::from_secs(10);
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     /// `SCENARIOS_DIR`: holds `<id>/v<n>.json` scenario files (DESIGN.md §6.9).
@@ -21,6 +24,21 @@ pub struct Config {
     pub web_dir: Option<PathBuf>,
     /// Where the reasons are graded (DESIGN.md §6.7).
     pub jev: JevConfig,
+    /// Who players sign in with (DESIGN.md §6.3). `None` when neither `GOOGLE_CLIENT_ID` nor
+    /// `GOOGLE_CLIENT_SECRET` is set: the server still starts, without sign-in.
+    pub google: Option<GoogleConfig>,
+}
+
+/// Google's side of sign-in. The client ID is public; the web app is built with the same one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GoogleConfig {
+    pub client_id: String,
+    pub client_secret: ApiKey,
+    /// `GOOGLE_TOKEN_URL`: where a sign-in's code is checked. Defaults to Google's; tests point
+    /// it at a stub.
+    pub token_url: String,
+    /// The check's safety timeout. Not read from the environment; tests shorten it.
+    pub timeout: Duration,
 }
 
 /// Jev, through OpenRouter's Decisions API.
@@ -67,12 +85,32 @@ impl Config {
             dev_mode: matches!(get("DEV_MODE").as_deref(), Some("1" | "true")),
             web_dir: optional_path("WEB_DIR"),
             jev: JevConfig::from_vars(&get)?,
+            google: GoogleConfig::from_vars(&get)?,
         })
     }
 
     /// Read the configuration from the process environment.
     pub fn from_env() -> Result<Config, ConfigError> {
         Config::from_vars(|name| std::env::var(name).ok())
+    }
+}
+
+impl GoogleConfig {
+    fn from_vars(get: impl Fn(&str) -> Option<String>) -> Result<Option<Self>, ConfigError> {
+        let set = |name| get(name).filter(|v| !v.is_empty());
+        let (client_id, client_secret) =
+            match (set("GOOGLE_CLIENT_ID"), set("GOOGLE_CLIENT_SECRET")) {
+                (None, None) => return Ok(None),
+                (Some(_), None) => return Err(ConfigError::Missing("GOOGLE_CLIENT_SECRET")),
+                (None, Some(_)) => return Err(ConfigError::Missing("GOOGLE_CLIENT_ID")),
+                (Some(id), Some(secret)) => (id, ApiKey(secret)),
+            };
+        Ok(Some(GoogleConfig {
+            client_id,
+            client_secret,
+            token_url: set("GOOGLE_TOKEN_URL").unwrap_or_else(|| GOOGLE_TOKEN_URL.to_owned()),
+            timeout: GOOGLE_TIMEOUT,
+        }))
     }
 }
 
@@ -130,6 +168,7 @@ mod tests {
                     timeout: Duration::from_secs(60),
                     sweep_every: Duration::from_secs(10),
                 },
+                google: None,
             })
         );
     }
@@ -229,6 +268,40 @@ mod tests {
                 Config::from_vars(vars(&pairs)),
                 Err(ConfigError::NotSeconds("JEV_TIMEOUT_SECS")),
                 "{value}"
+            );
+        }
+    }
+
+    #[test]
+    fn google_reads_its_id_secret_and_url() {
+        let mut pairs = PATHS.to_vec();
+        pairs.extend([("GOOGLE_CLIENT_ID", "id"), ("GOOGLE_CLIENT_SECRET", "shh")]);
+        let google = Config::from_vars(vars(&pairs)).unwrap().google.unwrap();
+        assert_eq!(
+            google,
+            GoogleConfig {
+                client_id: "id".into(),
+                client_secret: ApiKey("shh".into()),
+                token_url: "https://oauth2.googleapis.com/token".into(),
+                timeout: Duration::from_secs(10),
+            }
+        );
+        pairs.push(("GOOGLE_TOKEN_URL", "http://stub/token"));
+        let google = Config::from_vars(vars(&pairs)).unwrap().google.unwrap();
+        assert_eq!(google.token_url, "http://stub/token");
+    }
+
+    #[test]
+    fn half_of_googles_credentials_is_refused() {
+        for (set, missing) in [
+            ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"),
+            ("GOOGLE_CLIENT_SECRET", "GOOGLE_CLIENT_ID"),
+        ] {
+            let mut pairs = PATHS.to_vec();
+            pairs.extend([(set, "value"), (missing, "")]);
+            assert_eq!(
+                Config::from_vars(vars(&pairs)),
+                Err(ConfigError::Missing(missing))
             );
         }
     }
