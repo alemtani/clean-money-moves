@@ -82,7 +82,7 @@ async fn a_taken_alias_is_refused_whatever_its_capitals() {
         assert_eq!(response.status(), 409, "{taken}");
         let body: Value = response.json().await.unwrap();
         assert_eq!(body["code"], "alias_taken");
-        assert_eq!(body["message"], "that alias is taken");
+        assert_eq!(body["message"], "That alias is taken.");
     }
     assert_eq!(alias(&s, &tokens[1]).await, before);
 }
@@ -116,7 +116,7 @@ async fn an_alias_is_3_to_20_letters_numbers_hyphens_or_underscores() {
         assert_eq!(body["code"], "bad_request");
         assert_eq!(
             body["message"],
-            "an alias is 3 to 20 letters, numbers, hyphens or underscores"
+            "An alias is 3 to 20 letters, numbers, hyphens or underscores."
         );
     }
 }
@@ -143,4 +143,11 @@ async fn the_account_needs_a_session() {
     let s = TestServer::start().await;
     let read = s.get("/api/v1/account").send().await.unwrap();
     assert_eq!(read.status(), 401);
+}
+
+#[tokio::test]
+async fn a_storage_failure_is_an_error_not_a_taken_alias() {
+    let (s, tokens) = signed_in(&["ada"]).await;
+    s.db().execute_batch("DROP TABLE accounts").unwrap();
+    assert_eq!(rename(&s, &tokens[0], "ada").await.status(), 500);
 }

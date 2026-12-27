@@ -94,7 +94,7 @@ test("the alias can be changed, unless it's taken", async ({ page, browser }, in
   await accountButton(second).click();
   await second.getByRole("textbox", { name: "Alias" }).fill(taken.toLowerCase());
   await second.getByRole("button", { name: "Save" }).click();
-  await expect(second.getByRole("alert")).toHaveText("that alias is taken");
+  await expect(second.getByRole("alert")).toHaveText("That alias is taken.");
   await shot(second, "alias-taken", info.project.name);
   await other.close();
 });

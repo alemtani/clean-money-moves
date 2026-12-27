@@ -98,7 +98,7 @@ impl ApiErrorResponse {
         Self::new(
             StatusCode::BAD_REQUEST,
             ErrorCode::SignInRefused,
-            "that sign-in didn't go through, try again",
+            "That sign-in didn't go through, try again.",
         )
     }
 
@@ -107,7 +107,7 @@ impl ApiErrorResponse {
         Self::new(
             StatusCode::SERVICE_UNAVAILABLE,
             ErrorCode::SignInUnavailable,
-            "signing in isn't available right now, try again later",
+            "Signing in isn't available right now, try again later.",
         )
     }
 
@@ -116,7 +116,7 @@ impl ApiErrorResponse {
         Self::new(
             StatusCode::CONFLICT,
             ErrorCode::AliasTaken,
-            "that alias is taken",
+            "That alias is taken.",
         )
     }
 

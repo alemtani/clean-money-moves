@@ -432,3 +432,22 @@ async fn signing_out_needs_a_session() {
     let response = s.delete("/api/v1/sessions/current").send().await.unwrap();
     assert_eq!(response.status(), 401);
 }
+
+#[tokio::test]
+async fn a_storage_failure_reading_the_session_stops_the_sign_in() {
+    // Going on as if there were no session would leave the guest's games behind.
+    let (s, google) = server().await;
+    google.account("code", ADA, "ada@example.com");
+    let guest = s.new_player().await;
+    s.db()
+        .execute_batch(
+            "CREATE TRIGGER broken BEFORE UPDATE ON sessions
+             BEGIN SELECT RAISE(ABORT, 'broken'); END;",
+        )
+        .unwrap();
+
+    let response = send_code(&s, Some(&guest), "code").await;
+
+    assert_eq!(response.status(), 500);
+    assert_eq!(count(&s, "accounts"), 0);
+}

@@ -60,7 +60,7 @@ pub async fn patch_account(
     let Json(change) = body.map_err(|e| ApiErrorResponse::bad_request(e.body_text()))?;
     let alias = Alias::parse(&change.alias).ok_or_else(|| {
         ApiErrorResponse::bad_request(
-            "an alias is 3 to 20 letters, numbers, hyphens or underscores",
+            "An alias is 3 to 20 letters, numbers, hyphens or underscores.",
         )
     })?;
     let to = alias.clone();
