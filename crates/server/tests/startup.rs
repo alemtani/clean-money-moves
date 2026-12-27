@@ -212,7 +212,7 @@ async fn the_schema_has_the_storage_tables() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 7);
+    assert_eq!(schema_version, 8);
 }
 
 #[tokio::test]
@@ -223,15 +223,15 @@ async fn migrations_run_once() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 7);
+    assert_eq!(schema_version, 8);
 }
 
 #[tokio::test]
 async fn a_database_from_a_newer_server_is_refused() {
     let s = TestServer::start().await;
-    s.db().pragma_update(None, "user_version", 8).unwrap();
+    s.db().pragma_update(None, "user_version", 9).unwrap();
     match s.try_restart().await {
-        Err(StartupError::Db(server::db::DbError::TooNew(8))) => {}
+        Err(StartupError::Db(server::db::DbError::TooNew(9))) => {}
         Err(e) => panic!("wrong error: {e}"),
         Ok(_) => panic!("started on a newer database"),
     }
@@ -291,11 +291,80 @@ async fn migrating_to_scenario_format_6_wipes_games_but_keeps_players() {
     assert_eq!(counts(&s), (1, 0, 0));
 }
 
+/// One player at schema version `from` with game `g-28` on scenario 28 and `g-other` on the
+/// fixture, each with one action, restarted.
+async fn migrated_with_two_cases(from: u32) -> TestServer {
+    let scenario_28 = fixture_with(|f| f["id"] = serde_json::json!("28"));
+    let s = TestServer::start_with(Options::with_files(&[
+        ("fixture/v1.json", FIXTURE),
+        ("28/v1.json", &scenario_28),
+    ]))
+    .await;
+    s.new_player().await;
+    let player = seq_uuid(1);
+    let end_day = &[r#"{"type":"end_day"}"#];
+    s.seed_game(&SeedGame::on_fixture("g-other", &player, end_day));
+    s.seed_game(&SeedGame {
+        scenario_id: "28",
+        ..SeedGame::on_fixture("g-28", &player, end_day)
+    });
+    back_to(&s, from);
+    s.restart().await
+}
+
 #[tokio::test]
 async fn migrating_to_debriefs_keeps_every_game() {
-    // Migration 7 only adds the debriefs table: no format change, nothing wiped.
-    let s = migrated_from(6).await;
+    // Migration 7 only adds the debriefs table: scenario 28's game goes through it and every
+    // later migration.
+    let s = migrated_with_two_cases(6).await;
+    assert_eq!(game_ids(&s, "SELECT id FROM games"), ["g-28"]);
+}
+
+#[tokio::test]
+async fn migration_8_clears_every_case_but_scenario_28() {
+    let s = migrated_with_two_cases(7).await;
     assert_eq!(counts(&s), (1, 1, 1));
+    assert_eq!(game_ids(&s, "SELECT id FROM games"), ["g-28"]);
+    assert_eq!(game_ids(&s, "SELECT game_id FROM actions"), ["g-28"]);
+}
+
+#[tokio::test]
+async fn migration_8_clears_debriefs_with_their_games() {
+    let scenario_28 = fixture_with(|f| f["id"] = serde_json::json!("28"));
+    let s = TestServer::start_with(Options::with_files(&[
+        ("fixture/v1.json", FIXTURE),
+        ("28/v1.json", &scenario_28),
+    ]))
+    .await;
+    s.new_player().await;
+    let player = seq_uuid(1);
+    s.seed_game(&SeedGame::on_fixture("g-other", &player, &[]));
+    s.seed_game(&SeedGame {
+        scenario_id: "28",
+        ..SeedGame::on_fixture("g-28", &player, &[])
+    });
+    for id in ["g-other", "g-28"] {
+        s.db()
+            .execute(
+                "INSERT INTO debriefs (game_id, status, updated_at) VALUES (?1, 'not_needed', 0)",
+                [id],
+            )
+            .unwrap();
+    }
+    back_to(&s, 7);
+    let s = s.restart().await;
+    assert_eq!(game_ids(&s, "SELECT game_id FROM debriefs"), ["g-28"]);
+}
+
+/// The game IDs `query` selects from `s`'s database.
+fn game_ids(s: &TestServer, query: &str) -> Vec<String> {
+    s.db()
+        .prepare(query)
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
 }
 
 #[tokio::test]
