@@ -55,7 +55,7 @@ fn the_days_run_on_from_the_opening_day() {
 #[test]
 fn a_day_needs_a_step() {
     let found = problems(|g| g["days"][0]["steps"] = json!([]));
-    assert_eq!(found, vec![Problem::GuideDayOutOfPlace(2)]);
+    assert_eq!(found, vec![Problem::GuideDayEmpty(2)]);
 }
 
 #[test]
@@ -70,7 +70,7 @@ fn the_guide_ends_before_the_cash_out() {
             json!({"day": 5, "steps": [report]}),
         ]);
     });
-    assert_eq!(found, vec![Problem::GuideDayOutOfPlace(5)]);
+    assert_eq!(found, vec![Problem::GuideDayTooLate(5)]);
 }
 
 #[test]
@@ -98,6 +98,12 @@ fn a_report_before_the_last_day_would_end_the_game_early() {
 fn a_guide_with_no_days_catches_nobody() {
     let found = problems(|g| g["days"] = json!([]));
     assert_eq!(found, vec![Problem::GuideDoesNotCatch]);
+}
+
+#[test]
+fn a_guide_leaves_a_takeaway() {
+    let found = problems(|g| g["takeaways"] = json!([]));
+    assert_eq!(found, vec![Problem::NoTakeaways]);
 }
 
 #[test]

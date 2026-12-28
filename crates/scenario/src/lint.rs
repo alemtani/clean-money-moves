@@ -144,6 +144,12 @@ pub enum Problem {
         "the guide's days must run from the opening day without a gap: day {0} is out of place"
     )]
     GuideDayOutOfPlace(Day),
+    #[error("the guide's day {0} has no steps")]
+    GuideDayEmpty(Day),
+    #[error("the guide goes on to day {0}, when the money is gone")]
+    GuideDayTooLate(Day),
+    #[error("the guide leaves the player with no takeaways")]
+    NoTakeaways,
     #[error("the guide's last day doesn't report the launderer")]
     GuideDoesNotCatch,
     #[error("the guide's day {day}, step {step}: {problem}")]
