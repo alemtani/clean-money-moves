@@ -5,11 +5,12 @@
 
 pub mod alerts;
 pub mod baselines;
+mod guide;
 mod lint;
 mod load;
 mod model;
 pub mod money;
 
-pub use lint::{Id, Problem, lint};
+pub use lint::{GuideProblem, Id, Problem, lint};
 pub use load::{LoadError, SUPPORTED_FORMAT_VERSIONS, from_json, load_file};
 pub use model::*;

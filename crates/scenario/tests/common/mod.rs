@@ -20,6 +20,15 @@ pub fn fixture_value() -> Value {
     serde_json::from_str(&fixture_text()).expect("fixture is JSON")
 }
 
+/// The fixture as guided practice: with `guide.json`, next to it, as its guide.
+pub fn practice_value() -> Value {
+    let guide = std::fs::read_to_string(fixture_path().with_file_name("guide.json"))
+        .expect("the guide is readable");
+    let mut v = fixture_value();
+    v["answer"]["guide"] = serde_json::from_str(&guide).expect("the guide is JSON");
+    v
+}
+
 /// The transaction with `id` in a scenario's JSON.
 pub fn txn<'a>(v: &'a mut Value, id: &str) -> &'a mut Value {
     let i = v["transactions"]

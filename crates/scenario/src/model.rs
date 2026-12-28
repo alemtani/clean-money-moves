@@ -385,6 +385,106 @@ pub struct AnswerKey {
     pub decoys: Vec<Decoy>,
     /// Each client's reason criteria, model answer and sample reasons.
     pub reasons: Vec<ReasonCriteria>,
+    /// The fixed path through the case, in guided practice. A ranked case has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guide: Option<Guide>,
+}
+
+/// Guided practice (DESIGN.md §6.10): every step the player takes, the same for everyone.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Guide {
+    /// One entry a day, from the opening day to the day of the report.
+    pub days: Vec<GuideDay>,
+    /// What to remember, shown after the debrief.
+    pub takeaways: Vec<Takeaway>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideDay {
+    pub day: Day,
+    /// In order. Moving on from the last one ends the day.
+    pub steps: Vec<GuideStep>,
+}
+
+/// One step: what the page shows and lights up, and what the coach says about it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct GuideStep {
+    /// Whose tab is open. `None` leaves the page as it is.
+    #[serde(default)]
+    pub client: Option<ClientId>,
+    /// The day the page shows: today, or an earlier one to look back at.
+    pub through_day: Day,
+    /// The parts of the page lit up. The rest is dimmed. A step with a `decision` lights that too.
+    #[serde(default)]
+    pub light: Vec<Light>,
+    pub title: String,
+    /// The coach's words, a paragraph each.
+    pub text: Vec<String>,
+    /// A question to pause on.
+    #[serde(default)]
+    pub question: Option<String>,
+    /// The decision this step makes on `client`.
+    #[serde(default)]
+    pub decision: Option<GuideDecision>,
+    /// What the button that moves on reads.
+    pub button: String,
+}
+
+/// A part of the page a step lights up.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "part", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export)]
+pub enum Light {
+    /// The client's KYC card.
+    Card {},
+    /// The client's alerts under a rule, opened.
+    Alert { rule: AlertRule },
+    /// A counterparty's row, opened: in the list of the alert lit with it, or, with none lit,
+    /// among those who moved money.
+    Counterparty { name: String },
+    /// The button for a day.
+    Day { day: Day },
+    /// The day's money in and out.
+    Totals {},
+    /// The counterparty graph.
+    Graph {},
+}
+
+/// What a step decides on its client.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export)]
+pub enum GuideDecision {
+    /// Keep watching.
+    Edd {},
+    Close {
+        reason: String,
+    },
+    Sar {
+        reason: String,
+    },
+}
+
+impl GuideDecision {
+    /// The reason a close or a report gives.
+    pub fn reason(&self) -> Option<&str> {
+        match self {
+            GuideDecision::Edd {} => None,
+            GuideDecision::Close { reason } | GuideDecision::Sar { reason } => Some(reason),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct Takeaway {
+    pub title: String,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -478,6 +578,19 @@ impl Scenario {
             .min()
             .unwrap_or(EARLIEST_OPENING_DAY)
             .max(EARLIEST_OPENING_DAY)
+    }
+
+    /// Whether this version is guided practice. Ask it of a case's newest version: a game can be
+    /// pinned to an older one, from before the case was guided.
+    pub fn is_practice(&self) -> bool {
+        self.answer.guide.is_some()
+    }
+
+    /// The guide's steps for `day`; `None` in a ranked case.
+    pub fn guide_steps(&self, day: Day) -> Option<&[GuideStep]> {
+        let guide = self.answer.guide.as_ref()?;
+        let today = guide.days.iter().find(|d| d.day == day);
+        Some(today.map_or(&[], |d| &d.steps))
     }
 
     /// A client's reason criteria.

@@ -143,6 +143,7 @@ async fn the_whole_debrief_is_served() {
             "others",
             "outcome",
             "reveal",
+            "takeaways",
             "trail",
             "typology",
             "typology_text",

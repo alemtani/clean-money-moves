@@ -3,7 +3,7 @@
 //! The state is only what the player did. The launderer and *k* stay in the scenario, so a
 //! state can be stored, logged and replayed without holding hidden information.
 
-use scenario::{ClientId, Day, Scenario};
+use scenario::{ClientId, Day, GuideDecision, GuideStep, Scenario};
 use thiserror::Error;
 
 use crate::{Action, Decision, DecisionKind, Outcome, SarResult};
@@ -48,6 +48,8 @@ pub enum Rejected {
     BlankReason(ClientId),
     #[error("the game has ended")]
     GameEnded,
+    #[error("guided practice takes the guide's decisions only")]
+    OffGuide,
 }
 
 impl Game {
@@ -106,10 +108,39 @@ pub fn apply(game: &Game, action: Action, scenario: &Scenario) -> Result<Game, R
     let Game::Playing { day, decisions } = game else {
         return Err(Rejected::GameEnded);
     };
+    if let Some(steps) = scenario.guide_steps(*day)
+        && !follows(&action, steps)
+    {
+        return Err(Rejected::OffGuide);
+    }
     match action {
         Action::EndDay { decisions: batch } => end_day(*day, decisions, batch, scenario),
         Action::GiveUp {} => Ok(ended(Outcome::GaveUp, decisions.clone(), *day)),
     }
+}
+
+/// Whether `action` ends the day with the decisions of the guide's `steps`, in any order. Nothing
+/// else moves guided practice on, so everyone takes the same path (DESIGN.md §6.10).
+fn follows(action: &Action, steps: &[GuideStep]) -> bool {
+    let Action::EndDay { decisions } = action else {
+        return false;
+    };
+    let guided: Vec<Decision> = steps.iter().filter_map(guided_decision).collect();
+    decisions.len() == guided.len() && guided.iter().all(|d| decisions.contains(d))
+}
+
+/// The close or SAR a step makes. Keeping watch isn't sent.
+fn guided_decision(step: &GuideStep) -> Option<Decision> {
+    let (decision, reason) = match step.decision.as_ref()? {
+        GuideDecision::Edd {} => return None,
+        GuideDecision::Close { reason } => (DecisionKind::Close, reason),
+        GuideDecision::Sar { reason } => (DecisionKind::Sar, reason),
+    };
+    Some(Decision {
+        client: step.client.clone()?,
+        decision,
+        reason: reason.clone(),
+    })
 }
 
 /// Rebuild a game from its stored actions, stopping at the first one that is rejected.

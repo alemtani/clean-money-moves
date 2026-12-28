@@ -64,7 +64,7 @@ Each ending reads the same in every case, in plain English. The backend holds th
 3. **Briefing and help:** the case's story at the start of a game, words explained on a tap, and the briefing and Help reachable at any time (PRD §3.7).
 4. **Decisions:** each day, one decision per open client (EDD, close or SAR, the last two with a reason), sent as one batch when the day ends (PRD §3.3).
 5. **Resume:** leaving and coming back returns you to the same day and state. Unfinished decisions for the day are kept on the device, not on the server.
-6. **Give up** (go straight to the verdict and the debrief), with a confirm. There's no restart and no replay. A dev-only reset exists for testing.
+6. **Give up** (not in guided practice; go straight to the verdict and the debrief), with a confirm. There's no restart and no replay. A dev-only reset exists for testing.
 7. **Day slider:** look at any earlier day's view. It's view only; you can't act on a past day.
 8. **Debrief** as in PRD §3.9: the score with its rubric, the launderer's trail with the player's moves, the other four clients, the money graph, and tailored feedback on every decision.
 
@@ -182,7 +182,7 @@ fn apply(game: &Game, action: Action, scenario: &Scenario) -> Result<Game, Rejec
 - **The "wrong client" banner** needs no state of its own; it's worked out from the last day's SAR.
 - **The end-of-game grading and feedback are a separate machine** on an ended game (§6.7). They set the score within the bracket, never the outcome.
 
-**Checks on a day's batch.** Any failure rejects the whole batch (`422`, with the reason) and nothing is applied: every client in it exists and is open; no client appears twice; at most one SAR; every reason has text other than spaces; it doesn't close every open client. (The 500-character cap is checked at the request, not here: DECISIONS.md, Architecture.)
+**Checks on a day's batch.** Any failure rejects the whole batch (`422`, with the reason) and nothing is applied: every client in it exists and is open; no client appears twice; at most one SAR; every reason has text other than spaces; it doesn't close every open client. (The 500-character cap is checked at the request, not here: DECISIONS.md, Architecture.) In guided practice the batch must also be exactly the guide's decisions for the day, reasons included, and giving up is refused (§6.10).
 
 Transitions, with scenario 28 (k = 8, last day 7). The batch is recorded whichever row applies, since every decision in it is scored. The rows are tried in order:
 
@@ -295,7 +295,8 @@ What `GET /games/{id}` and every action return. It's the whole visible state eac
 - **Alerts of open clients, as each stood at the end of day *d*:** rule, window, the transactions in it through day *d*, the rationale's measured numbers against the threshold, the time of the latest of those transactions (its last update), and "new" (opened on day *d*) or "updated" (updated on day *d*). An update on a later day isn't in the view, not even as a marker. The scenario file holds each alert as its updates, each with its day, time, the transactions it adds and its rationale, computed at build by the rulebook version the file names (PRD §3.8); the view takes the updates through day *d*. Each update in the view also lists which of its transactions it singles out (`singled_out`, PRD §3.8), worked out from its rule and the client's first appearances, not stored in the file.
 - **Transactions of open clients, days 1..*d* only:** every dataset column except the label, plus the payment reference, counterparty name and bank, a home-currency equivalent, and the IDs of the alerts each one belongs to. A counterparty that is a resolved client is still named.
 - **Facts computed by Rust:** first-appearance day per counterparty and client, daily money in and money out per client, in the home currency.
-- **Never included before the game ends:** the launderer, the labels, *k*, days after *d* and alert updates after *d*, each client's right decision, reason criteria and model answer, the walkthrough, credits and the score, and the number of days left or in total (which would reveal *k*). The leak test plays every outcome and scans every response for each of these.
+- **Guided practice only:** today's steps of the guide (§6.10).
+- **Never included before the game ends:** the launderer, the labels, *k*, days after *d* and alert updates after *d*, each client's right decision, reason criteria and model answer, the walkthrough, a later day's guide steps, the guide's takeaways, credits and the score, and the number of days left or in total (which would reveal *k*). The leak test plays every outcome and scans every response for each of these.
 
 ### 6.6 Storage (SQLite)
 
@@ -311,13 +312,13 @@ Players inactive for 180 days are deleted with their games (a default, to keep s
 
 ### 6.7 Debrief
 
-**Deterministic part.** Rendered from (scenario version, the game's decisions) whenever it's asked for: the launderer, cash-out day and time; the trail, as sections of days, each day with its new alerts in words, its text, the player's move on the launderer, and on the case file's `report_from_day` the strong reason (the launderer's model answer); each other client with the player's move, its reason and the client's model answer; typology and flow graph; the laundering transactions highlighted in the launderer's history; the bracket, with the rubric that set it; the verdict's words (§2.2). Never generated, never cached across games. Under 1 s.
+**Deterministic part.** Rendered from (scenario version, the game's decisions) whenever it's asked for: the launderer, cash-out day and time; the trail, as sections of days, each day with its new alerts in words, its text, the player's move on the launderer, and on the case file's `report_from_day` the strong reason (the launderer's model answer); each other client with the player's move, its reason and the client's model answer; typology and flow graph; the laundering transactions highlighted in the launderer's history; the bracket, with the rubric that set it; the verdict's words (§2.2); after guided practice, its takeaways (§6.10). Never generated, never cached across games. Under 1 s.
 
 **Once the game has ended**, two stages run in the background, in order, and the app asks again only while the debrief or the case list is open. The server says when, in `check_again_ms`: 1 second while a stage is `pending`, 30 seconds after a failed grading, and `null` once the score is in, which stops the asking. The action that ends the game starts grading: its pending row is stored in the same transaction as the action, so no ended game is left without one for the sweeper to find, and the round itself runs in the background without holding the response. So the score is usually in by the time the player opens the debrief from the verdict screen. Grading never runs during play: a game abandoned halfway costs no model calls.
 
 | Stage | Runs when | States |
 |---|---|---|
-| **Grading** (Jev) | the game has ended with a graded decision: a close on an innocent client, or the SAR that caught the launderer. Other decisions score 0 whatever their reason. | `not_needed` (the score is written at once) · `pending` → `ready` (credits and score stored) or `failed` |
+| **Grading** (Jev) | the game has ended with a graded decision: a close on an innocent client, or the SAR that caught the launderer. Other decisions score 0 whatever their reason. Guided practice is never graded (§6.10). | `not_needed` (the score is written at once) · `pending` → `ready` (credits and score stored) or `failed` |
 | **Feedback** (LLM) | the game has at least one decision; it starts once grading is `ready` or `not_needed`, since the credits are part of its context | `not_needed` · `waiting` (for grading) · `pending` → `ready` or `failed` |
 
 Failed grading isn't retried by a button: a sweeper on the server, every 10 s, grades a failed round again once its wait is over: 10 s after the first failure, doubling after each further one, up to 5 minutes. The sweeper runs for as long as the server does, and each new server process starts its own. Failed feedback offers a retry, at most 3 per game. Neither stage can change the outcome or the bracket, and the score never changes once stored.
@@ -469,6 +470,18 @@ Scenario files are the answer key, so they live in a separate private repository
 - **Format changes touch both repositories:** each file carries a format version, and the loader refuses a version it doesn't know, so a mismatch fails at startup, not mid-game. It goes on reading every format a live file uses.
 - **This repository ships a fixture scenario** written by hand, not taken from the dataset, so tests, CI and contributors can run the whole game without the private files.
 - **What stays public:** scenario 28, the guided practice, is described in these docs. Nothing here describes a ranked case (DECISIONS.md, Architecture). Amounts can always be traced to the public dataset (§5.3); anyone who goes that far only spoils their own game.
+
+### 6.10 Guided practice
+
+One fixed run through a case, the same for everyone, that teaches a new player to read an alert. The case file holds every step, the server sends one day of them at a time, and the browser draws them.
+
+- **A case is practice when its file holds a guide** (`answer.guide`, optional). There's no separate switch, so a practice case can't be missing its steps. A game can be pinned to a version from before its case was guided, so whether a case is practice is asked of its newest version, and whether a game is guided of its own.
+- **The guide:** for each day from the opening day to the report, its steps in order; then the takeaways, shown at the end of the debrief.
+- **A step:** `client`, whose tab is open (none leaves the page as it is); `through_day`, the day the page shows; `light`, the parts of the page to light and open (the client's card, its alerts under a rule, a counterparty, in the lit alert's own list if there is one, a day's button, the day's totals, the graph); `title` and `text`, what the coach says; `question`, one to pause on, if any; `decision`, the close, SAR or EDD this step makes, with its reason; `button`, what the button that moves on reads.
+- **The server accepts only the guide's decisions.** Ending the day is the same request as in any game, and any other batch, or giving up, is a `422`. So nobody can close the launderer or run out of reports in practice.
+- **It's scored without a model.** Every reason is the guide's own, so each earns full credit, the score is stored with the action that ends the game (`not_needed`), and every run scores the same. Lint requires each reason to be one of its client's right samples, so the Jev check on the samples (PRD §6) covers them before the case ships.
+- **In the browser:** a coach at the bottom says the step's words. Its button, or pressing a lit part, moves on; the rest of the page is dimmed and can't be pressed, apart from the way back to the cases, the briefing and Help. The game fills in each decision and its reason, so there's nothing to type. The last step of a day ends it. The step reached isn't kept: a refresh starts the day's steps again.
+- **Lint** (`guide`) refuses a guide whose days don't run on from the opening day or go past the last day to act, with a day without steps or no takeaways, whose last day doesn't report the launderer, or whose steps light something that isn't on the page that day, decide wrongly, or say "launderer".
 
 ## 7. Open items
 

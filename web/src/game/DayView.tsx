@@ -21,7 +21,7 @@ import { type DayWindow, through, windowView } from "./window";
 /** The case header, the day, the actions, the morning banner, the resolved clients, the open
  * clients' tabs. `decision` gives an open client's decision for the day, under its card; `marks`
  * label the tabs with one. `open` is the open tab; none, or one the view doesn't have, is the
- * first. */
+ * first. `day` holds the day window on one day, for guided practice; the player moves it otherwise. */
 export function DayView({
   view,
   actions,
@@ -29,6 +29,7 @@ export function DayView({
   marks,
   open,
   onOpen,
+  day,
 }: {
   view: GameView;
   actions: ReactNode;
@@ -36,13 +37,14 @@ export function DayView({
   marks: Partial<Record<ClientId, string>>;
   open: ClientId | undefined;
   onOpen: (client: ClientId) => void;
+  day?: number;
 }) {
   const { status } = view;
   const client = view.clients.find((c) => c.id === open) ?? view.clients[0];
   // The day window is view state: it moves what the panel shows, not the game.
   const [win, setWin] = useState<DayWindow | null>(null);
   const today = view.facts.days.length;
-  const n = through(win, today);
+  const n = day ?? through(win, today);
   const shown = windowView(view, n);
   const moveTo = (day: number) => setWin({ through: day, setOn: today });
   return (

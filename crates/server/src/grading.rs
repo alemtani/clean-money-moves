@@ -74,7 +74,7 @@ pub(crate) enum Next {
 }
 
 /// The grading of an ended game as it stands. Starts a round when there's none yet; a game
-/// with nothing to grade gets its score at once.
+/// with nothing for Jev to grade gets its score at once.
 pub(crate) async fn grading(
     state: &AppState,
     loaded: LoadedGame,
@@ -100,19 +100,20 @@ pub(crate) fn next(
     now: i64,
 ) -> Result<Next, ApiErrorResponse> {
     let game = &loaded.owned;
-    Ok(match db::grading(conn, game)? {
-        None => {
-            let scenario = loaded.prepared.scenario();
-            if graded(scenario, &loaded.game).is_empty() {
-                let score = final_score(scenario, loaded, &[]);
-                db::insert_not_needed(conn, game, &score, now)?;
-                Next::Show(Grading::NotNeeded { score })
-            } else {
-                start(conn, game, now)?
-            }
-        }
-        Some(stored) => Next::Show(from_stored(stored)),
-    })
+    if let Some(stored) = db::grading(conn, game)? {
+        return Ok(Next::Show(from_stored(stored)));
+    }
+    let scenario = loaded.prepared.scenario();
+    let score = if scenario.is_practice() {
+        full_credit(scenario, loaded)
+    } else if graded(scenario, &loaded.game).is_empty() {
+        // No reason to give credit for.
+        final_score(scenario, loaded, &[])
+    } else {
+        return Ok(start(conn, game, now)?);
+    };
+    db::insert_not_needed(conn, game, &score, now)?;
+    Ok(Next::Show(Grading::NotNeeded { score }))
 }
 
 /// Start the round `next` asked for, once its row is committed, in the background.
@@ -220,6 +221,12 @@ fn final_score(scenario: &Scenario, loaded: &LoadedGame, credits: &[Credit]) -> 
             .expect("every graded decision has its credit")
     };
     score(scenario, &loaded.game, credit).expect("the game has ended")
+}
+
+/// A guided practice game's score: full credit for every reason. It takes only its guide's
+/// reasons, which Jev graded before the case shipped (DESIGN.md §6.10).
+fn full_credit(scenario: &Scenario, loaded: &LoadedGame) -> Score {
+    score(scenario, &loaded.game, |_| 1.0).expect("the game has ended")
 }
 
 /// A stored score; only this server writes them.

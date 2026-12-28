@@ -5,7 +5,7 @@
 //! for the day and the open clients, and the status, SARs, banner and resolved clients from the
 //! state.
 
-use scenario::{BankId, ClientId, Day, Holder, Minute, Scenario};
+use scenario::{BankId, ClientId, Day, GuideStep, Holder, Minute, Scenario};
 
 use crate::alerts::{alert_views, tag_transactions};
 use crate::state::last_day;
@@ -77,6 +77,15 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
         counterparties,
         transactions,
         facts,
+        guide: guide(game, scenario),
+    }
+}
+
+/// Today's steps in guided practice.
+fn guide(game: &Game, scenario: &Scenario) -> Option<Vec<GuideStep>> {
+    match game {
+        Game::Playing { day, .. } => scenario.guide_steps(*day).map(<[_]>::to_vec),
+        Game::Ended { .. } => None,
     }
 }
 

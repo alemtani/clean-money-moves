@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use scenario::{AccountId, Holder, Scenario};
+use scenario::{AccountId, Holder, Scenario, Takeaway};
 
 use crate::build::{cash_out_minute, client_name};
 use crate::score::{bracket, brackets};
@@ -65,7 +65,14 @@ pub fn build_debrief(
         brackets: brackets(scenario),
         check_again_ms: grading.check_again_ms(),
         grading,
+        takeaways: takeaways(scenario),
     })
+}
+
+/// What guided practice leaves the player with. A ranked case has nothing to add.
+fn takeaways(scenario: &Scenario) -> Vec<Takeaway> {
+    let guide = scenario.answer.guide.as_ref();
+    guide.map_or_else(Vec::new, |g| g.takeaways.clone())
 }
 
 /// The launderer's transactions (either side in one of its accounts) and the counterparties in
