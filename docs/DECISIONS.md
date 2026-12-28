@@ -101,6 +101,11 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - Equal suspicion makes one Jev call in the game's client order, not an average over orders, and gates at a confidence of 0.25, which with five clients is a top share of 0.4, and at a top-two share of 0.6 (PRD §6): the cards alone mustn't point a player most of the way to the launderer, whom the data should find, and two front-runners give the case away as surely as one. Its KYC cards include their expected daily amounts, without the currency: they're authored, unlike the transaction amounts the check leaves out.
 - Reason grading sends each sample for its client's right decision only (a close for an innocent client, a SAR for the launderer), since those are the only decisions the game grades. The sample reasons sit in the scenario file beside the criteria they test, so the two are frozen together in one version; the server loads them and never uses or sends them.
 
+## Guided practice
+
+- Everyone takes one fixed path, decisions and reasons included, and types nothing (DESIGN.md §6.10): a first case teaches how to read an alert, and a free choice would need hints for every way it can go wrong. The server enforces the path, not only the browser.
+- Practice closes a client only once the payment behind its alert has shown up on two days, the same payer and amount, and reports a day after the evidence is there, to show what laundering doesn't look like.
+
 ## Out of scope (possible extensions)
 
 - A SAR propagating to other banks that deal with the client, which would make the non-hub typologies playable.

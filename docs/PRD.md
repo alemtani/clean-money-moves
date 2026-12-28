@@ -156,7 +156,7 @@ Scores compare only within a scenario. Ranking scores across players is out of s
    - full transaction history since day 1, sortable and filterable by direction, format, currency, counterparty and alerted or not
    - the KYC card and the client's alerts
 6. **Help, just in time.** A new player knows nothing about AML. Each thing is explained where it comes up, in plain words, instead of being taught up front:
-   - **Hints** belong to guided practice only. A ranked case shows none: whoever plays one is expected to know the game.
+   - **Guided practice** is one case played step by step: a coach lights one part of the screen at a time, asks the player to think, then makes the decision with a strong reason. Everyone takes the same path and gets the same score. **Hints** belong to it only. A ranked case shows none: whoever plays one is expected to know the game.
    - **Words:** an underlined word says what it means in a one-sentence bubble when tapped. An alert opens into what its rule looks for.
    - **Help page** (always available): one short page with the rules, four lines on what to look for, and the credits. It must not give away any specific scenario.
    - Red flags against traps are taught by guided practice and the debrief, not by a list.
