@@ -125,7 +125,21 @@ jobs:
             echo "::error::Expected one game_data volume, found: ${vols:-none}."
             exit 1
           fi
-          flyctl volumes snapshots create "$vols" --app "$FLY_APP"
+          # Fly takes one snapshot of a volume at a time, so a deploy soon after another waits for
+          # the earlier one's to finish, up to 10 minutes. Any other failure stops the deploy.
+          for _ in $(seq 40); do
+            if out=$(flyctl volumes snapshots create "$vols" --app "$FLY_APP" 2>&1); then
+              echo "$out"
+              exit 0
+            fi
+            echo "$out"
+            if ! grep -q "snapshot is pending" <<<"$out"; then
+              exit 1
+            fi
+            sleep 15
+          done
+          echo "::error::The volume's earlier snapshot didn't finish in 10 minutes."
+          exit 1
 
       # Staged, so they take effect with this deploy and never appear in a command line.
       - name: Stage the model API keys
