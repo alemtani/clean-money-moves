@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
 import { decide, endTheDay } from "./decide";
 
 // The debrief's score (PRD §3.6). Expected values are worked out by hand from

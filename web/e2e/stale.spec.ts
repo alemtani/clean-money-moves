@@ -1,4 +1,5 @@
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
+import { expect, test } from "./player";
 import { decide, endTheDay } from "./decide";
 
 // P0.5: the same game in two tabs. Two pages in one context share the player's token, as two

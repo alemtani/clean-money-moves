@@ -12,8 +12,10 @@ use tokio::net::TcpListener;
 use tower_http::compression::CompressionLayer;
 use tower_http::services::ServeDir;
 
+use crate::access::Testers;
 use crate::accounts::{get_account, patch_account};
 use crate::actions::post_action;
+use crate::auth::token_hash;
 use crate::cases::list_cases;
 use crate::config::Config;
 use crate::db::{self, Db, DbError};
@@ -34,7 +36,7 @@ pub struct AppState {
     pub grader: Arc<Grader>,
     /// Sign-in; `None` when it isn't configured.
     pub google: Option<Arc<Google>>,
-    pub dev_mode: bool,
+    pub testers: Arc<Testers>,
     pub web_dir: Option<PathBuf>,
 }
 
@@ -55,13 +57,17 @@ pub enum StartupError {
 }
 
 /// Load the scenarios, open and migrate the database, record every scenario version, check
-/// that every game's version is deployed, start the grading sweeper, and build the router.
+/// that every game's version is deployed, set up the test account, start the grading sweeper, and build the router.
 pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
     check_web_dir(config.web_dir.as_deref())?;
     let scenarios = ScenarioStore::load_dir(&config.scenarios_dir)?;
     let db = Db::open(&config.database_path)?;
     record_versions(&db, &scenarios, deps.clock.now_ms())?;
     check_pinned_versions(&db, &scenarios)?;
+    let test_token = config.test_account_token.as_ref();
+    let test_token = test_token.map(|token| token_hash(&token.0));
+    let now = deps.clock.now_ms();
+    db.call_now(|conn| db::accounts::set_test_account(conn, test_token.as_ref(), now))?;
     let google = config.google.as_ref().map(Google::new).transpose();
     let google = google.map_err(StartupError::BadGoogleUrl)?.map(Arc::new);
     let state = AppState {
@@ -70,7 +76,7 @@ pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
         deps,
         grader: Arc::new(Grader::new(&config.jev)),
         google,
-        dev_mode: config.dev_mode,
+        testers: Arc::new(config.testers.clone()),
         web_dir: config.web_dir.clone(),
     };
     spawn_sweeper(&state, config.jev.sweep_every);
@@ -134,17 +140,11 @@ impl StartupError {
 }
 
 /// The API's routes, under `/api/v1`, with compressed responses (gzip or brotli, as the client
-/// asks). The dev reset, `DELETE /api/v1/games/{game_id}`, is routed only in dev mode. A method
-/// a path doesn't have is `404`, like an unknown path, so a production server doesn't show that
-/// the dev route exists.
+/// asks). A method a path doesn't have is `404`, like an unknown path.
 ///
 /// With a `web_dir`, every other path is a file of the built web app, on the API's origin so
 /// it needs no CORS. The app routes by hash (`web/src/route.ts`), so only `/` needs an index.
 pub fn router(state: AppState) -> Router {
-    let mut game = get(get_game);
-    if state.dev_mode {
-        game = game.delete(delete_game);
-    }
     let not_found = async || ApiErrorResponse::not_found();
     let mut router = Router::new()
         .route("/api/v1/sessions", post(create_session))
@@ -152,7 +152,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/account", get(get_account).patch(patch_account))
         .route("/api/v1/scenarios", get(list_cases))
         .route("/api/v1/scenarios/{scenario_id}/games", post(start_game))
-        .route("/api/v1/games/{game_id}", game)
+        .route("/api/v1/games/{game_id}", get(get_game).delete(delete_game))
         .route("/api/v1/games/{game_id}/actions", post(post_action))
         .route("/api/v1/games/{game_id}/debrief", get(get_debrief))
         .route("/api/v1/health", get(health))

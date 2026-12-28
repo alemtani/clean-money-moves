@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
 import { choice, decide, endTheDay, reasonBox } from "./decide";
 
 // Unfinished decisions survive a refresh (PRD §3.2, DESIGN.md §4): kept on the device per game and

@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
 
 // The briefing is a pop-up over day 2, where the game opens: the case's story, and nothing to learn
 // first. It reopens from the case line on any day.

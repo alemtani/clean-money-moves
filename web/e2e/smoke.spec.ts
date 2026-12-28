@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// As a guest, on the server where the fixture is practice.
+test.use({ baseURL: "http://localhost:5174" });
+
 // C1's smoke test: through the Vite proxy to the real server on the fixture, the app starts a
 // session and loads the case list.
 test("starts a session and loads the case list", async ({ page }, testInfo) => {

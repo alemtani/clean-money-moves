@@ -32,6 +32,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0009_sessions.sql"),
     include_str!("../migrations/0010_accounts.sql"),
     include_str!("../migrations/0011_restart_old_versions.sql"),
+    include_str!("../migrations/0012_ranked_games.sql"),
 ];
 
 #[derive(Debug, Error)]
@@ -283,18 +284,10 @@ pub fn owned_game(
     .optional()
 }
 
-/// Delete `player`'s game `id` with its actions (`ON DELETE CASCADE`). `false` if the player
-/// has no such game: someone else's game is left alone, like a missing one.
-pub fn delete_owned_game(
-    conn: &Connection,
-    player: &PlayerId,
-    id: &GameId,
-) -> rusqlite::Result<bool> {
-    let deleted = conn.execute(
-        "DELETE FROM games WHERE id = ?1 AND player_id = ?2",
-        [&id.0, &player.0],
-    )?;
-    Ok(deleted == 1)
+/// Delete `game` with its actions and debrief (`ON DELETE CASCADE`).
+pub fn delete_game(conn: &Connection, game: &OwnedGame) -> rusqlite::Result<()> {
+    conn.execute("DELETE FROM games WHERE id = ?1", [&game.id.0])?;
+    Ok(())
 }
 
 /// `player`'s game on `scenario`, if they have one.
@@ -344,6 +337,8 @@ pub struct NewGame {
     pub player: PlayerId,
     pub scenario_id: ScenarioId,
     pub version: u32,
+    /// Whether it counts towards the ranking.
+    pub counts: bool,
     pub now: i64,
 }
 
@@ -361,10 +356,10 @@ pub fn insert_game(conn: &mut Connection, game: &NewGame) -> rusqlite::Result<In
     let tx = conn.transaction()?;
     let created = tx
         .query_row(
-            "INSERT INTO games (id, player_id, scenario_id, scenario_version, created_at, last_action_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+            "INSERT INTO games (id, player_id, scenario_id, scenario_version, counts, created_at, last_action_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
              ON CONFLICT (player_id, scenario_id) DO NOTHING RETURNING id",
-            params![game.id.0, game.player.0, game.scenario_id.as_str(), game.version, game.now],
+            params![game.id.0, game.player.0, game.scenario_id.as_str(), game.version, game.counts, game.now],
             |_| Ok(()),
         )
         .optional()?;

@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./player";
 import { expectBadgesClear, expectLabelsClear } from "./labels";
 
 // M2 visualizations (#57): the per-client counterparty graph and its details card. Every expected

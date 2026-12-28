@@ -61,9 +61,9 @@ export interface ApiClient {
   getGame(gameId: GameId): Promise<GameView>;
   /** An ended game's debrief. A game still playing is a `409` (`game_in_progress`). */
   getDebrief(gameId: GameId): Promise<DebriefView>;
-  /** The dev reset: discards the game, so its case can be started again. Only a server in
-   * dev mode has the route (`CaseList.dev_mode`); otherwise it's a `404`. */
-  discardGame(gameId: GameId): Promise<void>;
+  /** Deletes the game, so its case can be started again. Only for a case that says so
+   * (`CaseListItem.can_start_over`); otherwise it's a `403`. */
+  deleteGame(gameId: GameId): Promise<void>;
   intend(view: GameView, action: Action): Intent;
   /** Sends the intent, retrying with the same key if no response came back. Submitting the
    * same intent again later (a "Try again" button) also reuses its key. */
@@ -209,7 +209,7 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
       return (await ok(await send(`/games/${gameId}/debrief`))) as DebriefView;
     },
 
-    async discardGame(gameId) {
+    async deleteGame(gameId) {
       const response = await send(`/games/${gameId}`, { method: "DELETE" });
       if (!response.ok) throw await failure(response);
     },

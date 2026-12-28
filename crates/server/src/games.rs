@@ -14,6 +14,7 @@ use game::{Action, Game, GameId, Prepared, build_view, replay};
 use rusqlite::Connection;
 use scenario::ScenarioId;
 
+use crate::access::Access;
 use crate::api::StartGameResponse;
 use crate::app::AppState;
 use crate::auth::{Player, PlayerId};
@@ -88,7 +89,8 @@ pub(crate) fn view_response(status: StatusCode, view: &GameView) -> Response {
 }
 
 /// Start a game on the scenario's current version. `409` with the existing game's ID if the
-/// player already has one on it, `404` for an unknown scenario.
+/// player already has one on it, `403` for a guest on a ranked case, `404` for an unknown
+/// scenario.
 pub async fn start_game(
     State(state): State<AppState>,
     player: Player,
@@ -101,16 +103,26 @@ pub async fn start_game(
         .ok_or_else(ApiErrorResponse::not_found)?;
     let prepared = Arc::clone(&loaded.prepared);
     let id = GameId::new(state.deps.ids.uuid().to_string());
-    let new = NewGame {
+    let practice = loaded.is_practice();
+    let testers = Arc::clone(&state.testers);
+    let mut new = NewGame {
         id: id.clone(),
         player: player.id,
         scenario_id,
         version: prepared.scenario().version,
+        counts: false,
         now: state.deps.clock.now_ms(),
     };
     let inserted = state
         .db
-        .call(move |conn| db::insert_game(conn, &new))
+        .try_call(move |conn| {
+            let access = Access::of(conn, &testers, &new.player)?;
+            if !access.can_play(practice) {
+                return Err(ApiErrorResponse::sign_in_required());
+            }
+            new.counts = access.counts(practice);
+            Ok(db::insert_game(conn, &new)?)
+        })
         .await?;
     if let Inserted::Exists(existing) = inserted {
         return Err(ApiErrorResponse::game_exists(existing));
@@ -171,20 +183,24 @@ fn read_game(
     )?)))
 }
 
-/// The dev reset (DESIGN.md §6.4): discard the player's game and its actions. Routed only in
-/// dev mode. Someone else's game is `404`, the same as a missing one, and stays.
+/// Start over: delete the player's game and its actions, so its case can be started again. Someone
+/// else's game is `404`, the same as a missing one; `403` if this player can't start this one over.
 pub async fn delete_game(
     State(state): State<AppState>,
     player: Player,
     Path(id): Path<GameId>,
 ) -> Result<StatusCode, ApiErrorResponse> {
-    let deleted = state
+    let (store, testers) = (Arc::clone(&state.scenarios), Arc::clone(&state.testers));
+    state
         .db
-        .call(move |conn| db::delete_owned_game(conn, &player.id, &id))
+        .try_call(move |conn| {
+            let game = owned_or_404(conn, &player.id, &id)?;
+            let access = Access::of(conn, &testers, &player.id)?;
+            if !access.can_start_over(store.is_practice(game.scenario_id())) {
+                return Err(ApiErrorResponse::no_starting_over());
+            }
+            Ok(db::delete_game(conn, &game)?)
+        })
         .await?;
-    if deleted {
-        Ok(StatusCode::NO_CONTENT)
-    } else {
-        Err(ApiErrorResponse::not_found())
-    }
+    Ok(StatusCode::NO_CONTENT)
 }

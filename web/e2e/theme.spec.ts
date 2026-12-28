@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
 import { decide, endTheDay } from "./decide";
 
 // M2 theme (DECISIONS.md, "Theme"): the app's name, decorative markers kept out of what a screen

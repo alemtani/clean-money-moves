@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
 
 // The day window. Expected values are worked out by hand from
 // fixtures/scenarios/fixture/v1.json.

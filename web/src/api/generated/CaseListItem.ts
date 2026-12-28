@@ -7,4 +7,8 @@ export type CaseListItem = { scenario_id: ScenarioId, title: string, bank_name: 
 /**
  * This player's game on the case, if they have one.
  */
-game_id: GameId | null, };
+game_id: GameId | null, 
+/**
+ * This player has a game on the case and may delete it to start again.
+ */
+can_start_over: boolean, };

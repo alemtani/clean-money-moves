@@ -4,6 +4,7 @@
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
 use super::insert_session;
+use crate::access::TEST_ACCOUNT;
 use crate::accounts::Alias;
 use crate::auth::{PlayerId, TokenHash};
 use crate::google::Identity;
@@ -123,6 +124,42 @@ pub fn alias(conn: &Connection, player: &PlayerId) -> rusqlite::Result<Option<St
         |r| r.get(0),
     )
     .optional()
+}
+
+/// `player`'s email. `None` for a guest, `Some(None)` for an account without a verified one.
+pub fn email(conn: &Connection, player: &PlayerId) -> rusqlite::Result<Option<Option<String>>> {
+    conn.query_row(
+        "SELECT email FROM accounts WHERE player_id = ?1",
+        [&player.0],
+        |r| r.get(0),
+    )
+    .optional()
+}
+
+/// Make `token_hash` the test account's only session, making the account the first time. With
+/// none, its sessions end and nobody can use it. Its games stay either way.
+pub fn set_test_account(
+    conn: &mut Connection,
+    token_hash: Option<&TokenHash>,
+    now: i64,
+) -> rusqlite::Result<()> {
+    let player = PlayerId(TEST_ACCOUNT.to_owned());
+    let tx = conn.transaction()?;
+    tx.execute("DELETE FROM sessions WHERE player_id = ?1", [&player.0])?;
+    if let Some(token_hash) = token_hash {
+        tx.execute(
+            "INSERT INTO players (id, created_at) VALUES (?1, ?2) ON CONFLICT (id) DO NOTHING",
+            params![player.0, now],
+        )?;
+        // The alias has a space, which a player's can't, so it's never taken.
+        tx.execute(
+            "INSERT INTO accounts (player_id, google_sub, email, alias, created_at)
+             VALUES (?1, ?1, NULL, 'test account', ?2) ON CONFLICT (player_id) DO NOTHING",
+            params![player.0, now],
+        )?;
+        insert_session(&tx, token_hash, &player, now)?;
+    }
+    tx.commit()
 }
 
 /// What [`set_alias`] did.

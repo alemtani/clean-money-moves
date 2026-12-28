@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
 
 // Who a client dealt with, a row per counterparty, and every payment with its filters. Every
 // expected value is worked out by hand from fixtures/scenarios/fixture/v1.json and EXPECTED.md

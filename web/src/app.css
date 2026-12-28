@@ -138,7 +138,7 @@ textarea:focus-visible {
   outline: 2px solid var(--ref);
   outline-offset: 2px;
 }
-/* Give up, Cancel, Discard game: present, but quieter than the move that plays the game. */
+/* Give up, Cancel, Start over: present, but quieter than the move that plays the game. */
 button.secondary {
   color: var(--ink);
   background: var(--raised);

@@ -102,7 +102,7 @@ async fn a_version_a_game_is_pinned_to_must_stay_deployed() {
         ("fixture/v2.json", &v2),
     ]))
     .await;
-    s.new_player().await;
+    s.new_guest().await;
     s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &[]));
     s.remove_scenario("fixture/v1.json");
     match s.try_restart().await {
@@ -214,7 +214,7 @@ async fn the_schema_has_the_storage_tables() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 11);
+    assert_eq!(schema_version, 12);
 }
 
 #[tokio::test]
@@ -225,15 +225,15 @@ async fn migrations_run_once() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 11);
+    assert_eq!(schema_version, 12);
 }
 
 #[tokio::test]
 async fn a_database_from_a_newer_server_is_refused() {
     let s = TestServer::start().await;
-    s.db().pragma_update(None, "user_version", 12).unwrap();
+    s.db().pragma_update(None, "user_version", 13).unwrap();
     match s.try_restart().await {
-        Err(StartupError::Db(server::db::DbError::TooNew(12))) => {}
+        Err(StartupError::Db(server::db::DbError::TooNew(13))) => {}
         Err(e) => panic!("wrong error: {e}"),
         Ok(_) => panic!("started on a newer database"),
     }
@@ -242,7 +242,7 @@ async fn a_database_from_a_newer_server_is_refused() {
 /// A database at schema version `from`, holding one player with one game, restarted.
 async fn migrated_from(from: u32) -> TestServer {
     let s = TestServer::start().await;
-    s.new_player().await;
+    s.new_guest().await;
     let player = seq_uuid(1);
     s.seed_game(&SeedGame::on_fixture(
         "g-1",
@@ -255,6 +255,11 @@ async fn migrated_from(from: u32) -> TestServer {
 
 /// Set the schema back to version `from`, undoing what later migrations did to the tables.
 fn back_to(s: &TestServer, from: u32) {
+    if from < 12 {
+        s.db()
+            .execute_batch("ALTER TABLE games DROP COLUMN counts")
+            .unwrap();
+    }
     if from < 10 {
         s.db()
             .execute_batch("DROP INDEX sessions_player; DROP TABLE accounts;")
@@ -321,7 +326,7 @@ async fn migrated_with_two_cases(from: u32) -> TestServer {
         ("28/v1.json", &scenario_28),
     ]))
     .await;
-    s.new_player().await;
+    s.new_guest().await;
     let player = seq_uuid(1);
     let end_day = &[r#"{"type":"end_day"}"#];
     s.seed_game(&SeedGame::on_fixture("g-other", &player, end_day));
@@ -357,7 +362,7 @@ async fn migration_8_clears_debriefs_with_their_games() {
         ("28/v1.json", &scenario_28),
     ]))
     .await;
-    s.new_player().await;
+    s.new_guest().await;
     let player = seq_uuid(1);
     s.seed_game(&SeedGame::on_fixture("g-other", &player, &[]));
     s.seed_game(&SeedGame {
@@ -389,8 +394,8 @@ async fn migration_11_clears_the_games_on_replaced_versions() {
         ("28/v1.json", &scenario_28),
     ]))
     .await;
-    s.new_player().await;
-    s.new_player().await;
+    s.new_guest().await;
+    s.new_guest().await;
     let end_day = &[r#"{"type":"end_day","decisions":[]}"#];
     let (one, two) = (seq_uuid(1), seq_uuid(2));
     s.seed_game(&SeedGame::on_fixture("g-old", &one, end_day));
@@ -422,6 +427,16 @@ async fn migration_11_clears_the_games_on_replaced_versions() {
     assert_eq!(counts(&s), (2, 2, 2));
 }
 
+#[tokio::test]
+async fn no_game_from_before_migration_12_counts() {
+    let s = migrated_from(11).await;
+    assert_eq!(counts(&s), (1, 1, 1));
+    assert_eq!(
+        game_ids(&s, "SELECT id FROM games WHERE counts = 0"),
+        ["g-1"]
+    );
+}
+
 /// The game IDs `query` selects from `s`'s database.
 fn game_ids(s: &TestServer, query: &str) -> Vec<String> {
     s.db()
@@ -436,7 +451,7 @@ fn game_ids(s: &TestServer, query: &str) -> Vec<String> {
 #[tokio::test]
 async fn migrating_to_sessions_keeps_every_game_and_token() {
     let s = TestServer::start().await;
-    let token = s.new_player().await;
+    let token = s.new_guest().await;
     s.seed_game(&SeedGame::on_fixture(
         "g-1",
         &seq_uuid(1),
@@ -491,7 +506,7 @@ async fn after_the_sessions_migration_games_still_belong_to_real_players() {
 #[tokio::test]
 async fn a_migration_that_would_leave_a_game_without_its_player_is_refused() {
     let s = TestServer::start().await;
-    s.new_player().await;
+    s.new_guest().await;
     s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &[]));
     back_to(&s, 8);
     s.db()
@@ -513,7 +528,7 @@ async fn migrating_to_five_clients_wipes_games_but_keeps_players() {
 #[tokio::test]
 async fn migrating_to_day_batches_wipes_games_but_keeps_players() {
     let s = TestServer::start().await;
-    s.new_player().await;
+    s.new_guest().await;
     let player = seq_uuid(1);
     s.seed_game(&SeedGame::on_fixture(
         "g-1",
@@ -536,7 +551,7 @@ async fn migrating_to_day_batches_wipes_games_but_keeps_players() {
 #[tokio::test]
 async fn games_are_unique_per_player_and_scenario() {
     let s = TestServer::start().await;
-    s.new_player().await;
+    s.new_guest().await;
     let player = seq_uuid(1);
     s.seed_game(&SeedGame::on_fixture("g-1", &player, &[]));
     let second = s.db().execute(

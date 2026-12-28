@@ -31,6 +31,7 @@ fn the_case_list_has_this_shape() {
                 country: "United Kingdom".into(),
                 status: CaseStatus::Playing,
                 game_id: Some(GameId::new("g-1")),
+                can_start_over: true,
             },
             CaseListItem {
                 scenario_id: ScenarioId::new("28"),
@@ -39,22 +40,22 @@ fn the_case_list_has_this_shape() {
                 country: "United Kingdom".into(),
                 status: CaseStatus::NotStarted,
                 game_id: None,
+                can_start_over: false,
             },
         ],
-        dev_mode: true,
     };
     assert_eq!(
         to_value(&list),
-        json!({ "dev_mode": true, "cases": [
+        json!({ "cases": [
             {
                 "scenario_id": "fixture", "title": "Five on Fixture Street",
                 "bank_name": "Fixture Bank", "country": "United Kingdom",
-                "status": "playing", "game_id": "g-1"
+                "status": "playing", "game_id": "g-1", "can_start_over": true
             },
             {
                 "scenario_id": "28", "title": "Five on the High Street",
                 "bank_name": "Bank of Somewhere", "country": "United Kingdom",
-                "status": "not_started", "game_id": null
+                "status": "not_started", "game_id": null, "can_start_over": false
             }
         ]})
     );

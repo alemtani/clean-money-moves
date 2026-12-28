@@ -80,7 +80,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 ## Game flow (design step 3)
 
 - **Default.** Players pick a case from a list (no random draw); the list never reveals a typology. One game per scenario per player, kept until 180 days of inactivity; starting a case you have a game for returns it. A game is pinned to the scenario ID and version it started on.
-- No restart or retry in v1: after a wrong SAR or a finished game you know too much. A dev-only reset is the testing kill switch. Give up is available at any point and ends the game as a loss.
+- A ranked case has no restart or retry: after a wrong SAR or a finished game you know too much. Only testers can start one over, and their games never count towards a ranking (DESIGN.md §6.3). Practice can be started over by anyone, since everyone takes the same path. Give up is available at any point and ends the game as a loss.
 - The story briefing names a fictional syndicate and, like profiles, carries no signal about any client.
 - Every transaction shows a payment reference and external counterparties show names, as a real bank sees (replaces the PRD's "no memos"). References are short, unverified (no quantities, prices or invoice values), all in one style, and the launderer's are plausible for its front. Reviewed before freeze for wording that singles out the launderer (DESIGN.md §5.1).
 - All player-facing text is authored data in the admin repository: names, profiles, bank-name lists, every counterparty name and transaction reference, case text, debrief, walkthrough. Nothing is generated at load or play time, and the extractor holds no word lists or templates. Names and references are keyed by dataset account and row, so they survive re-extraction. A `stub` command lists every counterparty and transaction still missing text, so authoring starts from the real list.
@@ -128,7 +128,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 ## Implementation plan (step 4)
 
-- Milestones: M0 contract → M1 core flow end to end on the fixture (tracks A data, B Rust core, C web, D deploy) → M2 → M3 → step 5. The core flow includes tokens, ownership, storage with resume by replay, `If-Match`, idempotency and the dev reset, since every endpoint depends on them.
+- Milestones: M0 contract → M1 core flow end to end on the fixture (tracks A data, B Rust core, C web, D deploy) → M2 → M3 → step 5. The core flow includes tokens, ownership, storage with resume by replay, `If-Match`, idempotency and starting over, since every endpoint depends on them.
   - **M2, features** (parallel): the theme; visualizations (graph, day slider, grouping, first-appearance and muted markers); the deterministic debrief (reveal, highlighted laundering, typology and flow graph, walkthrough, decoys, SAR timeline); LLM feedback (background call, polling, retry, grounding check; `debriefs` is migration 2); the give-up button with its `gave_up` E2E test, and the full case list; primer, info tab and About screen.
   - **M3, content and freeze:** rich content for 28, reviewed, then frozen (its profiles are agreed; its debrief text, walkthrough, F's cash cover story and E's cheque direction are settled before freeze); then the other two: review, content, lint and baselines, freeze.
   - **Step 5:** feedback eval, the Jev checks, phone playtests.
@@ -136,7 +136,6 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - **Theme.** Dark only: a trading desk lettered like a console (JetBrains Mono throughout, capitals for headings, buttons and labels, one teal accent, red for a wrong SAR and the confirm of something that can't be undone). Fonts are bundled with the app (`@fontsource`), not fetched from a font service.
 - The debrief sends only what its screen shows: the launderer's transactions and their counterparties, and every client's verdict with its explanation (PRD §3.9). The server makes these choices; the web app renders them.
 - The debrief endpoint serves `DebriefView`'s deterministic part. Its `feedback` status and the `ETag` arrive with the LLM feedback (migration 2): a status before then would be a placeholder that looks real.
-- Without dev mode, `DELETE /api/v1/games/{id}` is the router's `404`, not `405`: a `405` with `Allow` would reveal production routes.
 - **A3.** The disguise's generator (`chacha20`, `rand`) is pinned exactly: bumping either re-disguises every scenario, so it's a deliberate change with a new scenario version.
 - **A4b.** Hidden hops run on days 1 to *k* only: the debrief graph ends at the cash-out, since later hops between other banks are nothing the player could have seen. The case's home currency comes from the player's bank's country, in the country table in code.
 - **A4c.** The build runs lint and writes nothing with a problem, and never overwrites an existing version: a written file would hold its version number. Admin CI lint stays the gate before deploy.
@@ -152,7 +151,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
   - Amounts use `Intl.NumberFormat("en-GB")` in their own currency; formatting only.
   - The reason box is capped at 500 with a counter; Close and SAR can't be set without a reason.
   - The app retries an action only when no response came back, with the same key. A `5xx` is shown, and a `401` forgets the token and goes to the case list.
-  - The dev reset has a "Discard game" button on the case list, which learns dev mode from the list's `dev_mode`.
+  - A guest's home page is practice and a way to sign in, not a list: a list of one case they can play beside ones they can't would lead with what's locked.
   - The Google client ID is built into the page, since Google shows it to every player anyway. The server's copy is a deploy setting; both come from one GitHub variable. A deploy with neither the ID nor the secret has no sign-in, and one with only one of them stops before it reaches the running app.
   - The browser keeps a sign-in's one-time secret itself, in the tab, so the server stores nothing until the sign-in succeeds.
   - The briefing, help and account window are pop-ups (native `<dialog>`) over the screen, not screens of their own. Which one is open is kept in the history entry, not the hash, so Back closes it, a refresh keeps it open, and the screen under it keeps its route. A new game opens with the briefing over its opening day.
@@ -161,7 +160,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
   - The server runs on Fly.io: one always-on machine with a volume for SQLite, a Docker image deployed from CI, and axum serving the built app from the same origin (no CORS until Capacitor). The host must not stand in the way of offline multiplayer later. An ordinary container moves hosts in an afternoon and holds WebSockets.
   - `crates/game` stays runnable on a phone with no server: no clock, disk, network or environment, and randomness only from a seed (CI's wasm32 build and `crates/game/clippy.toml`).
   - Scenario files go into the image at deploy from the admin repository's `main`. Only `scenarios/*/v*.json` are shipped, never configs, seeds or content. No build cache is exported, since a pull request's workflow can restore a public repository's cache. The deploy runs only from `main`, after CI.
-  - The deployed app runs in dev mode while the game is in testing, so the owner can replay cases on a phone. Turn it off before the game opens to players. The risk is small: the reset deletes only the caller's own game.
+  - The deploy stops unless the tester list and the test account's token are set, so a missing setting can't leave the live app without a way to check ranked cases.
   - **Backups:** Fly volume snapshots, daily and kept 14 days, plus one before each deploy so a migration can be rolled back. SQLite runs in WAL mode. The only personal data is a signed-in player's Google ID and email, so backups stay with the host and are gone after 14 days.
 
 ## Verification (step 4 on)

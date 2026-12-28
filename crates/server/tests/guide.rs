@@ -5,21 +5,13 @@ mod common;
 
 use common::actions::{act, key};
 use common::jev::JevStub;
-use common::{FIXTURE, Options, TestServer, status_and_json};
+use common::{Options, TestServer, practice_fixture, status_and_json};
 use game::leak::{LeakScanner, Moment};
 use serde_json::{Value, json};
 
-/// `fixture/v1.json` as guided practice.
-fn practice() -> Value {
-    let guide = include_str!("../../../fixtures/scenarios/fixture/guide.json");
-    let mut practice: Value = serde_json::from_str(FIXTURE).unwrap();
-    practice["answer"]["guide"] = serde_json::from_str(guide).unwrap();
-    practice
-}
-
 async fn practice_server(jev: &JevStub) -> TestServer {
     TestServer::start_with(Options {
-        scenarios: vec![("fixture/v1.json".into(), practice().to_string())],
+        scenarios: vec![("fixture/v1.json".into(), practice_fixture())],
         ..Options::with_jev(jev.url())
     })
     .await
@@ -53,7 +45,7 @@ impl Played {
     /// A new player's game, and its first view.
     async fn start(jev: &JevStub) -> (Played, Value) {
         let s = practice_server(jev).await;
-        let token = s.new_player().await;
+        let token = s.new_guest().await;
         let start = s.post("/api/v1/scenarios/fixture/games");
         let response = start.bearer_auth(&token).send().await.unwrap();
         let (status, body) = status_and_json(response).await;
@@ -127,7 +119,7 @@ async fn leaving_the_guide_is_refused_and_changes_nothing() {
 async fn no_practice_response_leaks_a_later_step() {
     let jev = JevStub::start().await;
     let (game, day_2) = Played::start(&jev).await;
-    let scanner = LeakScanner::new(&serde_json::from_value(practice()).unwrap());
+    let scanner = LeakScanner::new(&serde_json::from_str(&practice_fixture()).unwrap());
     let clean = |body: &Value, day| {
         assert_eq!(
             scanner.scan(&body.to_string(), Moment::Playing { day }),

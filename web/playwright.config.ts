@@ -2,9 +2,10 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { testerEmails } from "./e2e/accounts";
 
 // The real Rust server on the fixture with a fresh SQLite file, behind the Vite dev server's
-// proxy (DECISIONS.md, track C). Dev mode is on, for the dev reset's "Discard game". The reasons
+// proxy (DECISIONS.md, track C). The reasons
 // are graded by a stub of the Decisions API (e2e/jev-stub.mjs), never the real Jev, and players sign in
 // with a stub of Google (e2e/google-stub.mjs).
 const apiPort = "8787";
@@ -13,21 +14,28 @@ const googlePort = "8789";
 const webPort = "5173";
 const temp = mkdtempSync(join(tmpdir(), "ftml-e2e-"));
 
-// A second server and app, where the fixture is guided practice (e2e/practice.spec.ts).
+// A second server and app, where the fixture is guided practice beside a ranked case
+// (e2e/practice.spec.ts, e2e/sign-in.spec.ts).
 const practiceApiPort = "8790";
 const practiceWebPort = "5174";
 const practiceScenarios = join(temp, "practice");
 
-/** `fixture/v1.json` with `guide.json` as its guide, as the only case in `practiceScenarios`. */
-function writePracticeCase() {
+/** `fixture/v1.json` with `guide.json` as its guide, and without one as the ranked case `ranked`, in
+ * `practiceScenarios`. */
+function writePracticeCases() {
   const fixture = new URL("../fixtures/scenarios/fixture/", import.meta.url);
   const read = (name: string) => JSON.parse(readFileSync(new URL(name, fixture), "utf8"));
   const practice = read("v1.json");
   practice.answer.guide = read("guide.json");
-  mkdirSync(join(practiceScenarios, "fixture"), { recursive: true });
-  writeFileSync(join(practiceScenarios, "fixture", "v1.json"), JSON.stringify(practice));
+  const ranked = read("v1.json");
+  ranked.id = "ranked";
+  ranked.case.title = "Five More on Fixture Street";
+  for (const scenario of [practice, ranked]) {
+    mkdirSync(join(practiceScenarios, scenario.id), { recursive: true });
+    writeFileSync(join(practiceScenarios, scenario.id, "v1.json"), JSON.stringify(scenario));
+  }
 }
-writePracticeCase();
+writePracticeCases();
 
 /** The Rust server on `scenarios`. */
 const server = (port: string, scenarios: string, database: string) => ({
@@ -37,7 +45,7 @@ const server = (port: string, scenarios: string, database: string) => ({
     SCENARIOS_DIR: scenarios,
     DATABASE_PATH: join(temp, database),
     PORT: port,
-    DEV_MODE: "1",
+    TESTER_EMAILS: testerEmails,
     JEV_URL: `http://127.0.0.1:${jevPort}/decisions`,
     OPENROUTER_API_KEY: "e2e-stub",
     GOOGLE_CLIENT_ID: "e2e-app",

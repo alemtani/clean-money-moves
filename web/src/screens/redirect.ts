@@ -10,7 +10,7 @@ export interface Redirect {
 /** Where a failed load or action on this game goes instead of showing an error, if anywhere. */
 export function redirectFor(error: unknown, gameId: GameId): Redirect | null {
   if (!(error instanceof ApiFailure)) return null;
-  // Discarded (dev mode), or not this player's.
+  // Deleted to start over, or not this player's.
   if (error.status === 404)
     return { route: { screen: "cases" }, notice: "This game no longer exists." };
   if (error.status === 401)

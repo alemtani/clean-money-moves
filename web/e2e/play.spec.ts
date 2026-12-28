@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
 
 // C2: playing the fixture with End day alone, and resuming after a reload. Expected values are
 // from fixtures/scenarios/fixture/EXPECTED.md ("Released transactions") and v1.json. The day view

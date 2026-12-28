@@ -95,7 +95,8 @@ jobs:
       - name: Smoke test the image
         run: |
           docker run -d --name smoke -p 8080:8080 -e OPENROUTER_API_KEY=smoke-test \
-            -e GOOGLE_CLIENT_ID=smoke-test -e GOOGLE_CLIENT_SECRET=smoke-test "$IMAGE"
+            -e GOOGLE_CLIENT_ID=smoke-test -e GOOGLE_CLIENT_SECRET=smoke-test \
+            -e TESTER_EMAILS=smoke@example.com -e TEST_ACCOUNT_TOKEN=smoke-test "$IMAGE"
           for _ in $(seq 30); do
             curl -fsS http://localhost:8080/api/v1/health && break
             sleep 1
@@ -172,6 +173,25 @@ jobs:
           fi
           printf 'GOOGLE_CLIENT_ID=%s\nGOOGLE_CLIENT_SECRET=%s\n' \
             "$GOOGLE_CLIENT_ID" "$GOOGLE_CLIENT_SECRET" \
+            | flyctl secrets import --stage --app "$FLY_APP"
+
+      # Whoever has the token is a tester, so a short one, which could be guessed, is refused. The
+      # list may have one address a line; Fly takes one line for each secret.
+      - name: Stage the testers
+        env:
+          TESTER_EMAILS: ${{ secrets.TESTER_EMAILS }}
+          TEST_ACCOUNT_TOKEN: ${{ secrets.TEST_ACCOUNT_TOKEN }}
+        run: |
+          if [ -z "$TESTER_EMAILS" ]; then
+            echo "::error::Set the TESTER_EMAILS secret on the production environment."
+            exit 1
+          fi
+          if ! [[ "$TEST_ACCOUNT_TOKEN" =~ ^[A-Za-z0-9_-]{32,}$ ]]; then
+            echo "::error::Set the TEST_ACCOUNT_TOKEN secret on the production environment: 32 or more letters, digits, hyphens or underscores."
+            exit 1
+          fi
+          printf 'TESTER_EMAILS=%s\nTEST_ACCOUNT_TOKEN=%s\n' \
+            "$(tr -d '\r' <<<"$TESTER_EMAILS" | paste -sd, -)" "$TEST_ACCOUNT_TOKEN" \
             | flyctl secrets import --stage --app "$FLY_APP"
 
       - name: Push and deploy

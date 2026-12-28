@@ -120,6 +120,8 @@ test("walks through practice to the takeaways", async ({ page }, testInfo) => {
   await shot(page, "8-takeaways", project);
   await page.getByRole("link", { name: "Try a real case" }).click();
   await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Sign in to play" })).toBeVisible();
+  await shot(page, "9-guest-home", project);
 });
 
 test("a lit part moves on when pressed, and the rest of the page can't be", async ({ page }) => {
@@ -145,6 +147,15 @@ test("a lit part moves on when pressed, and the rest of the page can't be", asyn
 
   await page.getByRole("button", { name: "Day 1", exact: true }).click();
   await onStep(page, "The same on day 1", ["day:2", "counterparty:Morning Flour Co"]);
+});
+
+test("a guest starts practice over", async ({ page }) => {
+  await start(page);
+  await page.getByRole("link", { name: "Your cases" }).click();
+  await page.getByRole("button", { name: "Start over" }).click();
+  await page.getByRole("button", { name: "Delete and start over" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await onStep(page, "One step at a time", []);
 });
 
 test("a refresh starts the day again, and help and the cases stay in reach", async ({ page }) => {

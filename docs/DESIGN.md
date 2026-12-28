@@ -64,7 +64,7 @@ Each ending reads the same in every case, in plain English. The backend holds th
 3. **Briefing and help:** the case's story at the start of a game, words explained on a tap, and the briefing and Help reachable at any time (PRD §3.7).
 4. **Decisions:** each day, one decision per open client (EDD, close or SAR, the last two with a reason), sent as one batch when the day ends (PRD §3.3).
 5. **Resume:** leaving and coming back returns you to the same day and state. Unfinished decisions for the day are kept on the device, not on the server.
-6. **Give up** (not in guided practice; go straight to the verdict and the debrief), with a confirm. There's no restart and no replay. A dev-only reset exists for testing.
+6. **Give up** (not in guided practice; go straight to the verdict and the debrief), with a confirm. A ranked case can't be restarted or replayed; practice can (§6.3).
 7. **Day slider:** look at any earlier day's view. It's view only; you can't act on a past day.
 8. **Debrief** as in PRD §3.9: the score with its rubric, the launderer's trail with the player's moves, the other four clients, the money graph, and tailored feedback on every decision.
 
@@ -105,8 +105,8 @@ Each ending reads the same in every case, in plain English. The backend holds th
 | Starting a case you've already played | `409` with your existing game's ID; the app opens it (resume, or the debrief). |
 | Same game open in two tabs | Each action carries the game version it was taken on. A stale action is rejected ("this game moved on in another tab") instead of ending a day twice (§6.4). |
 | Double tap on "End day" | Same mechanism, plus an idempotency key per tap; only the first counts. |
-| Wants to start over | Not offered. Give up instead, then pick another case. |
-| Developer testing | A dev-only reset, switched on by config, discards a game. The deployed app has it on while the game is in testing (DECISIONS.md). |
+| Wants to start over | Practice can be deleted and started again, after a confirm. A ranked case is played once: give up instead, then pick another. |
+| A guest wants a ranked case | Their home page holds practice and a way to sign in. Starting a ranked case without an account is a `403`, "Sign in to play this case." A game a guest already has on one stays theirs, and signing in brings it along. |
 | Jev slow or failing | The bracket and everything deterministic show at once. The points within the bracket show "grading" with a spinner; on failure, that the points aren't ready yet and to come back later. There's no retry button: the server's sweeper grades the round again in the background. The score is stored once grading succeeds and never changes (consistency over availability). |
 | LLM call slow | The spinner stays on the feedback section, with "still writing your feedback" after about 20 s. Everything else in the debrief is already usable. |
 | LLM call fails, times out at the safety limit, is refused, or misquotes a reason | The rest of the debrief stands, with "tailored feedback unavailable" and a retry button (at most 3 retries per game). |
@@ -196,7 +196,7 @@ Transitions, with scenario 28 (k = 8, last day 7). The batch is recorded whichev
 | Playing(d) | GiveUp | — | Ended(GaveUp) |
 
 \* Ended(ClosedLaunderer) instead if the launderer was closed on any day so far.
-| Ended | anything | — | rejected (the dev reset is outside the machine) |
+| Ended | anything | — | rejected (starting over deletes the game, outside the machine) |
 
 **The score** is a pure function in `crates/game`: (scenario, ended game, a credit per graded decision) → the bracket, each client's points and the total (PRD §3.6). The bracket needs no credits, so the debrief shows it at once.
 
@@ -227,7 +227,20 @@ server   axum JSON API + SQLite   ◄── JSON ──► · holds days 1..d, d
 
 ### 6.3 Player identity and authorization
 
-Every request is authorized. Anyone can play as a guest, and signing in with Google keeps their games in an account (PRD §5).
+Every request is authorized. There are three levels, and each can do everything the one before it can (PRD §5):
+
+| | Guest | Signed in | Tester |
+|---|---|---|---|
+| Who | anyone who opens the app | has signed in with Google | signed in, and on the tester list |
+| Play practice, and start it over | yes | yes | yes |
+| Play ranked cases | no | yes | yes |
+| Start a ranked case over | no | no | yes |
+| Ranked games count towards the ranking | none to count | yes | never |
+
+- **The server decides** what a player may do, on every request, and the app draws what it's told. Whether a case is practice is asked of its newest version (§6.10).
+- **The tester list** is a list of email addresses in a server secret (`TESTER_EMAILS`), compared with the address an account had when it first signed in. Changing it takes effect at the next deploy.
+- **Whether a game counts** is stored on the game when it starts, so a tester's old games stay out of the ranking after they leave the list.
+- **The test account** is a tester that signs in with a secret token (`TEST_ACCOUNT_TOKEN`) instead of Google, for checking the live app. At startup the server makes the token its only session; without one, nobody can use the account. It reaches only its own games.
 
 - **Sessions.** On first launch the app calls `POST /api/v1/sessions` and gets a guest session: a new anonymous player, and a session token of 256 random bits, no personal data. The app keeps it on the device (browser storage now, secure storage in an app) and sends it as `Authorization: Bearer <token>` on every other request. The server stores only a SHA-256 hash of it. A session belongs to one player and expires after 90 days without a request; the case list then starts a new one.
 - **Ownership on every request.** The server resolves the token to its session's player, then looks a game up by game ID **and** player (`WHERE id = ? AND player_id = ?`). A game that belongs to someone else returns `404`, the same as one that doesn't exist, so IDs reveal nothing. Game IDs are random UUIDs, but security rests on the ownership check, not on IDs being secret.
@@ -248,13 +261,13 @@ All under `/api/v1/` (versioned: app-store clients lag behind the server). Every
 | `DELETE /api/v1/sessions/current` | Sign out | `204` |
 | `GET /api/v1/account` | The signed-in player's account | `200`, `{ alias }` · `404` for a guest |
 | `PATCH /api/v1/account` | `{ alias }`: change the alias | `200`, `{ alias }` · `400` not a valid alias · `409` `alias_taken` · `404` for a guest |
-| `GET /api/v1/scenarios` | The case list: ID, title, bank, country, and this player's status and game ID for each; whether dev mode is on | `200` |
-| `POST /api/v1/scenarios/{scenario_id}/games` | Start a game on that scenario, pinned to its current version | `201`, `Location: /api/v1/games/{game_id}`, the game ID and the view · `409` with the existing game ID if this player already has one · `404` unknown scenario |
+| `GET /api/v1/scenarios` | The case list: ID, title, bank, country, and this player's status and game ID for each, and `can_start_over`: they have a game on it and may start again. A guest's list holds practice only | `200` |
+| `POST /api/v1/scenarios/{scenario_id}/games` | Start a game on that scenario, pinned to its current version | `201`, `Location: /api/v1/games/{game_id}`, the game ID and the view · `403` a guest on a ranked case · `409` with the existing game ID if this player already has one · `404` unknown scenario |
 | `GET /api/v1/games/{game_id}` | Read the game (resume) | `200` view with `ETag`, or `304 Not Modified` |
 | `POST /api/v1/games/{game_id}/actions` | `{ "type": "end_day", "decisions": [ { "client": "A", "decision": "close", "reason": "…" }, { "client": "E", "decision": "sar", "reason": "…" } ] }` (an empty list leaves every client on EDD) or `{ "type": "give_up" }` | `200` new view with `ETag` · `422` a batch the checks refuse (§6.1) · `400` a reason over 500 characters |
 | `GET /api/v1/games/{game_id}/debrief` | The debrief, once the game has ended | `200` deterministic part, plus the grading status (`not_needed`, `pending`, `ready`, `failed`) with the score, each graded credit in it, when ready or not needed; opening it starts grading only for a game that has none (§6.7), and the feedback status (`not_needed`, `waiting`, `pending`, `ready`, `failed`) with the feedback when ready · `409` while the game is still playing |
 | `POST /api/v1/games/{game_id}/debrief/retry` | Retry the feedback if it failed (needs `Idempotency-Key`; at most 3 per game). Grading has no retry: the server's sweeper grades a failed round again (§6.7) | `202` feedback `pending` · `409` if nothing failed |
-| `DELETE /api/v1/games/{game_id}` | Dev reset; exists only when dev mode is on | `204` |
+| `DELETE /api/v1/games/{game_id}` | Start over: delete the game, so its case can be started again | `204` · `403` a ranked game, unless the player is a tester |
 
 A game is a resource created under its scenario, so starting one is a `POST` to the scenario's `games` collection, not a `/start` verb. The scenario is in the path only at creation; afterwards the game ID is enough.
 
@@ -304,7 +317,7 @@ What `GET /games/{id}` and every action return. It's the whole visible state eac
 - `sessions`: token hash, player, created, last seen. A player can have several.
 - `accounts`: player, Google ID (unique), email, alias (unique, ignoring capitals), created. A guest is a player without one.
 - `scenario_versions`: scenario ID, version, content hash, loaded at. The server loads scenario files from `SCENARIOS_DIR` at startup (§6.9) and records each version here so games can pin to it. A game whose version is no longer deployed still replays: the content hash catches a mismatch, and old versions stay in the admin repository and the deployed directory.
-- `games`: ID, player, scenario ID and version, created, last action time. Unique on (player, scenario).
+- `games`: ID, player, scenario ID and version, whether it counts towards the ranking (§6.3), created, last action time. Unique on (player, scenario).
 - `actions`: game, sequence number (the version), idempotency key (unique per game), the action (a day's batch with its reasons, or give up), the stored response, time. The state is `apply` replayed over these.
 - `debriefs`: game; for grading, its status, the last failure's error, each graded decision's Jev probability with the dated snapshot that gave it, and the score (each client's points, total, with the total also in its own integer column so scores can be sorted and indexed), written once when every credit is in, and when the status last changed; for feedback, its status, attempts, the LLM output, error; times.
 

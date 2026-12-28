@@ -4,28 +4,49 @@ import { type FormEvent, useEffect, useState } from "react";
 import { api } from "./api";
 import { Dialog, useOverlay } from "./overlay";
 import { errorMessage } from "./screens/useLoaded";
-import { begin, googleApp } from "./signIn";
+import { begin, type GoogleApp, googleApp } from "./signIn";
 
-const google = googleApp(import.meta.env);
+/** The Google app this build signs in with, if any. */
+export const google = googleApp(import.meta.env);
+
+/** Sends the player to Google. */
+export const signIn = async (app: GoogleApp) =>
+  location.assign(await begin(app, homeUrl(), sessionStorage));
+
+/** Who's playing. */
+export interface AccountState {
+  loading: boolean;
+  /** Whether it could be read. If not, the app works as if signed in, without the label. */
+  known: boolean;
+  /** None for a guest. */
+  alias: string | null;
+  setAlias: (alias: string) => void;
+  /** Reads it again, for when the session may have ended. */
+  reload: () => void;
+}
+
+/** Reads the account once `ready`: after a sign-in has finished. */
+export function useAccount(ready: boolean): AccountState {
+  const [state, setState] = useState({ loading: true, known: false, alias: null as string | null });
+  const reload = () => {
+    api
+      .getAccount()
+      .then((account) => setState({ loading: false, known: true, alias: account?.alias ?? null }))
+      .catch(() => setState({ loading: false, known: false, alias: null }));
+  };
+  useEffect(() => {
+    if (ready) reload();
+  }, [ready]);
+  return { ...state, setAlias: (alias) => setState((s) => ({ ...s, alias })), reload };
+}
 
 /** Where Google sends the player back to: the app's own address, without a query or hash. */
 export const homeUrl = () => `${location.origin}${location.pathname}`;
 
-export function Account() {
-  const [alias, setAlias] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+export function Account({ account }: { account: AccountState }) {
+  const { known, alias, setAlias } = account;
   const { overlay, open, close } = useOverlay();
-  useEffect(() => {
-    // Who's signed in is a label: if it can't be read, the app works without it.
-    api
-      .getAccount()
-      .then((account) => {
-        setAlias(account?.alias ?? null);
-        setLoaded(true);
-      })
-      .catch(() => {});
-  }, []);
-  if (!loaded) return null;
+  if (!known) return null;
   if (alias === null) return google === null ? null : <SignIn app={google} />;
   return (
     <>
@@ -42,11 +63,10 @@ export function Account() {
   );
 }
 
-function SignIn({ app }: { app: NonNullable<typeof google> }) {
-  const go = async () => location.assign(await begin(app, homeUrl(), sessionStorage));
+function SignIn({ app }: { app: GoogleApp }) {
   return (
     <span className="who">
-      <button className="link" onClick={go}>
+      <button className="link" onClick={() => signIn(app)}>
         Sign in with Google
       </button>
     </span>

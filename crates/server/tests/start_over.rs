@@ -1,22 +1,29 @@
-//! The dev reset (DESIGN.md §6.4, §4 "Developer testing"): `DELETE /api/v1/games/{id}`, routed
-//! only in dev mode. It discards the player's game and its actions, so the case can be started
-//! again. Without dev mode the route doesn't exist: `404`, like any unknown route (DECISIONS.md).
+//! Starting over (DESIGN.md §6.4): `DELETE /api/v1/games/{id}` deletes the player's game and its
+//! actions, so the case can be started again. Anyone may start practice over, and only a tester a
+//! ranked case.
 
 mod common;
 
-use common::{Options, TestServer, error_body, header, seq_uuid, status_and_json};
+use common::{
+    FIXTURE, Options, TestServer, error_body, header, practice_fixture, seq_uuid, status_and_json,
+};
 use reqwest::Response;
 use serde_json::Value;
 
 const END_DAY: &str = r#"{"type":"end_day","decisions":[]}"#;
 const GIVE_UP: &str = r#"{"type":"give_up"}"#;
+const TESTER: &str = "ada@example.com";
 
-async fn dev_server() -> TestServer {
-    TestServer::start_with(Options {
-        dev_mode: true,
+/// A server on the ranked fixture, and a tester with game `g-1` on it, seeded with `actions`.
+async fn testers_game(actions: &[&str]) -> (TestServer, String) {
+    let s = TestServer::start_with(Options {
+        testers: Some(TESTER.into()),
         ..Options::default()
     })
-    .await
+    .await;
+    let token = s.new_account(Some(TESTER)).await;
+    s.seed_game(&common::SeedGame::on_fixture("g-1", &seq_uuid(1), actions));
+    (s, token)
 }
 
 async fn delete(s: &TestServer, token: &str, id: &str) -> Response {
@@ -31,6 +38,11 @@ fn not_found() -> (u16, Value) {
     (404, error_body("not_found", "not found"))
 }
 
+fn forbidden() -> (u16, Value) {
+    let message = "A ranked case can't be started over.";
+    (403, error_body("forbidden", message))
+}
+
 /// (games, actions) rows in the database.
 fn rows(s: &TestServer) -> (u32, u32) {
     let db = s.db();
@@ -42,18 +54,13 @@ fn rows(s: &TestServer) -> (u32, u32) {
 }
 
 async fn get_status(s: &TestServer, token: &str, path: &str) -> u16 {
-    s.get_as(path, token)
-        .send()
-        .await
-        .unwrap()
-        .status()
-        .as_u16()
+    let response = s.get_as(path, token).send().await.unwrap();
+    response.status().as_u16()
 }
 
 #[tokio::test]
 async fn a_playing_game_is_deleted_with_its_actions() {
-    let s = dev_server().await;
-    let token = s.player_with_seeded_game(&[END_DAY]).await;
+    let (s, token) = testers_game(&[END_DAY]).await;
     assert_eq!(rows(&s), (1, 1));
     let response = delete(&s, &token, "g-1").await;
     assert_eq!(response.status(), 204);
@@ -68,8 +75,7 @@ async fn a_playing_game_is_deleted_with_its_actions() {
 
 #[tokio::test]
 async fn an_ended_game_is_deleted_and_the_case_can_be_started_again() {
-    let s = dev_server().await;
-    let token = s.player_with_seeded_game(&[END_DAY, GIVE_UP]).await;
+    let (s, token) = testers_game(&[END_DAY, GIVE_UP]).await;
     assert_eq!(delete(&s, &token, "g-1").await.status(), 204);
     assert_eq!(rows(&s), (0, 0));
     let started = s
@@ -86,8 +92,7 @@ async fn an_ended_game_is_deleted_and_the_case_can_be_started_again() {
 
 #[tokio::test]
 async fn deleting_twice_is_404_the_second_time() {
-    let s = dev_server().await;
-    let token = s.player_with_seeded_game(&[]).await;
+    let (s, token) = testers_game(&[]).await;
     assert_eq!(delete(&s, &token, "g-1").await.status(), 204);
     assert_eq!(
         status_and_json(delete(&s, &token, "g-1").await).await,
@@ -96,54 +101,76 @@ async fn deleting_twice_is_404_the_second_time() {
 }
 
 #[tokio::test]
-async fn someone_elses_game_is_404_and_stays() {
-    let s = dev_server().await;
-    let owner = s.player_with_seeded_game(&[END_DAY]).await;
-    let other = s.new_player().await;
+async fn someone_elses_game_is_404_and_stays_even_for_a_tester() {
+    let (s, tester) = testers_game(&[]).await;
+    let owner = s.new_player().await; // UUID 2
+    s.seed_game(&common::SeedGame::on_fixture(
+        "g-2",
+        &seq_uuid(2),
+        &[END_DAY],
+    ));
     assert_eq!(
-        status_and_json(delete(&s, &other, "g-1").await).await,
+        status_and_json(delete(&s, &tester, "g-2").await).await,
         not_found()
     );
-    assert_eq!(rows(&s), (1, 1));
-    assert_eq!(get_status(&s, &owner, "/api/v1/games/g-1").await, 200);
+    assert_eq!(rows(&s), (2, 1));
+    assert_eq!(get_status(&s, &owner, "/api/v1/games/g-2").await, 200);
 }
 
 #[tokio::test]
-async fn deleting_needs_a_player_token() {
-    let s = dev_server().await;
-    s.player_with_seeded_game(&[]).await;
+async fn deleting_needs_a_session() {
+    let (s, _) = testers_game(&[]).await;
     let response = s.delete("/api/v1/games/g-1").send().await.unwrap();
     assert_eq!(response.status(), 401);
     assert_eq!(rows(&s), (1, 0));
 }
 
-/// The app shows its "Discard game" button only when the case list says dev mode is on.
 #[tokio::test]
-async fn the_case_list_says_dev_mode_is_on() {
-    let s = dev_server().await;
-    let token = s.new_player().await;
-    let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();
-    let (status, body) = status_and_json(response).await;
-    assert_eq!(status, 200);
-    assert_eq!(body["dev_mode"], Value::Bool(true));
-}
-
-#[tokio::test]
-async fn without_dev_mode_there_is_no_delete_route() {
+async fn a_ranked_game_stays_for_a_signed_in_player() {
     let s = TestServer::start().await;
     let token = s.player_with_seeded_game(&[END_DAY]).await;
     assert_eq!(
         status_and_json(delete(&s, &token, "g-1").await).await,
-        not_found()
+        forbidden()
     );
     assert_eq!(rows(&s), (1, 1));
     assert_eq!(get_status(&s, &token, "/api/v1/games/g-1").await, 200);
 }
 
 #[tokio::test]
+async fn a_ranked_game_stays_for_a_guest() {
+    let s = TestServer::start().await;
+    let token = s.new_guest().await;
+    s.seed_game(&common::SeedGame::on_fixture("g-1", &seq_uuid(1), &[]));
+    assert_eq!(
+        status_and_json(delete(&s, &token, "g-1").await).await,
+        forbidden()
+    );
+    assert_eq!(rows(&s), (1, 0));
+}
+
+/// The case's newest version is guided, and the guest's game is on the one before.
+#[tokio::test]
+async fn a_guest_starts_practice_over_from_a_version_before_it_was_guided() {
+    let guided = practice_fixture().replacen("\"version\": 1", "\"version\": 2", 1);
+    let s = TestServer::start_with(Options::with_files(&[
+        ("fixture/v1.json", FIXTURE),
+        ("fixture/v2.json", &guided),
+    ]))
+    .await;
+    let token = s.new_guest().await;
+    s.seed_game(&common::SeedGame::on_fixture(
+        "g-1",
+        &seq_uuid(1),
+        &[END_DAY],
+    ));
+    assert_eq!(delete(&s, &token, "g-1").await.status(), 204);
+    assert_eq!(rows(&s), (0, 0));
+}
+
+#[tokio::test]
 async fn a_database_failure_while_deleting_is_a_server_error() {
-    let s = dev_server().await;
-    let token = s.player_with_seeded_game(&[]).await;
+    let (s, token) = testers_game(&[]).await;
     s.db()
         .execute_batch(
             "CREATE TRIGGER no_delete BEFORE DELETE ON games BEGIN SELECT RAISE(ABORT, 'no'); END",
