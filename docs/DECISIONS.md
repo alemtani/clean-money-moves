@@ -160,7 +160,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
   - The server runs on Fly.io: one always-on machine with a volume for SQLite, a Docker image deployed from CI, and axum serving the built app from the same origin (no CORS until Capacitor). The host must not stand in the way of offline multiplayer later. An ordinary container moves hosts in an afternoon and holds WebSockets.
   - `crates/game` stays runnable on a phone with no server: no clock, disk, network or environment, and randomness only from a seed (CI's wasm32 build and `crates/game/clippy.toml`).
   - Scenario files go into the image at deploy from the admin repository's `main`. Only `scenarios/*/v*.json` are shipped, never configs, seeds or content. No build cache is exported, since a pull request's workflow can restore a public repository's cache. The deploy runs only from `main`, after CI.
-  - The deploy stops unless the tester list and the test account's token are set, so a missing setting can't leave the live app without a way to check ranked cases.
+  - The deploy stops unless the tester list and the test token are set, so a missing setting can't leave the live app without a way to check ranked cases.
   - **Backups:** Fly volume snapshots, daily and kept 14 days, plus one before each deploy so a migration can be rolled back. SQLite runs in WAL mode. The only personal data is a signed-in player's Google ID and email, so backups stay with the host and are gone after 14 days.
 
 ## Verification (step 4 on)

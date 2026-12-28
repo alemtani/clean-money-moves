@@ -14,7 +14,19 @@ pub struct CreateSessionResponse {
     pub token: String,
 }
 
-/// The body of `POST /api/v1/sessions` that signs in. Without one, it makes a guest session.
+/// The body of `POST /api/v1/sessions`. Without one, it makes a guest session.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub enum CreateSessionRequest {
+    Google(SignInRequest),
+    /// Makes a new test account. Not for the app, so it has no TypeScript type.
+    Test {
+        /// The server's `TEST_ACCOUNT_TOKEN`.
+        test_token: String,
+    },
+}
+
+/// Signs in with Google.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct SignInRequest {

@@ -15,7 +15,7 @@ use crate::error::ApiErrorResponse;
 /// How long a session lasts without an authorized request: 90 days.
 const SESSION_IDLE_MS: i64 = 90 * 24 * 60 * 60 * 1000;
 
-/// An anonymous player, a UUID. Internal: never sent to the app.
+/// A player: a UUID, or a test account's (`access.rs`). Internal: never sent to the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerId(pub String);
 

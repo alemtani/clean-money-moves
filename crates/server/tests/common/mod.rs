@@ -135,7 +135,7 @@ impl IdSource for SeqIds {
 pub struct Options {
     /// `TESTER_EMAILS`: who has a tester's powers. Unset by default.
     pub testers: Option<String>,
-    /// `TEST_ACCOUNT_TOKEN`: the test account's session token. Unset by default.
+    /// `TEST_ACCOUNT_TOKEN`: the token that makes test accounts. Unset by default.
     pub test_token: Option<String>,
     /// Files in `SCENARIOS_DIR`, as (path relative to it, contents).
     pub scenarios: Vec<(String, String)>,

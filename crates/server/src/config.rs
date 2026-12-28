@@ -20,8 +20,8 @@ pub struct Config {
     pub database_path: PathBuf,
     /// `TESTER_EMAILS`: the testers' accounts, by email address, separated by commas.
     pub testers: Testers,
-    /// `TEST_ACCOUNT_TOKEN`: the session token of the test account, which signs in without
-    /// Google. Unset or empty, nobody can use the account.
+    /// `TEST_ACCOUNT_TOKEN`: the token that makes test accounts, without Google. Unset or empty,
+    /// nobody can make one.
     pub test_account_token: Option<ApiKey>,
     /// `WEB_DIR`: the built web app (`web/dist`), served at `/` from the API's origin. Unset or
     /// empty serves no files.
@@ -208,7 +208,7 @@ mod tests {
     }
 
     #[test]
-    fn the_test_accounts_token_is_read_when_set_and_not_empty() {
+    fn the_test_account_token_is_read_when_set_and_not_empty() {
         for (value, expected) in [("secret", Some(ApiKey("secret".into()))), ("", None)] {
             let mut pairs = PATHS.to_vec();
             pairs.push(("TEST_ACCOUNT_TOKEN", value));

@@ -1,5 +1,5 @@
 //! Guests, signed-in players and testers (DESIGN.md §6.3): which cases each may play and start
-//! over, which games count towards the ranking, and the test account.
+//! over, which games count towards the ranking, and test accounts.
 
 mod common;
 
@@ -167,65 +167,130 @@ async fn a_case_guided_since_the_guests_game_is_practice() {
     assert_eq!(cases(&s, &guest).await, listed(&[("fixture", true)]));
 }
 
-// ── The test account ───────────────────────────────────────────────────────────────────────
+// ── Test accounts ──────────────────────────────────────────────────────────────────────────
+
+async fn send_test_token(s: &TestServer, token: &str) -> Response {
+    let body = json!({ "test_token": token });
+    let request = s.post("/api/v1/sessions").json(&body);
+    request.send().await.unwrap()
+}
+
+/// A new test account, and its session's token.
+async fn new_test_account(s: &TestServer) -> String {
+    let (status, body) = status_and_json(send_test_token(s, TOKEN).await).await;
+    assert_eq!(status, 201, "{body}");
+    body["token"].as_str().unwrap().to_owned()
+}
+
+async fn alias(s: &TestServer, token: &str) -> Value {
+    let account = s.get_as("/api/v1/account", token).send().await.unwrap();
+    let (status, body) = status_and_json(account).await;
+    assert_eq!(status, 200, "{body}");
+    body["alias"].clone()
+}
 
 #[tokio::test]
-async fn the_test_account_is_a_tester_signed_in_with_its_token() {
+async fn a_test_account_is_a_tester() {
     let s = server().await;
-    let account = s.get_as("/api/v1/account", TOKEN).send().await.unwrap();
+    let tester = new_test_account(&s).await;
+    assert_eq!(counting(&s, &tester).await, (false, false));
     assert_eq!(
-        status_and_json(account).await,
-        (200, json!({ "alias": "test account" }))
-    );
-    assert_eq!(counting(&s, TOKEN).await, (false, false));
-    assert_eq!(
-        cases(&s, TOKEN).await,
+        cases(&s, &tester).await,
         listed(&[("practice", true), ("ranked", true)])
     );
 }
 
 #[tokio::test]
-async fn the_test_account_keeps_its_games_and_name_across_a_restart_and_a_new_token() {
+async fn each_test_account_has_its_own_name_and_games() {
     let s = server().await;
-    counting(&s, TOKEN).await;
-    let renamed = s
-        .patch("/api/v1/account")
-        .bearer_auth(TOKEN)
-        .json(&json!({ "alias": "checker" }))
-        .send();
-    assert_eq!(renamed.await.unwrap().status(), 200);
+    let first = new_test_account(&s).await;
+    let second = new_test_account(&s).await;
+    assert_eq!(alias(&s, &first).await, "test account 1");
+    assert_eq!(alias(&s, &second).await, "test account 2");
 
-    let s = s.restart().await;
-    assert_eq!(cases(&s, TOKEN).await.len(), 2);
+    let (_, body) = status_and_json(start(&s, &first, "ranked").await).await;
+    let game = format!("/api/v1/games/{}", body["game_id"].as_str().unwrap());
+    let theirs = s.get_as(&game, &second).send().await.unwrap();
+    assert_eq!(theirs.status(), 404);
+    assert_eq!(start(&s, &second, "ranked").await.status(), 201);
 
-    let s = s.restart_with(None, Some("another-secret")).await;
-    let old = s.get_as("/api/v1/scenarios", TOKEN).send().await.unwrap();
-    assert_eq!(old.status(), 401);
+    let deleted = s.delete(&game).bearer_auth(&first).send().await.unwrap();
+    assert_eq!(deleted.status(), 204);
     assert_eq!(
-        cases(&s, "another-secret").await,
-        listed(&[("practice", true), ("ranked", true)])
-    );
-    let account = s.get_as("/api/v1/account", "another-secret").send();
-    assert_eq!(
-        status_and_json(account.await.unwrap()).await.1,
-        json!({ "alias": "checker" })
+        cases(&s, &second).await,
+        listed(&[("practice", false), ("ranked", true)]),
+        "starting over leaves the other's game alone"
     );
 }
 
 #[tokio::test]
-async fn a_deploy_after_90_idle_days_lets_the_test_account_back_in() {
+async fn the_test_token_isnt_a_session() {
     let s = server().await;
-    s.clock().advance(90 * 24 * 60 * 60 * 1000);
-    let s = s.restart().await;
-    assert_eq!(cases(&s, TOKEN).await.len(), 2);
+    new_test_account(&s).await;
+    let response = s.get_as("/api/v1/scenarios", TOKEN).send().await.unwrap();
+    assert_eq!(response.status(), 401);
 }
 
 #[tokio::test]
-async fn without_a_token_nobody_can_use_the_test_account() {
+async fn a_wrong_test_token_is_refused_the_same_whether_or_not_one_is_set() {
+    let s = server().await;
+    let refused = (
+        400,
+        error_body(
+            "sign_in_refused",
+            "That sign-in didn't go through, try again.",
+        ),
+    );
+    let wrong = send_test_token(&s, "a-guess").await;
+    assert_eq!(status_and_json(wrong).await, refused);
+    let s = s.restart_with(None, None).await;
+    for token in ["a-guess", TOKEN, ""] {
+        let response = send_test_token(&s, token).await;
+        assert_eq!(status_and_json(response).await, refused, "{token:?}");
+    }
+    let players: u32 = s
+        .db()
+        .query_row("SELECT COUNT(*) FROM players", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(players, 0);
+}
+
+#[tokio::test]
+async fn a_restart_clears_test_accounts_and_nobody_elses() {
     let s = server().await;
     let player = s.new_player().await;
-    let s = s.restart_with(None, None).await;
-    let old = s.get_as("/api/v1/scenarios", TOKEN).send().await.unwrap();
-    assert_eq!(old.status(), 401);
-    assert_eq!(cases(&s, &player).await.len(), 2, "others stay signed in");
+    counting(&s, &player).await;
+    let tester = new_test_account(&s).await;
+    counting(&s, &tester).await;
+
+    // The one account an earlier server kept, whose session token was the test token itself.
+    s.db()
+        .execute_batch(
+            "INSERT INTO players VALUES ('test-account', 0);
+             INSERT INTO accounts VALUES ('test-account', 'test-account', NULL, 'test account', 0);",
+        )
+        .unwrap();
+    s.db()
+        .execute(
+            "INSERT INTO sessions VALUES (?1, 'test-account', ?2, ?2)",
+            rusqlite::params![server::auth::token_hash(TOKEN), common::START_MS],
+        )
+        .unwrap();
+
+    let s = s.restart().await;
+    for old in [&tester, TOKEN] {
+        let response = s.get_as("/api/v1/scenarios", old).send().await.unwrap();
+        assert_eq!(response.status(), 401, "{old}");
+    }
+    assert_eq!(
+        cases(&s, &player).await,
+        listed(&[("practice", true), ("ranked", false)])
+    );
+    let games: u32 = s
+        .db()
+        .query_row("SELECT COUNT(*) FROM games", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(games, 2, "the player's two");
+    let next = new_test_account(&s).await;
+    assert_eq!(alias(&s, &next).await, "test account 1");
 }

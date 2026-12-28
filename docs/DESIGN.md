@@ -240,7 +240,7 @@ Every request is authorized. There are three levels, and each can do everything 
 - **The server decides** what a player may do, on every request, and the app draws what it's told. Whether a case is practice is asked of its newest version (§6.10).
 - **The tester list** is a list of email addresses in a server secret (`TESTER_EMAILS`), compared with the address an account had when it first signed in. Changing it takes effect at the next deploy.
 - **Whether a game counts** is stored on the game when it starts, so a tester's old games stay out of the ranking after they leave the list.
-- **The test account** is a tester that signs in with a secret token (`TEST_ACCOUNT_TOKEN`) instead of Google, for checking the live app. At startup the server makes the token its only session; without one, nobody can use the account. It reaches only its own games.
+- **Test accounts** are testers that need no Google account, for checking the live app. Each `POST /sessions` with the secret test token (`TEST_ACCOUNT_TOKEN`) makes a new one, with its own session and games, so any number of agents can play side by side. The token itself isn't a session. Each start of the server deletes every test account and its games, so a deploy ends their runs, and a changed token leaves nothing the old one opened.
 
 - **Sessions.** On first launch the app calls `POST /api/v1/sessions` and gets a guest session: a new anonymous player, and a session token of 256 random bits, no personal data. The app keeps it on the device (browser storage now, secure storage in an app) and sends it as `Authorization: Bearer <token>` on every other request. The server stores only a SHA-256 hash of it. A session belongs to one player and expires after 90 days without a request; the app then starts a new one.
 - **Ownership on every request.** The server resolves the token to its session's player, then looks a game up by game ID **and** player (`WHERE id = ? AND player_id = ?`). A game that belongs to someone else returns `404`, the same as one that doesn't exist, so IDs reveal nothing. Game IDs are random UUIDs, but security rests on the ownership check, not on IDs being secret.
@@ -257,7 +257,7 @@ All under `/api/v1/` (versioned: app-store clients lag behind the server). Every
 
 | Method and path | Does | Returns |
 |---|---|---|
-| `POST /api/v1/sessions` | No body: create a guest session, with a new anonymous player. `{ code, code_verifier, redirect_uri }` from Google: create a signed-in one; a guest session in `Authorization` ends and its games move in (§6.3) | `201`, `{ token }` · `400` `sign_in_refused` Google doesn't accept the code · `503` `sign_in_unavailable` Google can't be reached, or no Google app is set |
+| `POST /api/v1/sessions` | No body: create a guest session, with a new anonymous player. `{ code, code_verifier, redirect_uri }` from Google: create a signed-in one; a guest session in `Authorization` ends and its games move in (§6.3). `{ test_token }`: create a new test account's | `201`, `{ token }` · `400` `sign_in_refused` Google doesn't accept the code, or the test token is wrong or none is set · `503` `sign_in_unavailable` Google can't be reached, or no Google app is set |
 | `DELETE /api/v1/sessions/current` | Sign out | `204` |
 | `GET /api/v1/account` | The signed-in player's account | `200`, `{ alias }` · `404` for a guest |
 | `PATCH /api/v1/account` | `{ alias }`: change the alias | `200`, `{ alias }` · `400` not a valid alias · `409` `alias_taken` · `404` for a guest |
@@ -313,7 +313,7 @@ What `GET /games/{id}` and every action return. It's the whole visible state eac
 
 ### 6.6 Storage (SQLite)
 
-- `players`: ID, created. A player owns games.
+- `players`: ID, created. A player owns games. The ID is a UUID, except a test account's, which starts with `test-account-`.
 - `sessions`: token hash, player, created, last seen. A player can have several.
 - `accounts`: player, Google ID (unique), email, alias (unique, ignoring capitals), created. A guest is a player without one.
 - `scenario_versions`: scenario ID, version, content hash, loaded at. The server loads scenario files from `SCENARIOS_DIR` at startup (§6.9) and records each version here so games can pin to it. Old versions stay in the admin repository and the deployed directory, so every game can be replayed. The server won't start if a file's hash has changed or a version some game is pinned to is missing.
