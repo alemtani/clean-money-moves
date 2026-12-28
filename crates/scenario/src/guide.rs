@@ -14,23 +14,38 @@ pub(crate) fn lint_guide(s: &Scenario) -> Vec<Problem> {
         return Vec::new();
     };
     let mut problems = days_in_place(s, guide);
+    problems.extend(days_have_steps(guide));
+    problems.extend(days_before_cash_out(s, guide));
     if !catches(s, guide) {
         problems.push(Problem::GuideDoesNotCatch);
+    }
+    if guide.takeaways.is_empty() {
+        problems.push(Problem::NoTakeaways);
     }
     problems.extend(steps(s, guide));
     problems.extend(empty_texts(guide));
     problems
 }
 
-/// The days run one by one from the opening day, each with a step, and stop before the cash-out.
+/// The days run one by one from the opening day.
 fn days_in_place(s: &Scenario, guide: &Guide) -> Vec<Problem> {
     (s.opening_day()..)
         .zip(&guide.days)
-        .filter(|(expected, d)| {
-            d.day != *expected || d.steps.is_empty() || d.day >= s.answer.cash_out_day
-        })
+        .filter(|(expected, d)| d.day != *expected)
         .map(|(_, d)| Problem::GuideDayOutOfPlace(d.day))
         .collect()
+}
+
+/// Every day has a step: moving on from the last one is what ends it.
+fn days_have_steps(guide: &Guide) -> impl Iterator<Item = Problem> {
+    let empty = guide.days.iter().filter(|d| d.steps.is_empty());
+    empty.map(|d| Problem::GuideDayEmpty(d.day))
+}
+
+/// Every day is one the player can still act on.
+fn days_before_cash_out(s: &Scenario, guide: &Guide) -> impl Iterator<Item = Problem> {
+    let late = guide.days.iter().filter(|d| d.day >= s.answer.cash_out_day);
+    late.map(|d| Problem::GuideDayTooLate(d.day))
 }
 
 /// The launderer is reported on the last day, and not before: a catch ends the game.

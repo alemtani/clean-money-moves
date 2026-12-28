@@ -481,7 +481,7 @@ One fixed run through a case, the same for everyone, that teaches a new player t
 - **The server accepts only the guide's decisions.** Ending the day is the same request as in any game, and any other batch, or giving up, is a `422`. So nobody can close the launderer or run out of reports in practice.
 - **It's scored without a model.** Every reason is the guide's own, so each earns full credit, the score is stored with the action that ends the game (`not_needed`), and every run scores the same. Lint requires each reason to be one of its client's right samples, so the Jev check on the samples (PRD §6) covers them before the case ships.
 - **In the browser:** a coach at the bottom says the step's words. Its button, or pressing a lit part, moves on; the rest of the page is dimmed and can't be pressed, apart from the way back to the cases, the briefing and Help. The game fills in each decision and its reason, so there's nothing to type. The last step of a day ends it. The step reached isn't kept: a refresh starts the day's steps again.
-- **Lint** (`guide`) refuses a guide whose days don't run on from the opening day, whose last day doesn't report the launderer, or whose steps light something that isn't on the page that day, decide wrongly, or say "launderer".
+- **Lint** (`guide`) refuses a guide whose days don't run on from the opening day or go past the last day to act, with a day without steps or no takeaways, whose last day doesn't report the launderer, or whose steps light something that isn't on the page that day, decide wrongly, or say "launderer".
 
 ## 7. Open items
 
