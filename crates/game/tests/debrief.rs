@@ -1,6 +1,6 @@
 //! The deterministic debrief on the fixture (PRD §3.6, DESIGN.md §6.7). It carries only what the
-//! debrief screen shows, with every choice made here: the launderer's transactions, their
-//! counterparties, and a decoy's note on a wrong SAR about it. Expected values are from
+//! debrief screen shows, with every choice made here: the launderer's transactions and their
+//! counterparties. The trail and the other clients are in `trail.rs`. Expected values are from
 //! `fixtures/scenarios/fixture/EXPECTED.md` ("Setup", "Released transactions", "First appearance
 //! of each counterparty", "The state machine on the fixture") and the answer key,
 //! accounts and rates in `v1.json`, read by hand.
@@ -9,14 +9,11 @@ mod common;
 
 use common::{fixture, prepared};
 use game::view::{
-    Bracket, BracketRow, CashOut, ClientPoints, DebriefSar, DebriefView, DecoyNote, FlowEdge,
-    FlowGraph, FlowNode, FlowRole, Grading, PointsRule, SarView, Score, TxnView,
+    Bracket, BracketRow, CashOut, ClientPoints, DebriefView, FlowEdge, FlowGraph, FlowNode,
+    FlowRole, Grading, PointsRule, Score, TxnView,
 };
-use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult, build_debrief, replay};
-use scenario::{
-    AccountId, ClientId, Currency, Day, LaundererText, PaymentFormat, TxnId, Typology,
-    WalkthroughStep,
-};
+use game::{Action, Decision, DecisionKind, GameId, Outcome, build_debrief, replay};
+use scenario::{AccountId, ClientId, Currency, Day, PaymentFormat, TxnId, Typology};
 
 fn end_day() -> Action {
     Action::EndDay { decisions: vec![] }
@@ -50,33 +47,9 @@ fn ended(actions: &[Action]) -> DebriefView {
     debrief(actions).expect("the game has ended")
 }
 
-fn sar_view(index: u8, day: Day, client: &str, result: SarResult, reason: &str) -> DebriefSar {
-    DebriefSar {
-        sar: SarView {
-            index,
-            day,
-            client: ClientId::new(client),
-            result,
-            reason: reason.into(),
-        },
-        decoy: None,
-    }
-}
-
-/// `sar` with its decoy's note: v1.json's misconception and explanation for that client.
-fn with_note(sar: DebriefSar, misconception: &str, explanation: &str) -> DebriefSar {
-    DebriefSar {
-        decoy: Some(DecoyNote {
-            misconception: misconception.into(),
-            explanation: explanation.into(),
-        }),
-        ..sar
-    }
-}
-
-/// What differs between endings: the outcome, last day and SARs.
-fn ending(d: &DebriefView) -> (Outcome, Day, Vec<DebriefSar>) {
-    (d.outcome, d.last_day, d.sars.clone())
+/// What differs between endings: the outcome and last day.
+fn ending(d: &DebriefView) -> (Outcome, Day) {
+    (d.outcome, d.last_day)
 }
 
 fn txn_ids(ids: &[&str]) -> Vec<TxnId> {
@@ -92,83 +65,30 @@ fn there_is_no_debrief_while_the_game_is_playing() {
 }
 
 #[test]
-fn a_sar_on_e_on_day_2_is_caught() {
-    let reason = "strangers paying in once";
-    assert_eq!(
-        ending(&ended(&[sar("E", reason)])),
+fn each_ending_gives_its_outcome_and_last_day() {
+    let cases = [
+        (vec![sar("E", "strangers")], (Outcome::Caught, 2)),
         (
-            Outcome::Caught,
-            2,
-            vec![sar_view(1, 2, "E", SarResult::Launderer, reason)],
-        )
-    );
-}
-
-#[test]
-fn two_wrong_sars_run_out_of_sars() {
-    assert_eq!(
-        ending(&ended(&[sar("C", "burst"), sar("A", "cash")])),
+            vec![sar("C", "burst"), sar("A", "cash")],
+            (Outcome::OutOfSars, 3),
+        ),
         (
-            Outcome::OutOfSars,
-            3,
-            // Both are decoys, so each wrong SAR carries its note.
             vec![
-                with_note(
-                    sar_view(1, 2, "C", SarResult::Innocent, "burst"),
-                    "Many senders in a day means fan-in.",
-                    "One day of renewals, and the money stayed put. [leak:decoy-C]",
-                ),
-                with_note(
-                    sar_view(2, 3, "A", SarResult::Innocent, "cash"),
-                    "Lots of cash means suspicious.",
-                    "The same cash payment to the same supplier every day. [leak:decoy-A]",
-                ),
+                decide("E", DecisionKind::Close, "quiet lessons"),
+                end_day(),
+                end_day(),
             ],
-        )
-    );
-}
-
-/// B is innocent but no decoy: a wrong SAR on it has no note.
-#[test]
-fn a_wrong_sar_on_a_client_with_no_decoy_has_no_note() {
-    assert_eq!(
-        ending(&ended(&[sar("B", "card game"), end_day(), end_day()])),
+            (Outcome::ClosedLaunderer, 4),
+        ),
         (
-            Outcome::MoneyGone,
-            4,
-            vec![sar_view(1, 2, "B", SarResult::Innocent, "card game")],
-        )
-    );
-}
-
-/// Closing E plays on to the last day, which ends as closed the launderer: no SAR, so the
-/// debrief's SAR list is empty.
-#[test]
-fn closing_e_closes_the_launderer() {
-    assert_eq!(
-        ending(&ended(&[
-            decide("E", DecisionKind::Close, "quiet lessons"),
-            end_day(),
-            end_day()
-        ])),
-        (Outcome::ClosedLaunderer, 4, vec![],)
-    );
-}
-
-#[test]
-fn three_end_days_and_the_money_is_gone() {
-    assert_eq!(
-        ending(&ended(&[end_day(), end_day(), end_day()])),
-        (Outcome::MoneyGone, 4, vec![],)
-    );
-}
-
-#[test]
-fn giving_up_on_day_2() {
-    assert_eq!(
-        ending(&ended(&[Action::GiveUp {}])),
-        (Outcome::GaveUp, 2, vec![],)
-    );
+            vec![end_day(), end_day(), end_day()],
+            (Outcome::MoneyGone, 4),
+        ),
+        (vec![Action::GiveUp {}], (Outcome::GaveUp, 2)),
+    ];
+    for (actions, expected) in cases {
+        assert_eq!(ending(&ended(&actions)), expected);
+    }
 }
 
 // ── The reveal ──────────────────────────────────────────────────────────────────────────────
@@ -178,6 +98,7 @@ fn the_reveal_names_the_launderer_the_cash_out_and_the_typology() {
     let d = ended(&[Action::GiveUp {}]);
     assert_eq!(d.game_id, GameId::new("g1"));
     assert_eq!(d.launderer, ClientId::new("E"));
+    assert_eq!(d.reveal, "It was Fixture School of Motoring.");
     // t36, at 00:50 on day 5.
     assert_eq!(
         d.cash_out,
@@ -196,32 +117,6 @@ fn the_reveal_names_the_launderer_the_cash_out_and_the_typology() {
     assert_eq!(
         d.laundering_txns,
         txn_ids(&["t05", "t15", "t16", "t21", "t22", "t29", "t30", "t36"])
-    );
-}
-
-#[test]
-fn the_launderers_story_is_the_authored_text() {
-    assert_eq!(
-        ended(&[Action::GiveUp {}]).launderer_text,
-        LaundererText {
-            normal: "About £50 a day in lesson fees from one booking platform. \
-                     [leak:launderer-normal]"
-                .into(),
-            changed: vec![
-                "Days 1–2: three strangers each paid in once, from three different banks. \
-                 [leak:launderer-changed]"
-                    .into(),
-                "Days 3–4: money converted to euros and dollars and paid to new recipients \
-                 abroad."
-                    .into(),
-            ],
-            why: "A small, steady business suddenly gathered money from strangers and sent it \
-                  abroad. [leak:launderer-why]"
-                .into(),
-            when_visible: "Strangers paying once were visible from day 2; the payments abroad \
-                           on days 3 and 4. [leak:launderer-when]"
-                .into(),
-        }
     );
 }
 
@@ -358,40 +253,6 @@ fn the_flow_graph_runs_from_the_senders_through_e_to_the_recipients() {
                 edge("acc_e1", "acc_x_r3", 5, 50, 1000.0, true),
             ],
         }
-    );
-}
-
-// ── Walkthrough and decoys ──────────────────────────────────────────────────────────────────
-
-#[test]
-fn the_walkthrough_covers_days_1_to_5() {
-    let step = |day: Day, text: &str| WalkthroughStep {
-        day,
-        text: text.into(),
-    };
-    assert_eq!(
-        ended(&[Action::GiveUp {}]).walkthrough,
-        vec![
-            step(1, "Everything is new on day 1. [leak:walkthrough-1]"),
-            step(
-                2,
-                "Two more one-off senders reach the driving school. [leak:walkthrough-2]"
-            ),
-            step(
-                3,
-                "The driving school converts to euros and pays a new recipient abroad. \
-                 [leak:walkthrough-3]"
-            ),
-            step(
-                4,
-                "It converts to dollars and pays another new recipient abroad. \
-                 [leak:walkthrough-4]"
-            ),
-            step(
-                5,
-                "Cash-out: pounds go to a new recipient at 00:50. [leak:walkthrough-5]"
-            ),
-        ]
     );
 }
 

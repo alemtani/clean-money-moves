@@ -26,28 +26,15 @@ async fn debrief(s: &TestServer, token: &str, id: &str) -> Response {
         .unwrap()
 }
 
-/// A debrief SAR: the SAR's fields, and its decoy's note (`null` unless a wrong SAR on a decoy).
-fn sar(index: u8, day: u8, client: &str, result: &str, reason: &str) -> Value {
-    json!({
-        "index": index, "day": day, "client": client, "result": result, "reason": reason,
-        "decoy": null,
-    })
-}
-
-fn with_note(mut sar: Value, misconception: &str, explanation: &str) -> Value {
-    sar["decoy"] = json!({ "misconception": misconception, "explanation": explanation });
-    sar
-}
-
 /// The parts of game `g-1`'s debrief that depend on how it ended; its launderer is E.
-fn stub(outcome: &str, last_day: u8, sars: Value) -> Value {
+fn stub(outcome: &str, last_day: u8) -> Value {
     json!({
         "game_id": "g-1",
         "outcome": outcome,
         "last_day": last_day,
         "verdict": common::verdict(outcome),
         "launderer": "E",
-        "sars": sars,
+        "reveal": "It was Fixture School of Motoring.",
     })
 }
 
@@ -57,7 +44,7 @@ const ENDING: [&str; 6] = [
     "last_day",
     "verdict",
     "launderer",
-    "sars",
+    "reveal",
 ];
 
 async fn ended_debrief(actions: &[&str]) -> Value {
@@ -98,46 +85,32 @@ async fn a_game_still_playing_has_no_debrief_yet() {
 
 #[tokio::test]
 async fn caught_on_day_2() {
-    let sars = json!([sar(1, 2, "E", "launderer", "strangers pay in once")]);
-    let expected = stub("caught", 2, sars);
+    let expected = stub("caught", 2);
     assert_debrief(&[SAR_E], expected).await;
 }
 
 #[tokio::test]
 async fn out_of_sars_on_day_3() {
-    // v1.json's decoy notes for C and A.
-    let sars = json!([
-        with_note(
-            sar(1, 2, "C", "innocent", "burst of new senders"),
-            "Many senders in a day means fan-in.",
-            "One day of renewals, and the money stayed put. [leak:decoy-C]",
-        ),
-        with_note(
-            sar(2, 3, "A", "innocent", "cash"),
-            "Lots of cash means suspicious.",
-            "The same cash payment to the same supplier every day. [leak:decoy-A]",
-        ),
-    ]);
-    let expected = stub("out_of_sars", 3, sars);
+    let expected = stub("out_of_sars", 3);
     assert_debrief(&[SAR_C, SAR_A], expected).await;
 }
 
 #[tokio::test]
 async fn closed_the_launderer_on_day_2_then_played_out() {
     // The close says nothing; the game ends on day 4 as closed the launderer.
-    let expected = stub("closed_launderer", 4, json!([]));
+    let expected = stub("closed_launderer", 4);
     assert_debrief(&[CLOSE_E, END_DAY, END_DAY], expected).await;
 }
 
 #[tokio::test]
 async fn money_gone_after_day_4() {
-    let expected = stub("money_gone", 4, json!([]));
+    let expected = stub("money_gone", 4);
     assert_debrief(&[END_DAY, END_DAY, END_DAY], expected).await;
 }
 
 #[tokio::test]
 async fn gave_up_on_day_2() {
-    let expected = stub("gave_up", 2, json!([]));
+    let expected = stub("gave_up", 2);
     assert_debrief(&[GIVE_UP], expected).await;
 }
 
@@ -164,15 +137,15 @@ async fn the_whole_debrief_is_served() {
             "grading",
             "last_day",
             "launderer",
-            "launderer_text",
             "launderer_transactions",
             "laundering_txns",
+            "others",
             "outcome",
-            "sars",
+            "reveal",
+            "trail",
             "typology",
             "typology_text",
             "verdict",
-            "walkthrough",
         ]
     );
     assert_eq!(
@@ -195,7 +168,18 @@ async fn the_whole_debrief_is_served() {
             "amount_home": 1250.0, "visible": false
         })
     );
-    assert_eq!(body["walkthrough"].as_array().unwrap().len(), 5);
+    // Given up on day 2: days 1 and 2, then 3 to 5.
+    let sections = body["trail"]["sections"].as_array().unwrap();
+    let days: Vec<usize> = sections
+        .iter()
+        .map(|s| s["days"].as_array().unwrap().len())
+        .collect();
+    assert_eq!(days, [2, 3]);
+    assert_eq!(
+        sections[0]["days"][1]["you"],
+        json!({ "line": "You gave up.", "reason": null })
+    );
+    assert_eq!(body["others"].as_array().unwrap().len(), 4);
 }
 
 /// The bracket and its rubric on the wire: caught on day 2 on the first attempt. The score is

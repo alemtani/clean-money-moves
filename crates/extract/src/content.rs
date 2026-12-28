@@ -17,7 +17,7 @@ use crate::read::read_text;
 use crate::{BankNames, DatasetAccount, Disguise, ExtractError, RawTxn, Selection, home_currency};
 
 /// The scenario format this writes.
-const FORMAT_VERSION: u32 = 6;
+const FORMAT_VERSION: u32 = 7;
 
 /// The game's rules (DECISIONS.md): SARs per game.
 const RULES: Rules = Rules { max_sars: 2 };
@@ -34,7 +34,8 @@ const RULES: Rules = Rules { max_sars: 2 };
 /// [clients.expected]          # daily_in, daily_out, formats, counterparties, source_of_funds
 /// [counterparties.<bank>]     # <account> = "name"
 /// [references]                # <row> = "reference"
-/// [debrief]                   # typology_text, launderer_text, walkthrough, decoys, reasons
+/// [debrief]                   # typology_text, launderer_text, walkthrough, report_from_day, decoys,
+///                             # reasons
 /// ```
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -66,6 +67,8 @@ pub struct DebriefText {
     pub typology_text: String,
     pub launderer_text: LaundererText,
     pub walkthrough: Vec<WalkthroughStep>,
+    /// The first day with enough evidence to report the launderer.
+    pub report_from_day: Day,
     pub decoys: Vec<Decoy>,
     /// Each client's reason criteria, model answer and sample reasons.
     pub reasons: Vec<ReasonCriteria>,
@@ -230,6 +233,7 @@ fn answer_key(
         hidden_hops: hops.into_iter().map(|t| hop(t, disguise)).collect(),
         launderer_text: debrief.launderer_text.clone(),
         walkthrough: debrief.walkthrough.clone(),
+        report_from_day: Some(debrief.report_from_day),
         decoys: debrief.decoys.clone(),
         reasons: debrief.reasons.clone(),
         verdicts: IgnoredAny,

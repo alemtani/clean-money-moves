@@ -1,4 +1,4 @@
-//! The scenario file format, version 6 (DESIGN.md §6.9, DECISIONS.md "Contract (M0)").
+//! The scenario file format, version 7 (DESIGN.md §6.9, DECISIONS.md "Contract (M0)").
 //!
 //! Everything hidden from the player lives in [`AnswerKey`]. Transactions, clients and accounts
 //! carry no label, role or cash-out field, so code that builds a player view can't reach hidden
@@ -381,6 +381,10 @@ pub struct AnswerKey {
     pub hidden_hops: Vec<HiddenHop>,
     pub launderer_text: LaundererText,
     pub walkthrough: Vec<WalkthroughStep>,
+    /// The first day with enough evidence to report the launderer, set by the case's author. `None`
+    /// only in a format 6 file, whose debrief marks no day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub report_from_day: Option<Day>,
     pub decoys: Vec<Decoy>,
     /// Each client's reason criteria, model answer and sample reasons.
     pub reasons: Vec<ReasonCriteria>,
@@ -403,20 +407,24 @@ pub struct HiddenHop {
 }
 
 /// The debrief's account of the launderer (scenario drafts, "The launderer").
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-#[ts(export)]
 pub struct LaundererText {
-    pub normal: String,
-    pub changed: Vec<String>,
+    /// What the money was for, which ends the trail.
     pub why: String,
-    pub when_visible: String,
+    /// A format 6 file's summary of the days, which the walkthrough tells. Read past and never
+    /// written.
+    #[serde(default, skip_serializing)]
+    pub normal: IgnoredAny,
+    #[serde(default, skip_serializing)]
+    pub changed: IgnoredAny,
+    #[serde(default, skip_serializing)]
+    pub when_visible: IgnoredAny,
 }
 
-/// One step of the "when you could have noticed" walkthrough.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+/// What the launderer did on one day, in the debrief's trail.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-#[ts(export)]
 pub struct WalkthroughStep {
     pub day: Day,
     pub text: String,

@@ -75,9 +75,8 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
   await shot(page, "money-gone", project);
 
   await page.getByRole("link", { name: "See the debrief" }).click();
-  await expect(page.getByText("Ended on day 4")).toBeVisible();
-  await expect(page.getByText("The launderer was Fixture School of Motoring.")).toBeVisible();
-  await expect(page.getByText("You filed no SARs.")).toBeVisible();
+  await expect(page.getByText("It was Fixture School of Motoring.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "After your last day" })).toContainText("Day 5");
 
   // An ended case offers its debrief on the case list, not Resume.
   await page.getByRole("link", { name: "Your cases" }).click();
@@ -85,7 +84,7 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
   await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
   await shot(page, "case-list-ended", project);
   await page.getByRole("button", { name: "See debrief" }).click();
-  await expect(page.getByText("Ended on day 4")).toBeVisible();
+  await expect(page.getByText("It was Fixture School of Motoring.")).toBeVisible();
 });
 
 test("resumes the game after a reload", async ({ page }, testInfo) => {

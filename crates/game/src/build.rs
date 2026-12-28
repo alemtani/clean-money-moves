@@ -186,6 +186,11 @@ fn banner(game: &Game, scenario: &Scenario) -> Option<SarBanner> {
     Some(SarBanner { result, text })
 }
 
+/// `client`'s name. Lint guarantees every client named is in the scenario.
+pub(crate) fn client_name<'a>(scenario: &'a Scenario, client: &ClientId) -> &'a str {
+    scenario.client(client).map_or("", |c| &c.name)
+}
+
 fn bank_name(scenario: &Scenario, bank: &BankId) -> String {
     scenario
         .banks

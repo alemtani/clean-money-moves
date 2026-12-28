@@ -1446,3 +1446,93 @@ button.unfold {
 .fold > section {
   margin-top: 0;
 }
+/* The debrief's trail: a line down the days, amber on the first day with enough evidence. */
+.trail h4,
+.others h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  letter-spacing: 0;
+  color: var(--bright);
+}
+.trail p,
+.others p {
+  margin: 4px 0;
+  max-width: 76ch;
+}
+.trail,
+.others {
+  margin: 28px 0;
+}
+.trail ol.plain {
+  margin: 0 0 0 6px;
+}
+.trail ol.plain li {
+  position: relative;
+  margin: 0;
+  padding: 0 0 20px 16px;
+  background: none;
+  border: 0;
+  border-left: 2px solid var(--line);
+  border-radius: 0;
+}
+.trail ol.plain li::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.trail ol.plain li.report-day {
+  border-color: var(--amber);
+}
+.trail ol.plain li.report-day::before {
+  background: var(--amber);
+}
+.trail .new-alerts {
+  color: var(--red);
+}
+.trail .report-here {
+  margin-top: 10px;
+  font-weight: 700;
+  color: var(--amber);
+}
+.trail .you,
+.others .you {
+  margin-top: 10px;
+  color: var(--accent);
+}
+.trail .reason,
+.others .reason {
+  color: var(--muted);
+}
+.trail h4.after {
+  margin: 4px 0 14px;
+  color: var(--muted);
+}
+.trail .ending {
+  max-width: 80ch;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.others ul.plain li {
+  margin: 0;
+  padding: 12px 0;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+/* The score, which opens to how it was worked out. */
+.score summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: var(--accent);
+}
+.score summary h3 {
+  display: inline;
+}

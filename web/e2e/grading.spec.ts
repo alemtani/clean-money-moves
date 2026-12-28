@@ -25,6 +25,7 @@ async function catchEOnDay2(page: Page, reason: string) {
   await endTheDay(page);
   await page.getByRole("link", { name: "See the debrief" }).click();
   await expect(page.getByRole("heading", { name: "Debrief" })).toBeVisible();
+  await page.locator("section.score summary").click();
 }
 
 test("the points show grading until the reasons are graded, then the score", async ({

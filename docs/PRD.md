@@ -190,19 +190,19 @@ There's **no structuring or large-cash alert.** AMLworld doesn't model reporting
 
 This is where most of the learning happens.
 
-- Reveal the launderer and the cash-out day.
-- **The score:** the bracket and why, and each client's points.
-- **Each client's verdict:** the player's decision, its day and reason with its credit, against the right decision and what a right reason says, with a sentence on why.
-- **The analyst's walkthrough:** how an experienced analyst would have worked this case, day by day, shown next to the player's own decisions. It teaches a way of thinking to apply in the next case, not this case's answer:
-  - **The opening day, triage the alerts.** For each client: which alerts the KYC card or history already explains (a case that can be closed early, and the reason to give), and which aren't explained yet (keep on EDD, and what to watch for).
-  - **The middle days.** What each new day confirmed or ruled out: a one-off that didn't recur and can now be closed, or a change against the client's own baseline that is holding and where the money moves on.
-  - **The SAR.** The day the evidence was enough to file, the red flags that justified it, and the reason the analyst would write.
-  - **The path's score**, worked out by the same rules (§3.6), so the player can see what the approach is worth.
+One page, in this order:
 
-  The same three questions run through every walkthrough, so they add up to a decision tree the player learns: *Is the alert explained by who the client is?* Close. *Not explained, but not sustained yet?* Wait. *Sustained, against the client's own baseline, with the money moving on?* SAR.
-- Highlight the laundering transactions in the launderer's history, using the dataset's ground truth, and show which of them were alerted and which weren't.
-- Name the typology (e.g. *fan-in*, *fan-out*, *cycle*, *scatter-gather*, *gather-scatter*, *bipartite*, *stack*), with a short plain-English explanation and a small graph of the money flow, **including the hops that were hidden from you at other banks**.
-- **Decoy explanations, framed as misconceptions:** "This looked suspicious because ___, but it isn't really a red flag here because ___."
+- **The result:** how the game ended, who the launderer was, and the score, which opens into the bracket and why, and each client's points.
+- **The trail:** the launderer's story day by day, up to the cash-out, with the player's own moves on it. It's only about the launderer. Each day gives, in this order:
+  1. the alert that opened on the launderer that day, in plain words
+  2. what set it off, and what it meant
+  3. on the first day with enough evidence only: "You could have reported it here", with a strong reason for doing so
+  4. what the player did about the launderer that day
+
+  The days after the player's part ended (they reported or closed the launderer, gave up, or ran out of reports or days) come under their own heading, with no move. The trail ends with where the money was going.
+- **The other four:** for each innocent client, what the player did, the day and their reason, next to the right reason.
+- **The money flow:** a small graph of the laundering, **including the hops that were hidden from you at other banks**, with the typology (e.g. *fan-in*, *fan-out*, *cycle*, *scatter-gather*, *gather-scatter*, *bipartite*, *stack*) and a short plain-English explanation of it.
+- **Every payment,** folded shut, for the curious: the launderer's history with the laundering marked, from the dataset's ground truth.
 - **Tailored feedback on your reasons.** Example: "You flagged Client C for its burst of new senders on day 5. That was a one-day event with no money moving on; the real signal was ___."
 
 **How the debrief is produced:**
@@ -271,7 +271,7 @@ Each scenario file needs:
 - the launderer
 - the typology and its explanation, plus the hidden hops for the debrief graph
 - each decoy's misconception and its explanation
-- the analyst's walkthrough: each client's decision and day on the analyst's path, with the reason for each day's call
+- the trail: what happened on the launderer each day from the opening day to the cash-out, and the first day with enough evidence to report it
 - the right decision for each client, and the criteria a right reason meets and the misconceptions it must not rest on
 - the alerts, computed from the shipped transactions by the rulebook version it names
 
@@ -291,7 +291,7 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 ## 6. Testing and evals
 
 - **Unit tests** for the game rules: visibility, grouping (no transaction dropped), money-in, money-out and net-flow totals, the decision rules (one SAR a day, two a game, no decision on a closed or cleared client), the end-of-day resolution order, cash-out timing, scoring (every bracket boundary), and each alert rule at and just past its threshold.
-- **Scenario lint:** for every scenario file, check that there's exactly 1 launderer, 5 clients, *k* ≤ 11, a right decision and reason criteria for every client, an analyst's path that follows the rules (§3.11) and catches the launderer with the first SAR, alerts that match the rulebook's output, only transactions the bank can see, at least 1 laundering transaction visible before day *k*, and every decoy has its misconception and explanation.
+- **Scenario lint:** for every scenario file, check that there's exactly 1 launderer, 5 clients, *k* ≤ 11, a right decision and reason criteria for every client, a first day with enough evidence that the player can act on, a trail with one text for every day from the opening day to the cash-out, alerts that match the rulebook's output, only transactions the bank can see, at least 1 laundering transaction visible before day *k*, and every decoy has its misconception and explanation.
 - **Heuristic baselines:** run simple strategies against each scenario: "SAR the highest-volume client," "most cash," "most unique counterparties," "most foreign currency," "most alerts." **If any of them wins on the first SAR, the scenario is too easy** and should be redone. Check day by day: a baseline files at the end of each day *d* from the opening day to *k* − 1, using only days 1..*d*.
 - **Jev checks, in the admin repository** (they read private scenario content). Each runs once per scenario version, as a gate before freeze. Its result is stored next to the scenario file with a hash of exactly what was sent and the dated Jev snapshot, so admin CI checks the hash and calls no model.
   - **Equal suspicion: does the authored content give the launderer away?** One Jev `choice` call over the five clients ("which one is laundering money?"), fed only authored content: the briefing, the client names, the KYC cards (expected activity and word on the street included), and each client's counterparty names and payment references, listed once each. No amounts, currencies, days, countries or alerts, which come from the data, where days 1–2 may legitimately carry signal. The check fails at a confidence of 0.25 or more (Jev's measure of how far the top client stands above an even split: 0 is even, 1 is certain), or when the two most suspected clients hold 0.6 or more together. It is shown to fail once on a planted leak, a card written to give its client away, before it gates anything.
