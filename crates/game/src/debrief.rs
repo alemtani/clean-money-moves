@@ -63,6 +63,7 @@ pub fn build_debrief(
         others: others(scenario, decisions),
         bracket: bracket(scenario, game)?,
         brackets: brackets(scenario),
+        check_again_ms: grading.check_again_ms(),
         grading,
     })
 }

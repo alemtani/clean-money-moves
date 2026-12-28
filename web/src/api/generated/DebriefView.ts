@@ -46,4 +46,8 @@ brackets: Array<BracketRow>,
 /**
  * The reasons' grading, and the score once every credit is in.
  */
-grading: Grading, };
+grading: Grading, 
+/**
+ * How long until the app asks for the debrief again; `null` once the score is in.
+ */
+check_again_ms: number | null, };

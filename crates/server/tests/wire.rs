@@ -31,6 +31,7 @@ fn the_case_list_has_this_shape() {
                 country: "United Kingdom".into(),
                 status: CaseStatus::Playing,
                 game_id: Some(GameId::new("g-1")),
+                score: None,
             },
             CaseListItem {
                 scenario_id: ScenarioId::new("28"),
@@ -39,6 +40,19 @@ fn the_case_list_has_this_shape() {
                 country: "United Kingdom".into(),
                 status: CaseStatus::NotStarted,
                 game_id: None,
+                score: None,
+            },
+            CaseListItem {
+                scenario_id: ScenarioId::new("30"),
+                title: "Five by the Sea".into(),
+                bank_name: "Bank of Elsewhere".into(),
+                country: "United Kingdom".into(),
+                status: CaseStatus::Ended,
+                game_id: Some(GameId::new("g-2")),
+                score: Some(CaseScore {
+                    text: "Grading your reasons…".into(),
+                    check_again_ms: Some(1000),
+                }),
             },
         ],
         dev_mode: true,
@@ -55,6 +69,12 @@ fn the_case_list_has_this_shape() {
                 "scenario_id": "28", "title": "Five on the High Street",
                 "bank_name": "Bank of Somewhere", "country": "United Kingdom",
                 "status": "not_started", "game_id": null
+            },
+            {
+                "scenario_id": "30", "title": "Five by the Sea",
+                "bank_name": "Bank of Elsewhere", "country": "United Kingdom",
+                "status": "ended", "game_id": "g-2",
+                "score": { "text": "Grading your reasons…", "check_again_ms": 1000 }
             }
         ]})
     );

@@ -44,7 +44,7 @@ export function ScoreCard({ view, debrief }: { view: GameView; debrief: DebriefV
               <span className="spinner" aria-hidden="true" /> Grading your reasons…
             </>
           ) : (
-            "We couldn't work out your points yet. We'll keep trying: come back to this debrief later."
+            "We couldn't work out your points yet. We'll keep trying, and they'll show up here."
           )}
         </p>
       )}

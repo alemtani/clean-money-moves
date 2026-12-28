@@ -126,7 +126,7 @@ pub(crate) fn run(state: &AppState, loaded: LoadedGame, next: Next) -> Grading {
     }
 }
 
-fn from_stored(stored: StoredGrading) -> Grading {
+pub(crate) fn from_stored(stored: StoredGrading) -> Grading {
     let score = || read_score(stored.score.as_deref().unwrap_or_default());
     match stored.status.as_str() {
         "not_needed" => Grading::NotNeeded { score: score() },
