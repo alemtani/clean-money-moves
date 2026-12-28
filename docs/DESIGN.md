@@ -67,16 +67,27 @@ Each ending reads the same in every case, in plain English. The backend holds th
 6. **Give up** (not in guided practice; go straight to the verdict and the debrief), with a confirm. A ranked case can't be restarted or replayed; practice can (§6.3).
 7. **Day slider:** look at any earlier day's view. It's view only; you can't act on a past day.
 8. **Debrief** as in PRD §3.9: the score with its rubric, the launderer's trail with the player's moves, the other four clients, the money graph, and tailored feedback on every decision.
+9. **Practice carries over:** a newcomer who finishes guided practice can play a ranked case alone, knowing what to do at every step.
+10. **An alert's evidence is in one place:** every figure an alert mentions, and what each payment was for, is on the same client tab and at most two taps from the alert. If the game doesn't hold a figure, it's added.
 
 ### Non-functional
-1. **Fast:** any day loads in under 1 s. (Scenario 28 has about 740 transactions in total.)
-2. **Durable:** a game survives refresh, closing the tab and a server restart (PRD §5).
+1. **Fast,** on an ordinary connection. (Scenario 28 has about 740 transactions in total.)
+
+   | Moment | Target |
+   |---|---|
+   | First visit | content on screen within 2 s |
+   | Coming back | within 0.5 s |
+   | Switching client or day | under 0.1 s |
+   | Ending a day | within 0.5 s |
+   | Score after a game | within 2 s, 95% of the time |
+2. **Durable:** a game survives refresh, closing the tab, a server restart and a deploy (PRD §5).
 3. **Authorized:** every API request except starting a session carries a session token, and a player can only see and act on their own games. Someone else's game ID gets `404`, exactly like an ID that doesn't exist (§6.3).
 4. **Hidden information never reaches the browser** before the debrief: the launderer, labels, *k*, future days and alert updates, each client's right decision, reason criteria and model answer, the walkthrough, and the score. This includes tampered requests (asking for day 9 on day 4 returns nothing new). The case list doesn't reveal typologies.
 5. **Mobile first:** playable on a phone (tabs, graph, table, alerts, decisions).
 6. **Debrief speed:** the deterministic debrief, the verdict, the bracket and the walkthrough show in under 1 s; they're rendered from stored data with no model involved. A game with no decision at all never calls a model, so its whole debrief, score included, is under 1 s.
-7. **Bounded model use:** per game, one round of Jev grading (one request per graded decision), started when the game ends and run again after a failure only by the server's sweeper, waiting 10 s, then twice as long after each further failure, up to 5 minutes; and one LLM call for feedback, with capped explicit retries after a failure. Neither is repeated on refresh, and reason length is capped. There's no fixed latency ceiling: the spinners sit on the points and the feedback only, so nothing else waits (§6.7).
+7. **Bounded model use:** per game, one round of Jev grading (one request per graded decision), started when the game ends and run again after a failure only by the server's sweeper, waiting 10 s, then twice as long after each further failure, up to 5 minutes; and one LLM call for feedback, with capped explicit retries after a failure. Neither is repeated on refresh, and reason length is capped. The target for the score is in item 1, but a slow grading is never cut short to meet it: the spinners sit on the points and the feedback only, so nothing else waits (§6.7).
 8. **No signal outside the data:** the briefing, case titles, KYC cards, counterparty names and payment references must not point at any client (PRD §6, equal suspicion).
+9. **Available:** no failed requests or errors in normal play, or with 50 players at once. When Jev or Google sign-in is down, everything else works, the player is told, and the score arrives by itself later.
 
 ## 4. Edge cases
 
