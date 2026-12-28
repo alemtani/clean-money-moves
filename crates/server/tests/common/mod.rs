@@ -9,7 +9,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
 use serde_json::{Value, json};
-use server::{ApiKey, Clock, Config, Deps, GoogleConfig, IdSource, JevConfig, StartupError};
+use server::{
+    ApiKey, Clock, Config, Deps, GoogleConfig, IdSource, JevConfig, StartupError, Testers,
+};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
@@ -131,7 +133,10 @@ impl IdSource for SeqIds {
 
 /// How to start a [`TestServer`].
 pub struct Options {
-    pub dev_mode: bool,
+    /// `TESTER_EMAILS`: who has a tester's powers. Unset by default.
+    pub testers: Option<String>,
+    /// `TEST_ACCOUNT_TOKEN`: the test account's session token. Unset by default.
+    pub test_token: Option<String>,
     /// Files in `SCENARIOS_DIR`, as (path relative to it, contents).
     pub scenarios: Vec<(String, String)>,
     /// Files in `WEB_DIR`, as (path relative to it, contents); `None` leaves `WEB_DIR` unset.
@@ -144,10 +149,11 @@ pub struct Options {
 }
 
 impl Default for Options {
-    /// Dev mode off, and only the fixture at `fixture/v1.json`.
+    /// Only the fixture at `fixture/v1.json`.
     fn default() -> Self {
         Options {
-            dev_mode: false,
+            testers: None,
+            test_token: None,
             scenarios: vec![("fixture/v1.json".into(), FIXTURE.into())],
             web: None,
             jev: None,
@@ -157,10 +163,11 @@ impl Default for Options {
 }
 
 impl Options {
-    /// Dev mode off, and exactly these files in `SCENARIOS_DIR`.
+    /// Exactly these files in `SCENARIOS_DIR`.
     pub fn with_files(files: &[(&str, &str)]) -> Options {
         Options {
-            dev_mode: false,
+            testers: None,
+            test_token: None,
             scenarios: files
                 .iter()
                 .map(|(path, contents)| ((*path).to_owned(), (*contents).to_owned()))
@@ -171,7 +178,7 @@ impl Options {
         }
     }
 
-    /// Dev mode off, the fixture, and grading through the Decisions API at `url`.
+    /// The fixture, and grading through the Decisions API at `url`.
     pub fn with_jev(url: &str) -> Options {
         Options {
             jev: Some(url.to_owned()),
@@ -179,7 +186,7 @@ impl Options {
         }
     }
 
-    /// Dev mode off, the fixture, and sign-in through the token endpoint at `url`.
+    /// The fixture, and sign-in through the token endpoint at `url`.
     pub fn with_google(url: &str) -> Options {
         Options {
             google: Some(url.to_owned()),
@@ -187,7 +194,7 @@ impl Options {
         }
     }
 
-    /// Dev mode off, the fixture, and exactly these files in `WEB_DIR`.
+    /// The fixture, and exactly these files in `WEB_DIR`.
     pub fn with_web(files: &[(&str, &str)]) -> Options {
         Options {
             web: Some(
@@ -206,7 +213,8 @@ pub struct TestServer {
     base: String,
     client: reqwest::Client,
     dir: TempDir,
-    dev_mode: bool,
+    testers: Option<String>,
+    test_token: Option<String>,
     web: bool,
     jev: Option<String>,
     google: Option<String>,
@@ -216,7 +224,7 @@ pub struct TestServer {
 }
 
 impl TestServer {
-    /// The fixture, a fresh database, dev mode off.
+    /// The fixture, a fresh database, no testers.
     pub async fn start() -> TestServer {
         TestServer::start_with(Options::default()).await
     }
@@ -240,7 +248,8 @@ impl TestServer {
         let clock = Arc::new(FixedClock(AtomicI64::new(START_MS)));
         let web = opts.web.is_some();
         let flags = Flags {
-            dev_mode: opts.dev_mode,
+            testers: opts.testers,
+            test_token: opts.test_token,
             web,
             jev: opts.jev,
             google: opts.google,
@@ -258,12 +267,24 @@ impl TestServer {
         self.task.abort();
         let _ = self.task.await;
         let flags = Flags {
-            dev_mode: self.dev_mode,
+            testers: self.testers,
+            test_token: self.test_token,
             web: self.web,
             jev: self.jev,
             google: self.google,
         };
         launch(self.dir, flags, self.clock, self.ids).await
+    }
+
+    /// Restart with these settings instead.
+    pub async fn restart_with(
+        mut self,
+        testers: Option<&str>,
+        test_token: Option<&str>,
+    ) -> TestServer {
+        self.testers = testers.map(str::to_owned);
+        self.test_token = test_token.map(str::to_owned);
+        self.restart().await
     }
 
     pub fn url(&self, path: &str) -> String {
@@ -291,8 +312,28 @@ impl TestServer {
         self.client.delete(self.url(path))
     }
 
-    /// Create a guest session, with its new player, and return its token.
+    /// A new signed-in player, without a verified email, and their session's token.
     pub async fn new_player(&self) -> String {
+        self.new_account(None).await
+    }
+
+    /// A new signed-in player with this email, and their session's token. The account is stored
+    /// straight into the database; `sign_in.rs` tests signing in itself.
+    pub async fn new_account(&self, email: Option<&str>) -> String {
+        let token = self.new_guest().await;
+        self.db()
+            .execute(
+                "INSERT INTO accounts (player_id, google_sub, email, alias, created_at)
+                 SELECT player_id, 'google-' || player_id, ?2, 'alias-' || player_id, ?3
+                 FROM sessions WHERE token_hash = ?1",
+                rusqlite::params![server::auth::token_hash(&token), email, START_MS],
+            )
+            .unwrap();
+        token
+    }
+
+    /// Create a guest session, with its new player, and return its token.
+    pub async fn new_guest(&self) -> String {
         let response = self.post("/api/v1/sessions").send().await.unwrap();
         assert_eq!(response.status(), 201);
         let body: serde_json::Value = response.json().await.unwrap();
@@ -321,7 +362,7 @@ impl TestServer {
         std::fs::remove_file(self.scenarios_dir().join(path)).unwrap();
     }
 
-    /// A new player (UUID 1 in a fresh server) with game `g-1` on the fixture, seeded with
+    /// A new signed-in player (UUID 1 in a fresh server) with game `g-1` on the fixture, seeded with
     /// `actions`; the player's token.
     pub async fn player_with_seeded_game(&self, actions: &[&str]) -> String {
         let token = self.new_player().await;
@@ -379,7 +420,8 @@ impl<'a> SeedGame<'a> {
 
 /// What a [`TestServer`] keeps across a restart.
 struct Flags {
-    dev_mode: bool,
+    testers: Option<String>,
+    test_token: Option<String>,
     web: bool,
     jev: Option<String>,
     google: Option<String>,
@@ -392,7 +434,8 @@ async fn launch(
     ids: Arc<SeqIds>,
 ) -> Result<TestServer, StartupError> {
     let Flags {
-        dev_mode,
+        testers,
+        test_token,
         web,
         jev,
         google,
@@ -400,7 +443,8 @@ async fn launch(
     let config = Config {
         scenarios_dir: dir.path().join("scenarios"),
         database_path: dir.path().join("db.sqlite"),
-        dev_mode,
+        testers: Testers::parse(testers.as_deref().unwrap_or_default()),
+        test_account_token: test_token.clone().map(ApiKey),
         web_dir: web.then(|| dir.path().join("web")),
         jev: JevConfig {
             url: jev
@@ -433,7 +477,8 @@ async fn launch(
         base,
         client: reqwest::Client::new(),
         dir,
-        dev_mode,
+        testers,
+        test_token,
         web,
         jev,
         google,
@@ -453,4 +498,10 @@ pub fn fixture_with(edit: impl FnOnce(&mut serde_json::Value)) -> String {
     let mut value: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
     edit(&mut value);
     serde_json::to_string_pretty(&value).unwrap()
+}
+
+/// The fixture as guided practice: `guide.json` is its guide.
+pub fn practice_fixture() -> String {
+    let guide = include_str!("../../../../fixtures/scenarios/fixture/guide.json");
+    fixture_with(|f| f["answer"]["guide"] = serde_json::from_str(guide).unwrap())
 }

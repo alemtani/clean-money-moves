@@ -45,7 +45,7 @@ mkdir -p /tmp/ftml/scenarios/fixture && cp fixtures/scenarios/fixture/v1.json /t
 SCENARIOS_DIR=/tmp/ftml/scenarios DATABASE_PATH=/tmp/ftml/db.sqlite cargo run -p server
 ```
 
-`PORT` (default 8080) and `DEV_MODE=1` (dev-only routes) are optional.
+`PORT` (default 8080) is optional. The fixture is a ranked case, which a guest can't play: `TEST_ACCOUNT_TOKEN=dev` makes a tester's account whose session token is `dev`. To play as it in the browser, run `localStorage.setItem("ftml.playerToken", "dev")` in the console and reload.
 
 The production container serves the built web app and the API from one origin. To run it on the fixture, with the database kept in `/tmp/ftml/data` across restarts:
 
@@ -60,7 +60,7 @@ Then open http://localhost:8080. `GET /api/v1/health` is the host's health check
 
 - On Fly: `fly apps create <app>`, then `fly volumes create game_data --region <region> --size 1 --app <app>` (the region matches `primary_region` in `fly.toml`), and a deploy token: `fly tokens create deploy --app <app>`.
 - On the admin repository: a read-only deploy key (Settings → Deploy keys, "Allow write access" off), holding the public half of a new SSH key pair.
-- On this repository, a `production` environment (Settings → Environments) limited to the `main` branch, with secrets `FLY_API_TOKEN` (the deploy token), `ADMIN_REPO_DEPLOY_KEY` (the private half of the deploy key), `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY` (the game's own key for grading reasons with Jev, with a monthly spend limit), `GOOGLE_CLIENT_SECRET` (below), and variables `FLY_APP` (the app name) and `ADMIN_REPO` (the admin repository, `owner/name`) and `GOOGLE_CLIENT_ID`.
+- On this repository, a `production` environment (Settings → Environments) limited to the `main` branch, with secrets `FLY_API_TOKEN` (the deploy token), `ADMIN_REPO_DEPLOY_KEY` (the private half of the deploy key), `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY` (the game's own key for grading reasons with Jev, with a monthly spend limit), `GOOGLE_CLIENT_SECRET` (below), `TESTER_EMAILS` (the testers' Google addresses, separated by commas) and `TEST_ACCOUNT_TOKEN` (at least 32 random characters, such as from `openssl rand -hex 32`: whoever has it is a tester), and variables `FLY_APP` (the app name) and `ADMIN_REPO` (the admin repository, `owner/name`) and `GOOGLE_CLIENT_ID`.
 - On Google Cloud, for sign-in (without it the app deploys with no sign-in button): under Google Auth Platform, an External app published to production, with the app's address as home page and `<address>/privacy.html` as privacy policy, then a client of type "Web application" whose only authorized redirect URI is the app's address with a trailing slash (`https://<app>.fly.dev/`). Its client ID and secret are the two `GOOGLE_*` settings above.
 
 Backups are Fly volume snapshots: daily, kept 14 days, and one before each deploy (`fly volumes snapshots list <volume id>`). To restore one: `fly volumes create game_data --snapshot-id <id> --region <region> --size 1 --app <app>`, destroy the machine (`fly machine destroy --force <machine id>`) and the old volume (`fly volumes destroy <old volume id>`), then run the Deploy workflow by hand, which starts a new machine on the restored volume.

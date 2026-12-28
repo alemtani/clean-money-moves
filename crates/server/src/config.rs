@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use thiserror::Error;
 
+use crate::access::Testers;
 use crate::grading::{DEFAULT_TIMEOUT, SWEEP_EVERY};
 
 const GOOGLE_TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
@@ -17,8 +18,11 @@ pub struct Config {
     pub scenarios_dir: PathBuf,
     /// `DATABASE_PATH`: the SQLite file, created if missing.
     pub database_path: PathBuf,
-    /// `DEV_MODE`: `1` or `true` turns on dev-only routes (the reset). Off otherwise.
-    pub dev_mode: bool,
+    /// `TESTER_EMAILS`: the testers' accounts, by email address, separated by commas.
+    pub testers: Testers,
+    /// `TEST_ACCOUNT_TOKEN`: the session token of the test account, which signs in without
+    /// Google. Unset or empty, nobody can use the account.
+    pub test_account_token: Option<ApiKey>,
     /// `WEB_DIR`: the built web app (`web/dist`), served at `/` from the API's origin. Unset or
     /// empty serves no files.
     pub web_dir: Option<PathBuf>,
@@ -56,7 +60,7 @@ pub struct JevConfig {
     pub sweep_every: Duration,
 }
 
-/// An API key, kept out of `Debug` output.
+/// A secret, kept out of `Debug` output.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ApiKey(pub String);
 
@@ -82,7 +86,10 @@ impl Config {
         Ok(Config {
             scenarios_dir: path("SCENARIOS_DIR")?,
             database_path: path("DATABASE_PATH")?,
-            dev_mode: matches!(get("DEV_MODE").as_deref(), Some("1" | "true")),
+            testers: Testers::parse(&get("TESTER_EMAILS").unwrap_or_default()),
+            test_account_token: get("TEST_ACCOUNT_TOKEN")
+                .filter(|v| !v.is_empty())
+                .map(ApiKey),
             web_dir: optional_path("WEB_DIR"),
             jev: JevConfig::from_vars(&get)?,
             google: GoogleConfig::from_vars(&get)?,
@@ -153,14 +160,15 @@ mod tests {
     const PATHS: [(&str, &str); 2] = [("SCENARIOS_DIR", "/s"), ("DATABASE_PATH", "/d.sqlite")];
 
     #[test]
-    fn reads_the_paths_and_dev_mode() {
-        let config = Config::from_vars(vars(&[PATHS[0], PATHS[1], ("DEV_MODE", "1")]));
+    fn only_the_paths_are_needed() {
+        let config = Config::from_vars(vars(&PATHS));
         assert_eq!(
             config,
             Ok(Config {
                 scenarios_dir: "/s".into(),
                 database_path: "/d.sqlite".into(),
-                dev_mode: true,
+                testers: Testers::default(),
+                test_account_token: None,
                 web_dir: None,
                 jev: JevConfig {
                     url: "https://openrouter.ai/api/alpha/decisions".into(),
@@ -188,20 +196,24 @@ mod tests {
     }
 
     #[test]
-    fn dev_mode_is_on_only_for_1_or_true() {
-        for (value, on) in [
-            (Some("1"), true),
-            (Some("true"), true),
-            (Some("0"), false),
-            (Some("false"), false),
-            (Some("yes"), false),
-            (Some(""), false),
-            (None, false),
-        ] {
+    fn testers_are_read_whatever_the_spaces_and_capitals() {
+        let mut pairs = PATHS.to_vec();
+        pairs.push(("TESTER_EMAILS", " Ada@Example.com,grace@example.com ,, "));
+        let config = Config::from_vars(vars(&pairs)).unwrap();
+        assert_eq!(
+            config.testers,
+            Testers::parse("ada@example.com,grace@example.com")
+        );
+        assert_ne!(config.testers, Testers::default());
+    }
+
+    #[test]
+    fn the_test_accounts_token_is_read_when_set_and_not_empty() {
+        for (value, expected) in [("secret", Some(ApiKey("secret".into()))), ("", None)] {
             let mut pairs = PATHS.to_vec();
-            pairs.extend(value.map(|v| ("DEV_MODE", v)));
+            pairs.push(("TEST_ACCOUNT_TOKEN", value));
             let config = Config::from_vars(vars(&pairs)).unwrap();
-            assert_eq!(config.dev_mode, on, "{value:?}");
+            assert_eq!(config.test_account_token, expected, "{value:?}");
         }
     }
 

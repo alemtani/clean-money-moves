@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
 import { decide, endTheDay } from "./decide";
 
 // Give up (DESIGN.md §3, functional 5): at any point in play, after a confirm, the game ends as

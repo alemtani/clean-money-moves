@@ -286,7 +286,7 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 - **Model calls, at game end only:** Jev grades the reasons (§3.6), and the Claude API writes the debrief's feedback (§3.9). There is no model call during gameplay. API keys stay on the server.
 - **Hidden information stays on the server.** The browser never receives the launderer's identity, laundering labels, the cash-out day, the right decisions and reasons, or future days' transactions and alert updates before the debrief.
 - **Durable sessions:** a game in progress survives a page refresh and a server restart. Every request is authorized with a session token, and a player can only reach their own games.
-- **Sign-in is optional.** Anyone can play as a guest. Signing in with Google keeps a player's games across devices and gives them a unique alias, the only name other players may see. The email address is stored and never shown; a privacy page says what's kept.
+- **Practice needs no sign-in; ranked cases do.** Anyone can play guided practice as a guest, and start it over. Signing in with Google opens the ranked cases, each played once, keeps a player's games across devices and gives them a unique alias, the only name other players may see. The email address is stored and never shown; a privacy page says what's kept. Testers are signed-in players who can also start a ranked case over; their games never count towards a ranking.
 - Architecture, storage, and data flow are settled in the design review (§10, step 3) before implementation.
 
 ## 6. Testing and evals

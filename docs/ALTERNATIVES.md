@@ -51,7 +51,6 @@ Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not
 - **Debrief on its own route → inline under the verdict.** Pros: no second `GET` of the game. Cons: a refresh loses the debrief.
 - **Six tabs → a seventh tab with every client's transactions.** Pros: one place to scan the day. Cons: every signal is read per client, and it's a seventh label in a phone's tab strip.
 - **Open tab in React state → in the hash (`#/games/{id}/clients/{C}`).** Pros: a refresh keeps the tab. Cons: more routing code, and a route change could remount the screen and refetch.
-- **Dev mode from the case list → a build-time flag in the web app.** Pros: no API change. Cons: the app's flag and the server's mode can disagree, giving a button that `404`s or no button where the route exists.
 
 ### M2, theme
 
@@ -61,7 +60,9 @@ Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not
 
 ### Server
 
-- **`DELETE` without dev mode is `404` → axum's default `405` with `Allow`.** Pros: accurate HTTP, no router setting. Cons: the only error without an `ApiError` body, and it answers differently for paths that exist.
+- **Whether a game counts is stored when it starts → worked out from the tester list when ranking.** Pros: no column. Cons: a tester's old games would enter the ranking once they leave the list.
+- **Testers are listed by email in a server secret → a flag on the account in the database.** Pros: takes effect without a deploy, survives a changed email. Cons: needs a way to edit the live database, which nothing else does.
+- **A method a path doesn't have is `404` → axum's default `405` with `Allow`.** Pros: accurate HTTP, no router setting. Cons: the only error without an `ApiError` body.
 - **Grading at game end → each decision graded as its day ends.** Pros: the score is ready the moment the game ends; calls are spread over the game. Cons: a model call during play (PRD §5), calls paid for games abandoned halfway, and only a few seconds saved.
 - **Grading at game end → on demand when the debrief opens.** Pros: no work for a debrief never opened. Cons: the player waits for grading on the screen, and a failure needs the player to come back.
 - **Grading in the server → a separate grading service.** Pros: grading load scales apart from the API. Cons: one Fly machine and one SQLite writer, so a second service adds deploys and moving parts for about five requests a game.

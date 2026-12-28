@@ -1,12 +1,15 @@
-//! `GET /api/v1/scenarios`: the case list (DESIGN.md §6.4). Each case is its scenario's current
-//! version; a player's status on it comes from replaying their game, and its score from the
-//! game's stored grading.
+//! `GET /api/v1/scenarios`: the case list (DESIGN.md §6.4). Each case is one the player may play,
+//! at its scenario's current version; a player's status on it comes from replaying their game, and
+//! its score from the game's stored grading.
+
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::State;
 use game::Game;
 use game::view::Grading;
 
+use crate::access::Access;
 use crate::api::{CaseList, CaseListItem, CaseScore, CaseStatus};
 use crate::app::AppState;
 use crate::auth::Player;
@@ -26,33 +29,34 @@ pub async fn list_cases(
     State(state): State<AppState>,
     player: Player,
 ) -> Result<Json<CaseList>, ApiErrorResponse> {
-    let games = state
+    let testers = Arc::clone(&state.testers);
+    let (access, games) = state
         .db
         .call(move |conn| {
-            db::owned_games(conn, &player.id)?
+            let games = db::owned_games(conn, &player.id)?
                 .into_iter()
                 .map(|game| {
                     let grading = db::grading(conn, &game)?.map(from_stored);
                     let stored = db::with_actions(conn, game)?;
                     Ok(PlayedGame { stored, grading })
                 })
-                .collect::<rusqlite::Result<Vec<_>>>()
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok((Access::of(conn, &testers, &player.id)?, games))
         })
         .await?;
     let cases = state
         .scenarios
         .cases()
-        .map(|loaded| case_item(&state.scenarios, loaded, &games))
+        .filter(|loaded| access.can_play(loaded.is_practice()))
+        .map(|loaded| case_item(&state.scenarios, loaded, access, &games))
         .collect::<Result<_, _>>()?;
-    Ok(Json(CaseList {
-        cases,
-        dev_mode: state.dev_mode,
-    }))
+    Ok(Json(CaseList { cases }))
 }
 
 fn case_item(
     store: &ScenarioStore,
     loaded: &LoadedScenario,
+    access: Access,
     games: &[PlayedGame],
 ) -> Result<CaseListItem, ApiErrorResponse> {
     let header = loaded.prepared.header();
@@ -66,6 +70,7 @@ fn case_item(
         country: header.country.clone(),
         status: game.map_or(Ok(CaseStatus::NotStarted), |g| status(store, &g.stored))?,
         game_id: game.map(|g| g.stored.game.id().clone()),
+        can_start_over: game.is_some() && access.can_start_over(loaded.is_practice()),
         score: game.and_then(|g| g.grading.as_ref()).map(case_score),
     })
 }

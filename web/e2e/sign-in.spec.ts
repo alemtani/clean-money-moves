@@ -1,7 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
 // Signing in with Google (a stub, google-stub.mjs), the account window and signing out
-// (DESIGN.md §6.3). Every test uses its own Google accounts, since they share a server.
+// (DESIGN.md §6.3). Every test uses its own Google accounts, since they share a server: the one
+// where the fixture is practice, beside the ranked "Five More on Fixture Street".
+test.use({ baseURL: "http://localhost:5174" });
 
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({
@@ -9,23 +11,48 @@ const shot = (page: Page, name: string, project: string) =>
     animations: "disabled",
   });
 
-const signInButton = (page: Page) => page.getByRole("button", { name: "Sign in with Google" });
+const signInButton = (page: Page) => page.getByRole("button", { name: "Sign in to play", exact: true });
 const accountButton = (page: Page) => page.getByRole("button", { name: /^analyst-\d+$/ });
 
 async function signIn(page: Page, account: string) {
+  // A guest is in practice, whose briefing covers the button on their first visit.
+  await expect(page.locator(".coach")).toBeVisible();
+  const start = page.getByRole("button", { name: "Start day 2" });
+  if (await start.isVisible()) await start.click();
   await signInButton(page).click();
   await page.getByLabel("Account").fill(account);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Your cases" })).toBeVisible();
 }
 
-/** Starts the fixture's case and ends its first day, so it's on day 3. */
+const caseLine = (page: Page, title: string) =>
+  page.getByRole("listitem").filter({ hasText: title });
+const PRACTICE = "Five on Fixture Street";
+const RANKED = "Five More on Fixture Street";
+
+/** Follows practice's first day from its briefing, so it's on day 3. */
 async function playADay(page: Page) {
-  await page.getByRole("button", { name: "Start" }).click();
   await page.getByRole("button", { name: "Start day 2" }).click();
-  await page.getByRole("button", { name: "End day" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
+  await followDay2(page);
 }
+
+async function followDay2(page: Page) {
+  const coach = page.getByRole("region", { name: "Guided practice" });
+  for (const button of [
+    "Start",
+    "Look at the alert",
+    "See who got it",
+    "Look back at day 1",
+    "Back to day 2",
+    "Close",
+    "Keep watching and end day 2",
+  ])
+    await coach.getByRole("button", { name: button, exact: true }).click();
+  await expectDay3(page);
+}
+
+const expectDay3 = (page: Page) =>
+  expect(page.getByRole("heading", { name: "Yesterday's burst is over" })).toBeVisible();
 
 test("a guest's game goes with them into their account, and to another device", async ({
   page,
@@ -33,14 +60,15 @@ test("a guest's game goes with them into their account, and to another device", 
 }, info) => {
   const account = `ada-${info.project.name}`;
   await page.goto("/");
-  await expect(signInButton(page)).toBeVisible();
-  await shot(page, "signed-out", info.project.name);
   await playADay(page);
+  await expect(signInButton(page)).toBeVisible();
 
   await signIn(page, account);
 
   await expect(accountButton(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  // The ranked case is open now.
+  await expect(caseLine(page, RANKED).getByRole("button", { name: "Start" })).toBeVisible();
   await shot(page, "signed-in", info.project.name);
   // The code is off the address, so a refresh doesn't try it again.
   expect(new URL(page.url()).search).toBe("");
@@ -52,7 +80,7 @@ test("a guest's game goes with them into their account, and to another device", 
   await laptop.goto("/");
   await signIn(laptop, account);
   await laptop.getByRole("button", { name: "Resume" }).click();
-  await expect(laptop.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
+  await expectDay3(laptop);
   await other.close();
 });
 
@@ -60,16 +88,15 @@ test("signing in keeps the account's own game", async ({ page, browser }, info) 
   const account = `grace-${info.project.name}`;
   await page.goto("/");
   await signIn(page, account);
-  await playADay(page);
+  await caseLine(page, PRACTICE).getByRole("button", { name: "Resume" }).click();
+  await followDay2(page);
 
   const other = await browser.newContext();
   const laptop = await other.newPage();
   await laptop.goto("/");
-  await laptop.getByRole("button", { name: "Start" }).click();
-  await laptop.getByRole("button", { name: "Start day 2" }).click();
   await signIn(laptop, account);
   await laptop.getByRole("button", { name: "Resume" }).click();
-  await expect(laptop.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
+  await expectDay3(laptop);
   await other.close();
 });
 
@@ -104,15 +131,56 @@ test("signing out leaves a guest with no games, and signing in brings them back"
 }, info) => {
   const account = `alan-${info.project.name}`;
   await page.goto("/");
-  await signIn(page, account);
   await playADay(page);
+  await signIn(page, account);
   await accountButton(page).click();
   await page.getByRole("button", { name: "Sign out" }).click();
 
   await expect(signInButton(page)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await expect(page.getByRole("heading", { name: "One step at a time" })).toBeVisible();
   await signIn(page, account);
-  await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expectDay3(page);
+});
+
+test("signing in from practice opens the real cases", async ({ page }, info) => {
+  await page.goto("/");
+  await signIn(page, `mary-${info.project.name}`);
+  await expect(page.getByRole("listitem")).toHaveCount(2);
+});
+
+test("a case that needs signing in says so", async ({ page, browser }, info) => {
+  // Signed out in another tab, this one still shows the ranked case.
+  await page.goto("/");
+  await signIn(page, `joan-${info.project.name}`);
+  const start = caseLine(page, RANKED).getByRole("button", { name: "Start" });
+  await expect(start).toBeVisible();
+  const guest = await browser.newContext({ baseURL: "http://localhost:5174" });
+  const theirs = await guest.newPage();
+  await theirs.goto("/");
+  await expect(theirs.getByRole("dialog", { name: "Briefing" })).toBeVisible();
+  const token = await theirs.evaluate(() => localStorage.getItem("ftml.playerToken")!);
+  await page.evaluate((t) => localStorage.setItem("ftml.playerToken", t), token);
+  await start.click();
+  await expect(page.getByRole("alert")).toHaveText("Couldn't start: Sign in to play this case.");
+  await guest.close();
+});
+
+test("a session that ends mid-game leaves a guest, who can sign in again", async ({ page }, info) => {
+  await page.goto("/");
+  await signIn(page, `kay-${info.project.name}`);
+  await caseLine(page, RANKED).getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await page.evaluate(() => localStorage.setItem("ftml.playerToken", "expired"));
+  await page.getByRole("button", { name: "End day" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Your session has expired, so this game is no longer available.",
+  );
+  await expect(page.getByRole("region", { name: "Guided practice" })).toBeVisible();
+  await expect(accountButton(page)).toHaveCount(0);
+  await expect(signInButton(page)).toBeVisible();
 });
 
 test("cancelling at Google comes back as the same guest", async ({ page }) => {
@@ -120,12 +188,13 @@ test("cancelling at Google comes back as the same guest", async ({ page }) => {
   await playADay(page);
   await signInButton(page).click();
   await page.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  await expectDay3(page);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("a sign-in link someone else started is refused", async ({ page }, info) => {
   await page.goto("/?state=theirs&code=theirs");
+  await page.getByRole("button", { name: "Start day 2" }).click();
   await expect(page.getByRole("alert")).toHaveText("That sign-in didn't go through, try again.");
   await expect(signInButton(page)).toBeVisible();
   await shot(page, "sign-in-refused", info.project.name);
@@ -133,7 +202,8 @@ test("a sign-in link someone else started is refused", async ({ page }, info) =>
 
 test("the privacy page is a tap away in Help", async ({ page }, info) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "How to play" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await page.getByRole("button", { name: "Help" }).click();
   await page.getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");
   await shot(page, "privacy", info.project.name);

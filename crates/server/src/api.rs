@@ -44,9 +44,8 @@ pub struct AccountChange {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CaseList {
+    /// The cases this player may play.
     pub cases: Vec<CaseListItem>,
-    /// The server runs in dev mode, so the dev reset exists and the app offers "Discard game".
-    pub dev_mode: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -59,6 +58,8 @@ pub struct CaseListItem {
     pub status: CaseStatus,
     /// This player's game on the case, if they have one.
     pub game_id: Option<GameId>,
+    /// This player has a game on the case and may delete it to start again.
+    pub can_start_over: bool,
     /// The ended game's score, or where it stands. Left out until the game ends, so no list sent
     /// during play mentions one, and while an ended game's grading hasn't started: opening its
     /// debrief starts it.
@@ -111,6 +112,8 @@ pub struct ApiError {
 pub enum ErrorCode {
     /// `401`: missing, unknown or expired session token.
     Unauthorized,
+    /// `403`: a guest starting a ranked case, or starting over a game this player can't.
+    Forbidden,
     /// `404`: no such scenario or game, a game that belongs to someone else, or a guest's account.
     NotFound,
     /// `400`: a malformed request.

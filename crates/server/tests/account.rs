@@ -132,7 +132,7 @@ async fn a_malformed_change_is_a_bad_request() {
 #[tokio::test]
 async fn a_guest_has_no_account() {
     let (s, _) = signed_in(&["ada"]).await;
-    let guest = s.new_player().await;
+    let guest = s.new_guest().await;
     let read = s.get_as("/api/v1/account", &guest).send().await.unwrap();
     assert_eq!(read.status(), 404);
     assert_eq!(rename(&s, &guest, "Moneypenny").await.status(), 404);

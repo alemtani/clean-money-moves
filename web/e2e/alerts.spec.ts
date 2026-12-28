@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
 import { decide, endTheDay } from "./decide";
 
 // Alerts end to end, rulebook 2's eight rules on the fixture. Every expected value is worked out by

@@ -31,6 +31,7 @@ fn the_case_list_has_this_shape() {
                 country: "United Kingdom".into(),
                 status: CaseStatus::Playing,
                 game_id: Some(GameId::new("g-1")),
+                can_start_over: true,
                 score: None,
             },
             CaseListItem {
@@ -40,6 +41,7 @@ fn the_case_list_has_this_shape() {
                 country: "United Kingdom".into(),
                 status: CaseStatus::NotStarted,
                 game_id: None,
+                can_start_over: false,
                 score: None,
             },
             CaseListItem {
@@ -49,31 +51,31 @@ fn the_case_list_has_this_shape() {
                 country: "United Kingdom".into(),
                 status: CaseStatus::Ended,
                 game_id: Some(GameId::new("g-2")),
+                can_start_over: false,
                 score: Some(CaseScore {
                     text: "Grading your reasons…".into(),
                     check_again_ms: Some(1000),
                 }),
             },
         ],
-        dev_mode: true,
     };
     assert_eq!(
         to_value(&list),
-        json!({ "dev_mode": true, "cases": [
+        json!({ "cases": [
             {
                 "scenario_id": "fixture", "title": "Five on Fixture Street",
                 "bank_name": "Fixture Bank", "country": "United Kingdom",
-                "status": "playing", "game_id": "g-1"
+                "status": "playing", "game_id": "g-1", "can_start_over": true
             },
             {
                 "scenario_id": "28", "title": "Five on the High Street",
                 "bank_name": "Bank of Somewhere", "country": "United Kingdom",
-                "status": "not_started", "game_id": null
+                "status": "not_started", "game_id": null, "can_start_over": false
             },
             {
                 "scenario_id": "30", "title": "Five by the Sea",
                 "bank_name": "Bank of Elsewhere", "country": "United Kingdom",
-                "status": "ended", "game_id": "g-2",
+                "status": "ended", "game_id": "g-2", "can_start_over": false,
                 "score": { "text": "Grading your reasons…", "check_again_ms": 1000 }
             }
         ]})

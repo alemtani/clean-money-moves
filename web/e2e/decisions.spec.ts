@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
 import { choice, decide, endTheDay, reasonBox } from "./decide";
 
 // The day's decisions (DESIGN.md §2, §6.1): each open client's card holds EDD, Close or SAR, End

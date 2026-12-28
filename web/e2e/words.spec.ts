@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
 import { decide, reasonBox } from "./decide";
 
 // Underlined words, which say what they mean in a bubble when asked, and the reason box's prompts.

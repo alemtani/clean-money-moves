@@ -1,8 +1,8 @@
-import { Account } from "./Account";
-import { CaseList } from "./screens/CaseList";
+import { Account, AccountContext, useAccount } from "./Account";
 import { DebriefScreen } from "./screens/DebriefScreen";
 import { GameScreen } from "./screens/GameScreen";
 import { Help } from "./screens/Help";
+import { Home } from "./screens/Home";
 import { Dialog, OverlayProvider, useOverlay } from "./overlay";
 import { useRoute } from "./route";
 import { useSignIn } from "./useSignIn";
@@ -11,14 +11,17 @@ import { useSignIn } from "./useSignIn";
  * it when open. */
 export function App() {
   const signIn = useSignIn();
+  const account = useAccount(signIn.done);
   return (
     <OverlayProvider>
       <header className="app-bar">
         <span className="app-name">Clean Money Moves</span>
-        {signIn.done && <Account />}
+        {signIn.done && <Account account={account} />}
       </header>
       {signIn.done ? (
-        <Screen notice={signIn.notice} />
+        <AccountContext.Provider value={account}>
+          <Screen notice={signIn.notice} />
+        </AccountContext.Provider>
       ) : (
         <main>
           <p role="status">Signing you in…</p>
@@ -38,17 +41,24 @@ function HelpDialog() {
   );
 }
 
-/** `notice` is for the first screen: a sign-in that didn't work, say. */
+/** `notice` is for the first screen: a sign-in that didn't work, say. Home shows its own, or passes
+ * it on to the game it opens. */
 function Screen({ notice: firstNotice }: { notice: string | null }) {
   const { route, notice, go } = useRoute(firstNotice);
-  switch (route.screen) {
-    case "cases":
-      return <CaseList onOpen={go} notice={notice} />;
-    case "game":
-      return (
-        <GameScreen key={route.gameId} gameId={route.gameId} client={route.client} onOpen={go} />
-      );
-    case "debrief":
-      return <DebriefScreen key={route.gameId} gameId={route.gameId} onOpen={go} />;
-  }
+  if (route.screen === "cases") return <Home onOpen={go} notice={notice} />;
+  const { gameId } = route;
+  return (
+    <>
+      {notice !== null && (
+        <p role="alert" className="banner warning notice">
+          {notice}
+        </p>
+      )}
+      {route.screen === "game" ? (
+        <GameScreen key={gameId} gameId={gameId} client={route.client} onOpen={go} />
+      ) : (
+        <DebriefScreen key={gameId} gameId={gameId} onOpen={go} />
+      )}
+    </>
+  );
 }

@@ -10,6 +10,10 @@ export type CaseListItem = { scenario_id: ScenarioId, title: string, bank_name: 
  */
 game_id: GameId | null, 
 /**
+ * This player has a game on the case and may delete it to start again.
+ */
+can_start_over: boolean, 
+/**
  * The ended game's score, or where it stands. Left out until the game ends, so no list sent
  * during play mentions one, and while an ended game's grading hasn't started: opening its
  * debrief starts it.

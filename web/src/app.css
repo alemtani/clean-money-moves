@@ -138,7 +138,7 @@ textarea:focus-visible {
   outline: 2px solid var(--ref);
   outline-offset: 2px;
 }
-/* Give up, Cancel, Discard game: present, but quieter than the move that plays the game. */
+/* Give up, Cancel, Start over: present, but quieter than the move that plays the game. */
 button.secondary {
   color: var(--ink);
   background: var(--raised);
@@ -523,6 +523,12 @@ td .sub {
   background: rgba(255, 195, 91, 0.08);
   border-color: rgba(255, 195, 91, 0.35);
   border-left-color: var(--amber);
+}
+
+/* Above a game's screen, as wide as it. */
+.notice {
+  width: min(100% - 32px, 1148px);
+  margin: 16px auto 0;
 }
 
 /* An open client's decision for the day, under its card. */
@@ -1592,6 +1598,7 @@ button.unfold {
 }
 .practice [data-lit],
 .practice .case-line,
+.notice:has(~ .practice),
 .app-bar:has(~ .practice) {
   position: relative;
   z-index: 11;

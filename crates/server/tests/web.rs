@@ -79,7 +79,7 @@ async fn unknown_paths_beside_the_app_are_the_apis_404() {
     not_found(&s, s.get("/api/v1/nope"), "unknown API path").await;
     not_found(&s, s.get("/missing.js"), "missing file").await;
     not_found(&s, s.post("/"), "POST to the app").await;
-    not_found(&s, s.delete("/api/v1/games/g-1"), "dev reset").await;
+    not_found(&s, s.delete("/api/v1/scenarios"), "unknown method").await;
 }
 
 #[tokio::test]

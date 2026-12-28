@@ -4,16 +4,21 @@
 mod common;
 
 use common::google::{Answer, CLIENT_ID, CLIENT_SECRET, GoogleStub, REDIRECT, VERIFIER, claims};
-use common::{Options, START_MS, SeedGame, TestServer, fixture_with, seq_uuid};
+use common::{Options, START_MS, SeedGame, TestServer, fixture_with, practice_fixture, seq_uuid};
 use reqwest::Response;
 use serde_json::{Value, json};
 
 const ADA: &str = "110000000000000000001";
 const GRACE: &str = "110000000000000000002";
 
+/// The fixture is practice, so a guest can play it.
 async fn server() -> (TestServer, GoogleStub) {
     let google = GoogleStub::start().await;
-    let s = TestServer::start_with(Options::with_google(google.url())).await;
+    let s = TestServer::start_with(Options {
+        scenarios: vec![("fixture/v1.json".into(), practice_fixture())],
+        ..Options::with_google(google.url())
+    })
+    .await;
     (s, google)
 }
 
@@ -80,7 +85,7 @@ async fn error_code(response: Response) -> (u16, Value) {
 async fn a_first_sign_in_makes_an_account_of_the_guest() {
     let (s, google) = server().await;
     google.account("code-1", ADA, "ada@example.com");
-    let guest = s.new_player().await; // UUID 1
+    let guest = s.new_guest().await; // UUID 1
     let game = start_game(&s, &guest).await;
 
     let token = sign_in(&s, Some(&guest), "code-1").await;
@@ -111,7 +116,7 @@ async fn a_first_sign_in_makes_an_account_of_the_guest() {
 async fn signing_in_ends_the_guest_session() {
     let (s, google) = server().await;
     google.account("code-1", ADA, "ada@example.com");
-    let guest = s.new_player().await;
+    let guest = s.new_guest().await;
     let token = sign_in(&s, Some(&guest), "code-1").await;
     assert_eq!(status_of(&s, &guest).await, 401);
     assert_eq!(status_of(&s, &token).await, 200);
@@ -146,7 +151,7 @@ async fn signing_in_needs_no_guest_session() {
 async fn an_expired_guest_session_carries_nothing_over() {
     let (s, google) = server().await;
     google.account("code-1", ADA, "ada@example.com");
-    let guest = s.new_player().await;
+    let guest = s.new_guest().await;
     start_game(&s, &guest).await;
     s.clock().advance(90 * 24 * 60 * 60 * 1000);
     let now = common::START_MS / 1000 + 90 * 24 * 60 * 60;
@@ -163,11 +168,11 @@ async fn a_returning_player_gets_their_games_on_another_device() {
     let (s, google) = server().await;
     google.account("phone", ADA, "ada@example.com");
     google.account("laptop", ADA, "ada@example.com");
-    let guest = s.new_player().await;
+    let guest = s.new_guest().await;
     let game = start_game(&s, &guest).await;
     let phone = sign_in(&s, Some(&guest), "phone").await;
 
-    let other_guest = s.new_player().await;
+    let other_guest = s.new_guest().await;
     let laptop = sign_in(&s, Some(&other_guest), "laptop").await;
 
     assert_eq!(game_of(&s, &laptop).await, Some(game));
@@ -183,7 +188,7 @@ async fn a_guests_game_joins_an_account_that_has_none_on_the_case() {
     google.account("first", ADA, "ada@example.com");
     google.account("second", ADA, "ada@example.com");
     sign_in(&s, None, "first").await;
-    let guest = s.new_player().await;
+    let guest = s.new_guest().await;
     let game = start_game(&s, &guest).await;
 
     let token = sign_in(&s, Some(&guest), "second").await;
@@ -201,7 +206,7 @@ async fn signing_in_never_replaces_the_accounts_game() {
     google.account("second", ADA, "ada@example.com");
     let account = sign_in(&s, None, "first").await;
     let kept = start_game(&s, &account).await;
-    let guest = s.new_player().await;
+    let guest = s.new_guest().await;
     start_game(&s, &guest).await;
 
     let token = sign_in(&s, Some(&guest), "second").await;
@@ -221,7 +226,7 @@ async fn each_case_is_decided_on_its_own() {
     google.account("first", ADA, "ada@example.com");
     google.account("second", ADA, "ada@example.com");
     let account = sign_in(&s, None, "first").await; // UUID 1
-    let guest = s.new_player().await; // the next player
+    let guest = s.new_guest().await; // the next player
     let player_of = |sql: &str| -> String { s.db().query_row(sql, [], |r| r.get(0)).unwrap() };
     let guest_id =
         player_of("SELECT id FROM players WHERE id NOT IN (SELECT player_id FROM accounts)");
@@ -257,8 +262,8 @@ async fn each_case_is_decided_on_its_own() {
 async fn another_guests_game_stays_put() {
     let (s, google) = server().await;
     google.account("code-1", ADA, "ada@example.com");
-    let guest = s.new_player().await;
-    let bystander = s.new_player().await;
+    let guest = s.new_guest().await;
+    let bystander = s.new_guest().await;
     let theirs = start_game(&s, &bystander).await;
     let token = sign_in(&s, Some(&guest), "code-1").await;
     assert_eq!(game_of(&s, &token).await, None);
@@ -315,7 +320,7 @@ async fn an_unverified_email_isnt_stored() {
 async fn a_code_google_refuses_changes_nothing() {
     let (s, google) = server().await;
     google.account("code-1", ADA, "ada@example.com");
-    let guest = s.new_player().await;
+    let guest = s.new_guest().await;
     let game = start_game(&s, &guest).await;
     let response = send_code(&s, Some(&guest), "made-up").await;
     assert_eq!(error_code(response).await, (400, json!("sign_in_refused")));
@@ -342,7 +347,7 @@ async fn sign_in_is_unavailable_when_google_fails() {
     google.on("no-id-token", Answer::Raw(200, garbage));
     google.on("bad-secret", Answer::Raw(401, our_fault));
     google.on("hangs", Answer::Hang);
-    let guest = s.new_player().await;
+    let guest = s.new_guest().await;
     for code in ["down", "garbage", "no-id-token", "bad-secret", "hangs"] {
         let response = send_code(&s, Some(&guest), code).await;
         assert_eq!(
@@ -438,7 +443,7 @@ async fn a_storage_failure_reading_the_session_stops_the_sign_in() {
     // Going on as if there were no session would leave the guest's games behind.
     let (s, google) = server().await;
     google.account("code", ADA, "ada@example.com");
-    let guest = s.new_player().await;
+    let guest = s.new_guest().await;
     s.db()
         .execute_batch(
             "CREATE TRIGGER broken BEFORE UPDATE ON sessions

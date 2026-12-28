@@ -35,6 +35,24 @@ impl ApiErrorResponse {
         )
     }
 
+    /// `403`: ranked cases need an account.
+    pub fn sign_in_required() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::Forbidden,
+            "Sign in to play this case.",
+        )
+    }
+
+    /// `403`: a ranked case is played once.
+    pub fn no_starting_over() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::Forbidden,
+            "A ranked case can't be started over.",
+        )
+    }
+
     pub fn not_found() -> Self {
         Self::new(StatusCode::NOT_FOUND, ErrorCode::NotFound, "not found")
     }

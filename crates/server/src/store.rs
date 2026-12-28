@@ -29,6 +29,10 @@ impl LoadedScenario {
     pub fn version(&self) -> u32 {
         self.prepared.scenario().version
     }
+
+    pub fn is_practice(&self) -> bool {
+        self.prepared.scenario().is_practice()
+    }
 }
 
 #[derive(Debug, Error)]
@@ -76,6 +80,12 @@ impl ScenarioStore {
             .range((id.clone(), 0)..=(id.clone(), u32::MAX))
             .next_back()
             .map(|(_, loaded)| loaded)
+    }
+
+    /// Whether case `id` is guided practice, by its current version: a game can be pinned to one
+    /// from before the case was guided.
+    pub fn is_practice(&self, id: &ScenarioId) -> bool {
+        self.current(id).is_some_and(LoadedScenario::is_practice)
     }
 
     /// The current version of every scenario, by scenario ID.

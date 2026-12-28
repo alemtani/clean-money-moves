@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
 
 // C2b: a tab per client, opening on the first. Every expected value is worked out by hand from
 // fixtures/scenarios/fixture/v1.json (clients, accounts, transactions) and EXPECTED.md.

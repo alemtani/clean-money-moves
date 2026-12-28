@@ -24,7 +24,6 @@ const press = (page: Page, button: string) =>
 
 async function start(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Start" }).click();
   await page.getByRole("button", { name: "Start day 2" }).click();
 }
 
@@ -118,8 +117,81 @@ test("walks through practice to the takeaways", async ({ page }, testInfo) => {
   await expect(takeaways.getByRole("listitem")).toHaveCount(2);
   await takeaways.scrollIntoViewIfNeeded();
   await shot(page, "8-takeaways", project);
-  await page.getByRole("link", { name: "Try a real case" }).click();
-  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Sign in to play a real case" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Try a real case" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Practice again" }).scrollIntoViewIfNeeded();
+  await shot(page, "9-what-next", project);
+
+  // Coming back opens the debrief, and practising again starts from the briefing.
+  await page.goto("/#/");
+  await expect(page.getByRole("heading", { name: "Your score: 475" })).toBeVisible();
+  await page.getByRole("button", { name: "Practice again" }).click();
+  await page.getByRole("button", { name: "Delete and start over" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await onStep(page, "One step at a time", []);
+});
+
+test("a guest lands in practice, with its briefing and no page before it", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  const briefing = page.getByRole("dialog", { name: "Briefing" });
+  await expect(briefing).toBeVisible();
+  await shot(page, "0-first-visit", info.project.name);
+  await briefing.getByRole("button", { name: "Start day 2" }).click();
+  await onStep(page, "One step at a time", []);
+  await expect(page.getByRole("button", { name: "Sign in to play" })).toBeVisible();
+  // There's no list to go back to.
+  await expect(page.getByRole("link", { name: "Your cases" })).toHaveCount(0);
+});
+
+test("a second tab opens the same practice", async ({ page, context }) => {
+  await start(page);
+  const other = await context.newPage();
+  await other.goto("/#/");
+  await onStep(other, "One step at a time", []);
+  expect(new URL(other.url()).hash).toBe(new URL(page.url()).hash);
+});
+
+test("practice started in another tab meanwhile opens as it is", async ({ page, context }) => {
+  // The first tab reads the list before the second starts practice, and starts it after.
+  let release = () => {};
+  const started = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/scenarios/*/games", async (route) => {
+    await started;
+    await route.continue();
+  });
+  const starting = page.waitForRequest("**/scenarios/*/games");
+  await page.goto("/");
+  await starting;
+  const other = await context.newPage();
+  await start(other);
+  release();
+  await onStep(page, "One step at a time", []);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a guest's game that isn't guided has a way to practice", async ({ page }) => {
+  // One from before ranked cases needed an account, say. Its view has no steps.
+  await page.route("**/api/v1/games/*", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), guide: null } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await expect(page.getByRole("button", { name: "End day" })).toBeVisible();
+  await page.unroute("**/api/v1/games/*");
+  await page.getByRole("link", { name: "Guided practice" }).click();
+  await onStep(page, "One step at a time", []);
+});
+
+test("practice that can't be opened says so, and can be tried again", async ({ page }) => {
+  await page.route("**/api/v1/scenarios", (route) => route.abort());
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("Couldn't open practice");
+  await page.unroute("**/api/v1/scenarios");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("dialog", { name: "Briefing" })).toBeVisible();
 });
 
 test("a lit part moves on when pressed, and the rest of the page can't be", async ({ page }) => {
@@ -147,7 +219,7 @@ test("a lit part moves on when pressed, and the rest of the page can't be", asyn
   await onStep(page, "The same on day 1", ["day:2", "counterparty:Morning Flour Co"]);
 });
 
-test("a refresh starts the day again, and help and the cases stay in reach", async ({ page }) => {
+test("a refresh starts the day again, and help stays in reach", async ({ page }) => {
   await start(page);
   await press(page, "Start");
   await press(page, "Look at the alert");
@@ -157,9 +229,6 @@ test("a refresh starts the day again, and help and the cases stay in reach", asy
   await page.getByRole("button", { name: "Help" }).click();
   await expect(page.getByRole("dialog", { name: "Help" })).toBeVisible();
   await page.goBack();
-  await onStep(page, "One step at a time", []);
-  await page.getByRole("link", { name: "Your cases" }).click();
-  await page.getByRole("button", { name: "Resume" }).click();
   await onStep(page, "One step at a time", []);
 });
 

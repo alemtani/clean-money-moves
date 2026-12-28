@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
 
 // Currencies (#86): the home currency is named once, amounts not in it are tagged FX and
 // show their value in it. Expected values are worked out by hand from

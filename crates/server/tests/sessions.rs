@@ -31,7 +31,7 @@ async fn creating_a_session_returns_a_new_token() {
 #[tokio::test]
 async fn only_the_tokens_hash_is_stored() {
     let s = TestServer::start().await;
-    let token = s.new_player().await;
+    let token = s.new_guest().await;
     let rows: Vec<(String, Vec<u8>, i64, i64)> = s
         .db()
         .prepare("SELECT player_id, token_hash, created_at, last_seen_at FROM sessions")
@@ -47,8 +47,8 @@ async fn only_the_tokens_hash_is_stored() {
 #[tokio::test]
 async fn each_session_gets_its_own_token_and_player() {
     let s = TestServer::start().await;
-    let first = s.new_player().await;
-    let second = s.new_player().await;
+    let first = s.new_guest().await;
+    let second = s.new_guest().await;
     assert_eq!(first, FIRST_TOKEN);
     // 32 bytes of 0x02: 02 02 02 is `AgIC`, the last two bytes `AgI`.
     assert_eq!(second, "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI");
@@ -70,7 +70,7 @@ async fn a_request_without_a_token_is_unauthorized() {
 #[tokio::test]
 async fn malformed_or_unknown_tokens_are_unauthorized() {
     let s = TestServer::start().await;
-    let token = s.new_player().await;
+    let token = s.new_guest().await;
     for header in [
         format!("Basic {token}"),
         format!("Bearer{token}"),
@@ -94,7 +94,7 @@ async fn malformed_or_unknown_tokens_are_unauthorized() {
 #[tokio::test]
 async fn the_scheme_is_case_insensitive() {
     let s = TestServer::start().await;
-    let token = s.new_player().await;
+    let token = s.new_guest().await;
     for scheme in ["Bearer", "bearer", "BEARER"] {
         let response = s
             .get("/api/v1/scenarios")
@@ -109,7 +109,7 @@ async fn the_scheme_is_case_insensitive() {
 #[tokio::test]
 async fn an_authorized_request_records_when_the_session_was_last_seen() {
     let s = TestServer::start().await;
-    let token = s.new_player().await;
+    let token = s.new_guest().await;
     s.clock().advance(5_000);
     let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();
     assert_eq!(response.status(), 200);
@@ -125,7 +125,7 @@ async fn an_authorized_request_records_when_the_session_was_last_seen() {
 #[tokio::test]
 async fn a_token_still_works_after_a_restart() {
     let s = TestServer::start().await;
-    let token = s.new_player().await;
+    let token = s.new_guest().await;
     let s = s.restart().await;
     let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();
     assert_eq!(response.status(), 200);
@@ -137,7 +137,7 @@ const NINETY_DAYS_MS: i64 = 7_776_000_000;
 #[tokio::test]
 async fn a_session_unused_for_90_days_has_expired() {
     let s = TestServer::start().await;
-    let token = s.new_player().await;
+    let token = s.new_guest().await;
     s.clock().advance(NINETY_DAYS_MS);
     let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();
     assert_eq!(response.status(), 401);
@@ -147,7 +147,7 @@ async fn a_session_unused_for_90_days_has_expired() {
 #[tokio::test]
 async fn using_a_session_keeps_it_for_another_90_days() {
     let s = TestServer::start().await;
-    let token = s.new_player().await;
+    let token = s.new_guest().await;
     for _ in 0..2 {
         s.clock().advance(NINETY_DAYS_MS - 1);
         let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();
@@ -158,7 +158,7 @@ async fn using_a_session_keeps_it_for_another_90_days() {
 #[tokio::test]
 async fn an_expired_session_stays_expired_when_tried_again() {
     let s = TestServer::start().await;
-    let token = s.new_player().await;
+    let token = s.new_guest().await;
     s.clock().advance(NINETY_DAYS_MS);
     for _ in 0..2 {
         let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();

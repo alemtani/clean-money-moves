@@ -1,4 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./player";
+import { signInAs, tester } from "./accounts";
 
 // Clarity fixes from the M1 playtest, one test each. Expected values are worked out by hand
 // from fixtures/scenarios/fixture/v1.json and EXPECTED.md (USD per unit: GBP 1.25, EUR 1.1).
@@ -99,14 +101,15 @@ test("P1.5: Back from the day view goes to the case list", async ({ page }, info
 });
 
 test("P1.6: a game that's gone goes to the case list and says so", async ({ page }, info) => {
+  await signInAs(page.context(), tester("gone", info));
   await openTheGame(page);
   const gameUrl = page.url();
-  // Discard it from the case list in another tab (dev mode).
+  // Start it over from the case list in another tab.
   const other = await page.context().newPage();
   await other.goto("/#/");
-  await other.getByRole("button", { name: "Discard game" }).click();
-  await other.getByRole("button", { name: "Confirm discard" }).click();
-  await expect(other.getByRole("button", { name: "Start" })).toBeVisible();
+  await other.getByRole("button", { name: "Start over" }).click();
+  await other.getByRole("button", { name: "Delete and start over" }).click();
+  await expect(other.getByRole("button", { name: "Start day 2" })).toBeVisible();
 
   // An action on it.
   await page.getByRole("button", { name: "End day" }).click();
@@ -120,8 +123,8 @@ test("P1.6: a game that's gone goes to the case list and says so", async ({ page
   await expect(other).toHaveURL(/#\/$/);
 
   // The notice goes with the next move.
-  await page.getByRole("button", { name: "Start" }).click();
-  await expect(page.getByRole("heading", { name: "Five on Fixture Street" })).toBeVisible();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(day(page)).toHaveText("Day 2 · Friday");
   await page.goBack();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
