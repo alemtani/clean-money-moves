@@ -387,7 +387,7 @@ fn the_debrief_text_comes_from_content() {
     assert_eq!(s.answer.typology_text, c.typology_text);
     assert_eq!(s.answer.launderer_text, c.launderer_text);
     assert_eq!(s.answer.walkthrough, c.walkthrough);
-    assert_eq!(s.answer.report_from_day, Some(4));
+    assert_eq!(s.answer.report_from_day, 4);
     assert_eq!(s.answer.decoys, c.decoys);
     assert_eq!(s.answer.reasons, c.reasons);
 }

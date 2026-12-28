@@ -6,7 +6,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -381,17 +380,11 @@ pub struct AnswerKey {
     pub hidden_hops: Vec<HiddenHop>,
     pub launderer_text: LaundererText,
     pub walkthrough: Vec<WalkthroughStep>,
-    /// The first day with enough evidence to report the launderer, set by the case's author. `None`
-    /// only in a format 6 file, whose debrief marks no day.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub report_from_day: Option<Day>,
+    /// The first day with enough evidence to report the launderer, set by the case's author.
+    pub report_from_day: Day,
     pub decoys: Vec<Decoy>,
     /// Each client's reason criteria, model answer and sample reasons.
     pub reasons: Vec<ReasonCriteria>,
-    /// An older file's lines for each ending. The game words the endings now, so they're read past
-    /// and never written.
-    #[serde(default, skip_serializing)]
-    pub verdicts: IgnoredAny,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -412,14 +405,6 @@ pub struct HiddenHop {
 pub struct LaundererText {
     /// What the money was for, which ends the trail.
     pub why: String,
-    /// A format 6 file's summary of the days, which the walkthrough tells. Read past and never
-    /// written.
-    #[serde(default, skip_serializing)]
-    pub normal: IgnoredAny,
-    #[serde(default, skip_serializing)]
-    pub changed: IgnoredAny,
-    #[serde(default, skip_serializing)]
-    pub when_visible: IgnoredAny,
 }
 
 /// What the launderer did on one day, in the debrief's trail.
