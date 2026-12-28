@@ -71,7 +71,7 @@ Each ending reads the same in every case, in plain English. The backend holds th
 ### Non-functional
 1. **Fast:** any day loads in under 1 s. (Scenario 28 has about 740 transactions in total.)
 2. **Durable:** a game survives refresh, closing the tab and a server restart (PRD §5).
-3. **Authorized:** every API request except creating a player identity carries a player token, and a player can only see and act on their own games. Someone else's game ID gets `404`, exactly like an ID that doesn't exist (§6.3).
+3. **Authorized:** every API request except creating a session carries a session token, and a player can only see and act on their own games. Someone else's game ID gets `404`, exactly like an ID that doesn't exist (§6.3).
 4. **Hidden information never reaches the browser** before the debrief: the launderer, labels, *k*, future days and alert updates, each client's right decision, reason criteria and model answer, the walkthrough, and the score. This includes tampered requests (asking for day 9 on day 4 returns nothing new). The case list doesn't reveal typologies.
 5. **Mobile first:** playable on a phone (tabs, graph, table, alerts, decisions).
 6. **Debrief speed:** the deterministic debrief, the verdict, the bracket and the walkthrough show in under 1 s; they're rendered from stored data with no model involved. A game with no decision at all never calls a model, so its whole debrief, score included, is under 1 s.
@@ -95,9 +95,9 @@ Each ending reads the same in every case, in plain English. The backend holds th
 | A close or SAR with no reason, or only spaces | Not offered in the UI (the button needs a reason) and rejected by the server (`422`). |
 | A reason over 500 characters | Capped in the UI with a counter; `400` at the server (DECISIONS.md, Architecture). |
 | Counting the days to guess the deadline | No total is ever shown, and scenarios have different *k*. |
-| Refresh, quit and come back | Resume the same screen with the day's unfinished decisions. The player token is kept on the device. |
+| Refresh, quit and come back | Resume the same screen with the day's unfinished decisions. The session token is kept on the device. |
 | Server restarts mid-game | Resume. Games are in durable storage. |
-| Browser storage cleared, or a different device | The player token and unfinished decisions are gone, so the server sees a new player with no games. The old games become unreachable, and the new player could replay a case. Accepted without accounts (§9). |
+| Browser storage cleared, or a different device | The session token and unfinished decisions are gone, so the server sees a new player with no games. The old games become unreachable, and the new player could replay a case. Accepted without accounts (§9). |
 | Another player's game ID, guessed or shared | `404`, the same as a game that doesn't exist. Game IDs are random as well, but the check is ownership, not secrecy. |
 | Starting a case you've already played | `409` with your existing game's ID; the app opens it (resume, or the debrief). |
 | Same game open in two tabs | Each action carries the game version it was taken on. A stale action is rejected ("this game moved on in another tab") instead of ending a day twice (§6.4). |
@@ -226,19 +226,19 @@ server   axum JSON API + SQLite   ◄── JSON ──► · holds days 1..d, d
 
 Every request is authorized, without accounts or sign-in (PRD keeps those out of scope).
 
-- **Anonymous player identity.** On first launch the app calls `POST /api/v1/players` and gets a player token: 256 random bits, no personal data. The app keeps it on the device (browser storage now, secure storage in an app) and sends it as `Authorization: Bearer <token>` on every other request. The server stores only a SHA-256 hash of it.
-- **Ownership on every request.** The server resolves the token to a player, then looks a game up by game ID **and** player (`WHERE id = ? AND player_id = ?`). A game that belongs to someone else returns `404`, the same as one that doesn't exist, so IDs reveal nothing. Game IDs are random UUIDs, but security rests on the ownership check, not on IDs being secret.
+- **Sessions.** On first launch the app calls `POST /api/v1/sessions` and gets a guest session: a new anonymous player, and a session token of 256 random bits, no personal data. The app keeps it on the device (browser storage now, secure storage in an app) and sends it as `Authorization: Bearer <token>` on every other request. The server stores only a SHA-256 hash of it. A session belongs to one player and expires after 90 days without a request; the case list then starts a new one.
+- **Ownership on every request.** The server resolves the token to its session's player, then looks a game up by game ID **and** player (`WHERE id = ? AND player_id = ?`). A game that belongs to someone else returns `404`, the same as one that doesn't exist, so IDs reveal nothing. Game IDs are random UUIDs, but security rests on the ownership check, not on IDs being secret.
 - **One game per scenario per player.** Starting a scenario you already have a game for returns `409` with that game's ID. This replaces the old "new game once this one expires" rule: with a case list, the loophole to close is replaying a case whose answer you know.
 - **Later, accounts.** An account would claim an existing player ID, so games carry over across devices. Nothing in the API changes except how the token is obtained.
 - **CORS** allows only the app's own origin (and the Capacitor origin later).
 
 ### 6.4 API
 
-All under `/api/v1/` (versioned: app-store clients lag behind the server). Every endpoint except `POST /players` requires the player token.
+All under `/api/v1/` (versioned: app-store clients lag behind the server). Every endpoint except `POST /sessions` requires a session token.
 
 | Method and path | Does | Returns |
 |---|---|---|
-| `POST /api/v1/players` | Create an anonymous player identity | `201`, `{ player_token }` |
+| `POST /api/v1/sessions` | Create a guest session, with a new anonymous player | `201`, `{ token }` |
 | `GET /api/v1/scenarios` | The case list: ID, title, bank, country, and this player's status and game ID for each; whether dev mode is on | `200` |
 | `POST /api/v1/scenarios/{scenario_id}/games` | Start a game on that scenario, pinned to its current version | `201`, `Location: /api/v1/games/{game_id}`, the game ID and the view · `409` with the existing game ID if this player already has one · `404` unknown scenario |
 | `GET /api/v1/games/{game_id}` | Read the game (resume) | `200` view with `ETag`, or `304 Not Modified` |
@@ -253,7 +253,7 @@ A game is a resource created under its scenario, so starting one is a `POST` to 
 
 | Header | On | Purpose |
 |---|---|---|
-| `Authorization: Bearer <player token>` | every request except `POST /players` | Identifies the player (§6.3). In a header, not the URL, so it doesn't end up in logs or history. Missing or unknown → `401`. |
+| `Authorization: Bearer <session token>` | every request except `POST /sessions` | Identifies the player (§6.3). In a header, not the URL, so it doesn't end up in logs or history. Missing, unknown or expired → `401`. |
 | `ETag: "v<n>"` | every view response | The game's version: the number of actions applied so far. |
 | `If-None-Match: "v<n>"` | `GET /games/{id}` | Cheap re-checks: `304` if nothing changed. |
 | `If-Match: "v<n>"` | every action | "I'm acting on version *n*." Catches a second tab or a stale screen. Missing → `428 Precondition Required`. |
@@ -290,7 +290,8 @@ What `GET /games/{id}` and every action return. It's the whole visible state eac
 
 ### 6.6 Storage (SQLite)
 
-- `players`: ID, token hash, created, last seen.
+- `players`: ID, created. A player owns games.
+- `sessions`: token hash, player, created, last seen. A player can have several.
 - `scenario_versions`: scenario ID, version, content hash, loaded at. The server loads scenario files from `SCENARIOS_DIR` at startup (§6.9) and records each version here so games can pin to it. A game whose version is no longer deployed still replays: the content hash catches a mismatch, and old versions stay in the admin repository and the deployed directory.
 - `games`: ID, player, scenario ID and version, created, last action time. Unique on (player, scenario).
 - `actions`: game, sequence number (the version), idempotency key (unique per game), the action (a day's batch with its reasons, or give up), the stored response, time. The state is `apply` replayed over these.

@@ -21,7 +21,7 @@ use crate::deps::Deps;
 use crate::error::ApiErrorResponse;
 use crate::games::{delete_game, get_game, start_game};
 use crate::grading::{Grader, spawn_sweeper};
-use crate::players::create_player;
+use crate::sessions::create_session;
 use crate::store::{ScenarioStore, StoreError};
 
 #[derive(Clone)]
@@ -138,7 +138,7 @@ pub fn router(state: AppState) -> Router {
     }
     let not_found = async || ApiErrorResponse::not_found();
     let mut router = Router::new()
-        .route("/api/v1/players", post(create_player))
+        .route("/api/v1/sessions", post(create_session))
         .route("/api/v1/scenarios", get(list_cases))
         .route("/api/v1/scenarios/{scenario_id}/games", post(start_game))
         .route("/api/v1/games/{game_id}", game)

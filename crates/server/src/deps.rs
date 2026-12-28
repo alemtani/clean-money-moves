@@ -14,7 +14,7 @@ pub trait Clock: Send + Sync {
 
 /// New secrets and IDs.
 pub trait IdSource: Send + Sync {
-    /// 256 random bits for a player token (DESIGN.md §6.3).
+    /// 256 random bits for a session token (DESIGN.md §6.3).
     fn token_bytes(&self) -> [u8; 32];
     /// A new player or game ID.
     fn uuid(&self) -> Uuid;

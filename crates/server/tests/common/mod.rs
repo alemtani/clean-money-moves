@@ -271,12 +271,12 @@ impl TestServer {
         self.client.delete(self.url(path))
     }
 
-    /// Create a player and return its token.
+    /// Create a guest session, with its new player, and return its token.
     pub async fn new_player(&self) -> String {
-        let response = self.post("/api/v1/players").send().await.unwrap();
+        let response = self.post("/api/v1/sessions").send().await.unwrap();
         assert_eq!(response.status(), 201);
         let body: serde_json::Value = response.json().await.unwrap();
-        body["player_token"].as_str().unwrap().to_owned()
+        body["token"].as_str().unwrap().to_owned()
     }
 
     pub fn clock(&self) -> &FixedClock {

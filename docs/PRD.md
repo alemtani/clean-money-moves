@@ -285,7 +285,7 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 - **Web:** an axum JSON API and a mobile-first TypeScript (React) browser app that holds the days already released and draws them locally. The north star is an app-store mobile app (out of scope now), wrapping the same app or reusing the same API. axum supports SSE and WebSockets natively for multiplayer later. Details: `docs/DESIGN.md` §6.
 - **Model calls, at game end only:** Jev grades the reasons (§3.6), and the Claude API writes the debrief's feedback (§3.9). There is no model call during gameplay. API keys stay on the server.
 - **Hidden information stays on the server.** The browser never receives the launderer's identity, laundering labels, the cash-out day, the right decisions and reasons, or future days' transactions and alert updates before the debrief.
-- **Durable sessions:** a game in progress survives a page refresh and a server restart. No accounts or sign-in, but every request is authorized with an anonymous player token, and a player can only reach their own games.
+- **Durable sessions:** a game in progress survives a page refresh and a server restart. No accounts or sign-in, but every request is authorized with an anonymous session token, and a player can only reach their own games.
 - Architecture, storage, and data flow are settled in the design review (§10, step 3) before implementation.
 
 ## 6. Testing and evals

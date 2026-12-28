@@ -1,9 +1,9 @@
-// The API client every screen goes through (DESIGN.md §6.3–6.4). It holds the player token,
+// The API client every screen goes through (DESIGN.md §6.3–6.4). It holds the session token,
 // adds the headers each request needs, and turns the responses a screen acts on into results.
 import type { Action } from "./generated/Action";
 import type { ApiError } from "./generated/ApiError";
 import type { CaseList } from "./generated/CaseList";
-import type { CreatePlayerResponse } from "./generated/CreatePlayerResponse";
+import type { CreateSessionResponse } from "./generated/CreateSessionResponse";
 import type { DebriefView } from "./generated/DebriefView";
 import type { ErrorCode } from "./generated/ErrorCode";
 import type { GameId } from "./generated/GameId";
@@ -70,6 +70,7 @@ export class ApiFailure extends Error {
 /** No response came back, after every retry. The intent can be submitted again. */
 export class NetworkFailure extends Error {}
 
+/** The key's old name stays, so nobody loses the token they have. */
 const TOKEN_KEY = "ftml.playerToken";
 const BASE = "/api/v1";
 
@@ -84,25 +85,29 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
   function token(): Promise<string> {
     const stored = storage.getItem(TOKEN_KEY);
     if (stored !== null) return Promise.resolve(stored);
-    // Shared, so calls made before the first player exists create only one.
-    creating ??= createPlayer().finally(() => (creating = null));
+    // Shared, so calls made before the first session exists create only one.
+    creating ??= createSession().finally(() => (creating = null));
     return creating;
   }
 
-  async function createPlayer(): Promise<string> {
-    const response = await doFetch(`${BASE}/players`, { method: "POST" });
+  async function createSession(): Promise<string> {
+    const response = await doFetch(`${BASE}/sessions`, { method: "POST" });
     if (!response.ok) throw await failure(response);
-    const { player_token } = (await response.json()) as CreatePlayerResponse;
-    storage.setItem(TOKEN_KEY, player_token);
-    return player_token;
+    const { token } = (await response.json()) as CreateSessionResponse;
+    storage.setItem(TOKEN_KEY, token);
+    return token;
   }
 
-  /** An authorized request. A `401` means the stored token is unknown: forget it. */
+  /** An authorized request. A `401` means the token's session is unknown or has expired: forget
+   * it, unless another tab has stored a newer one meanwhile. */
   async function send(path: string, init: RequestInit = {}): Promise<Response> {
     const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${await token()}`);
+    const sent = await token();
+    headers.set("Authorization", `Bearer ${sent}`);
     const response = await doFetch(`${BASE}${path}`, { ...init, headers });
-    if (response.status === 401) storage.removeItem(TOKEN_KEY);
+    if (response.status === 401 && storage.getItem(TOKEN_KEY) === sent) {
+      storage.removeItem(TOKEN_KEY);
+    }
     return response;
   }
 
@@ -127,7 +132,9 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
 
   return {
     async listCases() {
-      return (await ok(await send("/scenarios"))) as CaseList;
+      const response = await send("/scenarios");
+      // An expired session starts over as a new one, instead of an error on the first screen.
+      return (await ok(response.status === 401 ? await send("/scenarios") : response)) as CaseList;
     },
 
     async startGame(scenarioId) {

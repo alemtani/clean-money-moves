@@ -1,4 +1,4 @@
-//! Player identity (DESIGN.md §6.3): new player tokens and the bearer-token extractor.
+//! Sessions and authorization (DESIGN.md §6.3): new session tokens and the bearer-token extractor.
 
 use axum::extract::FromRequestParts;
 use axum::http::HeaderMap;
@@ -12,12 +12,16 @@ use crate::app::AppState;
 use crate::db;
 use crate::error::ApiErrorResponse;
 
+/// How long a session lasts without an authorized request: 90 days.
+const SESSION_IDLE_MS: i64 = 90 * 24 * 60 * 60 * 1000;
+
 /// An anonymous player, a UUID. Internal: never sent to the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerId(pub String);
 
-/// The player making the request, from `Authorization: Bearer <token>`. A missing, malformed
-/// or unknown token is rejected with `401`. Resolving the player also records it as seen now.
+/// The player making the request, from `Authorization: Bearer <token>`. A missing, malformed,
+/// unknown or expired token is rejected with `401`. Resolving the player also records their
+/// session as seen now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Player {
     pub id: PlayerId,
@@ -52,7 +56,7 @@ impl FromRequestParts<AppState> for Player {
         let now = state.deps.clock.now_ms();
         let id = state
             .db
-            .call(move |conn| db::touch_player(conn, &hash, now))
+            .call(move |conn| db::touch_session(conn, &hash, now, now - SESSION_IDLE_MS))
             .await?;
         id.map(|id| Player { id })
             .ok_or_else(ApiErrorResponse::unauthorized)

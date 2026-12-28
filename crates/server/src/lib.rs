@@ -1,5 +1,5 @@
 //! The axum JSON API (DESIGN.md §6.2–6.4): configuration, the scenario store, SQLite storage,
-//! players and authorization.
+//! sessions and authorization.
 //!
 //! Everything that depends only on the scenarios (loading, hashing, preparing the views'
 //! scenario parts) happens once in [`startup`]; requests only read the store.
@@ -17,7 +17,7 @@ pub mod error;
 mod etag;
 mod games;
 mod grading;
-mod players;
+mod sessions;
 pub mod store;
 
 pub use app::{AppState, StartupError, router, serve, startup};

@@ -10,6 +10,14 @@ describe("redirectFor", () => {
     });
   });
 
+  it("sends a game whose session has expired (401) to the case list, saying so", () => {
+    const error = new ApiFailure(401, "unauthorized", "a valid session token is required");
+    expect(redirectFor(error, "g_1")).toEqual({
+      route: { screen: "cases" },
+      notice: "Your session has expired, so this game is no longer available.",
+    });
+  });
+
   it("sends the debrief of a game still playing (409) to the game", () => {
     const error = new ApiFailure(
       409,

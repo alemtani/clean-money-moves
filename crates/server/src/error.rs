@@ -26,12 +26,12 @@ impl ApiErrorResponse {
         )
     }
 
-    /// `401`: a missing, malformed or unknown player token.
+    /// `401`: a missing, malformed, unknown or expired session token.
     pub fn unauthorized() -> Self {
         Self::new(
             StatusCode::UNAUTHORIZED,
             ErrorCode::Unauthorized,
-            "a valid player token is required",
+            "a valid session token is required",
         )
     }
 

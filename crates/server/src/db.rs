@@ -27,6 +27,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0006_alert_rules.sql"),
     include_str!("../migrations/0007_debriefs.sql"),
     include_str!("../migrations/0008_restart_ranked_cases.sql"),
+    include_str!("../migrations/0009_sessions.sql"),
 ];
 
 #[derive(Debug, Error)]
@@ -35,6 +36,8 @@ pub enum DbError {
     Sqlite(#[from] rusqlite::Error),
     #[error("the database is at schema version {0}, newer than this server knows")]
     TooNew(u32),
+    #[error("a migration left {0} rows pointing at rows that don't exist")]
+    BrokenReferences(usize),
     #[error("a database task failed: {0}")]
     Task(String),
 }
@@ -64,9 +67,12 @@ impl Db {
     /// Open (or create) the database at `path` and bring its schema up to date.
     pub fn open(path: &Path) -> Result<Db, DbError> {
         let mut conn = Connection::open(path)?;
-        conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
+        // Off while migrating, so a table can be rebuilt without its rows' children cascading
+        // away. It can't change inside a transaction.
+        conn.pragma_update(None, "foreign_keys", "OFF")?;
         migrate(&mut conn)?;
+        conn.pragma_update(None, "foreign_keys", "ON")?;
         Ok(Db(Arc::new(Mutex::new(conn))))
     }
 
@@ -110,36 +116,56 @@ fn migrate(conn: &mut Connection) -> Result<(), DbError> {
     if applied > known {
         return Err(DbError::TooNew(applied));
     }
+    if applied == known {
+        return Ok(());
+    }
     for (version, sql) in (1..=known).zip(MIGRATIONS).skip(applied as usize) {
         tx.execute_batch(sql)?;
         tx.pragma_update(None, "user_version", version)?;
+    }
+    let broken = tx
+        .prepare("PRAGMA foreign_key_check")?
+        .query_map([], |_| Ok(()))?
+        .count();
+    if broken > 0 {
+        return Err(DbError::BrokenReferences(broken));
     }
     tx.commit()?;
     Ok(())
 }
 
-pub fn insert_player(
-    conn: &Connection,
+/// Store a guest: a new player `id` and their session.
+pub fn insert_guest(
+    conn: &mut Connection,
     id: &PlayerId,
     token_hash: &[u8; 32],
     now: i64,
 ) -> rusqlite::Result<()> {
-    conn.execute(
-        "INSERT INTO players (id, token_hash, created_at, last_seen_at) VALUES (?1, ?2, ?3, ?3)",
-        params![id.0, token_hash, now],
+    let tx = conn.transaction()?;
+    tx.execute(
+        "INSERT INTO players (id, created_at) VALUES (?1, ?2)",
+        params![id.0, now],
     )?;
-    Ok(())
+    tx.execute(
+        "INSERT INTO sessions (token_hash, player_id, created_at, last_seen_at)
+         VALUES (?1, ?2, ?3, ?3)",
+        params![token_hash, id.0, now],
+    )?;
+    tx.commit()
 }
 
-/// The player with this token hash, recorded as seen at `now`.
-pub fn touch_player(
+/// The player of the session with this token hash, recorded as seen at `now`. A session last
+/// seen at `expired` or earlier has expired: it's `None`, like an unknown one.
+pub fn touch_session(
     conn: &Connection,
     token_hash: &[u8; 32],
     now: i64,
+    expired: i64,
 ) -> rusqlite::Result<Option<PlayerId>> {
     conn.query_row(
-        "UPDATE players SET last_seen_at = ?1 WHERE token_hash = ?2 RETURNING id",
-        params![now, token_hash],
+        "UPDATE sessions SET last_seen_at = ?1 WHERE token_hash = ?2 AND last_seen_at > ?3
+         RETURNING player_id",
+        params![now, token_hash, expired],
         |r| r.get(0).map(PlayerId),
     )
     .optional()
