@@ -40,6 +40,7 @@ Phase 2 (multiplayer) is context only. Don't build it.
 Rules in `docs/DECISIONS.md`, "Verification". In short:
 
 - Red-green-refactor for `crates/*`: write the test, see it fail for the intended reason, make it pass, then refactor as its own step (own commit, tests unchanged and green) and record it in the PR's "Refactor" section. Expected values come from the fixture by hand, never from the code under test. Functions stay under 80 lines (`clippy.toml`).
+- Before opening a PR, read the whole diff as a reviewer. Each branch states one rule, and cases that only happen to share a result stay separate. The PR's "Refactor" section says what that read found.
 - Unit, integration (real HTTP, temp SQLite, fixture), the leak test and Playwright E2E as each applies. All CI checks green, including `cargo-mutants --in-diff` (no missed mutants) and coverage floors (`crates/game` ≥ 90%).
 - Frontend changes: phone and desktop screenshots from the Playwright run, pushed to the orphan `pr-evidence` branch (folder named after the working branch) and embedded in the PR.
 - Finish with a PR filled in from `.github/pull_request_template.md`: red run, green run, mutants, evidence, what wasn't verified. Never merge.
