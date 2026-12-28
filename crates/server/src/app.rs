@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use axum::handler::HandlerWithoutStateExt;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use scenario::ScenarioId;
 use thiserror::Error;
@@ -12,6 +12,7 @@ use tokio::net::TcpListener;
 use tower_http::compression::CompressionLayer;
 use tower_http::services::ServeDir;
 
+use crate::accounts::{get_account, patch_account};
 use crate::actions::post_action;
 use crate::cases::list_cases;
 use crate::config::Config;
@@ -20,8 +21,9 @@ use crate::debrief::get_debrief;
 use crate::deps::Deps;
 use crate::error::ApiErrorResponse;
 use crate::games::{delete_game, get_game, start_game};
+use crate::google::Google;
 use crate::grading::{Grader, spawn_sweeper};
-use crate::sessions::create_session;
+use crate::sessions::{create_session, delete_session};
 use crate::store::{ScenarioStore, StoreError};
 
 #[derive(Clone)]
@@ -30,6 +32,8 @@ pub struct AppState {
     pub scenarios: Arc<ScenarioStore>,
     pub deps: Deps,
     pub grader: Arc<Grader>,
+    /// Sign-in; `None` when it isn't configured.
+    pub google: Option<Arc<Google>>,
     pub dev_mode: bool,
     pub web_dir: Option<PathBuf>,
 }
@@ -44,6 +48,8 @@ pub enum StartupError {
     ChangedVersion { id: ScenarioId, version: u32 },
     #[error("a game is pinned to scenario {id} version {version}, which isn't deployed")]
     MissingVersion { id: ScenarioId, version: u32 },
+    #[error("GOOGLE_TOKEN_URL: {0}")]
+    BadGoogleUrl(String),
     #[error("WEB_DIR {} has no index.html", .0.display())]
     MissingWebApp(PathBuf),
 }
@@ -56,11 +62,14 @@ pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
     let db = Db::open(&config.database_path)?;
     record_versions(&db, &scenarios, deps.clock.now_ms())?;
     check_pinned_versions(&db, &scenarios)?;
+    let google = config.google.as_ref().map(Google::new).transpose();
+    let google = google.map_err(StartupError::BadGoogleUrl)?.map(Arc::new);
     let state = AppState {
         db,
         scenarios: Arc::new(scenarios),
         deps,
         grader: Arc::new(Grader::new(&config.jev)),
+        google,
         dev_mode: config.dev_mode,
         web_dir: config.web_dir.clone(),
     };
@@ -139,6 +148,8 @@ pub fn router(state: AppState) -> Router {
     let not_found = async || ApiErrorResponse::not_found();
     let mut router = Router::new()
         .route("/api/v1/sessions", post(create_session))
+        .route("/api/v1/sessions/current", delete(delete_session))
+        .route("/api/v1/account", get(get_account).patch(patch_account))
         .route("/api/v1/scenarios", get(list_cases))
         .route("/api/v1/scenarios/{scenario_id}/games", post(start_game))
         .route("/api/v1/games/{game_id}", game)

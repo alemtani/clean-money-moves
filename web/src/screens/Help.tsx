@@ -59,6 +59,9 @@ function Credits() {
         .
       </p>
       <p>Names and stories: invented.</p>
+      <p>
+        What the game keeps about you: <a href="/privacy.html">Privacy</a>.
+      </p>
     </section>
   );
 }

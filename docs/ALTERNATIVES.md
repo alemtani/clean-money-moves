@@ -67,6 +67,10 @@ Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not
 - **Grading in the server → a separate grading service.** Pros: grading load scales apart from the API. Cons: one Fly machine and one SQLite writer, so a second service adds deploys and moving parts for about five requests a game.
 - **A reason's credit in three bands (0, 0.5, 1) → Jev's probability as it comes.** Pros: finer grading of a partly right reason. Cons: run-to-run model noise of a few hundredths could rank one player above another, and a score is harder to explain.
 
+- **Session token in browser storage → an `HttpOnly` cookie.** Pros: a script injected into the page couldn't read it. Cons: needs protection against cross-site requests, and a later native app would still need the header.
+- **Our own code flow with Google → Google's sign-in button script.** Pros: less code. Cons: runs a third party's script on every page, and Google's look instead of ours.
+- **Our own accounts table → a hosted sign-in service (Auth0, Clerk).** Pros: many providers and email sign-up at once. Cons: another account and dependency holding players' emails, for one button.
+
 ### Track D, deploy
 
 - **Fly.io → Railway.** Pros: easiest setup, volumes, similar cost. Cons: less control over machines and regions. The closest second; moving is a config change.
