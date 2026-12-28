@@ -11,7 +11,6 @@ use scenario::{
     ReasonCriteria, Rules, Scenario, ScenarioId, Txn, WalkthroughStep,
 };
 use serde::Deserialize;
-use serde::de::IgnoredAny;
 
 use crate::read::read_text;
 use crate::{BankNames, DatasetAccount, Disguise, ExtractError, RawTxn, Selection, home_currency};
@@ -233,10 +232,9 @@ fn answer_key(
         hidden_hops: hops.into_iter().map(|t| hop(t, disguise)).collect(),
         launderer_text: debrief.launderer_text.clone(),
         walkthrough: debrief.walkthrough.clone(),
-        report_from_day: Some(debrief.report_from_day),
+        report_from_day: debrief.report_from_day,
         decoys: debrief.decoys.clone(),
         reasons: debrief.reasons.clone(),
-        verdicts: IgnoredAny,
     }
 }
 

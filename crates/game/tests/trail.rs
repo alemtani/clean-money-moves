@@ -282,24 +282,6 @@ fn every_day_before_the_opening_is_history() {
     );
 }
 
-// ── Cases without every part ────────────────────────────────────────────────────────────────
-
-/// A format 6 file says neither which day the evidence was in nor what the cash-out day held.
-#[test]
-fn an_older_files_trail_marks_no_day_and_skips_what_it_lacks() {
-    let t = trail_after(|s| {
-        s.answer.report_from_day = None;
-        s.answer.walkthrough.truncate(2);
-    });
-    assert_eq!(
-        t.sections,
-        vec![section(
-            None,
-            vec![day_1(), day(2, DAY_2, line("You gave up."))]
-        )]
-    );
-}
-
 // ── New alerts ──────────────────────────────────────────────────────────────────────────────
 
 /// `client`'s alert under `rule`, opened on day 2 and updated on day 3. The measured numbers

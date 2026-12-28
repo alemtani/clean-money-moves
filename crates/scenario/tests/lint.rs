@@ -1157,21 +1157,6 @@ fn the_report_day_must_be_one_the_player_can_report_on() {
 }
 
 #[test]
-fn format_7_needs_a_report_day_and_format_6_does_not() {
-    let without = |v: &mut Value| {
-        v["answer"]
-            .as_object_mut()
-            .unwrap()
-            .remove("report_from_day");
-    };
-    refused(without, Problem::NoReportDay);
-    clean(|v| {
-        without(v);
-        v["format_version"] = json!(6);
-    });
-}
-
-#[test]
 fn the_walkthrough_tells_every_day_from_the_opening_to_the_cash_out() {
     // Day 1 is history: a step for it is the author's choice.
     clean(|v| {
@@ -1179,17 +1164,15 @@ fn the_walkthrough_tells_every_day_from_the_opening_to_the_cash_out() {
     });
     // Its steps are days 1 to 5, so index 1 is day 2 and index 4 is day 5.
     for (index, day) in [(1, 2), (4, 5)] {
-        let missing = |v: &mut Value| {
-            v["answer"]["walkthrough"]
-                .as_array_mut()
-                .unwrap()
-                .remove(index);
-        };
-        refused(missing, Problem::NoWalkthroughStep(day));
-        clean(|v| {
-            missing(v);
-            v["format_version"] = json!(6);
-        });
+        refused(
+            |v| {
+                v["answer"]["walkthrough"]
+                    .as_array_mut()
+                    .unwrap()
+                    .remove(index);
+            },
+            Problem::NoWalkthroughStep(day),
+        );
     }
 }
 

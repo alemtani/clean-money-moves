@@ -93,7 +93,7 @@ fn trail_day(scenario: &Scenario, ending: &Ending, step: &WalkthroughStep) -> Tr
         day: step.day,
         new_alerts: new_alerts(scenario, step.day),
         text: step.text.clone(),
-        report_here: (scenario.answer.report_from_day == Some(step.day)).then(|| ReportHere {
+        report_here: (scenario.answer.report_from_day == step.day).then(|| ReportHere {
             line: report_line(ending, step.day).into(),
             strong_reason: model_answer(scenario, &scenario.answer.launderer),
         }),
