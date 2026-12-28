@@ -95,7 +95,7 @@ function Playing({
       )}
     </>
   );
-  if (view.guide !== null)
+  if (view.guide)
     return (
       <Practice
         key={view.version}
