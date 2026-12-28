@@ -284,7 +284,7 @@ async fn signing_in_from_a_signed_in_session_moves_nothing_between_accounts() {
 }
 
 #[tokio::test]
-async fn a_changed_email_is_kept_up_to_date() {
+async fn signing_in_again_changes_nothing_on_the_account() {
     let (s, google) = server().await;
     google.account("first", ADA, "ada@example.com");
     google.account("second", ADA, "ada@new.example");
@@ -294,7 +294,7 @@ async fn a_changed_email_is_kept_up_to_date() {
         .db()
         .query_row("SELECT email FROM accounts", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(email, "ada@new.example");
+    assert_eq!(email, "ada@example.com");
 }
 
 #[tokio::test]

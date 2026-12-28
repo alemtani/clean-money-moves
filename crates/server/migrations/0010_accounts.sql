@@ -10,7 +10,7 @@
 CREATE TABLE accounts (
     player_id   TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
     google_sub  TEXT NOT NULL UNIQUE,               -- Google's permanent account ID
-    email       TEXT,                               -- as of the last sign-in; NULL if unverified
+    email       TEXT,                               -- as of the first sign-in; NULL if unverified
     alias       TEXT NOT NULL UNIQUE COLLATE NOCASE, -- the only name other players may see
     created_at  INTEGER NOT NULL                    -- Unix milliseconds
 ) STRICT;

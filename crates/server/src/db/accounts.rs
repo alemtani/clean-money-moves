@@ -30,7 +30,7 @@ pub fn sign_in(conn: &mut Connection, sign_in: &SignIn) -> rusqlite::Result<()> 
         Some(session) => end_for_guest(&tx, session)?,
         None => None,
     };
-    let player = match returning(&tx, &sign_in.identity)? {
+    let player = match returning(&tx, &sign_in.identity.sub)? {
         Some(player) => {
             if let Some(guest) = &guest {
                 absorb(&tx, guest, &player)?;
@@ -59,11 +59,11 @@ fn end_for_guest(tx: &Transaction, session: &TokenHash) -> rusqlite::Result<Opti
     }
 }
 
-/// The player of this Google account, with the email brought up to date.
-fn returning(tx: &Transaction, identity: &Identity) -> rusqlite::Result<Option<PlayerId>> {
+/// The player of the Google account `google_sub`, if it has signed in before.
+fn returning(tx: &Transaction, google_sub: &str) -> rusqlite::Result<Option<PlayerId>> {
     tx.query_row(
-        "UPDATE accounts SET email = ?1 WHERE google_sub = ?2 RETURNING player_id",
-        params![identity.email, identity.sub],
+        "SELECT player_id FROM accounts WHERE google_sub = ?1",
+        [google_sub],
         |r| r.get(0).map(PlayerId),
     )
     .optional()
