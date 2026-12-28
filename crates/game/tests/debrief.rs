@@ -310,6 +310,14 @@ fn the_debrief_carries_the_bracket_its_rubric_and_the_grading_it_is_given() {
         total: 559,
     };
     assert_eq!(d.grading, Grading::Pending);
+    assert_eq!(d.check_again_ms, Some(1_000));
+    let failed = debrief_graded(&actions, Grading::Failed).unwrap();
+    assert_eq!(failed.check_again_ms, Some(30_000));
+    let not_needed = Grading::NotNeeded {
+        score: score.clone(),
+    };
+    let not_needed = debrief_graded(&actions, not_needed).unwrap();
+    assert_eq!(not_needed.check_again_ms, None);
     let ready = debrief_graded(
         &actions,
         Grading::Ready {
@@ -317,5 +325,6 @@ fn the_debrief_carries_the_bracket_its_rubric_and_the_grading_it_is_given() {
         },
     )
     .unwrap();
+    assert_eq!(ready.check_again_ms, None);
     assert_eq!(ready.grading, Grading::Ready { score });
 }
