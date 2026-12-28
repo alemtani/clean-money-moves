@@ -273,6 +273,17 @@ One game in each bracket, every credit 1 unless given. An innocent client still 
 | Day 4: close A and B, then the money's gone | Not caught | 2 × (3 + 1 × 2 ÷ 2) + 2 × 3 = 14 | ⌊46.2⌋ = **46** |
 | *k* = 6 (the cash-out a day later, N = 4, max 40): day 2, a SAR on E | 1st attempt, day 2 of 8 brackets, floor 700 | 4 × 4 + 8 = 24 | 700 + ⌊59.4⌋ = **759** |
 
+## Guided practice
+
+`guide.json` is a guide for the fixture, kept beside it so `v1.json` stays an ordinary case; tests put it in as `answer.guide`. Its reasons are `short_right` samples of A, C and E.
+
+| Day | Steps | Decisions |
+|---|---|---|
+| 2 | 7 | close A |
+| 3 | 4 | close C, a SAR on E: caught |
+
+Every credit is 1. A earns 3 + 3 × 2 ÷ 2 = 6, C 3 + 2 × 2 ÷ 2 = 5, E 2 × 3 × 1 = 6, and B and D stay open for 3 each: 23 of 30. Bracket "1st attempt, day 3", floor 400: 400 + ⌊99 × 23 ÷ 30⌋ = 400 + ⌊75.9⌋ = **475**.
+
 ## Opening later
 
 A game opens on the first laundering day, or day 2 if that's later. The fixture's laundering is `t05` (day 1), `t15`, `t16` (day 2), `t21`, `t22` (day 3), `t29`, `t30` (day 4) and `t36` (day 5 = *k*), so it opens on day 2. With only some of them labelled laundering:

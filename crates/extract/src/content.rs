@@ -7,8 +7,8 @@ use std::path::Path;
 
 use scenario::alerts::{self, RULEBOOK_VERSION};
 use scenario::{
-    Account, AnswerKey, Bank, CaseMeta, ClientId, Day, Decoy, HiddenHop, Holder, LaundererText,
-    ReasonCriteria, Rules, Scenario, ScenarioId, Txn, WalkthroughStep,
+    Account, AnswerKey, Bank, CaseMeta, ClientId, Day, Decoy, Guide, HiddenHop, Holder,
+    LaundererText, ReasonCriteria, Rules, Scenario, ScenarioId, Txn, WalkthroughStep,
 };
 use serde::Deserialize;
 
@@ -35,6 +35,7 @@ const RULES: Rules = Rules { max_sars: 2 };
 /// [references]                # <row> = "reference"
 /// [debrief]                   # typology_text, launderer_text, walkthrough, report_from_day, decoys,
 ///                             # reasons
+/// [guide]                     # guided practice only: days, takeaways
 /// ```
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -49,6 +50,9 @@ pub struct Content {
     /// Payment references by dataset row.
     pub references: BTreeMap<u64, String>,
     pub debrief: DebriefText,
+    /// The fixed path through the case, in guided practice.
+    #[serde(default)]
+    pub guide: Option<Guide>,
 }
 
 /// The case list's and briefing's text.
@@ -235,6 +239,7 @@ fn answer_key(
         report_from_day: debrief.report_from_day,
         decoys: debrief.decoys.clone(),
         reasons: debrief.reasons.clone(),
+        guide: content.guide.clone(),
     }
 }
 

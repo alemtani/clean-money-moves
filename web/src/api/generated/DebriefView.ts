@@ -8,6 +8,7 @@ import type { GameId } from "./GameId";
 import type { Grading } from "./Grading";
 import type { OtherClient } from "./OtherClient";
 import type { Outcome } from "./Outcome";
+import type { Takeaway } from "./Takeaway";
 import type { Trail } from "./Trail";
 import type { TxnId } from "./TxnId";
 import type { TxnView } from "./TxnView";
@@ -46,4 +47,8 @@ brackets: Array<BracketRow>,
 /**
  * The reasons' grading, and the score once every credit is in.
  */
-grading: Grading, };
+grading: Grading, 
+/**
+ * What to remember, after guided practice. Empty for a ranked case.
+ */
+takeaways: Array<Takeaway>, };

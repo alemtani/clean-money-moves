@@ -1,0 +1,200 @@
+{
+  "days": [
+    {
+      "day": 2,
+      "steps": [
+        {
+          "through_day": 2,
+          "title": "One step at a time",
+          "text": [
+            "Press what's lit, or the button here, to go on."
+          ],
+          "button": "Start"
+        },
+        {
+          "client": "A",
+          "through_day": 2,
+          "light": [
+            {
+              "part": "card"
+            }
+          ],
+          "title": "Start with the card",
+          "text": [
+            "This is a bakery. The card says what's normal for them."
+          ],
+          "button": "Look at the alert"
+        },
+        {
+          "client": "A",
+          "through_day": 2,
+          "light": [
+            {
+              "part": "alert",
+              "rule": "above_expected_profile"
+            },
+            {
+              "part": "counterparty",
+              "name": "Morning Flour Co"
+            }
+          ],
+          "title": "Why did it alert?",
+          "text": [
+            "£1,000 went out today. The card expects about £600."
+          ],
+          "button": "See who got it"
+        },
+        {
+          "client": "A",
+          "through_day": 2,
+          "light": [
+            {
+              "part": "counterparty",
+              "name": "Morning Flour Co"
+            },
+            {
+              "part": "day",
+              "day": 1
+            }
+          ],
+          "title": "One big payment",
+          "text": [
+            "It all went to the flour mill. Was it the same yesterday?"
+          ],
+          "button": "Look back at day 1"
+        },
+        {
+          "client": "A",
+          "through_day": 1,
+          "light": [
+            {
+              "part": "counterparty",
+              "name": "Morning Flour Co"
+            },
+            {
+              "part": "day",
+              "day": 2
+            }
+          ],
+          "title": "The same on day 1",
+          "text": [
+            "The same mill was paid the same £1,000."
+          ],
+          "button": "Back to day 2",
+          "question": "Is that enough to close them?"
+        },
+        {
+          "client": "A",
+          "through_day": 2,
+          "title": "Close the bakery",
+          "text": [
+            "You've seen it twice, and it's the same payment."
+          ],
+          "button": "Close",
+          "decision": {
+            "kind": "close",
+            "reason": "same flour mill, same cash amount daily, matches its card"
+          }
+        },
+        {
+          "client": "E",
+          "through_day": 2,
+          "light": [
+            {
+              "part": "counterparty",
+              "name": "B. Okonkwo-Hale"
+            },
+            {
+              "part": "counterparty",
+              "name": "C. Marchetti"
+            }
+          ],
+          "title": "Two new names",
+          "text": [
+            "Two strangers paid the driving school today."
+          ],
+          "button": "Keep watching and end day 2",
+          "decision": {
+            "kind": "edd"
+          }
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "steps": [
+        {
+          "client": "C",
+          "through_day": 3,
+          "light": [
+            {
+              "part": "totals"
+            }
+          ],
+          "title": "Yesterday's burst is over",
+          "text": [
+            "Four sponsors paid the club on day 2. None of the money left."
+          ],
+          "button": "Close",
+          "decision": {
+            "kind": "close",
+            "reason": "sponsors and box renewals, money stayed in the club"
+          }
+        },
+        {
+          "client": "E",
+          "through_day": 3,
+          "light": [
+            {
+              "part": "counterparty",
+              "name": "Rhein Fahrzeuge Test GmbH"
+            }
+          ],
+          "title": "Now the money leaves",
+          "text": [
+            "The driving school paid someone in Germany for the first time."
+          ],
+          "button": "See the whole shape"
+        },
+        {
+          "client": "E",
+          "through_day": 3,
+          "light": [
+            {
+              "part": "graph"
+            }
+          ],
+          "title": "Strangers in, abroad out",
+          "text": [
+            "Three strangers on one side, a new firm abroad on the other."
+          ],
+          "button": "See a strong reason",
+          "question": "What would you tell the police?"
+        },
+        {
+          "client": "E",
+          "through_day": 3,
+          "title": "Report the driving school",
+          "text": [
+            "Say what changed."
+          ],
+          "button": "Report and end day 3",
+          "decision": {
+            "kind": "sar",
+            "reason": "one-off senders, then the money sent abroad"
+          }
+        }
+      ]
+    }
+  ],
+  "takeaways": [
+    {
+      "title": "What set off the alert?",
+      "text": "Find the payments behind it."
+    },
+    {
+      "title": "Have you seen it before?",
+      "text": "Routine means the same payer and the same amount."
+    }
+  ]
+}

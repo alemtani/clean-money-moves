@@ -14,6 +14,16 @@ pub fn fixture() -> &'static Scenario {
     })
 }
 
+/// The fixture as guided practice, with `guide.json` as its guide: day 2 closes A, day 3 closes C
+/// and reports E.
+#[allow(dead_code)] // Not every test binary that shares this module plays the guide.
+pub fn practice() -> Scenario {
+    let guide = include_str!("../../../../fixtures/scenarios/fixture/guide.json");
+    let mut practice = fixture().clone();
+    practice.answer.guide = Some(serde_json::from_str(guide).expect("the guide loads"));
+    practice
+}
+
 /// The fixture with E's laundering starting on day 3 (t21), so that the game opens on day 3:
 /// EXPECTED.md, "Opening later".
 #[allow(dead_code)] // Not every test binary that shares this module opens a case late.

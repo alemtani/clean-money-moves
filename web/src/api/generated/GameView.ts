@@ -5,6 +5,7 @@ import type { ClientView } from "./ClientView";
 import type { CounterpartyView } from "./CounterpartyView";
 import type { Facts } from "./Facts";
 import type { GameId } from "./GameId";
+import type { GuideStep } from "./GuideStep";
 import type { ResolvedView } from "./ResolvedView";
 import type { SarBanner } from "./SarBanner";
 import type { SarView } from "./SarView";
@@ -50,4 +51,8 @@ counterparties: Array<CounterpartyView>,
  * Days 1 to the current day only, in time order, each with a side in an open client's
  * accounts.
  */
-transactions: Array<TxnView>, facts: Facts, };
+transactions: Array<TxnView>, facts: Facts, 
+/**
+ * Today's steps in guided practice, in order. `None` in a ranked case and once it has ended.
+ */
+guide: Array<GuideStep> | null, };

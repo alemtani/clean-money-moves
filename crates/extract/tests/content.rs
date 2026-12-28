@@ -106,6 +106,32 @@ fn a_missing_content_file_is_an_io_error() {
 }
 
 #[test]
+fn a_guide_reaches_the_answer_key_and_a_ranked_case_has_none() {
+    assert_eq!(joined().1.answer.guide, None);
+    let mut text = std::fs::read_to_string(content_path()).unwrap();
+    text.push_str(
+        r#"
+[guide]
+takeaways = [{ title = "Look again", text = "Twice is routine." }]
+
+[[guide.days]]
+day = 2
+
+[[guide.days.steps]]
+through_day = 2
+title = "Welcome"
+text = ["Press on."]
+button = "Start"
+"#,
+    );
+    let guided = parse_content(&text).unwrap();
+    let (_, joined) = joined_with(|c| *c = guided);
+    let guide = joined.unwrap().answer.guide.expect("the content's guide");
+    assert_eq!(guide.days[0].steps[0].title, "Welcome");
+    assert_eq!(guide.takeaways[0].title, "Look again");
+}
+
+#[test]
 fn an_unknown_key_is_refused() {
     let text = std::fs::read_to_string(content_path()).unwrap();
     let edited = text.replacen("version = 1", "version = 1\nseed = 42", 1);

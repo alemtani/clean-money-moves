@@ -4,8 +4,8 @@
 use game::view::*;
 use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult};
 use scenario::{
-    AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, ExpectedActivity, PaymentFormat,
-    ScenarioId, TxnId, Weekday,
+    AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, ExpectedActivity, GuideDecision,
+    GuideStep, Light, PaymentFormat, ScenarioId, TxnId, Weekday,
 };
 use serde_json::{Value, json};
 
@@ -200,6 +200,33 @@ fn sample_alert_json() -> Value {
     })
 }
 
+/// A guide's step with one of every light.
+fn sample_step() -> GuideStep {
+    GuideStep {
+        client: Some(ClientId::new("B")),
+        through_day: 1,
+        light: vec![
+            Light::Card {},
+            Light::Alert {
+                rule: AlertRule::FunnelIn,
+            },
+            Light::Counterparty {
+                name: "Testco Payroll".into(),
+            },
+            Light::Day { day: 1 },
+            Light::Totals {},
+            Light::Graph {},
+        ],
+        title: "Salary".into(),
+        text: vec!["The same every month.".into()],
+        question: Some("Enough?".into()),
+        decision: Some(GuideDecision::Close {
+            reason: "salary".into(),
+        }),
+        button: "Close".into(),
+    }
+}
+
 /// The fixture's view on the morning of day 2 would be much bigger; this is a cut-down one with
 /// one of each element, enough to pin every field name and tag.
 fn sample_view(status: Status) -> GameView {
@@ -275,7 +302,29 @@ fn sample_view(status: Status) -> GameView {
                 day: 1,
             }],
         },
+        guide: Some(vec![sample_step()]),
     }
+}
+
+/// [`sample_step`] on the wire.
+fn sample_step_json() -> serde_json::Value {
+    json!({
+                "client": "B",
+                "through_day": 1,
+                "light": [
+                    { "part": "card" },
+                    { "part": "alert", "rule": "funnel_in" },
+                    { "part": "counterparty", "name": "Testco Payroll" },
+                    { "part": "day", "day": 1 },
+                    { "part": "totals" },
+                    { "part": "graph" }
+                ],
+                "title": "Salary",
+                "text": ["The same every month."],
+                "question": "Enough?",
+                "decision": { "kind": "close", "reason": "salary" },
+                "button": "Close"
+    })
 }
 
 #[test]
@@ -354,7 +403,8 @@ fn a_playing_view_has_this_shape() {
                     "days": [{ "day": 1, "money_in_home": 2500.0, "money_out_home": 0.0 }]
                 }],
                 "first_seen": [{ "client": "B", "counterparty": "acc_x_employer", "day": 1 }]
-            }
+            },
+            "guide": [sample_step_json()]
         })
     );
 }

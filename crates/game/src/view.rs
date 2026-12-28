@@ -6,7 +6,8 @@
 
 use scenario::{
     AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, Day, Direction,
-    ExpectedActivity, Minute, PaymentFormat, ScenarioId, TxnId, Typology, Weekday,
+    ExpectedActivity, GuideStep, Minute, PaymentFormat, ScenarioId, Takeaway, TxnId, Typology,
+    Weekday,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -41,6 +42,8 @@ pub struct GameView {
     /// accounts.
     pub transactions: Vec<TxnView>,
     pub facts: Facts,
+    /// Today's steps in guided practice, in order. `None` in a ranked case and once it has ended.
+    pub guide: Option<Vec<GuideStep>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -399,6 +402,8 @@ pub struct DebriefView {
     pub brackets: Vec<BracketRow>,
     /// The reasons' grading, and the score once every credit is in.
     pub grading: Grading,
+    /// What to remember, after guided practice. Empty for a ranked case.
+    pub takeaways: Vec<Takeaway>,
 }
 
 /// The grading of the reasons (DESIGN.md §6.7), run when the debrief is opened: one Jev request
@@ -407,7 +412,8 @@ pub struct DebriefView {
 #[serde(tag = "status", rename_all = "snake_case")]
 #[ts(export)]
 pub enum Grading {
-    /// No decision to grade, so the score was written at once.
+    /// Nothing for Jev to grade (no graded decision, or guided practice, whose reasons it graded
+    /// before the case shipped), so the score was written at once.
     NotNeeded { score: Score },
     /// The credits aren't all in yet.
     Pending,

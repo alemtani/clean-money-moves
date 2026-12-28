@@ -13,9 +13,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::{self, Write as _};
 
 use crate::alerts::{compute_rules, rulebook};
+use crate::guide::lint_guide;
 use crate::model::{
-    Account, AccountId, Alert, AlertId, AlertUpdate, BankId, ClientId, Currency, Day, Holder,
-    Minute, Scenario, Txn, TxnId,
+    Account, AccountId, Alert, AlertId, AlertRule, AlertUpdate, BankId, ClientId, Currency, Day,
+    Holder, Minute, Scenario, Txn, TxnId,
 };
 use crate::model::{MAX_REASON_CHARS, ReasonCriteria, SampleReasons};
 use crate::money::approx_eq;
@@ -139,6 +140,42 @@ pub enum Problem {
     NoSamples(ClientId, &'static str),
     #[error("a {1} sample reason for client {0} is longer than {MAX_REASON_CHARS} characters")]
     SampleTooLong(ClientId, &'static str),
+    #[error(
+        "the guide's days must run from the opening day without a gap: day {0} is out of place"
+    )]
+    GuideDayOutOfPlace(Day),
+    #[error("the guide's last day doesn't report the launderer")]
+    GuideDoesNotCatch,
+    #[error("the guide's day {day}, step {step}: {problem}")]
+    GuideStep {
+        day: Day,
+        /// From 1.
+        step: usize,
+        problem: GuideProblem,
+    },
+}
+
+/// What's wrong with one step of a guide.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum GuideProblem {
+    #[error("client {0} isn't open")]
+    ClientNotOpen(ClientId),
+    #[error("it lights or decides on a client, but names none")]
+    NoClient,
+    #[error("it shows or lights day {0}, which hasn't come")]
+    DayNotReached(Day),
+    #[error("the client has no {0:?} alert by the day shown")]
+    NoAlert(AlertRule),
+    #[error("{0:?} hasn't dealt with the client by the day shown")]
+    NoCounterparty(String),
+    #[error("{0:?} isn't in the alert lit with it")]
+    NotInAlert(String),
+    #[error("it reports a client who isn't the launderer, or closes the one who is")]
+    WrongDecision,
+    #[error("its reason isn't one of the client's right samples, so Jev never checked it")]
+    ReasonNotChecked,
+    #[error("it says who the launderer is, or uses the word")]
+    NamesLaunderer,
 }
 
 /// Clients per scenario (PRD §3.1).
@@ -176,6 +213,7 @@ const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
     every_client_alerted_by_opening_day,
     reason_criteria,
     trail,
+    guide,
 ];
 
 /// The scenario with the indexes the rules share, built once.
@@ -626,6 +664,11 @@ fn trail(ctx: &Ctx) -> Vec<Problem> {
     let unordered = days.windows(2).filter(|pair| pair[1] <= pair[0]);
     p.extend(unordered.map(|pair| Problem::WalkthroughOutOfOrder(pair[1])));
     p
+}
+
+/// A practice case's guide can be played on this scenario ([`lint_guide`]).
+fn guide(ctx: &Ctx) -> Vec<Problem> {
+    lint_guide(ctx.s)
 }
 
 /// Every client has one entry of reason criteria, with at least one criterion and

@@ -5,7 +5,7 @@
 //! crate and raw HTTP bodies from the server. What it looks for depends only on the scenario,
 //! so [`LeakScanner::new`] works it out once and [`LeakScanner::scan`] only searches.
 
-use scenario::{Account, AccountId, AlertId, Day, Holder, Scenario, TxnId};
+use scenario::{Account, AccountId, AlertId, Day, GuideStep, Holder, Scenario, TxnId};
 
 use crate::view::Verdict;
 use crate::{Game, Outcome};
@@ -56,6 +56,8 @@ pub enum Leak {
     FutureAccount(AccountId),
     /// An alert that opens on a later day.
     FutureAlert(AlertId),
+    /// A step of a later day in guided practice, or a takeaway, by its title.
+    FutureStep(String),
     /// A bracket or a score, which only the debrief shows.
     Score,
 }
@@ -72,7 +74,7 @@ const SCORE_KEYS: [&str; 4] = [
 /// The leak checks for one scenario, worked out once.
 #[derive(Debug)]
 pub struct LeakScanner {
-    /// Transaction and external account IDs, as quoted JSON strings.
+    /// Transaction, account and alert IDs and the guide's titles, as quoted JSON strings.
     ids: Vec<Watched>,
 }
 
@@ -82,6 +84,14 @@ struct Watched {
     quoted: String,
     visible_from: Option<Day>,
     leak: Leak,
+}
+
+fn titled(title: &str, visible_from: Option<Day>) -> Watched {
+    Watched {
+        quoted: quoted(title),
+        visible_from,
+        leak: Leak::FutureStep(title.into()),
+    }
 }
 
 impl LeakScanner {
@@ -106,8 +116,21 @@ impl LeakScanner {
             visible_from: a.updates.first().map(|u| u.day),
             leak: Leak::FutureAlert(a.id.clone()),
         });
+        let guide = scenario.answer.guide.iter();
+        let steps = guide.clone().flat_map(|g| &g.days).flat_map(|d| {
+            let title = |step: &GuideStep| titled(&step.title, Some(d.day));
+            d.steps.iter().map(title).collect::<Vec<_>>()
+        });
+        let takeaways = guide.flat_map(|g| &g.takeaways);
+        let takeaways = takeaways.map(|t| titled(&t.title, None));
         LeakScanner {
-            ids: txns.chain(external).chain(hidden).chain(alerts).collect(),
+            ids: txns
+                .chain(external)
+                .chain(hidden)
+                .chain(alerts)
+                .chain(steps)
+                .chain(takeaways)
+                .collect(),
         }
     }
 
