@@ -1,0 +1,78 @@
+[
+  {
+    "name": "no action yet",
+    "actions": [],
+    "status": "playing",
+    "day": 2
+  },
+  {
+    "name": "a wrong SAR and a close, still playing",
+    "actions": [
+      {"type":"end_day","decisions":[{"client":"C","decision":"sar","reason":"burst of new senders"},{"client":"B","decision":"close","reason":"only a salary"}]}
+    ],
+    "status": "playing",
+    "day": 3
+  },
+  {
+    "name": "the launderer closed, still playing",
+    "actions": [
+      {"type":"end_day","decisions":[{"client":"E","decision":"close","reason":"quiet"}]},
+      {"type":"end_day","decisions":[]}
+    ],
+    "status": "playing",
+    "day": 4
+  },
+  {
+    "name": "caught after closing everyone else",
+    "actions": [
+      {"type":"end_day","decisions":[{"client":"A","decision":"close","reason":"takings"},{"client":"B","decision":"close","reason":"salary"}]},
+      {"type":"end_day","decisions":[{"client":"C","decision":"close","reason":"match day"},{"client":"D","decision":"close","reason":"school trip"}]},
+      {"type":"end_day","decisions":[{"client":"E","decision":"sar","reason":"strangers pay in once"}]}
+    ],
+    "status": "ended",
+    "day": 4,
+    "outcome": "caught"
+  },
+  {
+    "name": "out of SARs",
+    "actions": [
+      {"type":"end_day","decisions":[{"client":"C","decision":"sar","reason":"burst of new senders"}]},
+      {"type":"end_day","decisions":[{"client":"A","decision":"sar","reason":"cash"}]}
+    ],
+    "status": "ended",
+    "day": 3,
+    "outcome": "out_of_sars"
+  },
+  {
+    "name": "the launderer closed, played to the end",
+    "actions": [
+      {"type":"end_day","decisions":[{"client":"E","decision":"close","reason":"quiet"}]},
+      {"type":"end_day","decisions":[]},
+      {"type":"end_day","decisions":[]}
+    ],
+    "status": "ended",
+    "day": 4,
+    "outcome": "closed_launderer"
+  },
+  {
+    "name": "the money gone",
+    "actions": [
+      {"type":"end_day","decisions":[]},
+      {"type":"end_day","decisions":[]},
+      {"type":"end_day","decisions":[]}
+    ],
+    "status": "ended",
+    "day": 4,
+    "outcome": "money_gone"
+  },
+  {
+    "name": "gave up on day 3",
+    "actions": [
+      {"type":"end_day","decisions":[]},
+      {"type":"give_up"}
+    ],
+    "status": "ended",
+    "day": 3,
+    "outcome": "gave_up"
+  }
+]

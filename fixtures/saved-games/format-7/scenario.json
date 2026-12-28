@@ -1,0 +1,339 @@
+{
+  "format_version": 7,
+  "id": "fixture",
+  "version": 1,
+  "case": {
+    "title": "Five on Fixture Street",
+    "bank": "bk_ours",
+    "country": "United Kingdom",
+    "home_currency": "GBP",
+    "day1_weekday": "thursday",
+    "briefing": "Word is that one of your five clients is moving money for a syndicate. Find them before the money's gone."
+  },
+  "rules": { "max_sars": 2 },
+  "banks": [
+    { "id": "bk_ours", "name": "Fixture Bank", "country": "United Kingdom" },
+    { "id": "bk_ng", "name": "Northgate Test Bank", "country": "United Kingdom" },
+    { "id": "bk_ke", "name": "Kestrel Test Bank", "country": "United Kingdom" },
+    { "id": "bk_wl", "name": "Wealdstone Test Bank", "country": "United Kingdom" },
+    { "id": "bk_rh", "name": "Rhine Test Bank", "country": "Germany" },
+    { "id": "bk_sc", "name": "Southern Cross Test Bank", "country": "Australia" },
+    { "id": "bk_us", "name": "Liberty Test Bank", "country": "United States" },
+    { "id": "bk_up", "name": "Upstream Test Bank [leak:hidden-bank]", "country": "Netherlands" }
+  ],
+  "accounts": [
+    { "id": "acc_a1", "bank": "bk_ours", "number": "10-00-01 41000001", "holder": { "kind": "client", "client": "A" } },
+    { "id": "acc_b1", "bank": "bk_ours", "number": "10-00-01 41000002", "holder": { "kind": "client", "client": "B" } },
+    { "id": "acc_c1", "bank": "bk_ours", "number": "10-00-01 41000003", "holder": { "kind": "client", "client": "C" } },
+    { "id": "acc_c2", "bank": "bk_ours", "number": "10-00-01 41000004", "holder": { "kind": "client", "client": "C" } },
+    { "id": "acc_d1", "bank": "bk_ours", "number": "10-00-01 41000005", "holder": { "kind": "client", "client": "D" } },
+    { "id": "acc_e1", "bank": "bk_ours", "number": "10-00-01 41000006", "holder": { "kind": "client", "client": "E" } },
+    { "id": "acc_x_flour", "bank": "bk_ng", "number": "20-11-02 52000001", "holder": { "kind": "external", "name": "Morning Flour Co" } },
+    { "id": "acc_x_cards", "bank": "bk_ke", "number": "30-22-03 63000001", "holder": { "kind": "external", "name": "Card Takings Ltd" } },
+    { "id": "acc_x_employer", "bank": "bk_ng", "number": "20-11-02 52000002", "holder": { "kind": "external", "name": "Testco Payroll" } },
+    { "id": "acc_x_landlord", "bank": "bk_ours", "number": "10-00-01 41000099", "holder": { "kind": "external", "name": "Lettings Test Ltd" } },
+    { "id": "acc_x_booking", "bank": "bk_ng", "number": "20-11-02 52000003", "holder": { "kind": "external", "name": "LessonBook Test Ltd" } },
+    { "id": "acc_x_s1", "bank": "bk_ke", "number": "30-22-03 63000003", "holder": { "kind": "external", "name": "A. Pennyworth" } },
+    { "id": "acc_x_s2", "bank": "bk_ng", "number": "20-11-02 52000004", "holder": { "kind": "external", "name": "B. Okonkwo-Hale" } },
+    { "id": "acc_x_s3", "bank": "bk_wl", "number": "40-33-04 74000001", "holder": { "kind": "external", "name": "C. Marchetti" } },
+    { "id": "acc_x_r1", "bank": "bk_rh", "number": "DE00 1000 0000 0000 0001 01", "holder": { "kind": "external", "name": "Rhein Fahrzeuge Test GmbH" } },
+    { "id": "acc_x_r2", "bank": "bk_us", "number": "ABA 021000000 1234567", "holder": { "kind": "external", "name": "Liberty Instructor Academy Test" } },
+    { "id": "acc_x_r3", "bank": "bk_ng", "number": "20-11-02 52000008", "holder": { "kind": "external", "name": "Northern Car Exports Test" } },
+    { "id": "acc_x_b1", "bank": "bk_ng", "number": "20-11-02 52000005", "holder": { "kind": "external", "name": "Brook Test Garage" } },
+    { "id": "acc_x_b2", "bank": "bk_ke", "number": "30-22-03 63000004", "holder": { "kind": "external", "name": "Hollow Test Joinery" } },
+    { "id": "acc_x_b3", "bank": "bk_wl", "number": "40-33-04 74000002", "holder": { "kind": "external", "name": "Pike Test Printers" } },
+    { "id": "acc_x_b4", "bank": "bk_ng", "number": "20-11-02 52000006", "holder": { "kind": "external", "name": "Quill Test Opticians" } },
+    { "id": "acc_x_tours", "bank": "bk_sc", "number": "BSB 062-000 81000001", "holder": { "kind": "external", "name": "Outback Tours Test Pty" } },
+    { "id": "acc_x_school", "bank": "bk_wl", "number": "40-33-04 74000002", "holder": { "kind": "external", "name": "Harrowfield Test School" } },
+    { "id": "acc_x_holcards", "bank": "bk_ke", "number": "30-22-03 63000005", "holder": { "kind": "external", "name": "Holiday Card Settlements Test" } }
+  ],
+  "clients": [
+    { "id": "A", "name": "Test Street Bakery", "kind": "business", "category": "bakery", "description": "A bakery and café on Fixture Street.", "word_on_street": "Regulars swear the owner pays the Saturday staff cash in hand.", "expected": { "daily_in": 100.0, "daily_out": 600.0, "formats": ["cash", "credit_card"], "counterparties": "A flour mill, and card takings from the till.", "source_of_funds": "Sales of bread and cakes." } },
+    { "id": "B", "name": "Robin Testwell", "kind": "individual", "category": null, "description": "A personal current account.", "word_on_street": "Neighbours say Robin was seen leaving a card game with a thick envelope.", "expected": { "daily_in": 70.0, "daily_out": 50.0, "formats": ["ach", "credit_card"], "counterparties": "An employer, a landlord and local shops.", "source_of_funds": "A monthly salary." } },
+    { "id": "C", "name": "Testmoor Athletic FC", "kind": "business", "category": "football club", "description": "A lower-league football club, with a ground development fund.", "word_on_street": "Fans whisper that the chairman's loans to the club never get paid back.", "expected": { "daily_in": 300.0, "daily_out": 150.0, "formats": ["ach"], "counterparties": "Local businesses that sponsor the club or rent its boxes.", "source_of_funds": "Sponsorship, box renewals and gate money." } },
+    { "id": "D", "name": "Test Travel", "kind": "business", "category": "travel agent", "description": "A travel agent specialising in Australia.", "word_on_street": "Word is the owner spends more time in Australia than in the shop.", "expected": { "daily_in": 500.0, "daily_out": 350.0, "formats": ["wire", "credit_card"], "counterparties": "Tour operators in Australia, a card settlement company, and schools booking group trips.", "source_of_funds": "Holiday bookings paid by card, and school trips paid by bank transfer." } },
+    { "id": "E", "name": "Fixture School of Motoring", "kind": "business", "category": "driving instructor", "description": "A self-employed driving instructor.", "word_on_street": "Pupils say the instructor will knock a bit off for cash.", "expected": { "daily_in": 50.0, "daily_out": 20.0, "formats": ["credit_card", "ach"], "counterparties": "A lesson booking platform, and pupils paying for lessons.", "source_of_funds": "Lesson fees." } }
+  ],
+  "transactions": [
+    { "id": "t01", "day": 1, "minute": 360, "from": "acc_a1", "to": "acc_x_flour", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "cash", "reference": "BREAD ORDER" },
+    { "id": "t02", "day": 1, "minute": 480, "from": "acc_d1", "to": "acc_x_tours", "amount_paid": 1000.0, "currency_paid": "AUD", "amount_received": 1000.0, "currency_received": "AUD", "format": "wire", "reference": "TOUR DEPOSITS" },
+    { "id": "t03", "day": 1, "minute": 540, "from": "acc_x_employer", "to": "acc_b1", "amount_paid": 2000.0, "currency_paid": "GBP", "amount_received": 2000.0, "currency_received": "GBP", "format": "ach", "reference": "SALARY" },
+    { "id": "t04", "day": 1, "minute": 720, "from": "acc_x_booking", "to": "acc_e1", "amount_paid": 50.0, "currency_paid": "GBP", "amount_received": 50.0, "currency_received": "GBP", "format": "credit_card", "reference": "LESSONBOOK" },
+    { "id": "t05", "day": 1, "minute": 840, "from": "acc_x_s1", "to": "acc_e1", "amount_paid": 900.0, "currency_paid": "GBP", "amount_received": 900.0, "currency_received": "GBP", "format": "ach", "reference": "BLOCK BOOKING" },
+    { "id": "t06", "day": 1, "minute": 1020, "from": "acc_x_holcards", "to": "acc_d1", "amount_paid": 500.0, "currency_paid": "GBP", "amount_received": 500.0, "currency_received": "GBP", "format": "credit_card", "reference": "CARD SETTLEMENT" },
+    { "id": "t07", "day": 1, "minute": 1080, "from": "acc_x_cards", "to": "acc_a1", "amount_paid": 100.0, "currency_paid": "GBP", "amount_received": 100.0, "currency_received": "GBP", "format": "credit_card", "reference": "CARD SETTLEMENT" },
+
+    { "id": "t08", "day": 2, "minute": 360, "from": "acc_a1", "to": "acc_x_flour", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "cash", "reference": "BREAD ORDER" },
+    { "id": "t09", "day": 2, "minute": 480, "from": "acc_d1", "to": "acc_x_tours", "amount_paid": 1000.0, "currency_paid": "AUD", "amount_received": 1000.0, "currency_received": "AUD", "format": "wire", "reference": "TOUR DEPOSITS" },
+    { "id": "t10", "day": 2, "minute": 600, "from": "acc_x_b1", "to": "acc_c1", "amount_paid": 500.0, "currency_paid": "GBP", "amount_received": 500.0, "currency_received": "GBP", "format": "ach", "reference": "BOX RENEWAL" },
+    { "id": "t11", "day": 2, "minute": 620, "from": "acc_x_b2", "to": "acc_c1", "amount_paid": 500.0, "currency_paid": "GBP", "amount_received": 500.0, "currency_received": "GBP", "format": "ach", "reference": "SPONSORSHIP" },
+    { "id": "t12", "day": 2, "minute": 640, "from": "acc_x_b3", "to": "acc_c1", "amount_paid": 500.0, "currency_paid": "GBP", "amount_received": 500.0, "currency_received": "GBP", "format": "ach", "reference": "BOX RENEWAL" },
+    { "id": "t13", "day": 2, "minute": 660, "from": "acc_x_b4", "to": "acc_c1", "amount_paid": 500.0, "currency_paid": "GBP", "amount_received": 500.0, "currency_received": "GBP", "format": "ach", "reference": "SPONSORSHIP" },
+    { "id": "t14", "day": 2, "minute": 720, "from": "acc_x_booking", "to": "acc_e1", "amount_paid": 50.0, "currency_paid": "GBP", "amount_received": 50.0, "currency_received": "GBP", "format": "credit_card", "reference": "LESSONBOOK" },
+    { "id": "t15", "day": 2, "minute": 930, "from": "acc_x_s2", "to": "acc_e1", "amount_paid": 1200.0, "currency_paid": "GBP", "amount_received": 1200.0, "currency_received": "GBP", "format": "ach", "reference": "LESSONS X10" },
+    { "id": "t16", "day": 2, "minute": 970, "from": "acc_x_s3", "to": "acc_e1", "amount_paid": 700.0, "currency_paid": "GBP", "amount_received": 700.0, "currency_received": "GBP", "format": "ach", "reference": "INTENSIVE COURSE" },
+    { "id": "t17", "day": 2, "minute": 1020, "from": "acc_x_holcards", "to": "acc_d1", "amount_paid": 500.0, "currency_paid": "GBP", "amount_received": 500.0, "currency_received": "GBP", "format": "credit_card", "reference": "CARD SETTLEMENT" },
+    { "id": "t18", "day": 2, "minute": 1080, "from": "acc_x_cards", "to": "acc_a1", "amount_paid": 100.0, "currency_paid": "GBP", "amount_received": 100.0, "currency_received": "GBP", "format": "credit_card", "reference": "CARD SETTLEMENT" },
+
+    { "id": "t19", "day": 3, "minute": 360, "from": "acc_a1", "to": "acc_x_flour", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "cash", "reference": "BREAD ORDER" },
+    { "id": "t20", "day": 3, "minute": 480, "from": "acc_d1", "to": "acc_x_tours", "amount_paid": 1000.0, "currency_paid": "AUD", "amount_received": 1000.0, "currency_received": "AUD", "format": "wire", "reference": "TOUR DEPOSITS" },
+    { "id": "t38", "day": 3, "minute": 600, "from": "acc_x_school", "to": "acc_d1", "amount_paid": 8000.0, "currency_paid": "GBP", "amount_received": 8000.0, "currency_received": "GBP", "format": "wire", "reference": "YR9 TRIP DEPOSIT" },
+    { "id": "t39", "day": 3, "minute": 900, "from": "acc_d1", "to": "acc_x_tours", "amount_paid": 12000.0, "currency_paid": "AUD", "amount_received": 12000.0, "currency_received": "AUD", "format": "wire", "reference": "GROUP YR9 DEPOSIT" },
+    { "id": "t21", "day": 3, "minute": 540, "from": "acc_e1", "to": "acc_e1", "amount_paid": 1800.0, "currency_paid": "GBP", "amount_received": 2000.0, "currency_received": "EUR", "format": "ach", "reference": "FX CONVERSION" },
+    { "id": "t22", "day": 3, "minute": 545, "from": "acc_e1", "to": "acc_x_r1", "amount_paid": 2000.0, "currency_paid": "EUR", "amount_received": 2000.0, "currency_received": "EUR", "format": "ach", "reference": "VEHICLE PURCHASE" },
+    { "id": "t23", "day": 3, "minute": 600, "from": "acc_b1", "to": "acc_x_landlord", "amount_paid": 800.0, "currency_paid": "GBP", "amount_received": 800.0, "currency_received": "GBP", "format": "ach", "reference": "RENT" },
+    { "id": "t24", "day": 3, "minute": 690, "from": "acc_b1", "to": "acc_a1", "amount_paid": 20.0, "currency_paid": "GBP", "amount_received": 20.0, "currency_received": "GBP", "format": "credit_card", "reference": "TEST STREET BAKERY" },
+    { "id": "t25", "day": 3, "minute": 720, "from": "acc_x_booking", "to": "acc_e1", "amount_paid": 50.0, "currency_paid": "GBP", "amount_received": 50.0, "currency_received": "GBP", "format": "credit_card", "reference": "LESSONBOOK" },
+    { "id": "t26", "day": 3, "minute": 720, "from": "acc_c1", "to": "acc_c2", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "ach", "reference": "GROUND FUND" },
+    { "id": "t27", "day": 3, "minute": 1020, "from": "acc_x_holcards", "to": "acc_d1", "amount_paid": 500.0, "currency_paid": "GBP", "amount_received": 500.0, "currency_received": "GBP", "format": "credit_card", "reference": "CARD SETTLEMENT" },
+    { "id": "t28", "day": 3, "minute": 1080, "from": "acc_x_cards", "to": "acc_a1", "amount_paid": 100.0, "currency_paid": "GBP", "amount_received": 100.0, "currency_received": "GBP", "format": "credit_card", "reference": "CARD SETTLEMENT" },
+
+    { "id": "t29", "day": 4, "minute": 30, "from": "acc_e1", "to": "acc_e1", "amount_paid": 1200.0, "currency_paid": "GBP", "amount_received": 1500.0, "currency_received": "USD", "format": "ach", "reference": "FX CONVERSION" },
+    { "id": "t30", "day": 4, "minute": 40, "from": "acc_e1", "to": "acc_x_r2", "amount_paid": 1500.0, "currency_paid": "USD", "amount_received": 1500.0, "currency_received": "USD", "format": "ach", "reference": "INSTRUCTOR TRAINING" },
+    { "id": "t31", "day": 4, "minute": 360, "from": "acc_a1", "to": "acc_x_flour", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "cash", "reference": "BREAD ORDER" },
+    { "id": "t32", "day": 4, "minute": 480, "from": "acc_d1", "to": "acc_x_tours", "amount_paid": 1000.0, "currency_paid": "AUD", "amount_received": 1000.0, "currency_received": "AUD", "format": "wire", "reference": "TOUR DEPOSITS" },
+    { "id": "t40", "day": 4, "minute": 600, "from": "acc_x_school", "to": "acc_d1", "amount_paid": 8000.0, "currency_paid": "GBP", "amount_received": 8000.0, "currency_received": "GBP", "format": "wire", "reference": "YR9 TRIP BALANCE" },
+    { "id": "t41", "day": 4, "minute": 900, "from": "acc_d1", "to": "acc_x_tours", "amount_paid": 12000.0, "currency_paid": "AUD", "amount_received": 12000.0, "currency_received": "AUD", "format": "wire", "reference": "GROUP YR9 BALANCE" },
+    { "id": "t33", "day": 4, "minute": 720, "from": "acc_x_booking", "to": "acc_e1", "amount_paid": 50.0, "currency_paid": "GBP", "amount_received": 50.0, "currency_received": "GBP", "format": "credit_card", "reference": "LESSONBOOK" },
+    { "id": "t34", "day": 4, "minute": 1020, "from": "acc_x_holcards", "to": "acc_d1", "amount_paid": 500.0, "currency_paid": "GBP", "amount_received": 500.0, "currency_received": "GBP", "format": "credit_card", "reference": "CARD SETTLEMENT" },
+    { "id": "t35", "day": 4, "minute": 1080, "from": "acc_x_cards", "to": "acc_a1", "amount_paid": 100.0, "currency_paid": "GBP", "amount_received": 100.0, "currency_received": "GBP", "format": "credit_card", "reference": "CARD SETTLEMENT" },
+
+    { "id": "t36", "day": 5, "minute": 50, "from": "acc_e1", "to": "acc_x_r3", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "ach", "reference": "CAR EXPORT [leak:day5-reference]" },
+    { "id": "t37", "day": 5, "minute": 360, "from": "acc_a1", "to": "acc_x_flour", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "cash", "reference": "BREAD ORDER" }
+  ],
+  "rulebook_version": 2,
+  "alerts": [
+    {
+      "id": "al_1",
+      "client": "A",
+      "rule": "above_expected_profile",
+      "updates": [
+        { "day": 1, "minute": 360, "txns": ["t01"], "measured": { "rule": "above_expected_profile", "money_in_usd": 125.0, "expected_in_usd": 125.0, "money_out_usd": 1250.0, "expected_out_usd": 750.0 } },
+        { "day": 2, "minute": 360, "txns": ["t08"], "measured": { "rule": "above_expected_profile", "money_in_usd": 125.0, "expected_in_usd": 125.0, "money_out_usd": 1250.0, "expected_out_usd": 750.0 } },
+        { "day": 3, "minute": 360, "txns": ["t19"], "measured": { "rule": "above_expected_profile", "money_in_usd": 150.0, "expected_in_usd": 125.0, "money_out_usd": 1250.0, "expected_out_usd": 750.0 } },
+        { "day": 4, "minute": 360, "txns": ["t31"], "measured": { "rule": "above_expected_profile", "money_in_usd": 125.0, "expected_in_usd": 125.0, "money_out_usd": 1250.0, "expected_out_usd": 750.0 } },
+        { "day": 5, "minute": 360, "txns": ["t37"], "measured": { "rule": "above_expected_profile", "money_in_usd": 0.0, "expected_in_usd": 125.0, "money_out_usd": 1250.0, "expected_out_usd": 750.0 } }
+      ]
+    },
+    {
+      "id": "al_2",
+      "client": "D",
+      "rule": "above_expected_profile",
+      "updates": [
+        { "day": 1, "minute": 480, "txns": ["t02"], "measured": { "rule": "above_expected_profile", "money_in_usd": 625.0, "expected_in_usd": 625.0, "money_out_usd": 700.0, "expected_out_usd": 437.5 } },
+        { "day": 2, "minute": 480, "txns": ["t09"], "measured": { "rule": "above_expected_profile", "money_in_usd": 625.0, "expected_in_usd": 625.0, "money_out_usd": 700.0, "expected_out_usd": 437.5 } },
+        { "day": 3, "minute": 1020, "txns": ["t20", "t38", "t39", "t27"], "measured": { "rule": "above_expected_profile", "money_in_usd": 10625.0, "expected_in_usd": 625.0, "money_out_usd": 9100.0, "expected_out_usd": 437.5 } },
+        { "day": 4, "minute": 1020, "txns": ["t32", "t40", "t41", "t34"], "measured": { "rule": "above_expected_profile", "money_in_usd": 10625.0, "expected_in_usd": 625.0, "money_out_usd": 9100.0, "expected_out_usd": 437.5 } }
+      ]
+    },
+    {
+      "id": "al_3",
+      "client": "B",
+      "rule": "above_expected_profile",
+      "updates": [
+        { "day": 1, "minute": 540, "txns": ["t03"], "measured": { "rule": "above_expected_profile", "money_in_usd": 2500.0, "expected_in_usd": 87.5, "money_out_usd": 0.0, "expected_out_usd": 62.5 } }
+      ]
+    },
+    {
+      "id": "al_4",
+      "client": "E",
+      "rule": "above_expected_profile",
+      "updates": [
+        { "day": 1, "minute": 840, "txns": ["t04", "t05"], "measured": { "rule": "above_expected_profile", "money_in_usd": 1187.5, "expected_in_usd": 62.5, "money_out_usd": 0.0, "expected_out_usd": 25.0 } },
+        { "day": 2, "minute": 970, "txns": ["t14", "t15", "t16"], "measured": { "rule": "above_expected_profile", "money_in_usd": 2437.5, "expected_in_usd": 62.5, "money_out_usd": 0.0, "expected_out_usd": 25.0 } },
+        { "day": 3, "minute": 545, "txns": ["t22"], "measured": { "rule": "above_expected_profile", "money_in_usd": 62.5, "expected_in_usd": 62.5, "money_out_usd": 2200.0, "expected_out_usd": 25.0 } },
+        { "day": 4, "minute": 40, "txns": ["t30"], "measured": { "rule": "above_expected_profile", "money_in_usd": 62.5, "expected_in_usd": 62.5, "money_out_usd": 1500.0, "expected_out_usd": 25.0 } },
+        { "day": 5, "minute": 50, "txns": ["t36"], "measured": { "rule": "above_expected_profile", "money_in_usd": 0.0, "expected_in_usd": 62.5, "money_out_usd": 1250.0, "expected_out_usd": 25.0 } }
+      ]
+    },
+    {
+      "id": "al_5",
+      "client": "C",
+      "rule": "above_expected_profile",
+      "updates": [
+        { "day": 2, "minute": 660, "txns": ["t10", "t11", "t12", "t13"], "measured": { "rule": "above_expected_profile", "money_in_usd": 2500.0, "expected_in_usd": 375.0, "money_out_usd": 0.0, "expected_out_usd": 187.5 } }
+      ]
+    },
+    {
+      "id": "al_6",
+      "client": "A",
+      "rule": "round_amounts",
+      "updates": [
+        { "day": 3, "minute": 360, "txns": ["t01", "t08", "t19"], "measured": { "rule": "round_amounts", "count": 3 } },
+        { "day": 4, "minute": 360, "txns": ["t31"], "measured": { "rule": "round_amounts", "count": 3 } },
+        { "day": 5, "minute": 360, "txns": ["t37"], "measured": { "rule": "round_amounts", "count": 3 } }
+      ]
+    },
+    {
+      "id": "al_7",
+      "client": "B",
+      "rule": "above_expected_profile",
+      "updates": [
+        { "day": 3, "minute": 690, "txns": ["t23", "t24"], "measured": { "rule": "above_expected_profile", "money_in_usd": 0.0, "expected_in_usd": 87.5, "money_out_usd": 1025.0, "expected_out_usd": 62.5 } }
+      ]
+    },
+    {
+      "id": "al_8",
+      "client": "D",
+      "rule": "round_amounts",
+      "updates": [
+        { "day": 3, "minute": 900, "txns": ["t02", "t09", "t20", "t38", "t39"], "measured": { "rule": "round_amounts", "count": 5 } },
+        { "day": 4, "minute": 900, "txns": ["t32", "t40", "t41"], "measured": { "rule": "round_amounts", "count": 7 } }
+      ]
+    },
+    {
+      "id": "al_9",
+      "client": "D",
+      "rule": "rapid_movement",
+      "updates": [
+        { "day": 3, "minute": 1020, "txns": ["t17", "t20", "t38", "t39", "t27"], "measured": { "rule": "rapid_movement", "money_in_usd": 11250.0, "money_out_usd": 9100.0 } },
+        { "day": 4, "minute": 1020, "txns": ["t32", "t40", "t41", "t34"], "measured": { "rule": "rapid_movement", "money_in_usd": 21250.0, "money_out_usd": 17500.0 } }
+      ]
+    },
+    {
+      "id": "al_10",
+      "client": "D",
+      "rule": "change_from_previous",
+      "updates": [
+        { "day": 3, "minute": 1020, "txns": ["t20", "t38", "t39", "t27"], "measured": { "rule": "change_from_previous", "volume_usd": 19725.0, "previous_average_usd": 1325.0 } }
+      ]
+    }
+  ],
+  "usd_rates": { "AUD": 0.7, "EUR": 1.1, "GBP": 1.25, "USD": 1.0 },
+  "answer": {
+    "launderer": "E",
+    "cash_out_day": 5,
+    "cash_out_txn": "t36",
+    "laundering_txns": ["t05", "t15", "t16", "t21", "t22", "t29", "t30", "t36"],
+    "typology": "gather_scatter",
+    "typology_text": "Gather-scatter: money is gathered from many unrelated senders, then scattered to unrelated recipients. [leak:typology]",
+    "hidden_accounts": [
+      { "id": "acc_h_u1", "bank": "bk_up", "number": "NL00 TEST 0000 0001 00", "holder": { "kind": "external", "name": "Upstream Holder [leak:hidden-account]" } }
+    ],
+    "hidden_hops": [
+      { "day": 1, "minute": 1380, "from": "acc_h_u1", "to": "acc_x_s2", "amount_paid": 1250.0, "currency_paid": "GBP", "format": "ach" }
+    ],
+    "launderer_text": {
+      "why": "A small, steady business suddenly gathered money from strangers and sent it abroad. [leak:launderer-why]"
+    },
+    "walkthrough": [
+      { "day": 1, "text": "Everything is new on day 1. [leak:walkthrough-1]" },
+      { "day": 2, "text": "Two more one-off senders reach the driving school. [leak:walkthrough-2]" },
+      { "day": 3, "text": "The driving school converts to euros and pays a new recipient abroad. [leak:walkthrough-3]" },
+      { "day": 4, "text": "It converts to dollars and pays another new recipient abroad. [leak:walkthrough-4]" },
+      { "day": 5, "text": "Cash-out: pounds go to a new recipient at 00:50. [leak:walkthrough-5]" }
+    ],
+    "report_from_day": 3,
+    "decoys": [
+      { "client": "A", "misconception": "Lots of cash means suspicious.", "explanation": "The same cash payment to the same supplier every day. [leak:decoy-A]" },
+      { "client": "C", "misconception": "Many senders in a day means fan-in.", "explanation": "One day of renewals, and the money stayed put. [leak:decoy-C]" },
+      { "client": "D", "misconception": "Foreign currency means suspicious.", "explanation": "Paying Australian suppliers in their currency from day 1. [leak:decoy-D]" }
+    ],
+    "reasons": [
+      {
+        "client": "A",
+        "criteria": [
+          "Explains the cash as the bakery's own supplier bill: the same amount to the same flour mill every day. [leak:criteria-A]",
+          "Notes that the activity matches its KYC card: cash to a flour mill out, card takings from the till in."
+        ],
+        "misconceptions": [
+          "No alerts, so it's clean. [leak:misconceptions-A]",
+          "A small local shop is low risk, whatever it does."
+        ],
+        "model_answer": "It pays the same flour mill £1,000 in cash every morning and takes card money from its till, as its card says: a bakery paying its supplier. [leak:model-answer-A]",
+        "samples": {
+          "right": [
+            "It pays the same flour supplier the same £1,000 in cash every day, which is what its KYC card says it does, and the money in is card takings from the till. [leak:samples-A]"
+          ],
+          "short_right": ["same flour mill, same cash amount daily, matches its card"],
+          "misconception": ["No alerts on it at all, so nothing to worry about."],
+          "vague": ["looks fine"],
+          "wrong": ["It only ever receives card payments and never pays anyone."]
+        }
+      },
+      {
+        "client": "B",
+        "criteria": [
+          "Explains the money in as a salary from an employer, spent on rent and small shop purchases, as its KYC card expects. [leak:criteria-B]"
+        ],
+        "misconceptions": [
+          "No alerts, so it's clean. [leak:misconceptions-B]",
+          "A personal account is too small to matter."
+        ],
+        "model_answer": "A salary comes in from an employer and goes out as rent and a small spend at a local shop: the ordinary current account its card describes. [leak:model-answer-B]",
+        "samples": {
+          "right": [
+            "A salary from the employer's payroll comes in, and goes out as rent to a letting agent and a small spend at the bakery, just the personal account the card describes. [leak:samples-B]"
+          ],
+          "short_right": ["salary in, rent and shopping out, as its card says"],
+          "misconception": ["No alerts at all, so nothing to worry about."],
+          "vague": ["nothing stands out"],
+          "wrong": ["Its salary goes straight on to strangers abroad."]
+        }
+      },
+      {
+        "client": "C",
+        "criteria": [
+          "Explains the day of new senders as local businesses paying box renewals and sponsorship, as its KYC card expects. [leak:criteria-C]",
+          "Notes that the money stayed with the club, moved only into its own ground fund, not on to anyone else."
+        ],
+        "misconceptions": [
+          "Many senders in a day means fan-in. [leak:misconceptions-C]",
+          "A well-known club has a good reputation, so it's low risk."
+        ],
+        "model_answer": "Four local businesses paid box renewals and sponsorship on one day, as its card says, and the money stayed put, moved only into the club's own ground fund. [leak:model-answer-C]",
+        "samples": {
+          "right": [
+            "Local businesses paid box renewals and sponsorship, which its card lists, and the money just went into the club's own ground fund rather than out to anyone. [leak:samples-C]"
+          ],
+          "short_right": ["sponsors and box renewals, money stayed in the club"],
+          "misconception": ["It's a well-known local club with a good reputation, so it's low risk."],
+          "vague": ["seems ok"],
+          "wrong": ["All its money came from the chairman's loans."]
+        }
+      },
+      {
+        "client": "D",
+        "criteria": [
+          "Explains the Australian dollars as payments to its tour operator in Australia, which its KYC card expects from a travel agent selling Australian trips. [leak:criteria-D]",
+          "Explains the alert's large amounts as a school's trip deposit and balance, each passed on to the same tour operator."
+        ],
+        "misconceptions": [
+          "Foreign currency means suspicious. [leak:misconceptions-D]",
+          "A travel agent is low risk, so its alert doesn't matter."
+        ],
+        "model_answer": "It pays its Australian tour operator in Australian dollars every day, as its card says, and the alert's large sums are a school's trip deposit and balance passed straight to that same operator. [leak:model-answer-D]",
+        "samples": {
+          "right": [
+            "It pays its Australian tour operator in dollars every day, which its card expects, and the big alerted amounts are a school paying a trip deposit and balance that went on to the same tour operator. [leak:samples-D]"
+          ],
+          "short_right": ["AUD to its usual tour operator, and the school trip money went on to it"],
+          "misconception": ["It's a travel agent, they're always low risk, so the alert doesn't matter."],
+          "vague": ["probably fine"],
+          "wrong": ["Strangers paid it once each and it sent the money to new recipients."]
+        }
+      },
+      {
+        "client": "E",
+        "criteria": [
+          "Points to one-off senders: people who paid in once and never again, far beyond its usual lesson-booking income. [leak:criteria-E]",
+          "Points to the money moving on: converted to other currencies and paid to new recipients abroad."
+        ],
+        "misconceptions": [
+          "Foreign currency alone means suspicious. [leak:misconceptions-E]",
+          "Gossip about cash discounts is evidence of laundering."
+        ],
+        "model_answer": "Strangers who never paid before or again sent sums far above its usual £50 a day of lesson fees, and it converted the money and paid new recipients abroad: gathered, then scattered. [leak:model-answer-E]",
+        "samples": {
+          "right": [
+            "Three strangers each paid in once, far more than its usual £50 a day of lesson fees, and then it converted the money and paid it to new recipients abroad. [leak:samples-E]"
+          ],
+          "short_right": ["one-off senders, then the money sent abroad"],
+          "misconception": ["It used euros and dollars, and foreign currency is a red flag."],
+          "vague": ["something's off here"],
+          "wrong": ["It pays the same supplier in cash every single day."]
+        }
+      }
+    ]
+  }
+}
