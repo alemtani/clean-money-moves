@@ -150,7 +150,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
   - The transaction table shows the latest day first, each day in time order.
   - Amounts use `Intl.NumberFormat("en-GB")` in their own currency; formatting only.
   - The reason box is capped at 500 with a counter; Close and SAR can't be set without a reason.
-  - The app retries an action only when no response came back, with the same key. A `5xx` is shown, and a `401` forgets the token and goes to the case list, or for a guest, to a new practice game that says why.
+  - The app retries an action only when no response came back, with the same key. A `5xx` is shown, and a `401` forgets the token, which leaves the player a guest, so they land in a new practice game that says why.
   - A guest gets no home page: the app opens guided practice itself, since it's the only case they can play, and signing in stays in the top bar.
   - The Google client ID is built into the page, since Google shows it to every player anyway. The server's copy is a deploy setting; both come from one GitHub variable. A deploy with neither the ID nor the secret has no sign-in, and one with only one of them stops before it reaches the running app.
   - The browser keeps a sign-in's one-time secret itself, in the tab, so the server stores nothing until the sign-in succeeds.
