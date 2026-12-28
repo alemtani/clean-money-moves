@@ -3,6 +3,9 @@
 
 mod common;
 
+use std::time::Duration;
+
+use common::jev::JevStub;
 use common::{FIXTURE, Options, SeedGame, TestServer, fixture_with, seq_uuid};
 use serde_json::{Value, json};
 
@@ -89,6 +92,75 @@ async fn an_ended_game_shows_as_ended() {
             "{actions:?}"
         );
     }
+}
+
+/// Reports E, the launderer, on day 2.
+const SAR_E: &str = r#"{"type":"end_day","decisions":[{"client":"E","decision":"sar","reason":"strangers pay in once"}]}"#;
+
+/// A server grading through `jev`, and the token of a player whose game `g-1` ended with `action`
+/// and has its grading started, by opening its debrief.
+async fn grading_game(jev: &JevStub, action: &str) -> (TestServer, String) {
+    let s = TestServer::start_with(Options::with_jev(jev.url())).await;
+    let token = s.player_with_seeded_game(&[action]).await;
+    let debrief = s.get_as("/api/v1/games/g-1/debrief", &token);
+    assert_eq!(debrief.send().await.unwrap().status(), 200);
+    (s, token)
+}
+
+/// The only case's score on the list.
+async fn listed_score(s: &TestServer, token: &str) -> Value {
+    case_list(s, token).await["cases"][0]["score"].clone()
+}
+
+/// The only case's score, once the list no longer says it's being graded.
+async fn settled_score(s: &TestServer, token: &str) -> Value {
+    for _ in 0..200 {
+        let score = listed_score(s, token).await;
+        if score["text"] != "Grading your reasons…" {
+            return score;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the list still says the reasons are being graded");
+}
+
+#[tokio::test]
+async fn a_score_that_needed_no_grading_is_listed_and_final() {
+    let jev = JevStub::start().await;
+    let (s, token) = grading_game(&jev, r#"{"type":"give_up"}"#).await;
+    // Gave up on day 2: A–D open, 12. ⌊99 × 12 ÷ 30⌋ = 39.
+    assert_eq!(
+        listed_score(&s, &token).await,
+        json!({ "text": "Score: 39", "check_again_ms": null })
+    );
+}
+
+#[tokio::test]
+async fn a_score_being_graded_is_checked_every_second_until_its_in() {
+    let jev = JevStub::start().await;
+    jev.hold();
+    let (s, token) = grading_game(&jev, SAR_E).await;
+    assert_eq!(
+        listed_score(&s, &token).await,
+        json!({ "text": "Grading your reasons…", "check_again_ms": 1000 })
+    );
+    jev.release();
+    // Caught on day 2: 500 + ⌊99 × 18 ÷ 30⌋ = 559.
+    assert_eq!(
+        settled_score(&s, &token).await,
+        json!({ "text": "Score: 559", "check_again_ms": null })
+    );
+}
+
+#[tokio::test]
+async fn a_score_whose_grading_failed_is_checked_every_30_seconds() {
+    let jev = JevStub::start().await;
+    jev.fail(true);
+    let (s, token) = grading_game(&jev, SAR_E).await;
+    assert_eq!(
+        settled_score(&s, &token).await,
+        json!({ "text": "Your score isn't ready yet", "check_again_ms": 30000 })
+    );
 }
 
 #[tokio::test]

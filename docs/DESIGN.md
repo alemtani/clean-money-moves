@@ -60,7 +60,7 @@ Each ending reads the same in every case, in plain English. The backend holds th
 
 ### Functional
 1. The journey in §2, with the end states in §2.1.
-2. **Case list:** the player picks a scenario. Each player gets one game per scenario (§6.3). The list shows the player's status for each case: not started, in progress, finished.
+2. **Case list:** the player picks a scenario. Each player gets one game per scenario (§6.3). The list shows the player's status for each case: not started, in progress, or finished with its score.
 3. **Briefing and help:** the case's story at the start of a game, words explained on a tap, and the briefing and Help reachable at any time (PRD §3.7).
 4. **Decisions:** each day, one decision per open client (EDD, close or SAR, the last two with a reason), sent as one batch when the day ends (PRD §3.3).
 5. **Resume:** leaving and coming back returns you to the same day and state. Unfinished decisions for the day are kept on the device, not on the server.
@@ -261,11 +261,11 @@ All under `/api/v1/` (versioned: app-store clients lag behind the server). Every
 | `DELETE /api/v1/sessions/current` | Sign out | `204` |
 | `GET /api/v1/account` | The signed-in player's account | `200`, `{ alias }` · `404` for a guest |
 | `PATCH /api/v1/account` | `{ alias }`: change the alias | `200`, `{ alias }` · `400` not a valid alias · `409` `alias_taken` · `404` for a guest |
-| `GET /api/v1/scenarios` | The case list: ID, title, bank, country, and this player's status and game ID for each, and `can_start_over`: they have a game on it and may start again. A guest's list holds practice only | `200` |
+| `GET /api/v1/scenarios` | The case list: ID, title, bank, country, this player's status and game ID for each, `can_start_over` (they have a game on it and may start again), and, only once the game has ended, its `score`: words (the score, being graded, or not ready yet) and `check_again_ms`. A guest's list holds practice only | `200` |
 | `POST /api/v1/scenarios/{scenario_id}/games` | Start a game on that scenario, pinned to its current version | `201`, `Location: /api/v1/games/{game_id}`, the game ID and the view · `403` a guest on a ranked case · `409` with the existing game ID if this player already has one · `404` unknown scenario |
 | `GET /api/v1/games/{game_id}` | Read the game (resume) | `200` view with `ETag`, or `304 Not Modified` |
 | `POST /api/v1/games/{game_id}/actions` | `{ "type": "end_day", "decisions": [ { "client": "A", "decision": "close", "reason": "…" }, { "client": "E", "decision": "sar", "reason": "…" } ] }` (an empty list leaves every client on EDD) or `{ "type": "give_up" }` | `200` new view with `ETag` · `422` a batch the checks refuse (§6.1) · `400` a reason over 500 characters |
-| `GET /api/v1/games/{game_id}/debrief` | The debrief, once the game has ended | `200` deterministic part, plus the grading status (`not_needed`, `pending`, `ready`, `failed`) with the score, each graded credit in it, when ready or not needed; opening it starts grading only for a game that has none (§6.7), and the feedback status (`not_needed`, `waiting`, `pending`, `ready`, `failed`) with the feedback when ready · `409` while the game is still playing |
+| `GET /api/v1/games/{game_id}/debrief` | The debrief, once the game has ended | `200` deterministic part, plus the grading status (`not_needed`, `pending`, `ready`, `failed`) with the score, each graded credit in it, when ready or not needed, and `check_again_ms`; opening it starts grading only for a game that has none (§6.7), and the feedback status (`not_needed`, `waiting`, `pending`, `ready`, `failed`) with the feedback when ready · `409` while the game is still playing |
 | `POST /api/v1/games/{game_id}/debrief/retry` | Retry the feedback if it failed (needs `Idempotency-Key`; at most 3 per game). Grading has no retry: the server's sweeper grades a failed round again (§6.7) | `202` feedback `pending` · `409` if nothing failed |
 | `DELETE /api/v1/games/{game_id}` | Start over: delete the game, so its case can be started again | `204` · `403` a ranked game, unless the player is a tester |
 
@@ -327,7 +327,7 @@ Players inactive for 180 days are deleted with their games (a default, to keep s
 
 **Deterministic part.** Rendered from (scenario version, the game's decisions) whenever it's asked for: the launderer, cash-out day and time; the trail, as sections of days, each day with its new alerts in words, its text, the player's move on the launderer, and on the case file's `report_from_day` the strong reason (the launderer's model answer); each other client with the player's move, its reason and the client's model answer; typology and flow graph; the laundering transactions highlighted in the launderer's history; the bracket, with the rubric that set it; the verdict's words (§2.2); after guided practice, its takeaways (§6.10). Never generated, never cached across games. Under 1 s.
 
-**Once the game has ended**, two stages run in the background, in order, and the app polls `GET /games/{id}/debrief` about once a second while either is `pending`. The action that ends the game starts grading: its pending row is stored in the same transaction as the action, so no ended game is left without one for the sweeper to find, and the round itself runs in the background without holding the response. So the score is usually in by the time the player opens the debrief from the verdict screen. Grading never runs during play: a game abandoned halfway costs no model calls.
+**Once the game has ended**, two stages run in the background, in order, and the app asks again only while the debrief or the case list is open. The server says when, in `check_again_ms`: 1 second while a stage is `pending`, 30 seconds after a failed grading, and `null` once the score is in, which stops the asking. The action that ends the game starts grading: its pending row is stored in the same transaction as the action, so no ended game is left without one for the sweeper to find, and the round itself runs in the background without holding the response. So the score is usually in by the time the player opens the debrief from the verdict screen. Grading never runs during play: a game abandoned halfway costs no model calls.
 
 | Stage | Runs when | States |
 |---|---|---|
