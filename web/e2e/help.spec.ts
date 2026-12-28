@@ -14,7 +14,7 @@ async function openHelp(page: Page) {
   await expect(help(page)).toBeVisible();
 }
 
-test("help is one page: the rules, what to look for and the credits", async ({ page }, info) => {
+test("help is one page: the rules and the credits", async ({ page }, info) => {
   await openHelp(page);
   await expect(help(page).getByRole("listitem")).toHaveText([
     "Each day, look at every client, then keep watching, close or report each one.",
@@ -22,10 +22,6 @@ test("help is one page: the rules, what to look for and the credits", async ({ p
     "Alerts are leads, and many are false alarms.",
     "You get two reports, one per day.",
     "Every close and report needs a reason, and it counts towards your score.",
-    "New payers who pay once and never come back.",
-    "Money that comes in and soon goes out again.",
-    "A change that lasts for days, not one busy day.",
-    "Activity the client's card doesn't explain.",
   ]);
   await expect(help(page).locator("details")).toHaveCount(0);
   // The dataset's licence asks for the credit and the link.

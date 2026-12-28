@@ -1,5 +1,5 @@
-// The rules in short, what to look for, and the credits. Static text, the same for every case: it
-// gives away nothing about any one of them (DECISIONS.md, Track C).
+// The rules in short, and the credits. Static text, the same for every case: it gives away nothing
+// about any one of them (DECISIONS.md, Track C).
 
 const RULES = [
   "Each day, look at every client, then keep watching, close or report each one.",
@@ -9,34 +9,19 @@ const RULES = [
   "Every close and report needs a reason, and it counts towards your score.",
 ];
 
-const LOOK_FOR = [
-  "New payers who pay once and never come back.",
-  "Money that comes in and soon goes out again.",
-  "A change that lasts for days, not one busy day.",
-  "Activity the client's card doesn't explain.",
-];
-
 /** One short page. `onClose` closes the pop-up it sits in. */
 export function Help({ onClose }: { onClose: () => void }) {
   return (
     <div className="help">
       <h1>How to play</h1>
-      <Bullets items={RULES} />
-      <h2>What to look for</h2>
-      <Bullets items={LOOK_FOR} />
+      <ul className="points">
+        {RULES.map((rule) => (
+          <li key={rule}>{rule}</li>
+        ))}
+      </ul>
       <Credits />
       <button onClick={onClose}>Close</button>
     </div>
-  );
-}
-
-function Bullets({ items }: { items: string[] }) {
-  return (
-    <ul className="points">
-      {items.map((item) => (
-        <li key={item}>{item}</li>
-      ))}
-    </ul>
   );
 }
 
