@@ -88,6 +88,31 @@ test("the debrief reveals the launderer, the trail and the other four", async ({
   await expect(page.getByRole("button", { name: "See debrief" })).toBeVisible();
 });
 
+test("a report on the first day with enough evidence is told it was the day", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
+  await endTheDay(page);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
+  await decide(page, "Fixture School of Motoring", "Report", "Strangers, then euros abroad.");
+  await endTheDay(page);
+  await page.getByRole("link", { name: "See the debrief" }).click();
+
+  // The fixture's `report_from_day` is 3 (EXPECTED.md, "The debrief's trail").
+  await expect(days(page, "The trail")).toHaveCount(3);
+  const day3 = days(page, "The trail").last();
+  await expect(day3).toContainText("This was the day to report it.A strong reason: Strangers who");
+  await expect(day3).toContainText(
+    "You reported Fixture School of Motoring. Caught.“Strangers, then euros abroad.”",
+  );
+  await expect(page.getByText("You could have reported it here.")).toHaveCount(0);
+  await expect(days(page, "If you hadn't reported Fixture School of Motoring")).toHaveCount(2);
+  await shot(page, "debrief-caught-on-the-day", info.project.name);
+});
+
 // The debrief's table of the launderer's transactions fits its panel too: no sideways scroll,
 // and every amount shown lies inside it.
 test("the debrief's transactions fit their panel", async ({ page }) => {
