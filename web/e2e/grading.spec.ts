@@ -80,10 +80,12 @@ test("the case list shows grading, then the score, and stops asking", async ({ p
   await expect(score).toHaveText("Grading your reasons…");
   await page.screenshot({
     path: `test-results/screenshots/case-list-grading-${info.project.name}.png`,
+    animations: "disabled",
   });
   await expect(score).toHaveText("Score: 559");
   await page.screenshot({
     path: `test-results/screenshots/case-list-score-${info.project.name}.png`,
+    animations: "disabled",
   });
 
   const askedByNow = asked;
@@ -100,5 +102,6 @@ test("the case list says a score isn't ready when grading failed", async ({ page
   );
   await page.screenshot({
     path: `test-results/screenshots/case-list-failed-${info.project.name}.png`,
+    animations: "disabled",
   });
 });
