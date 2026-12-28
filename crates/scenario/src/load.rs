@@ -11,7 +11,7 @@ use crate::model::Scenario;
 /// Every format version this loader can read. Old versions stay readable: games are pinned to
 /// the scenario version they started on. The exception is the switch to the senior analyst
 /// game: until it ships, a format change reads the old format only until the admin repository
-/// has the new one, then drops it and wipes the games (DECISIONS.md, "Contract (M0)").
+/// has the new one, then drops it and wipes its games (DECISIONS.md, "Contract (M0)").
 pub const SUPPORTED_FORMAT_VERSIONS: &[u32] = &[7];
 
 #[derive(Debug, Error, PartialEq)]

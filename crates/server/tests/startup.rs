@@ -214,7 +214,7 @@ async fn the_schema_has_the_storage_tables() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 10);
+    assert_eq!(schema_version, 11);
 }
 
 #[tokio::test]
@@ -225,15 +225,15 @@ async fn migrations_run_once() {
         .db()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(schema_version, 10);
+    assert_eq!(schema_version, 11);
 }
 
 #[tokio::test]
 async fn a_database_from_a_newer_server_is_refused() {
     let s = TestServer::start().await;
-    s.db().pragma_update(None, "user_version", 11).unwrap();
+    s.db().pragma_update(None, "user_version", 12).unwrap();
     match s.try_restart().await {
-        Err(StartupError::Db(server::db::DbError::TooNew(11))) => {}
+        Err(StartupError::Db(server::db::DbError::TooNew(12))) => {}
         Err(e) => panic!("wrong error: {e}"),
         Ok(_) => panic!("started on a newer database"),
     }
@@ -375,6 +375,51 @@ async fn migration_8_clears_debriefs_with_their_games() {
     back_to(&s, 7);
     let s = s.restart().await;
     assert_eq!(game_ids(&s, "SELECT game_id FROM debriefs"), ["g-28"]);
+}
+
+/// Each case's older versions leave the deployed directory with migration 11, so the games pinned
+/// to them go, with their actions and debriefs. The newest version's games stay, whichever case.
+#[tokio::test]
+async fn migration_11_clears_the_games_on_replaced_versions() {
+    let v2 = fixture_with(|f| f["version"] = serde_json::json!(2));
+    let scenario_28 = fixture_with(|f| f["id"] = serde_json::json!("28"));
+    let s = TestServer::start_with(Options::with_files(&[
+        ("fixture/v1.json", FIXTURE),
+        ("fixture/v2.json", &v2),
+        ("28/v1.json", &scenario_28),
+    ]))
+    .await;
+    s.new_player().await;
+    s.new_player().await;
+    let end_day = &[r#"{"type":"end_day","decisions":[]}"#];
+    let (one, two) = (seq_uuid(1), seq_uuid(2));
+    s.seed_game(&SeedGame::on_fixture("g-old", &one, end_day));
+    s.seed_game(&SeedGame {
+        version: 2,
+        ..SeedGame::on_fixture("g-newest", &two, end_day)
+    });
+    s.seed_game(&SeedGame {
+        scenario_id: "28",
+        ..SeedGame::on_fixture("g-only-version", &one, end_day)
+    });
+    for id in ["g-old", "g-newest", "g-only-version"] {
+        s.db()
+            .execute(
+                "INSERT INTO debriefs (game_id, status, updated_at) VALUES (?1, 'not_needed', 0)",
+                [id],
+            )
+            .unwrap();
+    }
+    back_to(&s, 10);
+    s.remove_scenario("fixture/v1.json");
+    let s = s.restart().await;
+    let kept = ["g-newest", "g-only-version"];
+    assert_eq!(game_ids(&s, "SELECT id FROM games ORDER BY id"), kept);
+    for table in ["actions", "debriefs"] {
+        let query = format!("SELECT game_id FROM {table} ORDER BY game_id");
+        assert_eq!(game_ids(&s, &query), kept, "{table}");
+    }
+    assert_eq!(counts(&s), (2, 2, 2));
 }
 
 /// The game IDs `query` selects from `s`'s database.

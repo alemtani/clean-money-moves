@@ -31,6 +31,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0008_restart_ranked_cases.sql"),
     include_str!("../migrations/0009_sessions.sql"),
     include_str!("../migrations/0010_accounts.sql"),
+    include_str!("../migrations/0011_restart_old_versions.sql"),
 ];
 
 #[derive(Debug, Error)]
