@@ -4,7 +4,7 @@
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
 use super::insert_session;
-use crate::access::TEST_ACCOUNT;
+use crate::access::TEST_PLAYER;
 use crate::accounts::Alias;
 use crate::auth::{PlayerId, TokenHash};
 use crate::google::Identity;
@@ -136,30 +136,33 @@ pub fn email(conn: &Connection, player: &PlayerId) -> rusqlite::Result<Option<Op
     .optional()
 }
 
-/// Make `token_hash` the test account's only session, making the account the first time. With
-/// none, its sessions end and nobody can use it. Its games stay either way.
-pub fn set_test_account(
+/// Store a test account (`access.rs`) with a session. Its alias is "test account" and the next
+/// number: a player's alias can't have a space, so none has taken it.
+pub fn insert_test_account(
     conn: &mut Connection,
-    token_hash: Option<&TokenHash>,
+    player: &PlayerId,
+    token_hash: &TokenHash,
     now: i64,
 ) -> rusqlite::Result<()> {
-    let player = PlayerId(TEST_ACCOUNT.to_owned());
     let tx = conn.transaction()?;
-    tx.execute("DELETE FROM sessions WHERE player_id = ?1", [&player.0])?;
-    if let Some(token_hash) = token_hash {
-        tx.execute(
-            "INSERT INTO players (id, created_at) VALUES (?1, ?2) ON CONFLICT (id) DO NOTHING",
-            params![player.0, now],
-        )?;
-        // The alias has a space, which a player's can't, so it's never taken.
-        tx.execute(
-            "INSERT INTO accounts (player_id, google_sub, email, alias, created_at)
-             VALUES (?1, ?1, NULL, 'test account', ?2) ON CONFLICT (player_id) DO NOTHING",
-            params![player.0, now],
-        )?;
-        insert_session(&tx, token_hash, &player, now)?;
-    }
+    tx.execute(
+        "INSERT INTO players (id, created_at) VALUES (?1, ?2)",
+        params![player.0, now],
+    )?;
+    tx.execute(
+        "INSERT INTO accounts (player_id, google_sub, email, alias, created_at)
+         SELECT ?1, ?1, NULL, 'test account ' || COUNT(*), ?2 FROM players
+         WHERE id LIKE ?3 || '%'",
+        params![player.0, now, TEST_PLAYER],
+    )?;
+    insert_session(&tx, token_hash, player, now)?;
     tx.commit()
+}
+
+/// Delete every test account, with its sessions and games.
+pub fn delete_test_accounts(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute("DELETE FROM players WHERE id LIKE ?1 || '%'", [TEST_PLAYER])?;
+    Ok(())
 }
 
 /// What [`set_alias`] did.

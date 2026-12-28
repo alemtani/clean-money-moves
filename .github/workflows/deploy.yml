@@ -175,7 +175,7 @@ jobs:
             "$GOOGLE_CLIENT_ID" "$GOOGLE_CLIENT_SECRET" \
             | flyctl secrets import --stage --app "$FLY_APP"
 
-      # Whoever has the token is a tester, so a short one, which could be guessed, is refused. The
+      # Whoever has the token can make testers' accounts, so a short one, which could be guessed, is refused. The
       # list may have one address a line; Fly takes one line for each secret.
       - name: Stage the testers
         env:

@@ -6,11 +6,17 @@ use std::collections::HashSet;
 
 use rusqlite::Connection;
 
+use uuid::Uuid;
+
 use crate::auth::PlayerId;
 use crate::db::accounts;
 
-/// The test account's player. Not a UUID, so no other player can have the ID.
-pub const TEST_ACCOUNT: &str = "test-account";
+/// How a test account's player ID starts. Every other player's is a UUID, so none can look like one.
+pub const TEST_PLAYER: &str = "test-account";
+
+pub fn test_player(id: Uuid) -> PlayerId {
+    PlayerId(format!("{TEST_PLAYER}-{id}"))
+}
 
 /// `TESTER_EMAILS`: the accounts, by email address, with a tester's powers.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -41,7 +47,7 @@ impl Access {
     pub fn of(conn: &Connection, testers: &Testers, player: &PlayerId) -> rusqlite::Result<Access> {
         Ok(match accounts::email(conn, player)? {
             None => Access::Guest,
-            Some(_) if player.0 == TEST_ACCOUNT => Access::Tester,
+            Some(_) if player.0.starts_with(TEST_PLAYER) => Access::Tester,
             Some(Some(email)) if testers.include(&email) => Access::Tester,
             Some(_) => Access::SignedIn,
         })

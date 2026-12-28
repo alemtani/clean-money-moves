@@ -15,7 +15,7 @@ use tower_http::services::ServeDir;
 use crate::access::Testers;
 use crate::accounts::{get_account, patch_account};
 use crate::actions::post_action;
-use crate::auth::token_hash;
+use crate::auth::{TokenHash, token_hash};
 use crate::cases::list_cases;
 use crate::config::Config;
 use crate::db::{self, Db, DbError};
@@ -37,6 +37,8 @@ pub struct AppState {
     /// Sign-in; `None` when it isn't configured.
     pub google: Option<Arc<Google>>,
     pub testers: Arc<Testers>,
+    /// The hash of the token that makes test accounts; `None` when it isn't configured.
+    pub test_token: Option<TokenHash>,
     pub web_dir: Option<PathBuf>,
 }
 
@@ -57,17 +59,16 @@ pub enum StartupError {
 }
 
 /// Load the scenarios, open and migrate the database, record every scenario version, check
-/// that every game's version is deployed, set up the test account, start the grading sweeper, and build the router.
+/// that every game's version is deployed, clear the test accounts, start the grading sweeper, and
+/// build the router.
 pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
     check_web_dir(config.web_dir.as_deref())?;
     let scenarios = ScenarioStore::load_dir(&config.scenarios_dir)?;
     let db = Db::open(&config.database_path)?;
     record_versions(&db, &scenarios, deps.clock.now_ms())?;
     check_pinned_versions(&db, &scenarios)?;
-    let test_token = config.test_account_token.as_ref();
-    let test_token = test_token.map(|token| token_hash(&token.0));
-    let now = deps.clock.now_ms();
-    db.call_now(|conn| db::accounts::set_test_account(conn, test_token.as_ref(), now))?;
+    // So a changed test token ends what the old one opened, and test games don't pile up.
+    db.call_now(|conn| db::accounts::delete_test_accounts(conn))?;
     let google = config.google.as_ref().map(Google::new).transpose();
     let google = google.map_err(StartupError::BadGoogleUrl)?.map(Arc::new);
     let state = AppState {
@@ -77,6 +78,10 @@ pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
         grader: Arc::new(Grader::new(&config.jev)),
         google,
         testers: Arc::new(config.testers.clone()),
+        test_token: config
+            .test_account_token
+            .as_ref()
+            .map(|token| token_hash(&token.0)),
         web_dir: config.web_dir.clone(),
     };
     spawn_sweeper(&state, config.jev.sweep_every);
