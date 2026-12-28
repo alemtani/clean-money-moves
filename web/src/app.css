@@ -525,6 +525,12 @@ td .sub {
   border-left-color: var(--amber);
 }
 
+/* Above a game's screen, as wide as it. */
+.notice {
+  width: min(100% - 32px, 1148px);
+  margin: 16px auto 0;
+}
+
 /* An open client's decision for the day, under its card. */
 .decision {
   display: flex;
@@ -1592,6 +1598,7 @@ button.unfold {
 }
 .practice [data-lit],
 .practice .case-line,
+.notice:has(~ .practice),
 .app-bar:has(~ .practice) {
   position: relative;
   z-index: 11;

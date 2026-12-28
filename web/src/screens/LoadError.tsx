@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { GameId } from "../api/generated/GameId";
+import { useAccountState } from "../Account";
 import type { Go } from "../route";
 import { redirectFor } from "./redirect";
 import { errorMessage } from "./useLoaded";
@@ -15,6 +16,7 @@ export function LoadError({
   gameId: GameId;
   onOpen: Go;
 }) {
+  const { guest } = useAccountState();
   const redirect = redirectFor(cause, gameId);
   useEffect(() => {
     if (redirect !== null) onOpen(redirect.route, { replace: true, notice: redirect.notice });
@@ -23,7 +25,7 @@ export function LoadError({
   return (
     <main>
       <p role="alert">Couldn't load this game: {errorMessage(cause)}</p>
-      <a href="#/">Your cases</a>
+      <a href="#/">{guest ? "Guided practice" : "Your cases"}</a>
     </main>
   );
 }

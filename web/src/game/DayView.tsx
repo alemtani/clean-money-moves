@@ -52,6 +52,7 @@ export function DayView({
       <CaseLine
         header={view.case}
         startDay={status.state === "playing" && view.version === 0 ? status.day : null}
+        backToPractice={view.guide === null}
       />
       {status.state === "playing" && (
         <div className="inline-row">

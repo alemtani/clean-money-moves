@@ -11,7 +11,9 @@ import { TxnTable } from "../game/TxnTable";
 import { ScoreCard } from "../game/ScoreCard";
 import { OtherClients, Trail } from "../game/Trail";
 import { type Go, routeHash } from "../route";
+import { google, signIn, useAccountState } from "../Account";
 import { LoadError } from "./LoadError";
+import { StartOver } from "./StartOver";
 import { useCheckAgain } from "./useCheckAgain";
 import { useLoaded } from "./useLoaded";
 
@@ -69,15 +71,53 @@ export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }
         )}
       </Fold>
       {debrief.takeaways.length > 0 && <Takeaways takeaways={debrief.takeaways} />}
-      <p>
-        <a href={routeHash({ screen: "cases" })}>
-          {debrief.takeaways.length > 0 ? "Try a real case" : "Back to the cases"}
-        </a>
-      </p>
+      <WhatNext gameId={gameId} practised={debrief.takeaways.length > 0} onOpen={onOpen} />
     </main>
   );
 }
 
+/** Where to go from here: the cases, or for a guest, signing in for a real one or practice again. */
+function WhatNext({
+  gameId,
+  practised,
+  onOpen,
+}: {
+  gameId: GameId;
+  practised: boolean;
+  onOpen: Go;
+}) {
+  const { loading, guest } = useAccountState();
+  if (loading) return null;
+  if (guest) return <GuestNext gameId={gameId} onOpen={onOpen} />;
+  return (
+    <p>
+      <a href={routeHash({ screen: "cases" })}>
+        {practised ? "Try a real case" : "Back to the cases"}
+      </a>
+    </p>
+  );
+}
+
+function GuestNext({ gameId, onOpen }: { gameId: GameId; onOpen: Go }) {
+  const list = useLoaded(() => api.listCases());
+  const app = google;
+  const again = list.value?.cases.some((c) => c.game_id === gameId && c.can_start_over);
+  // Home starts practice again, now that it has no game.
+  const startOver = async () => {
+    await api.deleteGame(gameId);
+    onOpen({ screen: "cases" }, { replace: true });
+  };
+  return (
+    <div className="inline-row">
+      {app !== null && <button onClick={() => signIn(app)}>Sign in to play a real case</button>}
+      {again ? (
+        <StartOver label="Practice again" onConfirm={startOver} />
+      ) : (
+        list.value !== null && <a href={routeHash({ screen: "cases" })}>Guided practice</a>
+      )}
+    </div>
+  );
+}
 
 /** What to remember, after guided practice. */
 function Takeaways({ takeaways }: { takeaways: Takeaway[] }) {
