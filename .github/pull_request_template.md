@@ -22,7 +22,7 @@
 
 ### Refactor
 
-<!-- What was cleaned up after green (duplication, long functions, names, test helpers), with the commit. Tests stay green and keep their expected values; call out any deliberate API change. If nothing needed it, say why. -->
+<!-- What reading the whole diff as a reviewer found, and what was cleaned up after green (duplication, long functions, names, test helpers), with the commit. Tests stay green and keep their expected values; call out any deliberate API change. If nothing needed it, say why. -->
 
 ### Mutants
 
