@@ -47,7 +47,7 @@ test("the points show grading until the reasons are graded, then the score", asy
 
   await expect(page.getByRole("heading", { name: "Your score: 559" })).toBeVisible();
   await expect(status(page)).toHaveCount(0);
-  await expect(page.getByText("Earned 18 of 30: 500 + ⌊99 × 18 ÷ 30⌋ = 559.")).toBeVisible();
+  await expect(page.getByText("You earned 18 of 30 points.")).toBeVisible();
   await shot(page, "grading-ready", info.project.name);
 
   // The score is stored: opening the debrief again shows it at once.

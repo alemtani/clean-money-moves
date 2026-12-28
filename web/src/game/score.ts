@@ -1,13 +1,15 @@
 import type { Bracket } from "../api/generated/Bracket";
 import type { BracketRow } from "../api/generated/BracketRow";
+import type { ClientId } from "../api/generated/ClientId";
 import type { ClientPoints } from "../api/generated/ClientPoints";
+import type { GameView } from "../api/generated/GameView";
 import type { Grading } from "../api/generated/Grading";
 import type { Score } from "../api/generated/Score";
 
 // How the debrief shows the score the server sends (PRD §3.6): the bracket, each client's points
-// with the rule that set them, and the total, worked out in the rubric's own symbols.
+// beside how they were decided and the reason given, and the total.
 
-/** A number as the rubric writes it: at most two decimals, no trailing zeros. */
+/** Points as the debrief writes them: at most two decimals, no trailing zeros. */
 export function num(n: number): string {
   return String(Math.round(n * 100) / 100);
 }
@@ -26,31 +28,28 @@ export function bracketRange(row: BracketRow): string {
   return `${row.floor}–${row.floor + 99}`;
 }
 
-/** What the client's decision was and the rule that scored it, with its numbers: N is the days
- * the player could decide on, r the days left after a close, p the reason's credit. */
-export function pointsRule(c: ClientPoints, n: number): string {
+/** How the client was decided and what they turned out to be. */
+export function pointsRule(c: ClientPoints): string {
   switch (c.rule) {
     case "closed_innocent":
-      return (
-        `Closed on day ${c.day}, innocent: N + r × (1 + p) ÷ 2 = ` +
-        `${n} + ${c.days_left} × (1 + ${num(c.credit)}) ÷ 2`
-      );
+      return `Closed on day ${c.day}, innocent`;
     case "open_innocent":
-      return `Still open at the end, innocent: half points, N = ${n}`;
+      return "Still open at the end, innocent: half points";
     case "sar_on_innocent":
-      return `SAR on day ${c.day}, innocent: 0`;
+      return `SAR on day ${c.day}, innocent`;
     case "caught":
-      return `SAR on day ${c.day} caught them: 2N × p = 2 × ${n} × ${num(c.credit)}`;
+      return `SAR on day ${c.day} caught them`;
     case "closed_launderer":
-      return `Closed on day ${c.day}, the launderer: 0`;
+      return `Closed on day ${c.day}, the launderer`;
     case "launderer_open":
-      return "Never reported, the launderer: 0";
+      return "Never reported, the launderer";
   }
 }
 
-/** The total, worked out: "100 + ⌊99 × 19.2 ÷ 30⌋ = 163". */
-export function totalSum(score: Score, bracket: BracketRow): string {
-  return `${bracket.floor} + ⌊99 × ${num(score.earned)} ÷ ${num(score.max)}⌋ = ${score.total}`;
+/** The reason the player gave when they decided on `client`, or `null` if they never did. */
+export function reasonFor(view: GameView, client: ClientId): string | null {
+  const decided = [...view.resolved, ...view.sars].find((d) => d.client === client);
+  return decided?.reason ?? null;
 }
 
 /** The score once grading has stored it, or `null` while it's pending or failed. */
