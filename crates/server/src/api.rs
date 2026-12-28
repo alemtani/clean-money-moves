@@ -14,6 +14,32 @@ pub struct CreateSessionResponse {
     pub token: String,
 }
 
+/// The body of `POST /api/v1/sessions` that signs in. Without one, it makes a guest session.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SignInRequest {
+    /// The code Google sent the browser back with.
+    pub code: String,
+    /// The one-time secret (PKCE) the browser kept when it sent the player to Google.
+    pub code_verifier: String,
+    /// Where Google sent the browser back to. Google checks it's the address it was given.
+    pub redirect_uri: String,
+}
+
+/// `200` from `GET` and `PATCH /api/v1/account`. A guest's is `404`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Account {
+    pub alias: String,
+}
+
+/// The body of `PATCH /api/v1/account`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AccountChange {
+    pub alias: String,
+}
+
 /// `200` from `GET /api/v1/scenarios`. Never reveals a typology.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -70,7 +96,7 @@ pub struct ApiError {
 pub enum ErrorCode {
     /// `401`: missing, unknown or expired session token.
     Unauthorized,
-    /// `404`: no such scenario or game, or a game that belongs to someone else.
+    /// `404`: no such scenario or game, a game that belongs to someone else, or a guest's account.
     NotFound,
     /// `400`: a malformed request.
     BadRequest,
@@ -88,6 +114,12 @@ pub enum ErrorCode {
     FeedbackNotFailed,
     /// `409`: no feedback retries left.
     RetryLimit,
+    /// `400`: Google refused the sign-in's code (used, expired, or another browser's).
+    SignInRefused,
+    /// `503`: Google can't be reached, or sign-in isn't configured.
+    SignInUnavailable,
+    /// `409`: another account has the alias.
+    AliasTaken,
     /// `500`: something went wrong on the server. The message gives no details.
     Internal,
 }

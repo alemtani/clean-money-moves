@@ -71,7 +71,7 @@ Each ending reads the same in every case, in plain English. The backend holds th
 ### Non-functional
 1. **Fast:** any day loads in under 1 s. (Scenario 28 has about 740 transactions in total.)
 2. **Durable:** a game survives refresh, closing the tab and a server restart (PRD §5).
-3. **Authorized:** every API request except creating a session carries a session token, and a player can only see and act on their own games. Someone else's game ID gets `404`, exactly like an ID that doesn't exist (§6.3).
+3. **Authorized:** every API request except starting a session carries a session token, and a player can only see and act on their own games. Someone else's game ID gets `404`, exactly like an ID that doesn't exist (§6.3).
 4. **Hidden information never reaches the browser** before the debrief: the launderer, labels, *k*, future days and alert updates, each client's right decision, reason criteria and model answer, the walkthrough, and the score. This includes tampered requests (asking for day 9 on day 4 returns nothing new). The case list doesn't reveal typologies.
 5. **Mobile first:** playable on a phone (tabs, graph, table, alerts, decisions).
 6. **Debrief speed:** the deterministic debrief, the verdict, the bracket and the walkthrough show in under 1 s; they're rendered from stored data with no model involved. A game with no decision at all never calls a model, so its whole debrief, score included, is under 1 s.
@@ -97,7 +97,10 @@ Each ending reads the same in every case, in plain English. The backend holds th
 | Counting the days to guess the deadline | No total is ever shown, and scenarios have different *k*. |
 | Refresh, quit and come back | Resume the same screen with the day's unfinished decisions. The session token is kept on the device. |
 | Server restarts mid-game | Resume. Games are in durable storage. |
-| Browser storage cleared, or a different device | The session token and unfinished decisions are gone, so the server sees a new player with no games. The old games become unreachable, and the new player could replay a case. Accepted without accounts (§9). |
+| Browser storage cleared, or a different device | The session token and unfinished decisions are gone, so the server sees a new player with no games. The old games become unreachable, and the new player could replay a case. Signing in keeps games in the account instead. |
+| Signing in with a game in progress as a guest | The game moves into the account, unless the account already has one on that case: then the account's game stays and the guest's is dropped. Guest games on other devices stay there until someone signs in there. |
+| Cancelling at Google, or a sign-in that fails | Back on the case list as the same guest, with the game untouched. A failure says to try again. |
+| Google down or slow | Signing in says to try again later. Playing doesn't depend on it, and signed-in players stay signed in. |
 | Another player's game ID, guessed or shared | `404`, the same as a game that doesn't exist. Game IDs are random as well, but the check is ownership, not secrecy. |
 | Starting a case you've already played | `409` with your existing game's ID; the app opens it (resume, or the debrief). |
 | Same game open in two tabs | Each action carries the game version it was taken on. A stale action is rejected ("this game moved on in another tab") instead of ending a day twice (§6.4). |
@@ -224,12 +227,15 @@ server   axum JSON API + SQLite   ◄── JSON ──► · holds days 1..d, d
 
 ### 6.3 Player identity and authorization
 
-Every request is authorized, without accounts or sign-in (PRD keeps those out of scope).
+Every request is authorized. Anyone can play as a guest, and signing in with Google keeps their games in an account (PRD §5).
 
 - **Sessions.** On first launch the app calls `POST /api/v1/sessions` and gets a guest session: a new anonymous player, and a session token of 256 random bits, no personal data. The app keeps it on the device (browser storage now, secure storage in an app) and sends it as `Authorization: Bearer <token>` on every other request. The server stores only a SHA-256 hash of it. A session belongs to one player and expires after 90 days without a request; the case list then starts a new one.
 - **Ownership on every request.** The server resolves the token to its session's player, then looks a game up by game ID **and** player (`WHERE id = ? AND player_id = ?`). A game that belongs to someone else returns `404`, the same as one that doesn't exist, so IDs reveal nothing. Game IDs are random UUIDs, but security rests on the ownership check, not on IDs being secret.
 - **One game per scenario per player.** Starting a scenario you already have a game for returns `409` with that game's ID. This replaces the old "new game once this one expires" rule: with a case list, the loophole to close is replaying a case whose answer you know.
-- **Later, accounts.** An account would claim an existing player ID, so games carry over across devices. Nothing in the API changes except how the token is obtained.
+- **Signing in.** The app sends the player to Google with a random state and the fingerprint of a one-time secret it keeps in the tab (OAuth's authorization code flow with PKCE). Google sends them back with a code. The app checks the state and posts the code and the secret to `POST /sessions`; the server exchanges them with Google for an ID token, checks who issued it, that it's for this app and that it hasn't expired, and answers with a new session. The guest session the request came from ends, so its token is worth nothing afterwards.
+- **Accounts.** An account is a player with a Google ID, an email address and an alias. The first sign-in makes one, with an alias like `analyst-4821`. Aliases are 3 to 20 letters, numbers, hyphens and underscores, unique whatever the capitals, and can be changed. The email is stored and never sent to any browser.
+- **The guest's games.** Signing in moves the session's guest games into the account, except on a case the account already has a game on: that one is never replaced, and the guest's is dropped (§4).
+- **Signing out** ends the session. The app then starts a new guest one.
 - **CORS** allows only the app's own origin (and the Capacitor origin later).
 
 ### 6.4 API
@@ -238,7 +244,10 @@ All under `/api/v1/` (versioned: app-store clients lag behind the server). Every
 
 | Method and path | Does | Returns |
 |---|---|---|
-| `POST /api/v1/sessions` | Create a guest session, with a new anonymous player | `201`, `{ token }` |
+| `POST /api/v1/sessions` | No body: create a guest session, with a new anonymous player. `{ code, code_verifier, redirect_uri }` from Google: create a signed-in one; a guest session in `Authorization` ends and its games move in (§6.3) | `201`, `{ token }` · `400` `sign_in_refused` Google doesn't accept the code · `503` `sign_in_unavailable` Google can't be reached, or no Google app is set |
+| `DELETE /api/v1/sessions/current` | Sign out | `204` |
+| `GET /api/v1/account` | The signed-in player's account | `200`, `{ alias }` · `404` for a guest |
+| `PATCH /api/v1/account` | `{ alias }`: change the alias | `200`, `{ alias }` · `400` not a valid alias · `409` `alias_taken` · `404` for a guest |
 | `GET /api/v1/scenarios` | The case list: ID, title, bank, country, and this player's status and game ID for each; whether dev mode is on | `200` |
 | `POST /api/v1/scenarios/{scenario_id}/games` | Start a game on that scenario, pinned to its current version | `201`, `Location: /api/v1/games/{game_id}`, the game ID and the view · `409` with the existing game ID if this player already has one · `404` unknown scenario |
 | `GET /api/v1/games/{game_id}` | Read the game (resume) | `200` view with `ETag`, or `304 Not Modified` |
@@ -292,12 +301,13 @@ What `GET /games/{id}` and every action return. It's the whole visible state eac
 
 - `players`: ID, created. A player owns games.
 - `sessions`: token hash, player, created, last seen. A player can have several.
+- `accounts`: player, Google ID (unique), email, alias (unique, ignoring capitals), created. A guest is a player without one.
 - `scenario_versions`: scenario ID, version, content hash, loaded at. The server loads scenario files from `SCENARIOS_DIR` at startup (§6.9) and records each version here so games can pin to it. A game whose version is no longer deployed still replays: the content hash catches a mismatch, and old versions stay in the admin repository and the deployed directory.
 - `games`: ID, player, scenario ID and version, created, last action time. Unique on (player, scenario).
 - `actions`: game, sequence number (the version), idempotency key (unique per game), the action (a day's batch with its reasons, or give up), the stored response, time. The state is `apply` replayed over these.
 - `debriefs`: game; for grading, its status, the last failure's error, each graded decision's Jev probability with the dated snapshot that gave it, and the score (each client's points, total, with the total also in its own integer column so scores can be sorted and indexed), written once when every credit is in, and when the status last changed; for feedback, its status, attempts, the LLM output, error; times.
 
-Players inactive for 180 days are deleted with their games (a default; there's no personal data, this just keeps storage tidy).
+Players inactive for 180 days are deleted with their games (a default, to keep storage tidy).
 
 ### 6.7 Debrief
 
@@ -470,7 +480,7 @@ Tracked as GitHub issues.
 |---|---|---|---|
 | Server-rendered HTML (axum + htmx) | One language, less client code | Every slider move is a round trip; HTML can't serve a native app | Rust JSON API + React app |
 | Postgres | Scales out; richer queries for future play data | A database server to run for a tiny workload | SQLite now. The storage layer is small enough to move later. |
-| Real accounts and sign-in now | Cross-device games, real no-replay rule | Sign-up friction for a short game; PRD keeps accounts out of v1 | Anonymous player tokens, upgradeable to accounts (§6.3) |
+| Sign-in required to play | Cross-device games, real no-replay rule | Sign-up friction for a short game | Guests can play; signing in is optional (§6.3) |
 | Random scenario at start | Simplest; no list to design | Can't choose or come back to a case; a replay rule per random draw is awkward | Case list (§2) |
 | Scenarios authored in the database | Answers out of the code | Loses review in pull requests and CI lint; the content still needs a reviewed source | Files in a private admin repository (§6.9) |
 | Scenario files encrypted in this repository (e.g. sops or age), key as a secret | One repository; files versioned with the code | Diffs are unreadable in review; a leaked key opens every past version for good; contributors can't run real scenarios anyway | Private admin repository |
@@ -485,7 +495,7 @@ Tracked as GitHub issues.
 ## 9. Future extensions
 
 - **Case library with ratings and feedback:** players rate a case and leave comments after the debrief; the list could sort or filter by rating. Needs moderation and, for honest ratings, stronger identity.
-- **Accounts and cross-device play:** an account claims an anonymous player, so games follow you. Opens retry windows (replay a case after some time) and long-term progress.
+- **More with accounts:** other ways to sign in, retry windows (replay a case after some time) and long-term progress.
 - **Rate limits** on creating players and starting games, once there are real users.
 - **Scores and leaderboards:** only worth it once cheating against the public dataset is addressed (§5.3).
 - **SAR propagation to other banks,** so suspicion can be acted on without the full picture. Makes the non-hub typologies playable.

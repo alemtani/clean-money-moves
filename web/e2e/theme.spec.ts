@@ -19,7 +19,7 @@ const day = (page: Page) => page.getByRole("heading", { level: 2 });
 test("the app is called Clean Money Moves", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("Clean Money Moves");
-  await expect(page.getByRole("banner")).toHaveText("Clean Money Moves");
+  await expect(page.getByRole("banner")).toContainText("Clean Money Moves");
 });
 
 test("decorative markers stay out of accessible names", async ({ page }) => {

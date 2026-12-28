@@ -27,6 +27,10 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
+# The Google app players sign in with: a public ID, built into the page. Without one there's no
+# sign-in button.
+ARG GOOGLE_CLIENT_ID=
+ENV VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
 RUN npm run build
 
 FROM debian:trixie-slim

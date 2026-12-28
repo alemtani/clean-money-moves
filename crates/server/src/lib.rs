@@ -4,6 +4,7 @@
 //! Everything that depends only on the scenarios (loading, hashing, preparing the views'
 //! scenario parts) happens once in [`startup`]; requests only read the store.
 
+mod accounts;
 mod actions;
 pub mod api;
 pub mod app;
@@ -16,11 +17,12 @@ pub mod deps;
 pub mod error;
 mod etag;
 mod games;
+mod google;
 mod grading;
 mod sessions;
 pub mod store;
 
 pub use app::{AppState, StartupError, router, serve, startup};
-pub use config::{ApiKey, Config, ConfigError, JevConfig};
+pub use config::{ApiKey, Config, ConfigError, GoogleConfig, JevConfig};
 pub use deps::{Clock, Deps, IdSource};
 pub use store::{ContentHash, LoadedScenario, ScenarioStore, StoreError};

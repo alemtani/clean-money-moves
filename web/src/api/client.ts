@@ -1,5 +1,6 @@
 // The API client every screen goes through (DESIGN.md §6.3–6.4). It holds the session token,
 // adds the headers each request needs, and turns the responses a screen acts on into results.
+import type { Account } from "./generated/Account";
 import type { Action } from "./generated/Action";
 import type { ApiError } from "./generated/ApiError";
 import type { CaseList } from "./generated/CaseList";
@@ -9,6 +10,7 @@ import type { ErrorCode } from "./generated/ErrorCode";
 import type { GameId } from "./generated/GameId";
 import type { GameView } from "./generated/GameView";
 import type { ScenarioId } from "./generated/ScenarioId";
+import type { SignInRequest } from "./generated/SignInRequest";
 import type { StartGameResponse } from "./generated/StartGameResponse";
 
 export interface ClientOptions {
@@ -41,7 +43,19 @@ export type ActionResult =
   /** `422`: the rules refused the action, for this reason. */
   | { kind: "refused"; reason: string };
 
+export type AliasResult =
+  | { kind: "changed"; alias: string }
+  /** Taken, or not a valid alias, for this reason. */
+  | { kind: "refused"; reason: string };
+
 export interface ApiClient {
+  /** Finishes a sign-in. The session held now, if any, ends, and its games go to the account. */
+  signIn(request: SignInRequest): Promise<void>;
+  /** Ends this session. The next call starts a guest's. */
+  signOut(): Promise<void>;
+  /** The signed-in player's account, or none for a guest. */
+  getAccount(): Promise<Account | null>;
+  changeAlias(alias: string): Promise<AliasResult>;
   listCases(): Promise<CaseList>;
   startGame(scenarioId: ScenarioId): Promise<StartResult>;
   getGame(gameId: GameId): Promise<GameView>;
@@ -131,6 +145,45 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
   }
 
   return {
+    async signIn(request) {
+      const headers = new Headers({ "Content-Type": "application/json" });
+      const held = storage.getItem(TOKEN_KEY);
+      if (held !== null) headers.set("Authorization", `Bearer ${held}`);
+      const response = await doFetch(`${BASE}/sessions`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(request),
+      });
+      const { token } = (await ok(response)) as CreateSessionResponse;
+      storage.setItem(TOKEN_KEY, token);
+    },
+
+    async signOut() {
+      const response = await send("/sessions/current", { method: "DELETE" });
+      // A `401` had no session left to end.
+      if (!response.ok && response.status !== 401) throw await failure(response);
+      storage.removeItem(TOKEN_KEY);
+    },
+
+    async getAccount() {
+      // Without a session there's no account, and no need to start one to ask.
+      if (storage.getItem(TOKEN_KEY) === null) return null;
+      const response = await send("/account");
+      if (response.status === 404 || response.status === 401) return null;
+      return (await ok(response)) as Account;
+    },
+
+    async changeAlias(alias) {
+      const response = await send("/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ alias }),
+      });
+      if (response.status === 400 || response.status === 409)
+        return { kind: "refused", reason: (await errorBody(response)).message };
+      return { kind: "changed", alias: ((await ok(response)) as Account).alias };
+    },
+
     async listCases() {
       const response = await send("/scenarios");
       // An expired session starts over as a new one, instead of an error on the first screen.

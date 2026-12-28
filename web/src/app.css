@@ -35,16 +35,27 @@ main {
   animation: enter 220ms ease-out;
 }
 .app-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  justify-content: space-between;
   padding: 10px 16px;
+  background: #090c10;
+  border-bottom: 1px solid var(--line);
+}
+.app-name {
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--muted);
-  background: #090c10;
-  border-bottom: 1px solid var(--line);
 }
-.app-bar::before {
+.who {
+  font-size: 12px;
+  color: var(--muted);
+}
+.app-name::before {
   content: "◆  " / "";
   color: var(--accent);
 }
@@ -217,7 +228,35 @@ button.term:hover {
   color: var(--muted);
 }
 
-/* The briefing and help: over the screen, which stays dimmed behind. */
+.account form {
+  margin: 12px 0 20px;
+}
+.account label {
+  font-weight: 700;
+  color: var(--bright);
+}
+.account p {
+  margin: 4px 0 8px;
+}
+.account .muted {
+  color: var(--muted);
+}
+.account [role="alert"] {
+  color: var(--red);
+}
+.account input {
+  /* 16px or more, or a phone zooms in on focus. */
+  font: 16px var(--mono);
+  min-height: 40px;
+  min-width: 0;
+  padding: 0 10px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+/* The briefing, help and account: over the screen, which stays dimmed behind. */
 dialog {
   width: min(680px, calc(100% - 24px));
   max-height: calc(100% - 48px);

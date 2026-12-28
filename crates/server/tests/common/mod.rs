@@ -9,13 +9,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
 use serde_json::{Value, json};
-use server::{ApiKey, Clock, Config, Deps, IdSource, JevConfig, StartupError};
+use server::{ApiKey, Clock, Config, Deps, GoogleConfig, IdSource, JevConfig, StartupError};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 pub mod actions;
+pub mod google;
 pub mod jev;
 
 /// The fixture scenario file, as shipped.
@@ -138,6 +139,8 @@ pub struct Options {
     /// The Decisions API's URL, with an API key; `None` leaves the key unset, so every grading
     /// round fails without a request.
     pub jev: Option<String>,
+    /// Google's token URL; `None` leaves sign-in unconfigured.
+    pub google: Option<String>,
 }
 
 impl Default for Options {
@@ -148,6 +151,7 @@ impl Default for Options {
             scenarios: vec![("fixture/v1.json".into(), FIXTURE.into())],
             web: None,
             jev: None,
+            google: None,
         }
     }
 }
@@ -163,6 +167,7 @@ impl Options {
                 .collect(),
             web: None,
             jev: None,
+            google: None,
         }
     }
 
@@ -170,6 +175,14 @@ impl Options {
     pub fn with_jev(url: &str) -> Options {
         Options {
             jev: Some(url.to_owned()),
+            ..Options::default()
+        }
+    }
+
+    /// Dev mode off, the fixture, and sign-in through the token endpoint at `url`.
+    pub fn with_google(url: &str) -> Options {
+        Options {
+            google: Some(url.to_owned()),
             ..Options::default()
         }
     }
@@ -196,6 +209,7 @@ pub struct TestServer {
     dev_mode: bool,
     web: bool,
     jev: Option<String>,
+    google: Option<String>,
     clock: Arc<FixedClock>,
     ids: Arc<SeqIds>,
     task: JoinHandle<()>,
@@ -229,6 +243,7 @@ impl TestServer {
             dev_mode: opts.dev_mode,
             web,
             jev: opts.jev,
+            google: opts.google,
         };
         launch(dir, flags, clock, Arc::default()).await
     }
@@ -246,6 +261,7 @@ impl TestServer {
             dev_mode: self.dev_mode,
             web: self.web,
             jev: self.jev,
+            google: self.google,
         };
         launch(self.dir, flags, self.clock, self.ids).await
     }
@@ -265,6 +281,10 @@ impl TestServer {
 
     pub fn post(&self, path: &str) -> reqwest::RequestBuilder {
         self.client.post(self.url(path))
+    }
+
+    pub fn patch(&self, path: &str) -> reqwest::RequestBuilder {
+        self.client.patch(self.url(path))
     }
 
     pub fn delete(&self, path: &str) -> reqwest::RequestBuilder {
@@ -362,6 +382,7 @@ struct Flags {
     dev_mode: bool,
     web: bool,
     jev: Option<String>,
+    google: Option<String>,
 }
 
 async fn launch(
@@ -370,7 +391,12 @@ async fn launch(
     clock: Arc<FixedClock>,
     ids: Arc<SeqIds>,
 ) -> Result<TestServer, StartupError> {
-    let Flags { dev_mode, web, jev } = flags;
+    let Flags {
+        dev_mode,
+        web,
+        jev,
+        google,
+    } = flags;
     let config = Config {
         scenarios_dir: dir.path().join("scenarios"),
         database_path: dir.path().join("db.sqlite"),
@@ -384,6 +410,12 @@ async fn launch(
             timeout: std::time::Duration::from_secs(5),
             sweep_every: std::time::Duration::from_millis(10),
         },
+        google: google.clone().map(|token_url| GoogleConfig {
+            client_id: google::CLIENT_ID.into(),
+            client_secret: ApiKey(google::CLIENT_SECRET.into()),
+            token_url,
+            timeout: std::time::Duration::from_millis(500),
+        }),
     };
     let deps = Deps {
         clock: clock.clone(),
@@ -404,6 +436,7 @@ async fn launch(
         dev_mode,
         web,
         jev,
+        google,
         clock,
         ids,
         task,

@@ -113,7 +113,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - The browser only displays; Rust decides. Rust computes visibility, first appearances, daily totals and the state machine; the browser does slider filtering, grouping and layout. Game rules belong in `crates/game`, never in handlers or SQL.
 - One job, one place, at the earliest stage that has its inputs: extraction, lint, load, then the request. Each fact, check or guarantee has a single owner and others rely on it. Work that depends only on the scenario never runs per request.
 - Every response carries the whole visible view, no deltas, compressed. 28's largest view is about 15 KB compressed, and `ETag` with `304` avoids resending an unchanged one.
-- Every action needs `If-Match` (game version) and an `Idempotency-Key`; the key names the intent, so a seen key returns its stored response whatever the retry's `If-Match` or body. Anonymous bearer tokens, never in the URL; someone else's game is `404`. No rate limits in v1: a spend limit on the LLM key caps cost.
+- Every action needs `If-Match` (game version) and an `Idempotency-Key`; the key names the intent, so a seen key returns its stored response whatever the retry's `If-Match` or body. Bearer session tokens, never in the URL; someone else's game is `404`. No rate limits in v1: a spend limit on the LLM key caps cost.
 - A reason over 500 characters is `400` at the request, not a game rule in `apply`: a lower cap later must never stop a stored game from replaying. A missing or blank reason on a close or SAR is a game rule (`422`).
 - **Default.** The counterparty graph is plain SVG with its own layered layout, no graph library.
 - SQLite through `rusqlite`, one connection behind a mutex, on `spawn_blocking`. A shipped migration is never edited: a schema change is a new migration.
@@ -146,16 +146,18 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
   - The transaction table shows the latest day first, each day in time order.
   - Amounts use `Intl.NumberFormat("en-GB")` in their own currency; formatting only.
   - The reason box is capped at 500 with a counter; Close and SAR can't be set without a reason.
-  - The app retries an action only when no response came back, with the same key. A `5xx` is shown, and a `401` forgets the token.
+  - The app retries an action only when no response came back, with the same key. A `5xx` is shown, and a `401` forgets the token and goes to the case list.
   - The dev reset has a "Discard game" button on the case list, which learns dev mode from the list's `dev_mode`.
-  - The briefing and help are pop-ups (native `<dialog>`) over the screen, not screens of their own. Which one is open is kept in the history entry, not the hash, so Back closes it, a refresh keeps it open, and the screen under it keeps its route. A new game opens with the briefing over its opening day.
+  - The Google client ID is built into the page, since Google shows it to every player anyway. The server's copy is a deploy setting; both come from one GitHub variable. A deploy with neither the ID nor the secret has no sign-in, and one with only one of them stops before it reaches the running app.
+  - The browser keeps a sign-in's one-time secret itself, in the tab, so the server stores nothing until the sign-in succeeds.
+  - The briefing, help and account window are pop-ups (native `<dialog>`) over the screen, not screens of their own. Which one is open is kept in the history entry, not the hash, so Back closes it, a refresh keeps it open, and the screen under it keeps its route. A new game opens with the briefing over its opening day.
   - Help and word bubbles are static text in the app, the same for every case, so they need no game and give away none. They aren't scenario content, so they aren't authored in the admin repository. Nothing about them is kept in browser storage, which goes stale; hints belong to guided practice only.
 - **Track D:**
   - The server runs on Fly.io: one always-on machine with a volume for SQLite, a Docker image deployed from CI, and axum serving the built app from the same origin (no CORS until Capacitor). The host must not stand in the way of offline multiplayer later. An ordinary container moves hosts in an afternoon and holds WebSockets.
   - `crates/game` stays runnable on a phone with no server: no clock, disk, network or environment, and randomness only from a seed (CI's wasm32 build and `crates/game/clippy.toml`).
   - Scenario files go into the image at deploy from the admin repository's `main`. Only `scenarios/*/v*.json` are shipped, never configs, seeds or content. No build cache is exported, since a pull request's workflow can restore a public repository's cache. The deploy runs only from `main`, after CI.
   - The deployed app runs in dev mode while the game is in testing, so the owner can replay cases on a phone. Turn it off before the game opens to players. The risk is small: the reset deletes only the caller's own game.
-  - **Backups:** Fly volume snapshots, daily and kept 14 days, plus one before each deploy so a migration can be rolled back. SQLite runs in WAL mode. The database holds no personal data, so a backup kept with the host is enough for now.
+  - **Backups:** Fly volume snapshots, daily and kept 14 days, plus one before each deploy so a migration can be rolled back. SQLite runs in WAL mode. The only personal data is a signed-in player's Google ID and email, so backups stay with the host and are gone after 14 days.
 
 ## Verification (step 4 on)
 

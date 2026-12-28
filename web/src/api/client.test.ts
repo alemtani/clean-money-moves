@@ -142,6 +142,101 @@ describe("session token", () => {
   });
 });
 
+describe("signing in and out", () => {
+  const request = { code: "c", code_verifier: "v", redirect_uri: "https://app.example/" };
+  const signedIn = { status: 201, body: { token: "tok-2" } };
+
+  it("sends the code from the session held, then uses the new one", async () => {
+    const { api, calls, storage } = client([signedIn, cases]);
+
+    await api.signIn(request);
+    await api.listCases();
+
+    expect(calls[0]).toMatchObject({ method: "POST", path: "/api/v1/sessions", body: request });
+    expect(calls[0]?.headers.authorization).toBe("Bearer tok-1");
+    expect(storage.getItem(TOKEN_KEY)).toBe("tok-2");
+    expect(calls[1]?.headers.authorization).toBe("Bearer tok-2");
+  });
+
+  it("signs in without a session, making no guest first", async () => {
+    const { api, calls } = client([signedIn], { storage: memoryStorage() });
+
+    await api.signIn(request);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.headers.authorization).toBeUndefined();
+  });
+
+  it("keeps the guest session when the sign-in fails", async () => {
+    const { api, storage } = client([{ status: 400, body: apiError("sign_in_refused") }]);
+
+    await expect(api.signIn(request)).rejects.toMatchObject({ code: "sign_in_refused" });
+    expect(storage.getItem(TOKEN_KEY)).toBe("tok-1");
+  });
+
+  it("signs out by ending the session, and forgets it", async () => {
+    const { api, calls, storage } = client([{ status: 204 }]);
+
+    await api.signOut();
+
+    expect(calls[0]).toMatchObject({ method: "DELETE", path: "/api/v1/sessions/current" });
+    expect(storage.getItem(TOKEN_KEY)).toBeNull();
+  });
+
+  it("signs out of a session that has already expired", async () => {
+    const { api, storage } = client([unauthorized]);
+
+    await api.signOut();
+
+    expect(storage.getItem(TOKEN_KEY)).toBeNull();
+  });
+
+  it("keeps the session when signing out fails", async () => {
+    const { api, storage } = client([{ status: 500, body: apiError("internal") }]);
+
+    await expect(api.signOut()).rejects.toMatchObject({ status: 500 });
+    expect(storage.getItem(TOKEN_KEY)).toBe("tok-1");
+  });
+});
+
+describe("the account", () => {
+  it("is the signed-in player's", async () => {
+    const { api } = client([{ status: 200, body: { alias: "ada" } }]);
+    expect(await api.getAccount()).toEqual({ alias: "ada" });
+  });
+
+  it("is none for a guest or an expired session", async () => {
+    const { api } = client([{ status: 404, body: apiError("not_found") }, unauthorized]);
+    expect(await api.getAccount()).toBeNull();
+    expect(await api.getAccount()).toBeNull();
+  });
+
+  it("is none without a session, asking nothing", async () => {
+    const { api, calls } = client([], { storage: memoryStorage() });
+    expect(await api.getAccount()).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+
+  it("changes its alias, or says why not", async () => {
+    const { api, calls } = client([
+      { status: 200, body: { alias: "grace" } },
+      { status: 409, body: apiError("alias_taken") },
+      { status: 400, body: apiError("bad_request") },
+    ]);
+    expect(await api.changeAlias("grace")).toEqual({ kind: "changed", alias: "grace" });
+    expect(await api.changeAlias("ada")).toEqual({
+      kind: "refused",
+      reason: "alias_taken message",
+    });
+    expect(await api.changeAlias("x")).toEqual({ kind: "refused", reason: "bad_request message" });
+    expect(calls[0]).toMatchObject({
+      method: "PATCH",
+      path: "/api/v1/account",
+      body: { alias: "grace" },
+    });
+  });
+});
+
 describe("reads", () => {
   it("returns the case list", async () => {
     const list = { cases: [{ scenario_id: "fixture", title: "Five on Fixture Street" }] };

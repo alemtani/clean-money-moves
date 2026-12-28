@@ -11,8 +11,10 @@ use thiserror::Error;
 use game::GameId;
 use game::view::Score;
 
-use crate::auth::PlayerId;
+use crate::auth::{PlayerId, TokenHash};
 use crate::store::ContentHash;
+
+pub mod accounts;
 
 /// The schema's migrations, one file each in `crates/server/migrations/`, applied in order.
 /// `PRAGMA user_version` counts the ones applied. They're compiled into the binary, so a
@@ -28,6 +30,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0007_debriefs.sql"),
     include_str!("../migrations/0008_restart_ranked_cases.sql"),
     include_str!("../migrations/0009_sessions.sql"),
+    include_str!("../migrations/0010_accounts.sql"),
 ];
 
 #[derive(Debug, Error)]
@@ -138,7 +141,7 @@ fn migrate(conn: &mut Connection) -> Result<(), DbError> {
 pub fn insert_guest(
     conn: &mut Connection,
     id: &PlayerId,
-    token_hash: &[u8; 32],
+    token_hash: &TokenHash,
     now: i64,
 ) -> rusqlite::Result<()> {
     let tx = conn.transaction()?;
@@ -146,19 +149,34 @@ pub fn insert_guest(
         "INSERT INTO players (id, created_at) VALUES (?1, ?2)",
         params![id.0, now],
     )?;
-    tx.execute(
+    insert_session(&tx, token_hash, id, now)?;
+    tx.commit()
+}
+
+fn insert_session(
+    conn: &Connection,
+    token_hash: &TokenHash,
+    player: &PlayerId,
+    now: i64,
+) -> rusqlite::Result<()> {
+    conn.execute(
         "INSERT INTO sessions (token_hash, player_id, created_at, last_seen_at)
          VALUES (?1, ?2, ?3, ?3)",
-        params![token_hash, id.0, now],
+        params![token_hash, player.0, now],
     )?;
-    tx.commit()
+    Ok(())
+}
+
+pub fn delete_session(conn: &Connection, token_hash: &TokenHash) -> rusqlite::Result<()> {
+    conn.execute("DELETE FROM sessions WHERE token_hash = ?1", [token_hash])?;
+    Ok(())
 }
 
 /// The player of the session with this token hash, recorded as seen at `now`. A session last
 /// seen at `expired` or earlier has expired: it's `None`, like an unknown one.
 pub fn touch_session(
     conn: &Connection,
-    token_hash: &[u8; 32],
+    token_hash: &TokenHash,
     now: i64,
     expired: i64,
 ) -> rusqlite::Result<Option<PlayerId>> {
