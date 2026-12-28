@@ -4,6 +4,7 @@ import { CaseLine } from "../game/CaseLine";
 import type { DebriefView } from "../api/generated/DebriefView";
 import type { GameId } from "../api/generated/GameId";
 import type { GameView } from "../api/generated/GameView";
+import type { Takeaway } from "../api/generated/Takeaway";
 import type { Typology } from "../api/generated/Typology";
 import { DebriefFlow } from "../game/DebriefFlow";
 import { Fold } from "../game/Fold";
@@ -80,10 +81,30 @@ export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }
           />
         )}
       </Fold>
+      {debrief.takeaways.length > 0 && <Takeaways takeaways={debrief.takeaways} />}
       <p>
-        <a href={routeHash({ screen: "cases" })}>Back to the cases</a>
+        <a href={routeHash({ screen: "cases" })}>
+          {debrief.takeaways.length > 0 ? "Try a real case" : "Back to the cases"}
+        </a>
       </p>
     </main>
   );
 }
 
+
+/** What to remember, after guided practice. */
+function Takeaways({ takeaways }: { takeaways: Takeaway[] }) {
+  return (
+    <section aria-labelledby="takeaways">
+      <h3 id="takeaways">Before you go</h3>
+      <ul>
+        {takeaways.map((t) => (
+          <li key={t.title}>
+            <strong>{t.title}</strong>
+            <p>{t.text}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

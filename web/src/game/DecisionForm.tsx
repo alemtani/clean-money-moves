@@ -12,17 +12,20 @@ const PROMPT = { close: "What matches their card?", sar: "What looks wrong?" };
 
 /** One open client's decision for the day: Keep watching (EDD, the default), Close or Report (SAR), the last two with a
  * reason, capped at 500 with a counter. `sarElsewhere` names the client that already has today's
- * SAR, if another one has: one SAR a day. Nothing is sent until End day. */
+ * SAR, if another one has: one SAR a day. Nothing is sent until End day. `filled` is guided
+ * practice's: the choice is made already, only to read. */
 export function DecisionForm({
   client,
   choice,
   onChoice,
   sarElsewhere,
+  filled = false,
 }: {
   client: ClientView;
   choice: Choice;
   onChoice: (choice: Choice) => void;
   sarElsewhere: string | null;
+  filled?: boolean;
 }) {
   // The reason is kept while switching between Close and SAR.
   const reason = choice.kind === "edd" ? "" : choice.reason;
@@ -30,7 +33,7 @@ export function DecisionForm({
     onChoice(kind === "edd" ? EDD : { kind, reason: choice.kind === "edd" ? "" : choice.reason });
   const reasonId = `reason-${client.id}`;
   return (
-    <fieldset className="decision">
+    <fieldset className="decision" disabled={filled}>
       <legend>Your decision on {client.name}</legend>
       <div className="choices" role="radiogroup" aria-label={`Decision on ${client.name}`}>
         {KINDS.map(({ kind, label }) => (
@@ -55,7 +58,7 @@ export function DecisionForm({
           <label htmlFor={reasonId}>Why {choice.kind === "sar" ? "report" : "close"}</label>
           <textarea
             id={reasonId}
-            rows={3}
+            rows={filled ? 5 : 3}
             maxLength={REASON_MAX}
             placeholder={PROMPT[choice.kind]}
             value={reason}

@@ -10,6 +10,7 @@ import { ruleNames, singledOut } from "./alerts";
 import { clientDaily } from "./clients";
 import { clientSide, counterpartyList, type CounterpartyRow, type Total } from "./counterpartyList";
 import { type Direction, directionOf } from "./feed";
+import { isLit, type Lit, useLit } from "./lit";
 
 /** Rows shown before the rest of the day's fold into "N more today". */
 const ROWS = 8;
@@ -33,7 +34,11 @@ export function CounterpartyList({
   const [all, setAll] = useState(false);
   const home = view.case.home_currency;
   const list = counterpartyList(view, client, day);
-  const shown = all ? list.today : list.today.slice(0, ROWS);
+  const lit = useLit();
+  const partyLit = (row: CounterpartyRow) => lit(`counterparty:${row.name}`);
+  // A lit row past the fold opens it.
+  const unfolded = all || list.today.slice(ROWS).some((row) => isLit(partyLit(row)));
+  const shown = unfolded ? list.today : list.today.slice(0, ROWS);
   const more = list.today.length - shown.length;
   const totals = clientDaily(view, client.id).find((d) => d.day === day);
   const singled = singledOut(view, client.id, day);
@@ -43,6 +48,7 @@ export function CounterpartyList({
       {items.map((row) => (
         <PartyRow
           key={row.key}
+          lit={partyLit(row)}
           client={client}
           row={row}
           home={home}
@@ -61,7 +67,7 @@ export function CounterpartyList({
     <section className="parties" aria-labelledby="parties-title">
       <h4 id="parties-title">Who moved money {day === today ? "today" : `on day ${day}`}</h4>
       {totals && list.today.length > 0 && (
-        <p className="sub">
+        <p className="sub" {...lit("totals")}>
           {formatShort(totals.money_in_home, home)} in, {formatShort(totals.money_out_home, home)}{" "}
           out. Each row adds up every payment since day 1.
         </p>
@@ -86,7 +92,8 @@ export function CounterpartyList({
 
 /** One counterparty: which way the money went, how many payments and how much, and when the last
  * one was. `when` names the day shown: "today" or "that day". Red when a payment of theirs is
- * `singled` out; `rules` names the alerts that do, where the list isn't an alert's own. */
+ * `singled` out; `rules` names the alerts that do, where the list isn't an alert's own. `lit` marks
+ * the row guided practice lights. */
 export function PartyRow({
   client,
   row,
@@ -95,6 +102,7 @@ export function PartyRow({
   when,
   singled,
   rules = [],
+  lit,
 }: {
   client: ClientView;
   row: CounterpartyRow;
@@ -103,13 +111,14 @@ export function PartyRow({
   when: string;
   singled: ReadonlyMap<TxnId, unknown>;
   rules?: string[];
+  lit?: Lit;
 }) {
   const latest = row.payments[0]!;
   const count = row.payments.length;
   const alerted = row.payments.some((t) => singled.has(t.id));
   const ways = row.totals.map((t) => t.direction);
   return (
-    <li className={alerted ? "party alerted" : "party"}>
+    <li className={alerted ? "party alerted" : "party"} {...lit}>
       <details>
         <summary>
           <span className={`way ${ways.length > 1 ? "both" : ways[0]}`} aria-hidden="true">

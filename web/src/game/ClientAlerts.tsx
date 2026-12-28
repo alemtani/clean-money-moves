@@ -15,6 +15,7 @@ import {
   splitByDay,
 } from "./alerts";
 import { PartyRow, totalText } from "./CounterpartyList";
+import { isLit, type Lit, useLit } from "./lit";
 import { alertParties, type CounterpartyRow, type Total, totals } from "./counterpartyList";
 
 /** Rows shown in each group of an alert before the rest fold into "N more". */
@@ -76,8 +77,9 @@ function AlertItem({
   const mark = marker(alert, day);
   const name = ruleName(alert.rule);
   const last = latestUpdate(alert);
+  const lit = useLit()(`alert:${alert.rule}`);
   return (
-    <li className="alert" aria-label={`${name} alert`}>
+    <li className="alert" {...lit} aria-label={`${name} alert`}>
       <details>
         <summary>
           <strong>{shortText(last.rationale, view.case.home_currency)}</strong>
@@ -113,6 +115,10 @@ function AlertParties({
 }) {
   const { fresh, known } = alertParties(view, client, alert);
   const last = latestUpdate(alert).day;
+  const lit = useLit();
+  // The same counterparty may be in another alert's list, which stays dimmed.
+  const rowLit = (r: CounterpartyRow): Lit =>
+    isLit(lit(`alert:${alert.rule}`)) ? lit(`counted:${r.name}`) : {};
   const singled = new Map(alert.updates.flatMap((u) => u.singled_out).map((id) => [id, alert]));
   const group = (rows: CounterpartyRow[], title: string) =>
     rows.length > 0 && (
@@ -124,6 +130,7 @@ function AlertParties({
         )}
         rows={rows}
         home={view.case.home_currency}
+        unfolded={rows.slice(ROWS).some((r) => isLit(rowLit(r)))}
         row={(r) => (
           <PartyRow
             key={r.key}
@@ -133,6 +140,7 @@ function AlertParties({
             day={last}
             when={last === today ? "today" : `on day ${last}`}
             singled={singled}
+            lit={rowLit(r)}
           />
         )}
       />
@@ -150,16 +158,18 @@ function PartyGroup({
   totals,
   rows,
   home,
+  unfolded,
   row,
 }: {
   title: string | null;
   totals: Total[];
   rows: CounterpartyRow[];
   home: Currency;
+  unfolded: boolean;
   row: (r: CounterpartyRow) => ReactNode;
 }) {
   const [all, setAll] = useState(false);
-  const shown = all ? rows : rows.slice(0, ROWS);
+  const shown = all || unfolded ? rows : rows.slice(0, ROWS);
   const more = rows.length - shown.length;
   return (
     <div className="alert-parties">

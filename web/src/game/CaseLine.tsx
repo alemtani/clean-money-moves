@@ -14,7 +14,7 @@ export function CaseLine({
   const { open } = useOverlay();
   return (
     <>
-      <p className="inline-row">
+      <p className="inline-row case-line">
         <a href="#/">Your cases</a>
         <span>
           {header.title} · {header.bank_name} · home currency {header.home_currency}

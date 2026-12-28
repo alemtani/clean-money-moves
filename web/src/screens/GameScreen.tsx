@@ -7,6 +7,7 @@ import { DayView, EndDayButton } from "../game/DayView";
 import { GiveUp } from "../game/GiveUp";
 import { useEffect, useState } from "react";
 import { DecisionForm } from "../game/DecisionForm";
+import { Practice } from "../game/Practice";
 import { Verdict } from "../game/Verdict";
 import { clientName, staleNotice } from "../game/clients";
 import {
@@ -77,6 +78,34 @@ function Playing({
   );
   if (status.state === "ended")
     return <Verdict view={view} status={status} notice={stale} />;
+  const problems = (
+    <>
+      {stale}
+      {action.problem?.kind === "refused" && <p role="alert">{action.problem.reason}</p>}
+      {action.problem?.kind === "failed" && (
+        <p role="alert">Something went wrong: {action.problem.message}</p>
+      )}
+      {action.problem?.kind === "network" && (
+        <p role="alert">
+          No connection.{" "}
+          <button onClick={action.retry} disabled={action.pending}>
+            Try again
+          </button>
+        </p>
+      )}
+    </>
+  );
+  if (view.guide !== null)
+    return (
+      <Practice
+        key={view.version}
+        view={view}
+        steps={view.guide}
+        onEndDay={(decisions) => action.run({ type: "end_day", decisions })}
+        pending={action.pending}
+        problems={problems}
+      />
+    );
   const missing = missingReasons(view, today);
   const sar = sarToday(view, today);
   const everyone = closesEveryone(view, today);
@@ -102,19 +131,7 @@ function Playing({
           report one.
         </p>
       )}
-      {stale}
-      {action.problem?.kind === "refused" && <p role="alert">{action.problem.reason}</p>}
-      {action.problem?.kind === "failed" && (
-        <p role="alert">Something went wrong: {action.problem.message}</p>
-      )}
-      {action.problem?.kind === "network" && (
-        <p role="alert">
-          No connection.{" "}
-          <button onClick={action.retry} disabled={action.pending}>
-            Try again
-          </button>
-        </p>
-      )}
+      {problems}
     </>
   );
   const decision = (client: ClientView) => (

@@ -1575,3 +1575,91 @@ button.unfold {
 .score summary h3 {
   display: inline;
 }
+
+/* Guided practice: a sheet dims the page and takes every tap; the lit parts, the way out and the
+ * coach sit above it. */
+.dim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(5, 7, 10, 0.72);
+}
+.practice main {
+  /* Room to scroll the page's last part clear of the coach. */
+  padding-bottom: 70vh;
+  /* While it fades in, its lit parts would sit under the sheet. */
+  animation: none;
+}
+.practice [data-lit],
+.practice .case-line,
+.app-bar:has(~ .practice) {
+  position: relative;
+  z-index: 11;
+}
+.practice [data-lit] {
+  scroll-margin-top: 24px;
+  background-color: var(--panel);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+/* Centred in what the coach leaves of the screen, where its client is. */
+.practice .graph-panel[data-lit] {
+  scroll-margin-bottom: 320px;
+}
+/* A row has no padding of its own, so its light reaches past it. */
+.practice .alert[data-lit],
+.practice .parties .party[data-lit]:not(.alerted) {
+  outline-offset: 8px;
+  box-shadow: 0 0 0 8px var(--panel);
+}
+/* The strip of days would cut a light that reached past the button. */
+.practice .days [data-lit] {
+  outline-offset: -2px;
+}
+.practice [data-lit="decision"] {
+  max-width: 560px;
+}
+/* The whole form moves on, its controls included: they're filled in already. */
+.practice [data-lit="decision"] * {
+  pointer-events: none;
+}
+.practice .decision .choices label:has(input:checked) {
+  color: var(--bright);
+}
+.coach {
+  position: fixed;
+  z-index: 12;
+  inset: auto 0 0;
+  max-width: 640px;
+  max-height: 60vh;
+  overflow-y: auto;
+  margin: 0 auto;
+  padding: 14px 18px 18px;
+  background: var(--raised);
+  border: 1px solid var(--accent);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.6);
+}
+.coach h3 {
+  margin: 2px 0 6px;
+}
+.coach p {
+  margin: 0 0 8px;
+}
+.coach .progress {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.coach .question {
+  font-weight: 700;
+  color: var(--amber);
+}
+.coach > button {
+  width: 100%;
+}
