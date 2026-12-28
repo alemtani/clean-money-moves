@@ -8,10 +8,11 @@ use thiserror::Error;
 
 use crate::model::Scenario;
 
-/// Every format version this loader can read. Old versions stay readable: games are pinned to
-/// the scenario version they started on. The exception is the switch to the senior analyst
-/// game: until it ships, a format change reads the old format only until the admin repository
-/// has the new one, then drops it and wipes its games (DECISIONS.md, "Contract (M0)").
+/// Every format version this loader can read: every one a live scenario file uses, since games are
+/// pinned to the version they started on. A file in an older one is converted to [`Scenario`] as
+/// it's loaded, so the rest of the code knows one shape. A format is dropped only when a change of
+/// game flow clears its games. Formats 1 to 6 have no live file or game left (DECISIONS.md,
+/// "Contract (M0)").
 pub const SUPPORTED_FORMAT_VERSIONS: &[u32] = &[7];
 
 #[derive(Debug, Error, PartialEq)]

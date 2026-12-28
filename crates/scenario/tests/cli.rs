@@ -81,3 +81,31 @@ fn no_files_is_a_usage_error() {
     let out = run(&[]);
     assert_eq!(out.status.code(), Some(2));
 }
+
+#[test]
+fn load_only_passes_an_old_file_that_todays_lint_would_refuse() {
+    // A live file can't be edited, so a check added after it shipped can't apply to it.
+    let old = broken_copy(|t| t.replace(r#""max_sars": 2"#, r#""max_sars": 0"#));
+    assert_eq!(run(&[&old.path]).status.code(), Some(1));
+    let out = run(&[Path::new("--load-only"), &old.path]);
+    assert!(out.status.success(), "{}", stdout(&out));
+    assert_eq!(stdout(&out), format!("ok   {}\n", old.path.display()));
+}
+
+#[test]
+fn load_only_fails_a_file_the_server_could_not_load() {
+    let bad = broken_copy(|t| t.replace(r#""format_version": 7"#, r#""format_version": 8"#));
+    let out = run(&[Path::new("--load-only"), &bad.path]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        stdout(&out).contains("format version 8"),
+        "{}",
+        stdout(&out)
+    );
+}
+
+#[test]
+fn load_only_with_no_files_is_a_usage_error() {
+    let out = run(&[Path::new("--load-only")]);
+    assert_eq!(out.status.code(), Some(2));
+}
