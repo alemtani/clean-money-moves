@@ -59,6 +59,21 @@ pub struct CaseListItem {
     pub status: CaseStatus,
     /// This player's game on the case, if they have one.
     pub game_id: Option<GameId>,
+    /// The ended game's score, or where it stands. Left out until the game ends, so no list sent
+    /// during play mentions one, and while an ended game's grading hasn't started: opening its
+    /// debrief starts it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub score: Option<CaseScore>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CaseScore {
+    /// The score, or why there isn't one yet, in words.
+    pub text: String,
+    /// How long until the app asks for the list again; `null` once the score is in.
+    pub check_again_ms: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

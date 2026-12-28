@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { api } from "../api";
 import { CaseLine } from "../game/CaseLine";
 import type { DebriefView } from "../api/generated/DebriefView";
@@ -12,8 +11,8 @@ import { TxnTable } from "../game/TxnTable";
 import { ScoreCard } from "../game/ScoreCard";
 import { OtherClients, Trail } from "../game/Trail";
 import { type Go, routeHash } from "../route";
-import { GRADING_POLL_MS } from "../game/score";
 import { LoadError } from "./LoadError";
+import { useCheckAgain } from "./useCheckAgain";
 import { useLoaded } from "./useLoaded";
 
 const TYPOLOGIES: Record<Typology, string> = {
@@ -32,28 +31,16 @@ const TYPOLOGIES: Record<Typology, string> = {
  * score, the graph and the payments. */
 export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }) {
   const loaded = useLoaded(() => Promise.all([api.getGame(gameId), api.getDebrief(gameId)]));
-  // The reasons' grading starts when the game ends; ask again while it's pending.
-  const pending = loaded.value?.[1].grading.status === "pending";
-  const { set } = loaded;
-  useEffect(() => {
-    if (!pending) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      api.getDebrief(gameId).then(
-        (debrief) => live && set((value) => value && [value[0], debrief]),
-        // A failed poll leaves the page as it is; the next opening asks again.
-        () => undefined,
-      );
-    }, GRADING_POLL_MS);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [pending, loaded.value, gameId, set]);
+  const { value, set } = loaded;
+  useCheckAgain(
+    value?.[1].check_again_ms ?? null,
+    () => api.getDebrief(gameId),
+    (debrief) => set((v) => v && [v[0], debrief]),
+  );
   if (loaded.error !== null)
     return <LoadError cause={loaded.cause} gameId={gameId} onOpen={onOpen} />;
-  if (loaded.value === null) return <main>Loading…</main>;
-  const [game, debrief] = loaded.value;
+  if (value === null) return <main>Loading…</main>;
+  const [game, debrief] = value;
   // Names for the debrief's rows: the game's clients, and the debrief's counterparties, which
   // reach the cash-out day.
   const names: GameView = { ...game, counterparties: debrief.counterparties };

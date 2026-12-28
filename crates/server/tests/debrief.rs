@@ -131,6 +131,7 @@ async fn the_whole_debrief_is_served() {
             "bracket",
             "brackets",
             "cash_out",
+            "check_again_ms",
             "counterparties",
             "flow",
             "game_id",

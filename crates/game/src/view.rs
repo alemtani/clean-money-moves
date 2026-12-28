@@ -404,6 +404,8 @@ pub struct DebriefView {
     pub grading: Grading,
     /// What to remember, after guided practice. Empty for a ranked case.
     pub takeaways: Vec<Takeaway>,
+    /// How long until the app asks for the debrief again; `null` once the score is in.
+    pub check_again_ms: Option<u32>,
 }
 
 /// The grading of the reasons (DESIGN.md §6.7), run when the debrief is opened: one Jev request
@@ -419,8 +421,21 @@ pub enum Grading {
     Pending,
     /// Every credit is in.
     Ready { score: Score },
-    /// The last round failed. Opening the debrief again later runs another.
+    /// The last round failed. The server runs another in its own time.
     Failed,
+}
+
+impl Grading {
+    /// How long the app waits before asking for the score again: about as long as a round takes,
+    /// or, after a failure, about as long as the server waits to run another. `None` once the
+    /// score is in, since it never changes.
+    pub fn check_again_ms(&self) -> Option<u32> {
+        match self {
+            Grading::NotNeeded { .. } | Grading::Ready { .. } => None,
+            Grading::Pending => Some(1_000),
+            Grading::Failed => Some(30_000),
+        }
+    }
 }
 
 /// The launderer's days, with the player's own moves on them, in words (PRD §3.9).

@@ -51,4 +51,8 @@ grading: Grading,
 /**
  * What to remember, after guided practice. Empty for a ranked case.
  */
-takeaways: Array<Takeaway>, };
+takeaways: Array<Takeaway>, 
+/**
+ * How long until the app asks for the debrief again; `null` once the score is in.
+ */
+check_again_ms: number | null, };

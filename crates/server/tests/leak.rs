@@ -14,7 +14,7 @@ use std::path::Path;
 use common::actions::{act, actions_path, close, decide, end_day, file_sar, give_up, key};
 use common::{TestServer, seq_uuid};
 use game::Outcome;
-use game::leak::{LeakScanner, Moment};
+use game::leak::{Leak, LeakScanner, Moment};
 use serde_json::{Value, json};
 
 fn on_day(day: u8) -> Moment {
@@ -117,10 +117,15 @@ impl Played {
         let (status, body) = text(self.get(&game).await).await;
         assert_eq!(status, 200);
         self.assert_clean("GET game", &body, moment);
-        // The case list never shows game data, so it's held to the strictest moment.
+        // The case list never shows game data, so it's held to the strictest moment. The one
+        // exception is an ended game's score.
         let (status, body) = text(self.get("/api/v1/scenarios").await).await;
         assert_eq!(status, 200);
-        self.assert_clean("case list", &body, on_day(1));
+        let allowed = match moment {
+            Moment::Playing { .. } => vec![],
+            Moment::Ended { .. } => vec![Leak::Score],
+        };
+        assert_eq!(self.scanner.scan(&body, on_day(1)), allowed, "{body}");
         self.probe_debrief(&game, moment).await;
         self.probe_stale_version(moment).await;
         self.reject(refused_at(moment), moment).await;
