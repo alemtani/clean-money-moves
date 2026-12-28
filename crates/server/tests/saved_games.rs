@@ -1,11 +1,12 @@
 //! Games already saved keep working (DECISIONS.md, "Contract (M0)"): every game in
-//! `fixtures/saved-games/` still opens as it stood, on its own frozen case file, with a newer
-//! version of the case deployed beside it.
+//! `fixtures/saved-games/` still opens as it stood, and plays on if it hasn't ended, on its own
+//! frozen case file, with a newer version of the case deployed beside it.
 
 mod common;
 
 use std::path::{Path, PathBuf};
 
+use common::actions::{act, end_day};
 use common::{Options, SeedGame, TestServer, seq_uuid, status_and_json};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -41,8 +42,9 @@ fn standing(view: &Value) -> Value {
     json!([status["state"], day, status["outcome"]])
 }
 
-/// Store `game` as the only game on `scenario`, deploy a newer version, and open the game.
-async fn assert_still_opens(scenario: &str, game: &SavedGame) {
+/// Store `game` as the only game on `scenario`, deploy a newer version, open the game and, if it's
+/// still in play, end a day.
+async fn assert_still_works(scenario: &str, game: &SavedGame) {
     let s = TestServer::start_with(Options::with_files(&[("fixture/v1.json", scenario)])).await;
     let token = s.new_player().await;
     let actions: Vec<String> = game.actions.iter().map(Value::to_string).collect();
@@ -74,10 +76,16 @@ async fn assert_still_opens(scenario: &str, game: &SavedGame) {
         "{}'s debrief",
         game.name
     );
+
+    if game.status == "playing" {
+        let tag = format!("\"v{}\"", game.actions.len());
+        let played = act(&s, &token, "g-1", &tag, &seq_uuid(99), &end_day()).await;
+        assert_eq!(played.status(), 200, "{}'s next day", game.name);
+    }
 }
 
 #[tokio::test]
-async fn every_saved_game_still_opens_as_it_stood() {
+async fn every_saved_game_still_opens_as_it_stood_and_plays_on() {
     let folders = folders();
     assert!(!folders.is_empty());
     for folder in folders {
@@ -85,7 +93,7 @@ async fn every_saved_game_still_opens_as_it_stood() {
         let games: Vec<SavedGame> = serde_json::from_str(&read("games.json")).unwrap();
         assert!(!games.is_empty(), "{}", folder.display());
         for game in &games {
-            assert_still_opens(&read("scenario.json"), game).await;
+            assert_still_works(&read("scenario.json"), game).await;
         }
     }
 }
