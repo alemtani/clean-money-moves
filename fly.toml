@@ -8,6 +8,7 @@ primary_region = "iad"
 
 [env]
   DATABASE_PATH = "/data/game.sqlite"
+  METRICS_PORT = "9091"
 
 [mounts]
   source = "game_data"
@@ -30,6 +31,12 @@ primary_region = "iad"
     interval = "15s"
     timeout = "2s"
     grace_period = "10s"
+
+# Fly reads the metrics every 15 seconds and shows them in its Grafana (DESIGN.md §6.11). No
+# service names this port, so it isn't reachable from the internet.
+[metrics]
+  port = 9091
+  path = "/metrics"
 
 [[vm]]
   size = "shared-cpu-1x"

@@ -25,6 +25,7 @@ use crate::error::ApiErrorResponse;
 use crate::games::{delete_game, get_game, start_game};
 use crate::google::Google;
 use crate::grading::{Grader, spawn_sweeper};
+use crate::metrics;
 use crate::sessions::{create_session, delete_session};
 use crate::store::{ScenarioStore, StoreError};
 
@@ -58,10 +59,18 @@ pub enum StartupError {
     MissingWebApp(PathBuf),
 }
 
+/// What the process serves, each on its own port.
+pub struct Servers {
+    /// The API and the web app, for players.
+    pub app: Router,
+    /// `GET /metrics` (`metrics.rs`), for the host only: its port is never public.
+    pub metrics: Router,
+}
+
 /// Load the scenarios, open and migrate the database, record every scenario version, check
 /// that every game's version is deployed, clear the test accounts, start the grading sweeper, and
-/// build the router.
-pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
+/// build the routers.
+pub fn startup(config: &Config, deps: Deps) -> Result<Servers, StartupError> {
     check_web_dir(config.web_dir.as_deref())?;
     let scenarios = ScenarioStore::load_dir(&config.scenarios_dir)?;
     let db = Db::open(&config.database_path)?;
@@ -85,7 +94,10 @@ pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
         web_dir: config.web_dir.clone(),
     };
     spawn_sweeper(&state, config.jev.sweep_every);
-    Ok(router(state))
+    Ok(Servers {
+        metrics: metrics::router(state.clone()),
+        app: router(state),
+    })
 }
 
 /// A configured web app must have its `index.html`, so a wrong `WEB_DIR` stops startup instead

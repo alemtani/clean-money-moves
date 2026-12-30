@@ -24,6 +24,7 @@ thiserror.workspace = true
 getrandom = "0.4.3"
 openidconnect = { version = "4.1", default-features = false }
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
+prometheus = { version = "0.14.0", default-features = false }
 chrono = { version = "0.4", default-features = false }
 
 [dev-dependencies]

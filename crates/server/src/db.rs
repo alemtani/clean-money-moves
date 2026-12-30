@@ -431,6 +431,38 @@ pub fn insert_action(conn: &Connection, game: &OwnedGame, new: &NewAction) -> ru
     Ok(())
 }
 
+/// How far a stored game got, as the metrics count it (Unix ms).
+pub struct PlayedGame {
+    pub player: PlayerId,
+    pub scenario: ScenarioId,
+    /// When its first day was ended.
+    pub started_at: Option<i64>,
+    /// When it ended, unless the player gave up.
+    pub finished_at: Option<i64>,
+}
+
+/// Every game. An ended one has its `debriefs` row, stored with the action that ended it.
+pub fn played_games(conn: &Connection) -> rusqlite::Result<Vec<PlayedGame>> {
+    conn.prepare(
+        "SELECT g.player_id, g.scenario_id,
+                (SELECT created_at FROM actions
+                 WHERE game_id = g.id AND seq = 1 AND action ->> 'type' = 'end_day'),
+                (SELECT g.last_action_at FROM debriefs
+                 WHERE game_id = g.id AND NOT EXISTS (
+                     SELECT 1 FROM actions WHERE game_id = g.id AND action ->> 'type' = 'give_up'))
+         FROM games g",
+    )?
+    .query_map([], |r| {
+        Ok(PlayedGame {
+            player: PlayerId(r.get(0)?),
+            scenario: ScenarioId::new(r.get::<_, String>(1)?),
+            started_at: r.get(2)?,
+            finished_at: r.get(3)?,
+        })
+    })?
+    .collect()
+}
+
 /// A game's grading as stored (DESIGN.md §6.6): its status, the score's JSON once every credit
 /// is in, and when the status last changed.
 #[derive(Debug, Clone, PartialEq, Eq)]

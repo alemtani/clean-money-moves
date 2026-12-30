@@ -47,10 +47,17 @@ impl Access {
     pub fn of(conn: &Connection, testers: &Testers, player: &PlayerId) -> rusqlite::Result<Access> {
         Ok(match accounts::email(conn, player)? {
             None => Access::Guest,
-            Some(_) if player.0.starts_with(TEST_PLAYER) => Access::Tester,
-            Some(Some(email)) if testers.include(&email) => Access::Tester,
-            Some(_) => Access::SignedIn,
+            Some(email) => Access::of_account(testers, player, email.as_deref()),
         })
+    }
+
+    /// The level of a `player` with an account, by its email if that was verified.
+    pub fn of_account(testers: &Testers, player: &PlayerId, email: Option<&str>) -> Access {
+        match email {
+            _ if player.0.starts_with(TEST_PLAYER) => Access::Tester,
+            Some(email) if testers.include(email) => Access::Tester,
+            _ => Access::SignedIn,
+        }
     }
 
     /// Whether the player may play a case that is `practice`, or ranked if not.

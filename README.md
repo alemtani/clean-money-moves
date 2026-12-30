@@ -45,7 +45,7 @@ mkdir -p /tmp/ftml/scenarios/fixture && cp fixtures/scenarios/fixture/v1.json /t
 SCENARIOS_DIR=/tmp/ftml/scenarios DATABASE_PATH=/tmp/ftml/db.sqlite cargo run -p server
 ```
 
-`PORT` (default 8080) is optional. The fixture is a ranked case, which a guest can't play: start the server with `TEST_ACCOUNT_TOKEN=dev`, and each `curl localhost:8080/api/v1/sessions --json '{"test_token":"dev"}'` makes a new tester's account and returns its session token. To play as it in the browser, run `localStorage.setItem("ftml.playerToken", "<token>")` in the console and reload.
+`PORT` (default 8080) is optional, and so is `METRICS_PORT`, which serves the host's metrics at `/metrics` (docs/DESIGN.md §6.11). The fixture is a ranked case, which a guest can't play: start the server with `TEST_ACCOUNT_TOKEN=dev`, and each `curl localhost:8080/api/v1/sessions --json '{"test_token":"dev"}'` makes a new tester's account and returns its session token. To play as it in the browser, run `localStorage.setItem("ftml.playerToken", "<token>")` in the console and reload.
 
 The production container serves the built web app and the API from one origin. To run it on the fixture, with the database kept in `/tmp/ftml/data` across restarts:
 

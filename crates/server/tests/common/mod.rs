@@ -211,6 +211,7 @@ impl Options {
 /// The app, running on a local port.
 pub struct TestServer {
     base: String,
+    metrics_base: String,
     client: reqwest::Client,
     dir: TempDir,
     testers: Option<String>,
@@ -293,6 +294,12 @@ impl TestServer {
 
     pub fn get(&self, path: &str) -> reqwest::RequestBuilder {
         self.client.get(self.url(path))
+    }
+
+    /// The metrics page, from its own port.
+    pub async fn metrics(&self) -> reqwest::Response {
+        let url = format!("{}/metrics", self.metrics_base);
+        self.client.get(url).send().await.unwrap()
     }
 
     /// A `GET` as the player holding `token`.
@@ -465,16 +472,22 @@ async fn launch(
         clock: clock.clone(),
         ids: ids.clone(),
     };
-    let app = server::startup(&config, deps)?;
+    let servers = server::startup(&config, deps)?;
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
+    let metrics_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let metrics_base = format!("http://{}", metrics_listener.local_addr().unwrap());
+    // One task, so stopping it stops both.
     let task = tokio::spawn(async move {
-        server::serve(listener, app, std::future::pending())
-            .await
-            .unwrap();
+        tokio::try_join!(
+            server::serve(listener, servers.app, std::future::pending()),
+            server::serve(metrics_listener, servers.metrics, std::future::pending()),
+        )
+        .unwrap();
     });
     Ok(TestServer {
         base,
+        metrics_base,
         client: reqwest::Client::new(),
         dir,
         testers,

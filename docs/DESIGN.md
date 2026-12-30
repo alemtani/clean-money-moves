@@ -508,6 +508,25 @@ One fixed run through a case, the same for everyone, that teaches a new player t
 - **A guest has no case list.** Opening the app starts practice, with its briefing over the first day. Coming back resumes it, or opens its debrief once it's over, which ends with signing in for a real case and practising again. If practice is started in two tabs at once, both open the one game.
 - **Lint** (`guide`) refuses a guide whose days don't run on from the opening day or go past the last day to act, with a day without steps or no takeaways, whose last day doesn't report the launderer, or whose steps light something that isn't on the page that day, decide wrongly, or say "launderer".
 
+### 6.11 Metrics
+
+`GET /metrics` on `METRICS_PORT`, a port of its own that no public address reaches, answers in Prometheus's text format. Fly reads it every 15 seconds and shows it in Grafana. It holds totals only: nothing says who a player is or anything about a case's answer.
+
+`game_players{step, window}` is how many players reached a step, all time (`all`) and in the last 7 days (`7d`):
+
+| Step | Who is in it |
+|---|---|
+| `practice_started` | players who ended their first day of practice |
+| `practice_finished` | players whose practice game ended |
+| `signed_in` | players with an account |
+| `ranked_started` | players who ended their first day of a ranked case |
+| `ranked_finished` | players whose ranked game ended any way except giving up |
+
+- **They're counted from the stored games and accounts** each time they're read, so nothing is stored for them. Practising again deletes the old game, so that player counts as unfinished until they finish again.
+- **Starting means ending a day:** opening the app starts a guest's practice by itself (§6.10), so counting games would count every visit.
+- **A player counts once a step,** however many ranked cases they play. A guest who signs in stays one player.
+- **Testers and test accounts are left out,** by the tester list now, so a new tester's earlier games leave the counts too.
+
 ## 7. Open items
 
 Tracked as GitHub issues.
