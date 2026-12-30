@@ -1,10 +1,9 @@
 //! Building the game view (DESIGN.md §6.5) from a game and its scenario.
 //!
 //! Work that depends only on the scenario (the case header, the client cards, what each alert
-//! counted) is done once, in
-//! [`Prepared::new`]. Each request does only what depends on the game: one [`visible_to`] call
-//! for the day and the open clients, and the status, SARs, banner and resolved clients from the
-//! state.
+//! counted) is done once, in [`Prepared::new`]. Each request does only what depends on the game: one
+//! [`visible_to`] call for the day and the open clients, and the status, SARs, banner and resolved
+//! clients from the state.
 
 use std::collections::{BTreeMap, HashMap};
 
