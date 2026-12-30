@@ -3,11 +3,11 @@ import type { DebriefView } from "../api/generated/DebriefView";
 import type { GameView } from "../api/generated/GameView";
 import type { Score } from "../api/generated/Score";
 import { clientName } from "./clients";
-import { bracketName, bracketRange, gradedScore, num, pointsRule, reasonFor } from "./score";
+import { bracketName, bracketRange, creditLine, gradedScore, num, pointsRule, reasonFor } from "./score";
 
 /** The score (PRD §3.6), which opens to its parts: the bracket the catch set, among every bracket
- * the case has, then, once the reasons are graded, each reason beside the points its client
- * earned, and the points in all. */
+ * the case has, then, once the reasons are graded, each reason and its credit beside the points
+ * its client earned, and the points in all. */
 export function ScoreCard({ view, debrief }: { view: GameView; debrief: DebriefView }) {
   const { bracket, brackets, grading } = debrief;
   const score = gradedScore(grading);
@@ -36,7 +36,7 @@ export function ScoreCard({ view, debrief }: { view: GameView; debrief: DebriefV
           })}
         </tbody>
       </table>
-        {score !== null && <Points view={view} score={score} />}
+        {score !== null && <Points view={view} score={score} max={debrief.client_max_points} />}
       </details>
       {score === null && (
         <p role="status" className="grading">
@@ -53,12 +53,12 @@ export function ScoreCard({ view, debrief }: { view: GameView; debrief: DebriefV
   );
 }
 
-function Points({ view, score }: { view: GameView; score: Score }) {
+function Points({ view, score, max }: { view: GameView; score: Score; max: number }) {
   return (
     <>
       <ul aria-label="Points by client" className="plain points">
         {score.clients.map((c) => (
-          <PointsRow key={c.client} view={view} points={c} />
+          <PointsRow key={c.client} view={view} points={c} max={max} />
         ))}
       </ul>
       <p>
@@ -68,17 +68,20 @@ function Points({ view, score }: { view: GameView; score: Score }) {
   );
 }
 
-function PointsRow({ view, points }: { view: GameView; points: ClientPoints }) {
+/** `max` is the most one client can earn. */
+function PointsRow({ view, points, max }: { view: GameView; points: ClientPoints; max: number }) {
+  const credit = creditLine(points);
   const reason = reasonFor(view, points.client);
   return (
     <li>
-      <div>
+      <div className="said">
         <strong>{clientName(view, points.client)}</strong>
         <p className="rule">{pointsRule(points)}</p>
         {reason !== null && <p className="reason">“{reason}”</p>}
+        {credit !== null && <p className="rule">{credit}</p>}
       </div>
       <strong className="earned">
-        {num(points.points)} {points.points === 1 ? "point" : "points"}
+        {num(points.points)} of {num(max)} points
       </strong>
     </li>
   );

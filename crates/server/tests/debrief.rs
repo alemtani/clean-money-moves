@@ -132,6 +132,7 @@ async fn the_whole_debrief_is_served() {
             "brackets",
             "cash_out",
             "check_again_ms",
+            "client_max_points",
             "counterparties",
             "flow",
             "game_id",
@@ -202,6 +203,7 @@ async fn the_bracket_and_its_rubric_are_served() {
             { "bracket": { "kind": "not_caught" }, "floor": 0 },
         ])
     );
+    assert_eq!(body["client_max_points"], 6.0);
 }
 
 #[tokio::test]

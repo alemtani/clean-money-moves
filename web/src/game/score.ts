@@ -46,6 +46,13 @@ export function pointsRule(c: ClientPoints): string {
   }
 }
 
+/** How much credit the reason on a graded decision got, or `null` where none was graded. */
+export function creditLine(c: ClientPoints): string | null {
+  if (!("credit" in c)) return null;
+  const credit = c.credit === 1 ? "Full" : c.credit === 0 ? "No" : "Half";
+  return `${credit} credit for this reason`;
+}
+
 /** The reason the player gave when they decided on `client`, or `null` if they never did. */
 export function reasonFor(view: GameView, client: ClientId): string | null {
   const decided = [...view.resolved, ...view.sars].find((d) => d.client === client);

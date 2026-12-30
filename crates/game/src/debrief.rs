@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use scenario::{AccountId, Holder, Scenario, Takeaway};
 
 use crate::build::{cash_out_minute, client_name};
-use crate::score::{bracket, brackets};
+use crate::score::{bracket, brackets, client_max_points};
 use crate::trail::{others, trail};
 use crate::view::{
     CashOut, CounterpartyView, DebriefView, FlowEdge, FlowGraph, FlowNode, FlowRole, Grading,
@@ -63,6 +63,7 @@ pub fn build_debrief(
         others: others(scenario, decisions),
         bracket: bracket(scenario, game)?,
         brackets: brackets(scenario),
+        client_max_points: client_max_points(scenario),
         check_again_ms: grading.check_again_ms(),
         grading,
         takeaways: takeaways(scenario),

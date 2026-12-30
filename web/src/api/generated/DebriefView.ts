@@ -45,6 +45,11 @@ bracket: BracketRow,
  */
 brackets: Array<BracketRow>, 
 /**
+ * The most points one client can earn, the same for each: 2N (PRD §3.6). It says how many days
+ * the case has, so only the debrief shows it.
+ */
+client_max_points: number, 
+/**
  * The reasons' grading, and the score once every credit is in.
  */
 grading: Grading, 

@@ -29,13 +29,13 @@ const brackets = (page: Page) => page.getByRole("table", { name: "Brackets" }).g
 /** The score opens to how it was worked out. */
 const openTheScore = (page: Page) => page.locator("section.score summary").click();
 
-/** The reason and its points share a line, the points to the right. */
+/** The points sit to the right of the reason and the credit it got, level with them. */
 async function besideItsPoints(row: Locator) {
-  const reason = (await row.locator(".reason").boundingBox())!;
+  const said = (await row.locator(".said").boundingBox())!;
   const earned = (await row.locator(".earned").boundingBox())!;
-  expect(earned.x).toBeGreaterThanOrEqual(reason.x + reason.width);
-  expect(earned.y).toBeLessThan(reason.y + reason.height);
-  expect(earned.y + earned.height).toBeGreaterThan(reason.y);
+  expect(earned.x).toBeGreaterThanOrEqual(said.x + said.width);
+  expect(earned.y).toBeGreaterThanOrEqual(said.y);
+  expect(earned.y + earned.height).toBeLessThanOrEqual(said.y + said.height + 1);
 }
 
 async function openTheGame(page: Page) {
@@ -77,11 +77,11 @@ test("a first-attempt catch on day 2 scores 559, with its bracket and rubric", a
     "Not caught0–99",
   ]);
   await expect(points(page)).toHaveText([
-    `${A}Still open at the end, innocent: half points3 points`,
-    `${B}Still open at the end, innocent: half points3 points`,
-    `${C}Still open at the end, innocent: half points3 points`,
-    `${D}Still open at the end, innocent: half points3 points`,
-    `${E}SAR on day 2 caught them“Strangers paying in once.”6 points`,
+    `${A}Still open at the end, innocent: half points3 of 6 points`,
+    `${B}Still open at the end, innocent: half points3 of 6 points`,
+    `${C}Still open at the end, innocent: half points3 of 6 points`,
+    `${D}Still open at the end, innocent: half points3 of 6 points`,
+    `${E}SAR on day 2 caught them“Strangers paying in once.”Full credit for this reason6 of 6 points`,
   ]);
   await expect(page.getByText("You earned 18 of 30 points.")).toBeVisible();
 });
@@ -104,11 +104,11 @@ test("the worked example, C's reason graded 0.45, scores 164", async ({ page }, 
   await expect(page.getByText("Bracket: 2nd attempt, day 4 (100–199).")).toBeVisible();
   await expect(page.locator("tr.yours")).toHaveText("2nd attempt, day 4100–199Yours");
   await expect(points(page)).toHaveText([
-    `${A}Still open at the end, innocent: half points3 points`,
-    `${B}Closed on day 2, innocent“Wages in, rent out, as his card says.”6 points`,
-    `${C}Closed on day 3, innocent“One day of renewals, the money stayed put. [p=0.45]”4.5 points`,
-    `${D}SAR on day 3, innocent“Lots of foreign payments.”0 points`,
-    `${E}SAR on day 4 caught them“Strangers paying in once, then money going abroad.”6 points`,
+    `${A}Still open at the end, innocent: half points3 of 6 points`,
+    `${B}Closed on day 2, innocent“Wages in, rent out, as his card says.”Full credit for this reason6 of 6 points`,
+    `${C}Closed on day 3, innocent“One day of renewals, the money stayed put. [p=0.45]”Half credit for this reason4.5 of 6 points`,
+    `${D}SAR on day 3, innocent“Lots of foreign payments.”0 of 6 points`,
+    `${E}SAR on day 4 caught them“Strangers paying in once, then money going abroad.”Full credit for this reason6 of 6 points`,
   ]);
   await expect(page.getByText("You earned 19.5 of 30 points.")).toBeVisible();
   for (const row of await points(page).filter({ hasText: "“" }).all()) await besideItsPoints(row);
@@ -123,6 +123,6 @@ test("giving up scores in the bottom bracket, the launderer never reported", asy
   await openTheScore(page);
   await expect(page.getByRole("heading", { name: "Your score: 39" })).toBeVisible();
   await expect(page.getByText("Bracket: Not caught (0–99).")).toBeVisible();
-  await expect(points(page).last()).toHaveText(`${E}Never reported, the launderer0 points`);
+  await expect(points(page).last()).toHaveText(`${E}Never reported, the launderer0 of 6 points`);
   await expect(page.getByText("You earned 12 of 30 points.")).toBeVisible();
 });

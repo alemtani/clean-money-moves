@@ -400,6 +400,9 @@ pub struct DebriefView {
     pub bracket: BracketRow,
     /// Every bracket the scenario has, highest first: the rubric that set `bracket`.
     pub brackets: Vec<BracketRow>,
+    /// The most points one client can earn, the same for each: 2N (PRD §3.6). It says how many days
+    /// the case has, so only the debrief shows it.
+    pub client_max_points: f64,
     /// The reasons' grading, and the score once every credit is in.
     pub grading: Grading,
     /// What to remember, after guided practice. Empty for a ranked case.

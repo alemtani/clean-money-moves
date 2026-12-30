@@ -4,7 +4,7 @@ import type { ClientPoints } from "../api/generated/ClientPoints";
 import type { GameView } from "../api/generated/GameView";
 import type { PointsRule } from "../api/generated/PointsRule";
 import type { Score } from "../api/generated/Score";
-import { bracketName, bracketRange, gradedScore, num, pointsRule, reasonFor } from "./score";
+import { bracketName, bracketRange, creditLine, gradedScore, num, pointsRule, reasonFor } from "./score";
 
 // PRD §3.6's worked example on the fixture (EXPECTED.md, "Scoring"): N = 3, max = 30; B closed
 // on day 2 (p = 1), C closed on day 3 (p = 0.5), a wrong SAR on D on day 3, E caught on day 4,
@@ -54,6 +54,27 @@ describe("pointsRule", () => {
       "Closed on day 2, the launderer",
     );
     expect(rule({ rule: "launderer_open", points: 0 })).toBe("Never reported, the launderer");
+  });
+});
+
+describe("creditLine", () => {
+  const caught = (credit: number): ClientPoints => ({
+    client: "E",
+    rule: "caught",
+    day: 4,
+    credit,
+    points: 6 * credit,
+  });
+
+  it("says how much credit a graded reason got", () => {
+    expect(creditLine(caught(1))).toBe("Full credit for this reason");
+    expect(creditLine(caught(0.5))).toBe("Half credit for this reason");
+    expect(creditLine(caught(0))).toBe("No credit for this reason");
+  });
+
+  it("is null where no reason was graded", () => {
+    expect(creditLine({ client: "D", rule: "sar_on_innocent", day: 3, points: 0 })).toBeNull();
+    expect(creditLine({ client: "A", rule: "open_innocent", points: 3 })).toBeNull();
   });
 });
 
