@@ -138,6 +138,8 @@ test("on day 3 new alerts open with their rationales, most recently updated firs
     "Holiday Card Settlements Test",
   ]);
   await expect(counted.locator(".amount")).toHaveText(["£8k in", "£7.28k out", "£1k in"]);
+  // An alert covers several days, so each row says the day, never a time, even for today's.
+  await expect(counted.locator(".when")).toHaveText(["day 3", "day 3", "day 3"]);
   await expect(counted.nth(1)).toContainText("2 payments");
   await expect(counted.nth(2)).toContainText("2 payments, 1 today");
   // It measures the whole day, so it singles out nobody; round amounts singles out both of its.
