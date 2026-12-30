@@ -118,8 +118,7 @@ export function shortText(rationale: Rationale, home: Currency): string {
         usualDay(rationale.volume_home, rationale.previous_average_home)
       );
     case "similar_amounts": {
-      const [low, high] = [short(rationale.lowest_home), short(rationale.highest_home)];
-      const size = low === high ? `${low} each` : `${low} to ${high} each`;
+      const size = sizeEach(rationale.lowest_home, rationale.highest_home, short);
       return `${count(rationale.count, "payment")} ${rationale.direction}, ${size}`;
     }
     case "round_amounts":
@@ -176,8 +175,7 @@ export function rationaleText(rationale: Rationale, home: Currency): string {
         `(rule: ${times(rationale.min_multiple)}, at least ${short(rationale.min_volume_home)})`
       );
     case "similar_amounts": {
-      const [low, high] = [short(rationale.lowest_home), short(rationale.highest_home)];
-      const size = low === high ? `${low} each` : `${low} to ${high} each`;
+      const size = sizeEach(rationale.lowest_home, rationale.highest_home, short);
       return (
         `${count(rationale.count, "payment")} ${rationale.direction}, ${size}, on ${days}, ` +
         `${short(rationale.total_home)} together (rule: ${rationale.min_count} within ` +
@@ -212,6 +210,12 @@ function sentOut(
     `${multiple}× as much went out as came in within ${days}: ` +
     `${short(r.money_in_home)} in, ${short(r.money_out_home)} out`
   );
+}
+
+/** "£2.8k each", or "£2.7k to £2.84k each" once rounding shows a range. */
+function sizeEach(lowest: number, highest: number, short: (amount: number) => string): string {
+  const [low, high] = [short(lowest), short(highest)];
+  return low === high ? `${low} each` : `${low} to ${high} each`;
 }
 
 /** "day 3" or "days 2–4". */
