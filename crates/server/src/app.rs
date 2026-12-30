@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use axum::handler::HandlerWithoutStateExt;
+use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use scenario::ScenarioId;
@@ -25,7 +26,7 @@ use crate::error::ApiErrorResponse;
 use crate::games::{delete_game, get_game, start_game};
 use crate::google::Google;
 use crate::grading::{Grader, spawn_sweeper};
-use crate::metrics;
+use crate::metrics::{self, Metrics, time_request};
 use crate::sessions::{create_session, delete_session};
 use crate::store::{ScenarioStore, StoreError};
 
@@ -35,6 +36,7 @@ pub struct AppState {
     pub scenarios: Arc<ScenarioStore>,
     pub deps: Deps,
     pub grader: Arc<Grader>,
+    pub metrics: Metrics,
     /// Sign-in; `None` when it isn't configured.
     pub google: Option<Arc<Google>>,
     pub testers: Arc<Testers>,
@@ -85,6 +87,7 @@ pub fn startup(config: &Config, deps: Deps) -> Result<Servers, StartupError> {
         scenarios: Arc::new(scenarios),
         deps,
         grader: Arc::new(Grader::new(&config.jev)),
+        metrics: Metrics::new(),
         google,
         testers: Arc::new(config.testers.clone()),
         test_token: config
@@ -173,6 +176,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/games/{game_id}/actions", post(post_action))
         .route("/api/v1/games/{game_id}/debrief", get(get_debrief))
         .route("/api/v1/health", get(health))
+        // Only the routes above: not a file, nor a path that doesn't exist.
+        .route_layer(from_fn_with_state(state.clone(), time_request))
         .fallback(not_found)
         .method_not_allowed_fallback(not_found);
     if let Some(dir) = &state.web_dir {

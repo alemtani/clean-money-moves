@@ -21,6 +21,7 @@ use crate::db::{self, Db, OwnedGame, StoredGrading, UnfinishedGrading, WeakDb};
 use crate::deps::Deps;
 use crate::error::ApiErrorResponse;
 use crate::games::LoadedGame;
+use crate::metrics::Metrics;
 use crate::store::ScenarioStore;
 
 /// The wait after a round's first failure before the sweeper grades it again. It doubles after
@@ -145,16 +146,21 @@ fn start(conn: &Connection, game: &OwnedGame, now: i64) -> rusqlite::Result<Next
 /// failure, stored.
 async fn round(state: Ctx, loaded: LoadedGame, number: u32) {
     let result = grade_all(&state, &loaded).await;
+    state.metrics.round_ended(result.is_ok());
     let now = state.deps.clock.now_ms();
     let owned = loaded.owned.clone();
     let write = match result {
         Ok(credits) => {
             let score = final_score(loaded.prepared.scenario(), &loaded, &credits);
             let credits = serde_json::to_string(&credits).expect("credits serialize");
-            state
+            let wait = state
                 .db
                 .call(move |conn| db::grading_ready(conn, &owned, number, &credits, &score, now))
-                .await
+                .await;
+            if let Ok(Some(ms)) = wait {
+                state.metrics.score_stored(ms);
+            }
+            wait.map(|_| ())
         }
         Err(error) => {
             eprintln!("game {}: grading failed: {error}", owned.id().0);
@@ -246,6 +252,7 @@ struct Ctx {
     db: Db,
     deps: Deps,
     grader: Arc<Grader>,
+    metrics: Metrics,
     scenarios: Arc<ScenarioStore>,
 }
 
@@ -255,6 +262,7 @@ impl Ctx {
             db: state.db.clone(),
             deps: state.deps.clone(),
             grader: Arc::clone(&state.grader),
+            metrics: state.metrics.clone(),
             scenarios: Arc::clone(&state.scenarios),
         }
     }
@@ -269,6 +277,7 @@ pub(crate) fn spawn_sweeper(state: &AppState, every: Duration) {
     let db: WeakDb = state.db.downgrade();
     let deps = state.deps.clone();
     let grader = Arc::clone(&state.grader);
+    let metrics = state.metrics.clone();
     let scenarios = Arc::clone(&state.scenarios);
     tokio::spawn(async move {
         loop {
@@ -278,6 +287,7 @@ pub(crate) fn spawn_sweeper(state: &AppState, every: Duration) {
                 db,
                 deps: deps.clone(),
                 grader: Arc::clone(&grader),
+                metrics: metrics.clone(),
                 scenarios: Arc::clone(&scenarios),
             };
             sweep(&ctx).await;

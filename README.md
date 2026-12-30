@@ -63,6 +63,8 @@ Then open http://localhost:8080. `GET /api/v1/health` is the host's health check
 - On this repository, a `production` environment (Settings → Environments) limited to the `main` branch, with secrets `FLY_API_TOKEN` (the deploy token), `ADMIN_REPO_DEPLOY_KEY` (the private half of the deploy key), `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY` (the game's own key for grading reasons with Jev, with a monthly spend limit), `GOOGLE_CLIENT_SECRET` (below), `TESTER_EMAILS` (the testers' Google addresses, separated by commas) and `TEST_ACCOUNT_TOKEN` (at least 32 random characters, such as from `openssl rand -hex 32`: whoever has it can make testers' accounts), and variables `FLY_APP` (the app name) and `ADMIN_REPO` (the admin repository, `owner/name`) and `GOOGLE_CLIENT_ID`.
 - On Google Cloud, for sign-in (without it the app deploys with no sign-in button): under Google Auth Platform, an External app published to production, with the app's address as home page and `<address>/privacy.html` as privacy policy, then a client of type "Web application" whose only authorized redirect URI is the app's address with a trailing slash (`https://<app>.fly.dev/`). Its client ID and secret are the two `GOOGLE_*` settings above.
 
+Metrics (docs/DESIGN.md §6.11) are at [fly-metrics.net](https://fly-metrics.net), with a Fly login. To add the game's dashboard: Dashboards → New → Import, then paste `ops/grafana-dashboard.json`. Change that file too when the dashboard changes, since Fly doesn't promise to keep it.
+
 Backups are Fly volume snapshots: daily, kept 14 days, and one before each deploy (`fly volumes snapshots list <volume id>`). To restore one: `fly volumes create game_data --snapshot-id <id> --region <region> --size 1 --app <app>`, destroy the machine (`fly machine destroy --force <machine id>`) and the old volume (`fly volumes destroy <old volume id>`), then run the Deploy workflow by hand, which starts a new machine on the restored volume.
 
 ## Layout
@@ -77,6 +79,7 @@ crates/game        game state machine, visibility and the player view
 crates/server      axum JSON API, SQLite storage, sessions
 crates/extract     CLI: HI-Small + private config → scenario data (reading, selection, disguise and the authoring stub so far)
 fixtures/          hand-written fixture scenario for tests and CI
+ops/               the Grafana dashboard
 web/               browser app: React + Vite, API client, generated API types
 spike/             throwaway Python analysis and notebooks (not part of the product)
 data/raw/          HI-Small dataset (gitignored)

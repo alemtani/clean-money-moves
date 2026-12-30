@@ -510,9 +510,19 @@ One fixed run through a case, the same for everyone, that teaches a new player t
 
 ### 6.11 Metrics
 
-`GET /metrics` on `METRICS_PORT`, a port of its own that no public address reaches, answers in Prometheus's text format. Fly reads it every 15 seconds and shows it in Grafana. It holds totals only: nothing says who a player is or anything about a case's answer.
+`GET /metrics` on `METRICS_PORT`, a port of its own that no public address reaches, answers in Prometheus's text format. Fly reads it every 15 seconds and shows it in Grafana, on the dashboard in `ops/grafana-dashboard.json`. It holds totals only: nothing says who a player is or anything about a case's answer.
 
-`game_players{step, window}` is how many players reached a step, all time (`all`) and in the last 7 days (`7d`):
+| Metric | What it measures |
+|---|---|
+| `game_players{step, window}` | players who got this far (below) |
+| `api_request_seconds{method, route, status}` | each API request's time at the server, so its count is also the traffic and the errors. `route` is the endpoint, never an ID |
+| `score_wait_seconds` | from the end of a game to its score, retries included, for games Jev graded |
+| `grading_rounds_total{result}` | rounds of grading that got every credit (`ready`) or `failed` |
+
+- **Scoring is measured apart from requests** because it runs in the background (§6.7): no request is slow or fails when Jev does.
+- **All but the players count from the server's last start;** Prometheus adds them up across restarts. Fly itself measures processor, memory, disk and the traffic of the whole app.
+
+`game_players` is how many players reached a step, all time (`all`) and in the last 7 days (`7d`):
 
 | Step | Who is in it |
 |---|---|
