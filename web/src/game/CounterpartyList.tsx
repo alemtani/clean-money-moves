@@ -96,8 +96,8 @@ export function CounterpartyList({
 
 /** One counterparty: which way the money went, how many payments and how much, and when the last
  * one was (`lastPaid`). `when` names the day shown: "today" or "that day". Red when a payment of theirs is
- * `singled` out; `rules` names the alerts that do, where the list isn't an alert's own. `lit` marks
- * the row guided practice lights. */
+ * `singled` out; `rules` names the alerts that do, where the list isn't an alert's own. `newDay` tags
+ * that day's payments new, where the name isn't. `lit` marks the row guided practice lights. */
 export function PartyRow({
   client,
   row,
@@ -106,6 +106,7 @@ export function PartyRow({
   lastPaid,
   singled,
   rules = [],
+  newDay = null,
   lit,
 }: {
   client: ClientView;
@@ -115,6 +116,7 @@ export function PartyRow({
   lastPaid: string;
   singled: ReadonlyMap<TxnId, unknown>;
   rules?: string[];
+  newDay?: number | null;
   lit?: Lit;
 }) {
   const count = row.payments.length;
@@ -142,7 +144,13 @@ export function PartyRow({
         {row.bank !== null && <p className="sub">Banks with {row.bank}</p>}
         <ul className="payments">
           {row.payments.map((t) => (
-            <Payment key={t.id} client={client} txn={t} alerted={singled.has(t.id)} />
+            <Payment
+              key={t.id}
+              client={client}
+              txn={t}
+              alerted={singled.has(t.id)}
+              isNew={!row.isNew && t.day === newDay}
+            />
           ))}
         </ul>
       </details>
@@ -157,7 +165,17 @@ export function totalText(totals: Total[], home: Currency): string {
 
 /** One payment, exactly: when, what the payer wrote, how it was paid and how much. Red when
  * `alerted`. */
-function Payment({ client, txn, alerted }: { client: ClientView; txn: TxnView; alerted: boolean }) {
+function Payment({
+  client,
+  txn,
+  alerted,
+  isNew,
+}: {
+  client: ClientView;
+  txn: TxnView;
+  alerted: boolean;
+  isNew: boolean;
+}) {
   const direction = directionOf(client, txn);
   const side = clientSide(direction, txn);
   return (
@@ -168,6 +186,7 @@ function Payment({ client, txn, alerted }: { client: ClientView; txn: TxnView; a
       <span>
         {txn.reference && `${txn.reference} · `}
         <MaybeTerm text={formatPayment(txn.format)} />
+        {isNew && <span className="new">New</span>}
       </span>
       <strong>
         {formatAmount(side.value, side.currency)}

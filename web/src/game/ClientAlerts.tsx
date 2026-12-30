@@ -93,28 +93,35 @@ function AlertItem({
         <p>{ruleMeaning(alert.rule)}</p>
         <p>{rationaleText(last.rationale, view.case.home_currency)}</p>
         <p className="sub">{alertMeta(alert)}</p>
-        <AlertParties view={view} client={client} alert={alert} today={today} />
+        <AlertParties view={view} client={client} alert={alert} day={day} today={today} />
       </details>
     </li>
   );
 }
 
-/** Who the alert counted, a row each: first those who are new in the days it measured, then those
- * seen before, each with the most money first. Without both there's nothing to tell apart, so no
- * headings. */
+/** Who the alert counted, a row each: first those new on its last day, then those new since the
+ * days it measured began, then those seen before, each with the most money first. A single group has
+ * nothing to be told apart from, so no heading. On `day`, what's from that day is tagged new: a
+ * name, or else its payments, unless the alert measures that day alone. */
 function AlertParties({
   view,
   client,
   alert,
+  day,
   today,
 }: {
   view: GameView;
   client: ClientView;
   alert: AlertView;
+  day: number;
   today: number;
 }) {
-  const { fresh, known } = alertParties(view, client, alert);
-  const last = latestUpdate(alert).day;
+  const parties = alertParties(view, client, alert);
+  const groups = Object.values(parties).filter((rows) => rows.length > 0).length;
+  const { day: last, rationale } = latestUpdate(alert);
+  const when = last === today ? "today" : `on day ${last}`;
+  const isLatest = last === day;
+  const newDay = isLatest && rationale.window_from < last ? last : null;
   const lit = useLit();
   // The same counterparty may be in another alert's list, which stays dimmed.
   const rowLit = (r: CounterpartyRow): Lit =>
@@ -123,7 +130,7 @@ function AlertParties({
   const group = (rows: CounterpartyRow[], title: string) =>
     rows.length > 0 && (
       <PartyGroup
-        title={fresh.length > 0 && known.length > 0 ? `${rows.length} ${title}` : null}
+        title={groups > 1 ? `${rows.length} ${title}` : null}
         totals={totals(
           client,
           rows.flatMap((r) => r.payments),
@@ -135,10 +142,11 @@ function AlertParties({
           <PartyRow
             key={r.key}
             client={client}
-            row={r}
+            row={{ ...r, isNew: r.isNew && isLatest }}
+            newDay={newDay}
             home={view.case.home_currency}
             lastPaid={`day ${r.payments[0]!.day}`}
-            when={last === today ? "today" : `on day ${last}`}
+            when={when}
             singled={singled}
             lit={rowLit(r)}
           />
@@ -147,8 +155,9 @@ function AlertParties({
     );
   return (
     <>
-      {group(fresh, "new")}
-      {group(known, "seen before")}
+      {group(parties.today, `first seen ${when}`)}
+      {group(parties.earlier, "first seen in the days before")}
+      {group(parties.known, "seen before that")}
     </>
   );
 }

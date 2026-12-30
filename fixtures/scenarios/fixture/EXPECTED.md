@@ -120,7 +120,7 @@ E's own account (`t21`, `t29`) and C's second account (`t26`) are never counterp
 
 ## Alerts
 
-Rulebook 2 (PRD §3.8, DECISIONS.md "Senior analyst game"). Every rule is measured at the end of each day *d* on which a client moved money, in USD, over the same money in and out as "Daily totals", and a move between a client's own accounts (`t21`, `t26`, `t29`) counts as neither. An alert holds every transaction its totals count. A breach the day after the alert's last update adds the transactions it doesn't hold yet; any other breach opens a new alert. The update's time is its latest transaction's. Alerts are numbered by the day and time they open, then client; a tie keeps rule order.
+Rulebook 2 (PRD §3.8, DECISIONS.md "Senior analyst game"). Every rule is measured at the end of each day *d*, in USD, over the same money in and out as "Daily totals", and a move between a client's own accounts (`t21`, `t26`, `t29`) counts as neither. An alert holds every transaction its totals count. An alert stays open while its rule breaches day after day; each breach with a transaction of its own day adds the ones the alert doesn't hold yet. A breach after a day without one opens a new alert, if it has a transaction of its own day. The update's time is its latest transaction's. Alerts are numbered by the day and time they open, then client; a tie keeps rule order.
 
 ### Activity above expected profile
 

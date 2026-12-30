@@ -114,46 +114,69 @@ describe("counterpartyList", () => {
   });
 });
 
-// An alert on Z that opened on day 2 over days 1–2 (a, b, c), and on day 3 measured days 2–3: it
-// adds e, f and g. Its window now holds c (k2, £44 in), e and f (k1, £20 in and £30 out) and
-// g (k3, £1,760 out). Only k3 first appeared in it: k1 and k2 are from day 1.
-const update = (day: number, from: number, txns: string[]) => ({
-  day,
-  txns,
-  rationale: { window_from: from, window_to: day },
-});
-const alertOn = (...updates: ReturnType<typeof update>[]) => ({ updates }) as unknown as AlertView;
-const opened = update(2, 1, ["a", "b", "c"]);
+// An alert on Z that on day 3 measured days 1–3 and counted b and c (k2, £84 in), e and f (k1, £20
+// in and £30 out), g (k3, £1,760 out) and h (k4, £60 out on day 2). It left out a, k1's £100 on
+// day 1. k3 first appeared on day 3 and k4 on day 2; k1 and k2 are from day 1.
+const withK4 = {
+  ...view,
+  transactions: [...view.transactions, txn("h", 2, 11, "z1", "k4", 60)].sort(
+    (a, b) => a.day - b.day || a.minute - b.minute,
+  ),
+  facts: {
+    ...view.facts,
+    first_seen: [...view.facts.first_seen, { client: "Z", counterparty: "k4", day: 2 }],
+  },
+  counterparties: [
+    ...view.counterparties,
+    { account: "k4", name: "Kay Four", number: "14", bank_name: "Theirs" },
+  ],
+} as GameView;
+const alertOn = (day: number, counted: string[]) =>
+  ({
+    updates: [{ day, counted, rationale: { window_from: 1, window_to: day } }],
+  }) as unknown as AlertView;
 const names = (rows: CounterpartyRow[]) => rows.map((r) => r.name);
 
 describe("alertParties", () => {
-  const parties = alertParties(view, z, alertOn(opened, update(3, 2, ["e", "f", "g"])));
+  const parties = alertParties(withK4, z, alertOn(3, ["b", "c", "e", "f", "g", "h"]));
 
-  it("puts who first appeared in the alert's window apart from who was there before", () => {
-    expect(names(parties.fresh)).toEqual(["Kay Three"]);
-    expect(parties.fresh.map((r) => r.isNew)).toEqual([true]);
-    expect(names(parties.known)).toEqual(["Kay One", "Kay Two"]);
-    expect(parties.known.map((r) => r.isNew)).toEqual([false, false]);
+  it("puts who is new that day first, then who is new since the window began, then the rest", () => {
+    expect(names(parties.today)).toEqual(["Kay Three"]);
+    expect(names(parties.earlier)).toEqual(["Kay Four"]);
+    expect(names(parties.known)).toEqual(["Kay Two", "Kay One"]);
   });
 
-  it("counts only the payments in the days it last measured", () => {
-    // a (day 1) is out of the window; c (day 2) is still in it.
+  it("tags only that day's as new", () => {
+    const rows = [...parties.today, ...parties.earlier, ...parties.known];
+    expect(names(rows.filter((r) => r.isNew))).toEqual(["Kay Three"]);
+  });
+
+  it("lists only the payments the alert counted", () => {
+    // a is within the days it measured, but it wasn't counted.
     expect(row(parties.known, "Kay One").payments.map((t) => t.id)).toEqual(["f", "e"]);
     expect(row(parties.known, "Kay One").today).toBe(2);
-    expect(row(parties.known, "Kay Two").payments.map((t) => t.id)).toEqual(["c"]);
+    expect(row(parties.known, "Kay Two").payments.map((t) => t.id)).toEqual(["c", "b"]);
     expect(row(parties.known, "Kay Two").today).toBe(0);
   });
 
   it("orders each group by money moved, not by time", () => {
-    // k2 moved £84 by its last payment on day 2, after k1's £100 on day 1.
-    const day2 = alertParties(view, z, alertOn(opened));
-    expect(names(day2.known)).toEqual(["Kay One", "Kay Two"]);
     // On day 1 k2 paid last, but k1 paid more.
-    const day1 = alertParties(view, z, alertOn(update(1, 1, ["a", "b"])));
-    expect(names(day1.known)).toEqual(["Kay One", "Kay Two"]);
+    expect(names(alertParties(withK4, z, alertOn(1, ["a", "b"])).known)).toEqual([
+      "Kay One",
+      "Kay Two",
+    ]);
   });
 
   it("calls nobody new on day 1, when everyone first appears", () => {
-    expect(alertParties(view, z, alertOn(update(1, 1, ["a", "b"]))).fresh).toEqual([]);
+    const day1 = alertParties(withK4, z, alertOn(1, ["a", "b"]));
+    expect([...day1.today, ...day1.earlier]).toEqual([]);
+    expect(day1.known.map((r) => r.isNew)).toEqual([false, false]);
+  });
+
+  it("calls someone from before the window known", () => {
+    const later = {
+      updates: [{ day: 3, counted: ["h"], rationale: { window_from: 3, window_to: 3 } }],
+    } as unknown as AlertView;
+    expect(names(alertParties(withK4, z, later).known)).toEqual(["Kay Four"]);
   });
 });
