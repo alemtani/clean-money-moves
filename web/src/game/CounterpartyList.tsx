@@ -43,6 +43,10 @@ export function CounterpartyList({
   const totals = clientDaily(view, client.id).find((d) => d.day === day);
   const singled = singledOut(view, client.id, day);
   const when = day === today ? "today" : "that day";
+  const lastPaid = (row: CounterpartyRow) => {
+    const latest = row.payments[0]!;
+    return latest.day === day ? formatTime(latest.minute) : `day ${latest.day}`;
+  };
   const rows = (items: CounterpartyRow[]) => (
     <ul className="party-list">
       {items.map((row) => (
@@ -52,8 +56,8 @@ export function CounterpartyList({
           client={client}
           row={row}
           home={home}
-          day={day}
           when={when}
+          lastPaid={lastPaid(row)}
           singled={singled}
           rules={ruleNames(
             singled,
@@ -91,15 +95,15 @@ export function CounterpartyList({
 }
 
 /** One counterparty: which way the money went, how many payments and how much, and when the last
- * one was. `when` names the day shown: "today" or "that day". Red when a payment of theirs is
+ * one was (`lastPaid`). `when` names the day shown: "today" or "that day". Red when a payment of theirs is
  * `singled` out; `rules` names the alerts that do, where the list isn't an alert's own. `lit` marks
  * the row guided practice lights. */
 export function PartyRow({
   client,
   row,
   home,
-  day,
   when,
+  lastPaid,
   singled,
   rules = [],
   lit,
@@ -107,13 +111,12 @@ export function PartyRow({
   client: ClientView;
   row: CounterpartyRow;
   home: Currency;
-  day: number;
   when: string;
+  lastPaid: string;
   singled: ReadonlyMap<TxnId, unknown>;
   rules?: string[];
   lit?: Lit;
 }) {
-  const latest = row.payments[0]!;
   const count = row.payments.length;
   const alerted = row.payments.some((t) => singled.has(t.id));
   const ways = row.totals.map((t) => t.direction);
@@ -134,9 +137,7 @@ export function PartyRow({
             {row.today > 0 && row.today < count && `, ${row.today} ${when}`}
             {rules.length > 0 && <span className="rule"> · {rules.join(", ")}</span>}
           </span>
-          <span className="sub when">
-            {latest.day === day ? formatTime(latest.minute) : `day ${latest.day}`}
-          </span>
+          <span className="sub when">{lastPaid}</span>
         </summary>
         {row.bank !== null && <p className="sub">Banks with {row.bank}</p>}
         <ul className="payments">

@@ -137,7 +137,7 @@ function AlertParties({
             client={client}
             row={r}
             home={view.case.home_currency}
-            day={last}
+            lastPaid={`day ${r.payments[0]!.day}`}
             when={last === today ? "today" : `on day ${last}`}
             singled={singled}
             lit={rowLit(r)}

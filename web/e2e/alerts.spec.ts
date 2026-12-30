@@ -32,14 +32,14 @@ const redEdges = (page: Page) => page.locator(".graph-scroll g.edge.edge-alerted
 const redParties = (page: Page) => page.locator(".parties .party.alerted");
 
 const DAY_3 =
-  "81% of £9,000.00 received went out within days 2–3 (rule: 80%, with at least £8k in)";
+  "81% of £9k received went out within days 2–3 (rule: 80%, with at least £8k in)";
 const PROFILE_DAY_2 =
-  "£560.00 out on day 2, against the card's £350.00 a day (rule: over 150%)";
+  "£560 out on day 2, against the card's £350 a day (rule: over 150%)";
 const CHANGE_DAY_3 =
-  "£15,780.00 in and out on day 3, 14.9× the £1,060.00 daily average before it (rule: 3.0×, at least £8k)";
+  "£15.8k in and out on day 3, 14.9× the £1.06k daily average before it (rule: 3.0×, at least £8k)";
 const ROUND_DAY_3 = "5 payments in exact multiples of 1,000 on days 1–3 (rule: 3)";
 const DAY_4 =
-  "82% of £17,000.00 received went out within days 3–4 (rule: 80%, with at least £8k in)";
+  "82% of £17k received went out within days 3–4 (rule: 80%, with at least £8k in)";
 
 // The short lines: the same measurements, to three figures, without the rule.
 const SHORT_RAPID_DAY_3 = "£9k came in, £7.28k went straight out";
@@ -86,7 +86,7 @@ test("on day 2 every client's card has raised an alert", async ({ page }, info) 
   const club = items(page).first();
   await expect(club.locator(".alert-mark")).toHaveText("New");
   await expect(club).toContainText(
-    "£2,000.00 in on day 2, against the card's £300.00 a day (rule: over 150%)",
+    "£2k in on day 2, against the card's £300 a day (rule: over 150%)",
   );
   await expect(club).toContainText("Day 2 · opened day 2, 11:00 · 4 transactions");
   for (const name of ["Test Street Bakery", "Robin Testwell", "Fixture School of Motoring"]) {
@@ -138,6 +138,8 @@ test("on day 3 new alerts open with their rationales, most recently updated firs
     "Holiday Card Settlements Test",
   ]);
   await expect(counted.locator(".amount")).toHaveText(["£8k in", "£7.28k out", "£1k in"]);
+  // An alert covers several days, so each row says the day, never a time, even for today's.
+  await expect(counted.locator(".when")).toHaveText(["day 3", "day 3", "day 3"]);
   await expect(counted.nth(1)).toContainText("2 payments");
   await expect(counted.nth(2)).toContainText("2 payments, 1 today");
   // It measures the whole day, so it singles out nobody; round amounts singles out both of its.
