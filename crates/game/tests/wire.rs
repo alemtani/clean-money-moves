@@ -134,7 +134,6 @@ fn sample_client() -> ClientView {
         kind: ClientKind::Individual,
         category: None,
         description: "A personal current account.".into(),
-        word_on_street: "Seen at a card game.".into(),
         expected: ExpectedActivity {
             daily_in: 70.0,
             daily_out: 50.0,
@@ -361,7 +360,6 @@ fn a_playing_view_has_this_shape() {
                 "kind": "individual",
                 "category": null,
                 "description": "A personal current account.",
-                "word_on_street": "Seen at a card game.",
                 "expected": {
                     "daily_in": 70.0,
                     "daily_out": 50.0,

@@ -560,7 +560,7 @@ fn a_transaction_differing_from_another_in_any_one_column_is_allowed() {
 fn extra_client(id: &str) -> Value {
     json!({
         "id": id, "name": "Test Annex", "kind": "business", "category": "department store",
-        "description": "A second store.", "word_on_street": "They say the annex is never open.",
+        "description": "A second store.",
         "expected": {
             "daily_in": 900.0, "daily_out": 400.0, "formats": ["cash"],
             "counterparties": "Shoppers and suppliers.", "source_of_funds": "Takings."
@@ -615,30 +615,22 @@ fn a_scenario_needs_at_least_two_decoys() {
 // ── Content: no empty text ──────────────────────────────────────────────────────────────────
 
 #[test]
-fn every_client_needs_a_description_and_a_word_on_the_street() {
+fn every_client_needs_a_description() {
     refused(
         |v| v["clients"][2]["description"] = json!(""),
         Problem::EmptyText("client C's description".into()),
     );
-    refused(
-        |v| v["clients"][0]["word_on_street"] = json!(""),
-        Problem::EmptyText("client A's word on the street".into()),
-    );
     // Blank is as empty as empty.
     refused(
-        |v| v["clients"][3]["word_on_street"] = json!("  \t"),
-        Problem::EmptyText("client D's word on the street".into()),
+        |v| v["clients"][3]["description"] = json!("  \t"),
+        Problem::EmptyText("client D's description".into()),
     );
 }
 
+/// The older case files that games are pinned to still have a rumour on each client.
 #[test]
-fn a_client_without_a_word_on_the_street_doesnt_load() {
-    let mut v = fixture_value();
-    v["clients"][1]
-        .as_object_mut()
-        .unwrap()
-        .remove("word_on_street");
-    assert!(from_json(&v.to_string()).is_err());
+fn a_client_with_a_word_on_the_street_still_loads() {
+    clean(|v| v["clients"][1]["word_on_street"] = json!("Seen at a card game."));
 }
 
 // ── Content: the KYC card ───────────────────────────────────────────────────────────────────
@@ -856,8 +848,8 @@ fn a_dataset_account_or_entity_id_is_refused_anywhere() {
 #[test]
 fn content_problem_messages_say_what_and_where() {
     assert_eq!(
-        Problem::EmptyText("client A's word on the street".into()).to_string(),
-        "client A's word on the street is empty"
+        Problem::EmptyText("client A's description".into()).to_string(),
+        "client A's description is empty"
     );
     assert_eq!(
         Problem::DatasetId {

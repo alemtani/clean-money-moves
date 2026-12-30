@@ -48,7 +48,6 @@ test("walks through practice to the takeaways", async ({ page }, testInfo) => {
 
   await press(page, "Start");
   await onStep(page, "Start with the card", ["card"]);
-  // The card's fold opens with it.
   await expect(page.getByLabel("Expected activity")).toBeVisible();
   await expectInView(page, "card");
   await shot(page, "2-card", project);

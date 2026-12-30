@@ -100,7 +100,7 @@ fn lint_problems_are_refused_all_listed_and_nothing_is_written() {
     let dir = temp_dir("write");
     let mut s = joined_scenario();
     s.clients[0].description = " ".into();
-    s.clients[1].word_on_street = String::new();
+    s.clients[1].description = String::new();
     match write_scenario(&dir, &s) {
         Err(ExtractError::Lint(problems)) => {
             assert_eq!(problems, scenario::lint(&s));

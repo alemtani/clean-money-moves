@@ -39,8 +39,7 @@
           "CARD SETTLEMENT",
           "TEST STREET BAKERY"
         ],
-        "source_of_funds": "Sales of bread and cakes.",
-        "word_on_street": "Regulars swear the owner pays the Saturday staff cash in hand."
+        "source_of_funds": "Sales of bread and cakes."
       },
       {
         "counterparty_names": [
@@ -64,8 +63,7 @@
           "SALARY",
           "TEST STREET BAKERY"
         ],
-        "source_of_funds": "A monthly salary.",
-        "word_on_street": "Neighbours say Robin was seen leaving a card game with a thick envelope."
+        "source_of_funds": "A monthly salary."
       },
       {
         "category": "football club",
@@ -90,8 +88,7 @@
           "GROUND FUND",
           "SPONSORSHIP"
         ],
-        "source_of_funds": "Sponsorship, box renewals and gate money.",
-        "word_on_street": "Fans whisper that the chairman's loans to the club never get paid back."
+        "source_of_funds": "Sponsorship, box renewals and gate money."
       },
       {
         "category": "travel agent",
@@ -119,8 +116,7 @@
           "YR9 TRIP BALANCE",
           "YR9 TRIP DEPOSIT"
         ],
-        "source_of_funds": "Holiday bookings paid by card, and school trips paid by bank transfer.",
-        "word_on_street": "Word is the owner spends more time in Australia than in the shop."
+        "source_of_funds": "Holiday bookings paid by card, and school trips paid by bank transfer."
       },
       {
         "category": "driving instructor",
@@ -154,8 +150,7 @@
           "LESSONS X10",
           "VEHICLE PURCHASE"
         ],
-        "source_of_funds": "Lesson fees.",
-        "word_on_street": "Pupils say the instructor will knock a bit off for cash."
+        "source_of_funds": "Lesson fees."
       }
     ]
   }

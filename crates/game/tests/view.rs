@@ -258,8 +258,6 @@ fn a_client_card_has_its_profile_its_kyc_card_and_every_account() {
             kind: ClientKind::Individual,
             category: None,
             description: "A personal current account.".into(),
-            word_on_street:
-                "Neighbours say Robin was seen leaving a card game with a thick envelope.".into(),
             expected: ExpectedActivity {
                 daily_in: 70.0,
                 daily_out: 50.0,
@@ -280,8 +278,6 @@ fn a_client_card_has_its_profile_its_kyc_card_and_every_account() {
             kind: ClientKind::Business,
             category: Some("football club".into()),
             description: "A lower-league football club, with a ground development fund.".into(),
-            word_on_street:
-                "Fans whisper that the chairman's loans to the club never get paid back.".into(),
             expected: ExpectedActivity {
                 daily_in: 300.0,
                 daily_out: 150.0,
