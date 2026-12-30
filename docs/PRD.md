@@ -138,7 +138,7 @@ Scores compare only within a scenario. Ranking scores across players is out of s
 
 ### 3.7 What the player sees
 
-1. **KYC card, one per client:** name; individual or business, and business category; number of accounts at the bank; **expected activity** declared at onboarding (monthly money in and out, usual payment formats, the usual kind of counterparties, source of funds). The card always shows two lines of it, the money in and out a day and who they deal with.
+1. **KYC card, one per client:** name; individual or business, and business category; number of accounts at the bank; **expected activity** declared at onboarding (daily money in and out, usual payment formats, the usual kind of counterparties, source of funds). The card always shows two lines of it, the money in and out a day and who they deal with.
    - **No card, read alone, may look more suspicious than another.** The signal comes only from comparing the card with the activity.
    - Every alert on an innocent client has an innocent explanation visible in that client's card or history. That's what makes a right reason to close possible.
 2. **Alerts** (§3.8) for each client, one short line each: what was measured, the rule, and a "new" or "updated" marker. The day's alerts come first, most recently updated at the top; the ones from earlier days are folded underneath. A tap on an alert shows the measured numbers against the threshold, and who it counted in the days it measured: a row per counterparty, opening into its payments, the new ones apart from those seen before, each with the most money first.
@@ -152,7 +152,6 @@ Scores compare only within a scenario. Ranking scores across players is out of s
 4. **Counterparty graph, per client.** The client's accounts sit in the middle, senders on the left, recipients on the right, and counterparties that do both underneath. Each edge is labeled with amount, currency, payment format, and day and time (or count, total and day range for repeat payments). A **day window** shows how the graph looks through any day so far. It's built only from transactions already shown.
    - **Edges with a payment the day's alerts single out are red.** The graph opens either on the counterparties in the client's alerts, with the rest collapsed into one node (e.g. "31 other counterparties · £48k") and a "show all" toggle, or on every counterparty. That default is one setting for the whole game: collapsed only if the shipped alerts show every v1 launderer's pattern by day *k* − 1 (DECISIONS.md).
 5. **Client detail view:**
-   - current balance of each account the client holds at your bank
    - full transaction history since day 1, sortable and filterable by direction, format, currency, counterparty and alerted or not
    - the KYC card and the client's alerts
 6. **Help, just in time.** A new player knows nothing about AML. Each thing is explained where it comes up, in plain words, instead of being taught up front:
@@ -285,7 +284,8 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 - **Web:** an axum JSON API and a mobile-first TypeScript (React) browser app that holds the days already released and draws them locally. The north star is an app-store mobile app (out of scope now), wrapping the same app or reusing the same API. axum supports SSE and WebSockets natively for multiplayer later. Details: `docs/DESIGN.md` §6.
 - **Model calls, at game end only:** Jev grades the reasons (§3.6), and the Claude API writes the debrief's feedback (§3.9). There is no model call during gameplay. API keys stay on the server.
 - **Hidden information stays on the server.** The browser never receives the launderer's identity, laundering labels, the cash-out day, the right decisions and reasons, or future days' transactions and alert updates before the debrief.
-- **Durable sessions:** a game in progress survives a page refresh and a server restart. Every request is authorized with a session token, and a player can only reach their own games.
+- **Fast and available:** almost everything the player does feels instant, the score included, and normal play meets no errors. The targets are in `docs/DESIGN.md` §3.
+- **Durable sessions:** a game in progress survives a page refresh, a server restart and a deploy. Every request is authorized with a session token, and a player can only reach their own games.
 - **Practice needs no sign-in; ranked cases do.** Anyone can play guided practice as a guest, and start it over. Signing in with Google opens the ranked cases, each played once, keeps a player's games across devices and gives them a unique alias, the only name other players may see. The email address is stored and never shown; a privacy page says what's kept. Testers are signed-in players who can also start a ranked case over; their games never count towards a ranking.
 - Architecture, storage, and data flow are settled in the design review (§10, step 3) before implementation.
 
