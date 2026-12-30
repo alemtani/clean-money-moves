@@ -3,6 +3,7 @@ import type { AlertRule } from "../api/generated/AlertRule";
 import type { AlertUpdateView } from "../api/generated/AlertUpdateView";
 import type { AlertView } from "../api/generated/AlertView";
 import type { GameView } from "../api/generated/GameView";
+import type { Rationale } from "../api/generated/Rationale";
 import type { TxnView } from "../api/generated/TxnView";
 import {
   alertMeta,
@@ -10,6 +11,7 @@ import {
   clientAlerts,
   marker,
   rationaleText,
+  ruleMeaning,
   ruleName,
   ruleNames,
   shortText,
@@ -65,10 +67,31 @@ const onDay4: AlertView = { ...onDay3, updates: [opened, updated] };
 describe("rationaleText", () => {
   it("gives the share that went out, of what came in, against the rule", () => {
     expect(rationaleText(opened.rationale, "GBP")).toBe(
-      "81% of £9,000.00 received went out within days 2–3 (rule: 80%, with at least £8k in)",
+      "81% of £9k received went out within days 2–3 (rule: 80%, with at least £8k in)",
     );
     expect(rationaleText(updated.rationale, "GBP")).toBe(
-      "82% of £17,000.00 received went out within days 3–4 (rule: 80%, with at least £8k in)",
+      "82% of £17k received went out within days 3–4 (rule: 80%, with at least £8k in)",
+    );
+  });
+
+  it("gives a multiple once more went out than came in", () => {
+    const sent = (moneyIn: number, moneyOut: number) =>
+      rationaleText(
+        {
+          ...(opened.rationale as Extract<Rationale, { rule: "rapid_movement" }>),
+          money_in_home: moneyIn,
+          money_out_home: moneyOut,
+          share_out: moneyOut / moneyIn,
+        },
+        "GBP",
+      );
+    const rule = "(rule: 80%, with at least £8k in)";
+    expect(sent(9_000, 9_000)).toBe(`100% of £9k received went out within days 2–3 ${rule}`);
+    expect(sent(9_000, 9_270)).toBe(
+      `1.03× as much went out as came in within days 2–3: £9k in, £9.27k out ${rule}`,
+    );
+    expect(sent(1_250_000, 15_380_000_000)).toBe(
+      `12,300× as much went out as came in within days 2–3: £1.25m in, £15.4bn out ${rule}`,
     );
   });
 
@@ -129,11 +152,11 @@ describe("rationaleText", () => {
         "GBP",
       );
     expect(day(1, 500, false, 560)).toBe(
-      "£560.00 out on day 1, against the card's £350.00 a day (rule: over 150%)",
+      "£560 out on day 1, against the card's £350 a day (rule: over 150%)",
     );
     expect(day(3, 8500, true, 7280)).toBe(
-      "£8,500.00 in on day 3, against the card's £500.00 a day; " +
-        "£7,280.00 out on day 3, against the card's £350.00 a day (rule: over 150%)",
+      "£8.5k in on day 3, against the card's £500 a day; " +
+        "£7.28k out on day 3, against the card's £350 a day (rule: over 150%)",
     );
   });
 
@@ -153,7 +176,7 @@ describe("rationaleText", () => {
         "GBP",
       ),
     ).toBe(
-      "£15,780.00 in and out on day 3, 14.9× the £1,060.00 daily average before it " +
+      "£15.8k in and out on day 3, 14.9× the £1.06k daily average before it " +
         "(rule: 3.0×, at least £8k)",
     );
   });
@@ -174,10 +197,34 @@ describe("rationaleText", () => {
         "GBP",
       );
     expect(foreign(0)).toBe(
-      "£8,400.00 in foreign currencies (AUD, EUR) on day 2, with none on the days before " +
+      "£8.4k in foreign currencies (AUD, EUR) on day 2, with none on the days before " +
         "(rule: 3.0×, at least £8k)",
     );
-    expect(foreign(2800)).toContain("3.0× the £2,800.00 daily average before it");
+    expect(foreign(2800)).toContain("3.0× the £2.8k daily average before it");
+  });
+
+  it("gives similar payments of one rounded size as that size", () => {
+    expect(
+      rationaleText(
+        {
+          rule: "similar_amounts",
+          window_from: 1,
+          window_to: 3,
+          direction: "out",
+          count: 3,
+          total_home: 8401.5,
+          lowest_home: 2800,
+          highest_home: 2801,
+          min_count: 3,
+          max_spread: 0.05,
+          min_total_home: 8000,
+        },
+        "GBP",
+      ),
+    ).toBe(
+      "3 payments out, £2.8k each, on days 1–3, £8.4k together " +
+        "(rule: 3 within 5% of each other, at least £8k)",
+    );
   });
 
   it("gives similar payments' range and total, and round amounts' count", () => {
@@ -199,7 +246,7 @@ describe("rationaleText", () => {
         "GBP",
       ),
     ).toBe(
-      "3 payments in from £2,700.00 to £2,835.00 on days 1–3, £8,335.00 together " +
+      "3 payments in, £2.7k to £2.84k each, on days 1–3, £8.34k together " +
         "(rule: 3 within 5% of each other, at least £8k)",
     );
     // al_8, D on day 3.
@@ -216,6 +263,16 @@ describe("rationaleText", () => {
         "GBP",
       ),
     ).toBe("5 payments in exact multiples of 1,000 on days 1–3 (rule: 3)");
+  });
+});
+
+describe("ruleMeaning", () => {
+  // The rule asks for 5 senders with 3 of them new, so an alert can have fewer than half new.
+  it("doesn't say most of a funnel's counterparties are new", () => {
+    expect(ruleMeaning("funnel_in")).toBe("Many senders within a few days, several of them new.");
+    expect(ruleMeaning("funnel_out")).toBe(
+      "Many recipients within a few days, several of them new.",
+    );
   });
 });
 

@@ -9,7 +9,7 @@ import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
 import type { Rationale } from "../api/generated/Rationale";
 import type { TxnId } from "../api/generated/TxnId";
-import { formatAmount, formatShort, formatTime } from "../format";
+import { formatShort, formatTime } from "../format";
 
 const RULE: Record<AlertRule, string> = {
   rapid_movement: "Rapid movement of funds",
@@ -29,8 +29,8 @@ export function ruleName(rule: AlertRule): string {
 /** What each rule looks for. The thresholds are in the rationale, never here. */
 const MEANING: Record<AlertRule, string> = {
   rapid_movement: "Most of the money that came in went out again within days.",
-  funnel_in: "Many senders within a few days, most of them new.",
-  funnel_out: "Many recipients within a few days, most of them new.",
+  funnel_in: "Many senders within a few days, several of them new.",
+  funnel_out: "Many recipients within a few days, several of them new.",
   above_expected_profile: "A day well above what the client's card says.",
   change_from_previous: "A day several times the client's own average.",
   similar_amounts: "Several payments of nearly the same size within days.",
@@ -82,7 +82,7 @@ export function alertTxnIds(alert: AlertView): string[] {
   return alert.updates.flatMap((u) => u.txns);
 }
 
-/** What an alert measured, in one short line; `rationaleText` has the exact numbers and the rule.
+/** What an alert measured, in one short line; `rationaleText` has the days and the rule.
  * The server gives every amount in the bank's `home` currency. */
 export function shortText(rationale: Rationale, home: Currency): string {
   const short = (amount: number) => formatShort(amount, home);
@@ -119,8 +119,8 @@ export function shortText(rationale: Rationale, home: Currency): string {
       );
     case "similar_amounts": {
       const [low, high] = [short(rationale.lowest_home), short(rationale.highest_home)];
-      const size = low === high ? low : `${low} to ${high}`;
-      return `${count(rationale.count, "payment")} ${rationale.direction}, ${size} each`;
+      const size = low === high ? `${low} each` : `${low} to ${high} each`;
+      return `${count(rationale.count, "payment")} ${rationale.direction}, ${size}`;
     }
     case "round_amounts":
       return `${count(rationale.count, "payment")} in round thousands`;
@@ -132,22 +132,20 @@ export function shortText(rationale: Rationale, home: Currency): string {
   }
 }
 
-/** The measured numbers against the rule, in words, in the bank's `home` currency. A threshold is
- * rounded: rules are set in US dollars. */
+/** The measured numbers against the rule, in words, in the bank's `home` currency. Amounts are
+ * rounded; the payments listed under the alert have the exact ones. */
 export function rationaleText(rationale: Rationale, home: Currency): string {
-  const exact = (amount: number) => formatAmount(amount, home);
-  const least = (amount: number) => formatShort(amount, home);
+  const short = (amount: number) => formatShort(amount, home);
   const against = (amount: number, average: number) =>
     average === 0
       ? "with none on the days before"
-      : `${times(amount / average)} the ${exact(average)} daily average before it`;
+      : `${times(amount / average)} the ${short(average)} daily average before it`;
   const days = span(rationale.window_from, rationale.window_to);
   switch (rationale.rule) {
     case "rapid_movement":
       return (
-        `${percent(rationale.share_out)} of ${exact(rationale.money_in_home)} received went out ` +
-        `within ${days} (rule: ${percent(rationale.min_share_out)}, ` +
-        `with at least ${least(rationale.min_money_in_home)} in)`
+        `${sentOut(rationale, days, short)} (rule: ${percent(rationale.min_share_out)}, ` +
+        `with at least ${short(rationale.min_money_in_home)} in)`
       );
     case "funnel_in":
       return (
@@ -162,7 +160,7 @@ export function rationaleText(rationale: Rationale, home: Currency): string {
       );
     case "above_expected_profile": {
       const over = (amount: number, expected: number, way: string) =>
-        `${exact(amount)} ${way} on ${days}, against the card's ${exact(expected)} a day`;
+        `${short(amount)} ${way} on ${days}, against the card's ${short(expected)} a day`;
       const parts = [
         rationale.in_over ? over(rationale.money_in_home, rationale.expected_in_home, "in") : null,
         rationale.out_over
@@ -173,17 +171,19 @@ export function rationaleText(rationale: Rationale, home: Currency): string {
     }
     case "change_from_previous":
       return (
-        `${exact(rationale.volume_home)} in and out on ${days}, ` +
+        `${short(rationale.volume_home)} in and out on ${days}, ` +
         `${against(rationale.volume_home, rationale.previous_average_home)} ` +
-        `(rule: ${times(rationale.min_multiple)}, at least ${least(rationale.min_volume_home)})`
+        `(rule: ${times(rationale.min_multiple)}, at least ${short(rationale.min_volume_home)})`
       );
-    case "similar_amounts":
+    case "similar_amounts": {
+      const [low, high] = [short(rationale.lowest_home), short(rationale.highest_home)];
+      const size = low === high ? `${low} each` : `${low} to ${high} each`;
       return (
-        `${count(rationale.count, "payment")} ${rationale.direction} from ` +
-        `${exact(rationale.lowest_home)} to ${exact(rationale.highest_home)} on ${days}, ` +
-        `${exact(rationale.total_home)} together (rule: ${rationale.min_count} within ` +
-        `${percent(rationale.max_spread)} of each other, at least ${least(rationale.min_total_home)})`
+        `${count(rationale.count, "payment")} ${rationale.direction}, ${size}, on ${days}, ` +
+        `${short(rationale.total_home)} together (rule: ${rationale.min_count} within ` +
+        `${percent(rationale.max_spread)} of each other, at least ${short(rationale.min_total_home)})`
       );
+    }
     case "round_amounts":
       return (
         `${count(rationale.count, "payment")} in exact multiples of ` +
@@ -191,11 +191,27 @@ export function rationaleText(rationale: Rationale, home: Currency): string {
       );
     case "foreign_activity":
       return (
-        `${exact(rationale.foreign_home)} in foreign currencies (${rationale.currencies.join(", ")}) on ${days}, ` +
+        `${short(rationale.foreign_home)} in foreign currencies (${rationale.currencies.join(", ")}) on ${days}, ` +
         `${against(rationale.foreign_home, rationale.previous_average_home)} ` +
-        `(rule: ${times(rationale.min_multiple)}, at least ${least(rationale.min_foreign_home)})`
+        `(rule: ${times(rationale.min_multiple)}, at least ${short(rationale.min_foreign_home)})`
       );
   }
+}
+
+/** How much of the money in went out: a percentage, or a multiple once it's over 100%, where a
+ * percentage stops reading as a share. */
+function sentOut(
+  r: Extract<Rationale, { rule: "rapid_movement" }>,
+  days: string,
+  short: (amount: number) => string,
+): string {
+  if (Math.round(r.share_out * 100) <= 100)
+    return `${percent(r.share_out)} of ${short(r.money_in_home)} received went out within ${days}`;
+  const multiple = r.share_out.toLocaleString("en-GB", { maximumSignificantDigits: 3 });
+  return (
+    `${multiple}× as much went out as came in within ${days}: ` +
+    `${short(r.money_in_home)} in, ${short(r.money_out_home)} out`
+  );
 }
 
 /** "day 3" or "days 2–4". */
