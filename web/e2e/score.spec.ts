@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./player";
 import { decide, endTheDay } from "./decide";
 
@@ -28,6 +28,15 @@ const brackets = (page: Page) => page.getByRole("table", { name: "Brackets" }).g
 
 /** The score opens to how it was worked out. */
 const openTheScore = (page: Page) => page.locator("section.score summary").click();
+
+/** The points sit to the right of the reason and the credit it got, level with them. */
+async function besideItsPoints(row: Locator) {
+  const said = (await row.locator(".said").boundingBox())!;
+  const earned = (await row.locator(".earned").boundingBox())!;
+  expect(earned.x).toBeGreaterThanOrEqual(said.x + said.width);
+  expect(earned.y).toBeGreaterThanOrEqual(said.y);
+  expect(earned.y + earned.height).toBeLessThanOrEqual(said.y + said.height + 1);
+}
 
 async function openTheGame(page: Page) {
   await page.goto("/");
@@ -68,13 +77,13 @@ test("a first-attempt catch on day 2 scores 559, with its bracket and rubric", a
     "Not caught0–99",
   ]);
   await expect(points(page)).toHaveText([
-    `${A} · 3 pointsStill open at the end, innocent: half points, N = 3`,
-    `${B} · 3 pointsStill open at the end, innocent: half points, N = 3`,
-    `${C} · 3 pointsStill open at the end, innocent: half points, N = 3`,
-    `${D} · 3 pointsStill open at the end, innocent: half points, N = 3`,
-    `${E} · 6 pointsSAR on day 2 caught them: 2N × p = 2 × 3 × 1`,
+    `${A}Still open at the end, innocent: half points3 of 6 points`,
+    `${B}Still open at the end, innocent: half points3 of 6 points`,
+    `${C}Still open at the end, innocent: half points3 of 6 points`,
+    `${D}Still open at the end, innocent: half points3 of 6 points`,
+    `${E}SAR on day 2 caught them“Strangers paying in once.”Full credit for this reason6 of 6 points`,
   ]);
-  await expect(page.getByText("Earned 18 of 30: 500 + ⌊99 × 18 ÷ 30⌋ = 559.")).toBeVisible();
+  await expect(page.getByText("You earned 18 of 30 points.")).toBeVisible();
 });
 
 // PRD §3.6's worked example, C's reason graded 0.45, a credit of 0.5: B closed on day 2 earns
@@ -95,13 +104,14 @@ test("the worked example, C's reason graded 0.45, scores 164", async ({ page }, 
   await expect(page.getByText("Bracket: 2nd attempt, day 4 (100–199).")).toBeVisible();
   await expect(page.locator("tr.yours")).toHaveText("2nd attempt, day 4100–199Yours");
   await expect(points(page)).toHaveText([
-    `${A} · 3 pointsStill open at the end, innocent: half points, N = 3`,
-    `${B} · 6 pointsClosed on day 2, innocent: N + r × (1 + p) ÷ 2 = 3 + 3 × (1 + 1) ÷ 2`,
-    `${C} · 4.5 pointsClosed on day 3, innocent: N + r × (1 + p) ÷ 2 = 3 + 2 × (1 + 0.5) ÷ 2`,
-    `${D} · 0 pointsSAR on day 3, innocent: 0`,
-    `${E} · 6 pointsSAR on day 4 caught them: 2N × p = 2 × 3 × 1`,
+    `${A}Still open at the end, innocent: half points3 of 6 points`,
+    `${B}Closed on day 2, innocent“Wages in, rent out, as his card says.”Full credit for this reason6 of 6 points`,
+    `${C}Closed on day 3, innocent“One day of renewals, the money stayed put. [p=0.45]”Half credit for this reason4.5 of 6 points`,
+    `${D}SAR on day 3, innocent“Lots of foreign payments.”0 of 6 points`,
+    `${E}SAR on day 4 caught them“Strangers paying in once, then money going abroad.”Full credit for this reason6 of 6 points`,
   ]);
-  await expect(page.getByText("Earned 19.5 of 30: 100 + ⌊99 × 19.5 ÷ 30⌋ = 164.")).toBeVisible();
+  await expect(page.getByText("You earned 19.5 of 30 points.")).toBeVisible();
+  for (const row of await points(page).filter({ hasText: "“" }).all()) await besideItsPoints(row);
   await shot(page, "score-worked-example", info.project.name);
 });
 
@@ -113,6 +123,6 @@ test("giving up scores in the bottom bracket, the launderer never reported", asy
   await openTheScore(page);
   await expect(page.getByRole("heading", { name: "Your score: 39" })).toBeVisible();
   await expect(page.getByText("Bracket: Not caught (0–99).")).toBeVisible();
-  await expect(points(page).last()).toHaveText(`${E} · 0 pointsNever reported, the launderer: 0`);
-  await expect(page.getByText("Earned 12 of 30: 0 + ⌊99 × 12 ÷ 30⌋ = 39.")).toBeVisible();
+  await expect(points(page).last()).toHaveText(`${E}Never reported, the launderer0 of 6 points`);
+  await expect(page.getByText("You earned 12 of 30 points.")).toBeVisible();
 });

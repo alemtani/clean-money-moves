@@ -284,6 +284,8 @@ fn the_debrief_carries_the_bracket_its_rubric_and_the_grading_it_is_given() {
             },
         ]
     );
+    // 2N, with N = 3: every client's share of the 30.
+    assert_eq!(d.client_max_points, 6.0);
     let open = |client: &str| ClientPoints {
         client: ClientId::new(client),
         rule: PointsRule::OpenInnocent,

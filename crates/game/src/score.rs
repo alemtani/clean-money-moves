@@ -94,7 +94,7 @@ pub fn score(scenario: &Scenario, game: &Game, credit: impl Fn(&Decided) -> f64)
     let Game::Ended { decisions, .. } = game else {
         return None;
     };
-    let n = last_day(scenario) - scenario.opening_day() + 1;
+    let n = decision_days(scenario);
     let clients: Vec<ClientPoints> = scenario
         .clients
         .iter()
@@ -109,7 +109,7 @@ pub fn score(scenario: &Scenario, game: &Game, credit: impl Fn(&Decided) -> f64)
         })
         .collect();
     let earned: f64 = clients.iter().map(|c| c.points).sum();
-    let max = max_points(scenario, n);
+    let max = client_max_points(scenario) * scenario.clients.len() as f64;
     // Never above 99 while every credit is at most 1, so never into the next bracket.
     let bonus = (f64::from(BRACKET_WIDTH - 1) * earned / max).floor() as u32;
     Some(Score {
@@ -159,8 +159,13 @@ fn rule_and_points(
     }
 }
 
-/// What deciding every client rightly on the opening day, with sure reasons, earns: 2N for
-/// each client, the launderer's reason included (10N with five clients).
-fn max_points(scenario: &Scenario, n: u8) -> f64 {
-    2.0 * f64::from(n) * scenario.clients.len() as f64
+/// N: the number of days the player can decide on.
+fn decision_days(scenario: &Scenario) -> u8 {
+    last_day(scenario) - scenario.opening_day() + 1
+}
+
+/// What deciding a client rightly on the opening day, with a sure reason, earns: 2N, the
+/// launderer's reason included.
+pub fn client_max_points(scenario: &Scenario) -> f64 {
+    2.0 * f64::from(decision_days(scenario))
 }

@@ -144,6 +144,8 @@ fn a_bracket_or_a_score_is_a_leak_in_any_game_response() {
     for json in [
         r#"{"bracket":{"kind":"not_caught"}}"#,
         r#"{"brackets":[]}"#,
+        // It says how many days the case has.
+        r#"{"client_max_points":6.0}"#,
         r#"{"score":{"total":44}}"#,
     ] {
         assert_eq!(scan(json, on_day(2)), vec![Leak::Score], "{json}");
