@@ -69,7 +69,6 @@ test("each tab narrows the table to its client, on day 2 and day 3", async ({ pa
 });
 
 const kyc = (page: Page) => card(page).getByRole("definition");
-const expected = (page: Page) => card(page).getByText("Expected activity", { exact: true });
 
 test("the game opens on day 2 and each client's tab shows its KYC card", async ({ page }, info) => {
   await openTheGame(page);
@@ -78,17 +77,11 @@ test("the game opens on day 2 and each client's tab shows its KYC card", async (
   await expect(rows(page).last()).toContainText("118:00Card Takings Ltd"); // t07
 
   // EXPECTED.md, "Client cards": kind, category and accounts, then the expected activity a day,
-  // folded until tapped and open from then on, across tabs.
+  // always on show.
   await expect(card(page)).toContainText("Business · bakery · 1 account");
-  await expect(kyc(page).first()).toBeHidden();
-  await shot(page, "kyc-folded", info.project.name);
-  await expected(page).click();
   await expect(kyc(page)).toHaveText([
-    "£100.00",
-    "£600.00",
-    "Cash, Credit card",
+    "£100 in, £600 out",
     "A flour mill, and card takings from the till.",
-    "Sales of bread and cakes.",
   ], { useInnerText: true });
   await shot(page, "kyc-test-street-bakery", info.project.name);
 
@@ -97,13 +90,10 @@ test("the game opens on day 2 and each client's tab shows its KYC card", async (
   await expect(card(page)).toContainText("Business · driving instructor · 1 account");
   await expect(card(page)).toContainText("A self-employed driving instructor.");
   await expect(kyc(page)).toHaveText([
-    "£50.00",
-    "£20.00",
-    "Credit card, ACH",
+    "£50 in, £20 out",
     "A lesson booking platform, and pupils paying for lessons.",
-    "Lesson fees.",
   ], { useInnerText: true });
-  await expect(card(page)).toContainText("Pupils say the instructor will knock a bit off for cash.");
+  await expect(card(page)).not.toContainText("Word on the street");
   // No account numbers: the table names accounts by holder, so a number here would match nothing.
   await expect(card(page)).not.toContainText("10-00-01 41000006");
   await shot(page, "kyc-fixture-school", info.project.name);
@@ -113,39 +103,23 @@ test("the game opens on day 2 and each client's tab shows its KYC card", async (
   await expect(card(page)).toContainText("Individual · 1 account");
   await expect(card(page)).toContainText("A personal current account.");
   await expect(kyc(page)).toHaveText([
-    "£70.00",
-    "£50.00",
-    "ACH, Credit card",
+    "£70 in, £50 out",
     "An employer, a landlord and local shops.",
-    "A monthly salary.",
   ], { useInnerText: true });
-  await expect(card(page)).toContainText(
-    "Neighbours say Robin was seen leaving a card game with a thick envelope.",
-  );
 
   // C has two accounts.
   await tab(page, "Testmoor Athletic FC").click();
   await expect(card(page)).toContainText("Business · football club · 2 accounts");
   await expect(kyc(page)).toHaveText([
-    "£300.00",
-    "£150.00",
-    "ACH",
+    "£300 in, £150 out",
     "Local businesses that sponsor the club or rent its boxes.",
-    "Sponsorship, box renewals and gate money.",
   ], { useInnerText: true });
-  await expect(card(page)).toContainText(
-    "Fans whisper that the chairman's loans to the club never get paid back.",
-  );
 
   await tab(page, "Test Travel").click();
   await expect(card(page)).toContainText("Business · travel agent · 1 account");
   await expect(kyc(page)).toHaveText([
-    "£500.00",
-    "£350.00",
-    "Wire, Credit card",
+    "£500 in, £350 out",
     "Tour operators in Australia, a card settlement company, and schools booking group trips.",
-    "Holiday bookings paid by card, and school trips paid by bank transfer.",
   ], { useInnerText: true });
-  await expect(card(page)).toContainText("Word is the owner spends more time in Australia");
   await shot(page, "kyc-test-travel", info.project.name);
 });

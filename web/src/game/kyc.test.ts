@@ -11,7 +11,6 @@ const robin: ClientView = {
   kind: "individual",
   category: null,
   description: "",
-  word_on_street: "",
   expected: {
     daily_in: 70,
     daily_out: 50,
@@ -44,17 +43,15 @@ describe("kycHeadline", () => {
 });
 
 describe("expectedLines", () => {
-  it("shows the daily amounts in the case's home currency and each line as given", () => {
+  it("shows the day's money in the case's home currency and who the client deals with", () => {
     expect(expectedLines(club, "GBP")).toEqual([
-      ["Money in a day", ["£300.00"]],
-      ["Money out a day", ["£150.00"]],
-      ["Usual payments", ["ACH"]],
-      ["Usual counterparties", ["Local businesses that sponsor the club or rent its boxes."]],
-      ["Source of funds", ["Sponsorship, box renewals and gate money."]],
+      ["Expected a day", "£300 in, £150 out"],
+      ["Deals with", "Local businesses that sponsor the club or rent its boxes."],
     ]);
   });
 
-  it("lists several payment formats in the card's order", () => {
-    expect(expectedLines(robin, "GBP")[2]).toEqual(["Usual payments", ["ACH", "Credit card"]]);
+  it("shortens large amounts to read at a glance", () => {
+    const busy = { ...club, expected: { ...club.expected, daily_in: 2_380_000, daily_out: 1_200 } };
+    expect(expectedLines(busy, "GBP")[0]).toEqual(["Expected a day", "£2.38m in, £1.2k out"]);
   });
 });

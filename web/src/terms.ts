@@ -6,10 +6,7 @@ const MEANING = {
   "laundering money":
     "Passing dirty money through ordinary-looking accounts until nobody can tell where it came from.",
   SAR: "Each one files a suspicious activity report (SAR).",
-  "Word on the street": "Gossip about a client, not evidence.",
-  "Money in a day": "What the client said to expect. Real banks set this by the month.",
-  "Money out a day": "What the client said to expect. Real banks set this by the month.",
-  "Usual counterparties": "Counterparties are whoever is on the other side of a payment.",
+  "Expected a day": "What the client said to expect. Real banks set this by the month.",
   ACH: "An everyday electronic transfer, for wages, bills and suppliers.",
   Wire: "A single bank-to-bank transfer, often large, urgent or abroad.",
   Reinvestment: "Money moved within the client's own account, such as into savings.",

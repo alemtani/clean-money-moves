@@ -312,7 +312,6 @@ describe("clientGraph, both ways", () => {
     kind: "business",
     category: null,
     description: "",
-    word_on_street: "",
     expected: { daily_in: 0, daily_out: 0, formats: ["wire"], counterparties: "", source_of_funds: "" },
     accounts: [{ id: "acc_x", number: "0000 1234", bank_name: "Fixture Bank" }],
   };

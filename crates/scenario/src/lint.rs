@@ -589,8 +589,6 @@ fn text_present(ctx: &Ctx) -> Vec<Problem> {
     let mut texts: Vec<(String, &str)> = Vec::new();
     for c in &s.clients {
         texts.push((format!("client {}'s description", c.id), &c.description));
-        let wos = format!("client {}'s word on the street", c.id);
-        texts.push((wos, &c.word_on_street));
         let what = |field| format!("client {}'s expected {field}", c.id);
         texts.push((what("counterparties"), &c.expected.counterparties));
         texts.push((what("source of funds"), &c.expected.source_of_funds));

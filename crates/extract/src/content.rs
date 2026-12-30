@@ -29,7 +29,7 @@ const RULES: Rules = Rules { max_sars: 2 };
 /// version = 1
 /// [case]                      # title, briefing
 /// [bank_names]                # ours, and [bank_names.by_country]
-/// [[clients]]                 # id, name, kind, category, description, word_on_street
+/// [[clients]]                 # id, name, kind, category, description
 /// [clients.expected]          # daily_in, daily_out, formats, counterparties, source_of_funds
 /// [counterparties.<bank>]     # <account> = "name"
 /// [references]                # <row> = "reference"
