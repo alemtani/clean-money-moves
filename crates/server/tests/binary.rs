@@ -98,6 +98,15 @@ fn a_bad_port_is_reported() {
     );
 }
 
+#[test]
+fn a_bad_metrics_port_is_reported() {
+    let dir = with_fixture();
+    fails_with(
+        command(dir.path()).env("METRICS_PORT", "eighty"),
+        "METRICS_PORT must be a port number",
+    );
+}
+
 /// Start the binary on a free port and wait until `POST /sessions` answers `201`.
 async fn serving(dir: &std::path::Path) -> Running {
     let port = free_port();
@@ -118,6 +127,34 @@ async fn serving(dir: &std::path::Path) -> Running {
 async fn it_serves_the_api_on_port() {
     let dir = with_fixture();
     serving(dir.path()).await;
+}
+
+#[tokio::test]
+async fn it_serves_the_metrics_on_their_own_port_until_sigterm() {
+    let dir = with_fixture();
+    let (port, metrics_port) = (free_port(), free_port());
+    let mut command = command(dir.path());
+    command
+        .env("PORT", port.to_string())
+        .env("METRICS_PORT", metrics_port.to_string());
+    let mut server = Running(command.spawn().unwrap());
+    let url = format!("http://127.0.0.1:{metrics_port}/metrics");
+    let mut text = None;
+    for _ in 0..100 {
+        if let Ok(response) = reqwest::get(&url).await {
+            text = Some(response.text().await.unwrap());
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let text = text.expect("the metrics never answered");
+    assert!(text.contains("game_players"), "{text}");
+
+    let pid = server.0.id().to_string();
+    let kill = Command::new("kill").args(["-TERM", &pid]).status().unwrap();
+    assert!(kill.success());
+    let status = server.0.wait().unwrap();
+    assert_eq!(status.code(), Some(0), "{status}");
 }
 
 #[tokio::test]

@@ -136,6 +136,25 @@ pub fn email(conn: &Connection, player: &PlayerId) -> rusqlite::Result<Option<Op
     .optional()
 }
 
+/// An account, as the metrics count it.
+pub struct StoredAccount {
+    pub player: PlayerId,
+    pub email: Option<String>,
+    pub created_at: i64,
+}
+
+pub fn all(conn: &Connection) -> rusqlite::Result<Vec<StoredAccount>> {
+    conn.prepare("SELECT player_id, email, created_at FROM accounts")?
+        .query_map([], |r| {
+            Ok(StoredAccount {
+                player: PlayerId(r.get(0)?),
+                email: r.get(1)?,
+                created_at: r.get(2)?,
+            })
+        })?
+        .collect()
+}
+
 /// Store a test account (`access.rs`) with a session. Its alias is "test account" and the next
 /// number: a player's alias can't have a space, so none has taken it.
 pub fn insert_test_account(
