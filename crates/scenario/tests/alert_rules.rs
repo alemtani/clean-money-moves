@@ -679,6 +679,54 @@ fn a_breach_that_adds_no_payment_is_no_update() {
     );
 }
 
+/// Three round payments to D on day 2.
+fn three_thousands_on_day_2() -> Vec<Value> {
+    vec![
+        into_d("a", 2, 600, "x1", 1000.0),
+        into_d("b", 2, 610, "x1", 2000.0),
+        into_d("c", 2, 620, "x1", 3000.0),
+    ]
+}
+
+fn opened_on_day_2() -> AlertUpdate {
+    let measured = Measured::RoundAmounts { count: 3 };
+    update(2, 620, &["a", "b", "c"], measured)
+}
+
+#[test]
+fn payments_from_before_never_open_a_second_alert() {
+    // Days 3 and 4 still look back to day 2's three thousands. Day 3 is quiet and day 4's £1,500
+    // isn't round, so neither adds anything.
+    let mut txns = three_thousands_on_day_2();
+    txns.push(into_d("m", 4, 600, "x1", 1500.0));
+    assert_eq!(
+        raised(AlertRule::RoundAmounts, txns),
+        vec![alert(
+            "al_1",
+            "D",
+            AlertRule::RoundAmounts,
+            vec![opened_on_day_2()]
+        )]
+    );
+}
+
+#[test]
+fn an_alert_still_breaching_after_a_quiet_day_is_updated() {
+    // Day 3 is quiet, but still breaches on day 2's payments, so day 4's thousand updates al_1.
+    let mut txns = three_thousands_on_day_2();
+    txns.push(into_d("d", 4, 600, "x1", 4000.0));
+    let day_4 = update(4, 600, &["d"], Measured::RoundAmounts { count: 4 });
+    assert_eq!(
+        raised(AlertRule::RoundAmounts, txns),
+        vec![alert(
+            "al_1",
+            "D",
+            AlertRule::RoundAmounts,
+            vec![opened_on_day_2(), day_4]
+        )]
+    );
+}
+
 #[test]
 fn round_amounts_look_back_3_days() {
     let alerts = raised(

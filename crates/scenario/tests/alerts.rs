@@ -278,7 +278,7 @@ fn a_breach_the_next_day_updates_the_alert_with_the_new_transactions() {
 
 #[test]
 fn a_day_without_payments_adds_no_update() {
-    // Day 2 has nothing of D's, so it isn't measured, though days 1 and 2 would still breach.
+    // Days 1 and 2 still breach, but day 2 has nothing of D's to add.
     let alerts = alerts_on(vec![
         into_d("i1", 1, 600, 8000.0),
         out_of_d("o1", 1, 900, 8000.0),
@@ -310,6 +310,48 @@ fn a_breach_after_a_day_without_one_opens_a_new_alert() {
                 "al_2",
                 "D",
                 vec![update(3, 500, &["i2", "o3"], 25_000.0, 25_000.0)]
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_day_that_breaches_without_a_payment_opens_no_alert() {
+    // £20,000 comes in on day 1, and £8,000 comes in and goes out on day 2: $10,000 out of
+    // $35,000 is no breach. Days 2 and 3 are $10,000 in and out, but nothing moves on day 3.
+    let alerts = alerts_on(vec![
+        into_d("i1", 1, 600, 20000.0),
+        into_d("i2", 2, 600, 8000.0),
+        out_of_d("o2", 2, 900, 8000.0),
+    ]);
+    assert_eq!(alerts, vec![]);
+}
+
+#[test]
+fn a_closed_alert_stays_closed_when_a_later_breach_opened_none() {
+    // Day 1 breaches, and day 2's £100,000 in ends it: days 1–2 and 2–3 are far under 80%. Days 3
+    // and 4 breach, but nothing moves on day 4. Day 5 breaches with its own payments: a new alert.
+    let alerts = alerts_on(vec![
+        into_d("i1", 1, 600, 8000.0),
+        out_of_d("o1", 1, 900, 8000.0),
+        into_d("i2", 2, 600, 100000.0),
+        into_d("i3", 3, 600, 8000.0),
+        out_of_d("o3", 3, 900, 8000.0),
+        into_d("i5", 5, 600, 8000.0),
+        out_of_d("o5", 5, 900, 8000.0),
+    ]);
+    assert_eq!(
+        alerts,
+        vec![
+            alert(
+                "al_1",
+                "D",
+                vec![update(1, 900, &["i1", "o1"], 10_000.0, 10_000.0)]
+            ),
+            alert(
+                "al_2",
+                "D",
+                vec![update(5, 900, &["i5", "o5"], 10_000.0, 10_000.0)]
             ),
         ]
     );
