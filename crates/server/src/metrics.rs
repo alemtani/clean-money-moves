@@ -48,6 +48,19 @@ struct Step<'a> {
     reached: Vec<(&'a PlayerId, i64)>,
 }
 
+impl Step<'_> {
+    /// How many players reached the step after `after`, each once.
+    fn players_after(&self, after: i64) -> i64 {
+        let players: HashSet<&str> = self
+            .reached
+            .iter()
+            .filter(|(_, at)| *at > after)
+            .map(|(player, _)| player.0.as_str())
+            .collect();
+        i64::try_from(players.len()).expect("players fit in an i64")
+    }
+}
+
 /// The steps, without testers: whoever is one now, so their games from before leave the counts too.
 fn steps<'a>(
     state: &AppState,
@@ -90,14 +103,9 @@ fn gauge(steps: &[Step], now: i64) -> IntGaugeVec {
         .expect("the names are valid");
     for step in steps {
         for (window, after) in [("all", i64::MIN), ("7d", now - WEEK_MS)] {
-            let players: HashSet<&str> = step
-                .reached
-                .iter()
-                .filter(|(_, at)| *at > after)
-                .map(|(player, _)| player.0.as_str())
-                .collect();
-            let count = i64::try_from(players.len()).expect("players fit in an i64");
-            gauge.with_label_values(&[step.name, window]).set(count);
+            gauge
+                .with_label_values(&[step.name, window])
+                .set(step.players_after(after));
         }
     }
     gauge
