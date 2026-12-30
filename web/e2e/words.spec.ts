@@ -39,17 +39,10 @@ test("an underlined word says what it means when clicked, and closes again", asy
   await expect(bubble(page)).toBeHidden();
 });
 
-test("the client's card explains its odd words, inside the screen", async ({ page }, info) => {
+test("the client's card says where its expected amounts come from, inside the screen", async ({ page }, info) => {
   await openTheGame(page);
   await page.getByRole("tab", { name: BAKERY }).click();
-  await word(page, "Word on the street").click();
-  const gossip = page.getByText("Gossip about a client, not evidence.");
-  await expect(gossip).toBeVisible();
-  await shot(page, "word-on-the-street", info.project.name);
-
-  await page.getByText("Expected activity").click();
-  await expect(gossip).toBeHidden();
-  await word(page, "Money in a day").click();
+  await word(page, "Expected a day").click();
   const expected = page
     .getByRole("tooltip")
     .filter({ hasText: "Real banks set this by the month.", visible: true });
@@ -62,6 +55,7 @@ test("the client's card explains its odd words, inside the screen", async ({ pag
   expect(box.x + box.width).toBeLessThanOrEqual(width);
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(height);
+  await shot(page, "word-expected", info.project.name);
 });
 
 test("the reports left say what a report is", async ({ page }, info) => {

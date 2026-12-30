@@ -1,7 +1,7 @@
 // The KYC card's lines, worded for display. The values all come from the client's view.
 import type { ClientView } from "../api/generated/ClientView";
 import type { Currency } from "../api/generated/Currency";
-import { formatAmount, formatPayment } from "../format";
+import { formatShort } from "../format";
 
 /** "Business · bakery · 1 account": kind, category if it has one, number of accounts. */
 export function kycHeadline(client: ClientView): string {
@@ -11,14 +11,12 @@ export function kycHeadline(client: ClientView): string {
   return [kind, client.category, accounts].filter((part) => part !== null).join(" · ");
 }
 
-/** The expected activity, a label and its values per line, amounts in the case's home currency. */
-export function expectedLines(client: ClientView, home: Currency): [string, string[]][] {
-  const e = client.expected;
+/** The expected activity, a label and its text per line: the day's money, in the case's home
+ * currency, and who the client deals with. */
+export function expectedLines(client: ClientView, home: Currency): [string, string][] {
+  const { daily_in, daily_out, counterparties } = client.expected;
   return [
-    ["Money in a day", [formatAmount(e.daily_in, home)]],
-    ["Money out a day", [formatAmount(e.daily_out, home)]],
-    ["Usual payments", e.formats.map(formatPayment)],
-    ["Usual counterparties", [e.counterparties]],
-    ["Source of funds", [e.source_of_funds]],
+    ["Expected a day", `${formatShort(daily_in, home)} in, ${formatShort(daily_out, home)} out`],
+    ["Deals with", counterparties],
   ];
 }

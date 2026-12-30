@@ -14,15 +14,15 @@ The fixture is PRD §3.6's worked example: five clients A to E, E the launderer,
 
 ## Client cards
 
-Every client has a description, one "Word on the street" line and its expected activity: a rumour, not evidence, of about the same weight for each client, the launderer included, and a card that reads no more suspicious than another. None describes anything in the transactions. Expected amounts are per day, in GBP.
+Every client has a description and its expected activity, and no card reads more suspicious than another. None describes anything in the transactions. Expected amounts are per day, in GBP.
 
-| Client | Kind | Accounts | Expected in / out | Formats | Word on the street |
-|---|---|---|---|---|---|
-| A | business, bakery | 1 | £100 / £600 | cash, credit card | Regulars swear the owner pays the Saturday staff cash in hand. |
-| B | individual | 1 | £70 / £50 | ACH, credit card | Neighbours say Robin was seen leaving a card game with a thick envelope. |
-| C | business, football club | 2 | £300 / £150 | ACH | Fans whisper that the chairman's loans to the club never get paid back. |
-| D | business, travel agent | 1 | £500 / £350 | wire, credit card | Word is the owner spends more time in Australia than in the shop. |
-| E | business, driving instructor | 1 | £50 / £20 | credit card, ACH | Pupils say the instructor will knock a bit off for cash. |
+| Client | Kind | Accounts | Expected in / out | Formats |
+|---|---|---|---|---|
+| A | business, bakery | 1 | £100 / £600 | cash, credit card |
+| B | individual | 1 | £70 / £50 | ACH, credit card |
+| C | business, football club | 2 | £300 / £150 | ACH |
+| D | business, travel agent | 1 | £500 / £350 | wire, credit card |
+| E | business, driving instructor | 1 | £50 / £20 | credit card, ACH |
 
 ## Content checks (scenario lint)
 
@@ -30,7 +30,7 @@ The fixture passes every content check:
 
 - 5 clients, A to E, each with a complete KYC card: a payment format at least, daily amounts of at least 0, and text for its usual counterparties and source of funds.
 - 3 decoys (A, C, D), each with a misconception and an explanation; at least 2 are needed.
-- No blank text: every client's description, word on the street and card text, all 41 references, and the names of all 18 public external accounts and the hidden one (`acc_h_u1`).
+- No blank text: every client's description and card text, all 41 references, and the names of all 18 public external accounts and the hidden one (`acc_h_u1`).
 - Laundering visible before day *k* = 5: `t05` on day 1, `t15`, `t16` (day 2), `t21`, `t22` (day 3), `t29`, `t30` (day 4). Only `t36` is on day 5.
 - The trail has one text for each of days 1 to 5; the opening day (2) to the cash-out day (5) are needed. `report_from_day` is 3, one of the days the player can act on (2 to 4).
 - Every client has an alert by day 2 ("Alerts"): A, B, D and E on day 1, C on day 2.

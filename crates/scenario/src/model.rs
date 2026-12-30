@@ -225,10 +225,10 @@ pub struct Client {
     pub category: Option<String>,
     /// One line for the client card.
     pub description: String,
-    /// "Word on the street": one line of gossip that makes the client look a little guilty.
-    /// Reputation, not evidence: it never describes the transactions, and every client has one
-    /// of about the same weight, the launderer included (DECISIONS.md, "Profiles and decoys").
-    pub word_on_street: String,
+    /// A rumour about the client, in the older files that games are pinned to. The game never
+    /// shows it; only the equal-suspicion check still reads it, to verify those files' results.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub word_on_street: Option<String>,
     /// The activity the client declared at onboarding: the baseline the player compares the
     /// transactions against (PRD §3.7).
     pub expected: ExpectedActivity,

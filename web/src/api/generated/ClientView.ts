@@ -6,10 +6,6 @@ import type { ExpectedActivity } from "./ExpectedActivity";
 
 export type ClientView = { id: ClientId, name: string, kind: ClientKind, category: string | null, description: string, 
 /**
- * "Word on the street": one rumour, reputation and not evidence.
- */
-word_on_street: string, 
-/**
  * The KYC card's expected activity. Its number of accounts is `accounts`' length.
  */
 expected: ExpectedActivity, accounts: Array<AccountView>, };

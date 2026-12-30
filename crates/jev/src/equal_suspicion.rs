@@ -42,7 +42,9 @@ pub struct ClientState {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
     pub description: String,
-    pub word_on_street: String,
+    /// The rumour in an older file, so its stored result still verifies.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub word_on_street: Option<String>,
     /// The card's expected daily amounts, in the case's home currency, which isn't sent.
     pub expected_daily_in: f64,
     pub expected_daily_out: f64,
@@ -224,6 +226,20 @@ mod tests {
         let expected: Value =
             serde_json::from_str(include_str!("../tests/fixture-request.json")).unwrap();
         assert_eq!(fixture_request(), expected);
+    }
+
+    // The live case files that still have rumours were checked with them, and their stored results
+    // must keep verifying: the request sends a rumour where the file has one.
+    #[test]
+    fn a_file_with_a_word_on_the_street_sends_it() {
+        let mut file: Value = serde_json::from_str(FIXTURE).unwrap();
+        file["clients"][1]["word_on_street"] = "Seen at a card game.".into();
+        let with_rumour = scenario::from_json(&file.to_string()).unwrap();
+        let sent = serde_json::to_value(request(&with_rumour, MODEL)).unwrap();
+        assert_eq!(
+            sent["state"]["clients"][1]["word_on_street"],
+            "Seen at a card game."
+        );
     }
 
     // The options go in the game's client order, which is the scenario file's.

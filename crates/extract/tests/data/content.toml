@@ -21,7 +21,6 @@ id = "A"
 name = "Ada Quill"
 kind = "individual"
 description = "Freelance illustrator, paid by cheque."
-word_on_street = "Lends money to friends and never asks for it back."
 
 [clients.expected]
 daily_in = 20.0
@@ -36,7 +35,6 @@ name = "Bramble Holdings"
 kind = "business"
 category = "property lettings"
 description = "Lets out flats above the high street."
-word_on_street = "Its tenants never seem to stay long."
 
 [clients.expected]
 daily_in = 300.0
@@ -51,7 +49,6 @@ name = "Cobb's Cards"
 kind = "business"
 category = "trading card shop"
 description = "A small shop that sells collectible cards."
-word_on_street = "Always seems busier after closing time."
 
 [clients.expected]
 daily_in = 200.0
@@ -66,7 +63,6 @@ name = "Dunmore and Pike"
 kind = "business"
 category = "accountants"
 description = "Two partners who keep the books for local shops."
-word_on_street = "One of the partners drives a very new car."
 
 [clients.expected]
 daily_in = 400.0
@@ -81,7 +77,6 @@ name = "Eastgate Imports"
 kind = "business"
 category = "tea importer"
 description = "Imports loose-leaf tea from Japan."
-word_on_street = "Pays its suppliers abroad in a hurry."
 
 [clients.expected]
 daily_in = 500.0
