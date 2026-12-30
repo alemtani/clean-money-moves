@@ -53,6 +53,7 @@ fn opened_on_day_3() -> AlertUpdateView {
         minute: 1020,
         change: AlertChange::Opened,
         txns: ids(&["t17", "t20", "t38", "t39", "t27"]),
+        counted: ids(&["t17", "t20", "t38", "t39", "t27"]),
         singled_out: vec![],
         rationale: Rationale::RapidMovement {
             window_from: 2,
@@ -66,13 +67,15 @@ fn opened_on_day_3() -> AlertUpdateView {
     }
 }
 
-/// Updated at 17:00 on day 4 (t34): days 3 and 4, £17,000 in, £14,000 out after t38, 82%.
+/// Updated at 17:00 on day 4 (t34): days 3 and 4, £17,000 in, £14,000 out after t38, 82%. It no
+/// longer counts t17, from day 2, or t20, out before t38 came in.
 fn updated_on_day_4() -> AlertUpdateView {
     AlertUpdateView {
         day: 4,
         minute: 1020,
         change: AlertChange::Updated,
         txns: ids(&["t32", "t40", "t41", "t34"]),
+        counted: ids(&["t38", "t39", "t27", "t32", "t40", "t41", "t34"]),
         singled_out: vec![],
         rationale: Rationale::RapidMovement {
             window_from: 3,
@@ -272,6 +275,44 @@ fn a_similar_amounts_rationale_is_in_pounds() {
     assert_eq!(
         [total_home, lowest_home, highest_home, min_total_home],
         [10_000.0, 1_920.0, 2_080.0, 8_000.0]
+    );
+}
+
+#[test]
+fn a_funnel_rationale_counts_who_was_first_seen_that_day() {
+    // Of whom D dealt with on day 3, only the school (t38) is from day 3. B first dealt with both
+    // the landlord (t23) and A (t24) then.
+    let funnel_in = Measured::FunnelIn {
+        senders: 7,
+        new_senders: 4,
+    };
+    assert_eq!(
+        made_up_update("D", funnel_in, &["t20", "t38", "t39", "t27"]).rationale,
+        Rationale::FunnelIn {
+            window_from: 1,
+            window_to: 3,
+            senders: 7,
+            new_senders: 4,
+            new_today: 1,
+            min_senders: 5,
+            min_new: 3,
+        }
+    );
+    let funnel_out = Measured::FunnelOut {
+        recipients: 6,
+        new_recipients: 5,
+    };
+    assert_eq!(
+        made_up_update("B", funnel_out, &["t23", "t24"]).rationale,
+        Rationale::FunnelOut {
+            window_from: 1,
+            window_to: 3,
+            recipients: 6,
+            new_recipients: 5,
+            new_today: 2,
+            min_recipients: 5,
+            min_new: 3,
+        }
     );
 }
 

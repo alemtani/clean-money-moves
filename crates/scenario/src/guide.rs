@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use crate::alerts::counted;
 use crate::lint::{GuideProblem, Problem};
 use crate::model::{
     ClientId, Day, Guide, GuideDecision, GuideStep, Holder, Light, Scenario, TxnId,
@@ -137,7 +138,7 @@ fn unlit(s: &Scenario, client: &ClientId, step: &GuideStep, light: &Light) -> Op
             if dealt.is_empty() {
                 return Some(GuideProblem::NoCounterparty(name.clone()));
             }
-            let counted = held_by_lit_alerts(s, client, step)?;
+            let counted = counted_by_lit_alerts(s, client, step)?;
             let found = dealt.iter().any(|id| counted.contains(id));
             (!found).then(|| GuideProblem::NotInAlert(name.clone()))
         }
@@ -145,22 +146,25 @@ fn unlit(s: &Scenario, client: &ClientId, step: &GuideStep, light: &Light) -> Op
     }
 }
 
-/// The transactions in the alerts `step` lights, where it lights one: a counterparty lit with an
-/// alert is a row of the alert's own list.
-fn held_by_lit_alerts<'s>(
-    s: &'s Scenario,
+/// The transactions counted by the alerts `step` lights, as they stand on the day it shows, where
+/// it lights one: a counterparty lit with an alert is a row of the alert's own list.
+fn counted_by_lit_alerts(
+    s: &Scenario,
     client: &ClientId,
     step: &GuideStep,
-) -> Option<BTreeSet<&'s TxnId>> {
+) -> Option<BTreeSet<TxnId>> {
     let lit = |rule| step.light.contains(&Light::Alert { rule });
     step.light
         .iter()
         .any(|l| matches!(l, Light::Alert { .. }))
         .then(|| {
-            let alerts = s.alerts.iter();
-            alerts
+            let mut counted = counted(s);
+            s.alerts
+                .iter()
                 .filter(|a| a.client == *client && lit(a.rule))
-                .flat_map(|a| a.updates.iter().flat_map(|u| &u.txns))
+                .filter_map(|a| counted.remove(&a.id))
+                .filter_map(|by_day| Some(by_day.range(..=step.through_day).next_back()?.1.clone()))
+                .flatten()
                 .collect()
         })
 }

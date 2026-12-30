@@ -227,6 +227,21 @@ fn a_counterparty_lit_with_an_alert_is_one_it_counted() {
 }
 
 #[test]
+fn a_counterparty_lit_with_an_alert_is_one_it_counts_on_the_day_shown() {
+    // E's profile alert counts LessonBook's lesson fees on day 1. On day 3 it counts only the money
+    // out to the German firm, so its list no longer has LessonBook.
+    let booking = "LessonBook Test Ltd";
+    let on_day_3 = |s: &mut Value| {
+        s["client"] = json!("E");
+        s["light"] = json!([
+            {"part": "counterparty", "name": booking},
+            {"part": "alert", "rule": "above_expected_profile"},
+        ]);
+    };
+    step_refused(3, 3, on_day_3, GuideProblem::NotInAlert(booking.into()));
+}
+
+#[test]
 fn another_client_can_be_the_lit_counterparty() {
     // B paid A, the bakery, on day 3.
     let found = problems(|g| {

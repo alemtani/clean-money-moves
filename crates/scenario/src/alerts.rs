@@ -10,7 +10,7 @@
 //! have counted (DECISIONS.md, "Senior analyst game").
 
 use std::cmp::Ordering;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::model::{
     AccountId, Alert, AlertId, AlertRule, AlertUpdate, Client, ClientId, Currency, Day, Direction,
@@ -149,11 +149,54 @@ pub fn compute_rules(scenario: &Scenario, rules: &[AlertRule]) -> Vec<Alert> {
     alerts
 }
 
+/// The transactions each update of the scenario's alerts counted, in time order, by alert and day.
+/// An update stores only the ones it adds. The ones it counted include earlier ones still in the
+/// rule's window, but not every earlier one: a similar amounts alert moves on to a larger group.
+pub fn counted(scenario: &Scenario) -> HashMap<AlertId, BTreeMap<Day, Vec<TxnId>>> {
+    let movements = movements(scenario);
+    let by_alert = scenario.alerts.iter().map(|alert| {
+        let mine: Vec<&Movement> = movements
+            .iter()
+            .filter(|m| m.client == &alert.client)
+            .collect();
+        let client = scenario.client(&alert.client);
+        let breaches: Vec<Breach> = client
+            .into_iter()
+            .flat_map(|client| streams(scenario, client, alert.rule, &mine))
+            .flatten()
+            .collect();
+        let by_day = alert.updates.iter().filter_map(|update| {
+            // Money in and money out breach apart on the same day, and share no transaction.
+            let breach = breaches.iter().find(|b| {
+                b.day == update.day && b.txns.iter().any(|t| update.txns.contains(&t.id))
+            })?;
+            let txns = breach.txns.iter().map(|t| t.id.clone()).collect();
+            Some((update.day, txns))
+        });
+        (alert.id.clone(), by_day.collect())
+    });
+    by_alert.collect()
+}
+
 /// One rule's alerts on one client, given its money in and out in time order.
 fn raise(scenario: &Scenario, client: &Client, rule: AlertRule, mine: &[&Movement]) -> Vec<Alert> {
+    streams(scenario, client, rule, mine)
+        .into_iter()
+        .flat_map(|breaches| alerts_from(&client.id, rule, breaches))
+        .collect()
+}
+
+/// One rule's breaches on one client, in day order, in a stream for each alert that can be open at
+/// once: similar amounts measures money in and money out apart.
+fn streams<'a>(
+    scenario: &Scenario,
+    client: &Client,
+    rule: AlertRule,
+    mine: &[&Movement<'a>],
+) -> Vec<Vec<Breach<'a>>> {
     let last_day = scenario.transactions.iter().map(|t| t.day).max();
     let days: Vec<Day> = (1..=last_day.unwrap_or(0)).collect();
-    let streams: Vec<Vec<Breach>> = match rule {
+    match rule {
         AlertRule::RapidMovement => vec![rapid_movement(mine, &days)],
         AlertRule::FunnelIn => vec![funnel(mine, &days, Direction::In)],
         AlertRule::FunnelOut => vec![funnel(mine, &days, Direction::Out)],
@@ -165,11 +208,7 @@ fn raise(scenario: &Scenario, client: &Client, rule: AlertRule, mine: &[&Movemen
         ],
         AlertRule::RoundAmounts => vec![round_amounts(mine, &days)],
         AlertRule::ForeignActivity => vec![change_from_previous(mine, &days, rule)],
-    };
-    streams
-        .into_iter()
-        .flat_map(|breaches| alerts_from(&client.id, rule, breaches))
-        .collect()
+    }
 }
 
 /// When an alert opened, and its client, for numbering.
