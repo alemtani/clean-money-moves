@@ -12,11 +12,15 @@ Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not
 
 ## Senior analyst game (design)
 
-- **Resolved clients in a list → hidden entirely until the debrief.** Pros: the day view shows only what's left to decide. Cons: the morning banner and counterparty names still need them, and the player loses sight of the reasons they gave.
+- **A queue seen one client at a time → five clients in tabs, decided together at the end of the day.** Pros: clients can be compared side by side, and a decision can change until the day ends. Cons: the player keeps every client and all their alerts in mind at once, which playtests found tiring rather than fun, and a fixed five allows elimination.
+- **A close brings the client back on a new alert → a close is final.** Pros: simpler, and a closed client asks for nothing more. Cons: the last client left is the launderer, and closing the launderer before they do anything would lose the game with nothing to have seen.
+- **A clock per day → a clock per client, or none.** Pros: per client, everyone gets the same look; none, no pressure on a new player. Cons: per client, a long queue costs nothing, so there's no reason to clear false alarms quickly; none, every client can be read in full and the queue never matters.
+- **No written reasons → a short reason per decision, graded by Jev at the end.** Pros: explaining is part of the real job, and a lucky guess scores less. Cons: typing breaks the pace, the score waits on a model and moves little, and players dispute an AI's grade.
+- **Points as a count of alerts closed → an equal share per client.** Pros: a client with many alerts doesn't outweigh the rest. Cons: harder to explain than one point per alert, for a difference that only ranks games within a bracket.
+- **Few case rules → limits on returns, a minimum length for alerts, an innocent client who also comes back.** Pros: every case plays evenly. Cons: each one constrains real data before playing has shown a problem, and a rule is easier to add than to remove.
+
 - **One equal-suspicion call → averaged over all 120 orders of the five clients.** Pros: removes Jev's preference for what it reads first and its call-to-call noise. Cons: 120 calls and an averaging step for a check that only needs to catch a clear giveaway.
 - **Equal suspicion at 0.5 confidence → three bands on the averaged top share (pass, human review, fail).** Pros: a borderline result gets a person's look. Cons: another state and threshold to calibrate for a gate that runs once per version.
-- **The catching SAR's reason worth 2N × p on any day → r × p (days left × credit).** Pros: an early catch earns a little more within its bracket too. Cons: the day counts twice, once in the bracket and again in the points, and a late catch's reason is worth almost nothing (1 point of 27 on the last day), though naming the launderer's pattern is the decision that matters most.
-- **Failed grading → scoring the reason as 0, or as 1.** Pros: the score is final at once. Cons: an outage either costs the player points for good or hands out credit no other game got.
 
 ## Architecture (design step 3)
 
