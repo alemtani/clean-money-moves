@@ -8,7 +8,7 @@ import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
 import { accountName } from "../format";
-import { alertTxnIds, latestUpdate } from "./alerts";
+import { latestUpdate } from "./alerts";
 import { clientTransactions } from "./clients";
 import { account } from "./counterparties";
 import { counterpartyOf, type Direction, directionOf } from "./feed";
@@ -27,7 +27,7 @@ export type CounterpartyRow = {
   today: number;
   /** Money in, then money out, whichever there is; or the money moved between own accounts. */
   totals: Total[];
-  /** First seen with this client on the day shown, or within the days an alert measured. */
+  /** First seen with this client on the day shown, or on the day an alert last measured. */
   isNew: boolean;
 };
 
@@ -42,27 +42,32 @@ export function counterpartyList(
   return { today: rows.filter((r) => r.today > 0), quiet: rows.filter((r) => r.today === 0) };
 }
 
-/** Who an alert counted over the days it last measured, most money first: those who first
- * appeared in those days, and those seen before. Everyone first appears on day 1, so nobody is
- * new on it. */
+/** Who an alert counted when it last measured, most money first: those the client first dealt with
+ * that day, those it first dealt with earlier in the days measured, and those from before them.
+ * Everyone first appears on day 1, so nobody is new on it. */
 export function alertParties(
   view: GameView,
   client: ClientView,
   alert: AlertView,
-): { fresh: CounterpartyRow[]; known: CounterpartyRow[] } {
-  const { day, rationale } = latestUpdate(alert);
-  const held = new Set(alertTxnIds(alert));
-  const counted = clientTransactions(view, client).filter(
-    (t) => held.has(t.id) && t.day >= rationale.window_from,
+): { today: CounterpartyRow[]; earlier: CounterpartyRow[]; known: CounterpartyRow[] } {
+  const { day, counted, rationale } = latestUpdate(alert);
+  const ids = new Set(counted);
+  const txns = clientTransactions(view, client).filter((t) => ids.has(t.id));
+  const rows = groupRows(view, client, txns, day, (seen) => seen > 1 && seen === day).sort(
+    (a, b) => moved(b) - moved(a),
   );
-  const rows = groupRows(
-    view,
-    client,
-    counted,
-    day,
-    (seen) => seen > 1 && seen >= rationale.window_from,
-  ).sort((a, b) => moved(b) - moved(a));
-  return { fresh: rows.filter((r) => r.isNew), known: rows.filter((r) => !r.isNew) };
+  const firstSeen = new Map(
+    view.facts.first_seen.filter((f) => f.client === client.id).map((f) => [f.counterparty, f.day]),
+  );
+  const inWindow = (row: CounterpartyRow) => {
+    const seen = firstSeen.get(row.key) ?? 1;
+    return seen > 1 && seen >= rationale.window_from;
+  };
+  return {
+    today: rows.filter((r) => r.isNew),
+    earlier: rows.filter((r) => !r.isNew && inWindow(r)),
+    known: rows.filter((r) => !r.isNew && !inWindow(r)),
+  };
 }
 
 /** One row per counterparty in `txns`, which come in (day, minute) order: the most recently active

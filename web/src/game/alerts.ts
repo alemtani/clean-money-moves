@@ -29,8 +29,8 @@ export function ruleName(rule: AlertRule): string {
 /** What each rule looks for. The thresholds are in the rationale, never here. */
 const MEANING: Record<AlertRule, string> = {
   rapid_movement: "Most of the money that came in went out again within days.",
-  funnel_in: "Many senders within a few days, several of them new.",
-  funnel_out: "Many recipients within a few days, several of them new.",
+  funnel_in: "Many senders within a few days, several of them first-timers.",
+  funnel_out: "Many recipients within a few days, several of them first-timers.",
   above_expected_profile: "A day well above what the client's card says.",
   change_from_previous: "A day several times the client's own average.",
   similar_amounts: "Several payments of nearly the same size within days.",
@@ -77,11 +77,6 @@ export function splitByDay(
   };
 }
 
-/** Every transaction the alert holds so far, in the order its updates added them. */
-export function alertTxnIds(alert: AlertView): string[] {
-  return alert.updates.flatMap((u) => u.txns);
-}
-
 /** What an alert measured, in one short line; `rationaleText` has the days and the rule.
  * The server gives every amount in the bank's `home` currency. */
 export function shortText(rationale: Rationale, home: Currency): string {
@@ -94,11 +89,14 @@ export function shortText(rationale: Rationale, home: Currency): string {
         `${short(rationale.money_out_home)} went straight out`
       );
     case "funnel_in":
-      return `${count(rationale.senders, "sender")} in ${days}, ${rationale.new_senders} new`;
+      return (
+        `${count(rationale.senders, "sender")} in ${days}, ` +
+        firstTimers(rationale.new_senders, rationale.new_today)
+      );
     case "funnel_out":
       return (
         `${count(rationale.recipients, "recipient")} in ${days}, ` +
-        `${rationale.new_recipients} new`
+        firstTimers(rationale.new_recipients, rationale.new_today)
       );
     case "above_expected_profile": {
       const over = (amount: number, expected: number, way: string) =>
@@ -148,14 +146,15 @@ export function rationaleText(rationale: Rationale, home: Currency): string {
       );
     case "funnel_in":
       return (
-        `${count(rationale.senders, "sender")} on ${days}, ${rationale.new_senders} of them new ` +
-        `(rule: ${rationale.min_senders} senders, ${rationale.min_new} of them new)`
+        `${count(rationale.senders, "sender")} on ${days}, ` +
+        `${firstTimers(rationale.new_senders, rationale.new_today)} ` +
+        `(rule: ${rationale.min_senders} senders, ${rationale.min_new} first-timers)`
       );
     case "funnel_out":
       return (
         `${count(rationale.recipients, "recipient")} on ${days}, ` +
-        `${rationale.new_recipients} of them new ` +
-        `(rule: ${rationale.min_recipients} recipients, ${rationale.min_new} of them new)`
+        `${firstTimers(rationale.new_recipients, rationale.new_today)} ` +
+        `(rule: ${rationale.min_recipients} recipients, ${rationale.min_new} first-timers)`
       );
     case "above_expected_profile": {
       const over = (amount: number, expected: number, way: string) =>
@@ -212,6 +211,13 @@ function sentOut(
   );
 }
 
+/** How many a funnel dealt with for the first time, and how many of those on its last day: "4 of
+ * them first-timers, 1 today". */
+function firstTimers(all: number, today: number): string {
+  const which = today === 0 ? "none" : today === all ? "all" : today;
+  return `${all} of them first-timers, ${which} today`;
+}
+
 /** "£2.8k each", or "£2.7k to £2.84k each" once rounding shows a range. */
 function sizeEach(lowest: number, highest: number, short: (amount: number) => string): string {
   const [low, high] = [short(lowest), short(highest)];
@@ -242,16 +248,14 @@ function times(multiple: number): string {
   return `${multiple.toFixed(1)}×`;
 }
 
-/** The window the alert covers so far, its last update and how many transactions it holds. */
+/** The days the alert last measured, when that was, and how many transactions it counted. */
 export function alertMeta(alert: AlertView): string {
-  const first = alert.updates[0]!.rationale.window_from;
   const last = latestUpdate(alert);
-  const held = alertTxnIds(alert).length;
   const change = last.change === "opened" ? "opened" : "updated";
-  const days = span(first, last.rationale.window_to);
+  const days = span(last.rationale.window_from, last.rationale.window_to);
   return (
     `${days.charAt(0).toUpperCase()}${days.slice(1)} · ${change} day ${last.day}, ` +
-    `${formatTime(last.minute)} · ${count(held, "transaction")}`
+    `${formatTime(last.minute)} · ${count(last.counted.length, "transaction")}`
   );
 }
 

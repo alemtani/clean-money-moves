@@ -219,6 +219,9 @@ pub struct AlertUpdateView {
     pub change: AlertChange,
     /// The transactions it adds, in time order.
     pub txns: Vec<TxnId>,
+    /// The transactions its rationale counts, in time order: those of `txns`, and earlier ones the
+    /// rule still looks back to.
+    pub counted: Vec<TxnId>,
     /// Those of `txns` the rule is about, rather than the client's whole day: payments with a new
     /// counterparty for a funnel, every one for similar or round amounts or foreign activity, none for other
     /// rules.
@@ -252,21 +255,25 @@ pub enum Rationale {
         min_share_out: f64,
         min_money_in_home: f64,
     },
-    /// `senders` paid in over the window, `new_senders` of them new.
+    /// `senders` paid in over the window, `new_senders` of them for the first time in it, and
+    /// `new_today` of those on its last day.
     FunnelIn {
         window_from: Day,
         window_to: Day,
         senders: u32,
         new_senders: u32,
+        new_today: u32,
         min_senders: u32,
         min_new: u32,
     },
-    /// `recipients` were paid over the window, `new_recipients` of them new.
+    /// `recipients` were paid over the window, `new_recipients` of them for the first time in it, and
+    /// `new_today` of those on its last day.
     FunnelOut {
         window_from: Day,
         window_to: Day,
         recipients: u32,
         new_recipients: u32,
+        new_today: u32,
         min_recipients: u32,
         min_new: u32,
     },

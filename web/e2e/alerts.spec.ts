@@ -72,7 +72,7 @@ test("on day 2 every client's card has raised an alert", async ({ page }, info) 
   await expect(alert.getByText(PROFILE_DAY_2)).toBeHidden();
   await alert.locator("summary").first().click();
   await expect(alert.getByText(PROFILE_DAY_2)).toBeVisible();
-  await expect(alert).toContainText("Days 1–2 · updated day 2, 08:00 · 2 transactions");
+  await expect(alert).toContainText("Day 2 · updated day 2, 08:00 · 1 transaction");
   // The card's alert is about the client's whole day, so it turns nothing red.
   await open(page, "Every payment");
   await expect(rows(page)).toHaveCount(4);
@@ -128,14 +128,21 @@ test("on day 3 new alerts open with their rationales, most recently updated firs
   // money first: A$13,000 at £0.56, then the card company's two £500.
   await rapid.locator("summary").first().click();
   await expect(rapid.getByRole("heading", { level: 5 })).toHaveText([
-    "1 new · £8k in",
-    "2 seen before · £1k in, £7.28k out",
+    "1 first seen today · £8k in",
+    "2 seen before that · £1k in, £7.28k out",
   ]);
   const counted = rapid.locator(".party");
   await expect(counted.locator(".who")).toHaveText([
     /^Harrowfield Test School\s*New$/,
     "Outback Tours Test Pty",
     "Holiday Card Settlements Test",
+  ]);
+  // The new name carries the tag for its payment; the others' payments of the day carry their own.
+  await expect(counted.nth(0).locator(".payments .new")).toHaveCount(0);
+  await expect(counted.locator(".payments li").filter({ hasText: "New" })).toHaveText([
+    /^d3 15:00.*New/,
+    /^d3 08:00.*New/,
+    /^d3 17:00.*New/,
   ]);
   await expect(counted.locator(".amount")).toHaveText(["£8k in", "£7.28k out", "£1k in"]);
   // An alert covers several days, so each row says the day, never a time, even for today's.
@@ -227,7 +234,16 @@ test("on day 4 the alert is updated, and the window shows it as it stood", async
   const rapid = items(page).filter({ hasText: "Rapid movement of funds" });
   await expect(rapid.locator(".alert-mark")).toHaveText("Updated");
   await expect(rapid).toContainText(DAY_4);
-  await expect(rapid).toContainText("Days 2–4 · updated day 4, 17:00 · 9 transactions");
+  // It measures days 3 and 4 now, so t17 (day 2) and t20 (before the first money in) are gone.
+  await expect(rapid).toContainText("Days 3–4 · updated day 4, 17:00 · 7 transactions");
+  // The school was new yesterday, so its name isn't tagged; each payment of day 4 is.
+  await expect(rapid.locator("h5")).toHaveText([
+    "1 first seen in the days before · £16k in",
+    "2 seen before that · £1k in, £14k out",
+  ]);
+  await expect(rapid.locator(".party .who .new")).toHaveCount(0);
+  await expect(rapid.locator(".payments li")).toHaveCount(7);
+  await expect(rapid.locator(".payments li .new")).toHaveCount(4);
   // al_2, al_8 and al_9 are updated on day 4; al_10 stays as it was on day 3, folded away.
   await expect(alerts(page)).toContainText("Alerts today · 3");
   const change = items(page).filter({ hasText: "Change from previous activity" });
@@ -243,6 +259,7 @@ test("on day 4 the alert is updated, and the window shows it as it stood", async
   await expect(rapid.locator(".alert-mark")).toHaveText("New");
   await expect(rapid).toContainText(DAY_3);
   await expect(rapid).toContainText("Days 2–3 · opened day 3, 17:00 · 5 transactions");
+  await expect(rapid.locator(".party .who .new")).toHaveCount(1);
   await expect(redParties(page)).toHaveCount(2);
   // Back to day 2: only the profile alert had opened.
   await page.getByRole("button", { name: "Day 2", exact: true }).click();

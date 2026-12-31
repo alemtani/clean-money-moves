@@ -1,11 +1,13 @@
 //! Building the game view (DESIGN.md §6.5) from a game and its scenario.
 //!
-//! Work that depends only on the scenario (the case header, the client cards) is done once, in
-//! [`Prepared::new`]. Each request does only what depends on the game: one [`visible_to`] call
-//! for the day and the open clients, and the status, SARs, banner and resolved clients from the
-//! state.
+//! Work that depends only on the scenario (the case header, the client cards, what each alert
+//! counted) is done once, in [`Prepared::new`]. Each request does only what depends on the game: one
+//! [`visible_to`] call for the day and the open clients, and the status, SARs, banner and resolved
+//! clients from the state.
 
-use scenario::{BankId, ClientId, Day, GuideStep, Holder, Minute, Scenario};
+use std::collections::{BTreeMap, HashMap};
+
+use scenario::{AlertId, BankId, ClientId, Day, GuideStep, Holder, Minute, Scenario, TxnId};
 
 use crate::alerts::{alert_views, tag_transactions};
 use crate::state::last_day;
@@ -21,6 +23,8 @@ pub struct Prepared {
     scenario: Scenario,
     header: CaseHeader,
     clients: Vec<ClientView>,
+    /// See [`scenario::alerts::counted`].
+    counted: HashMap<AlertId, BTreeMap<Day, Vec<TxnId>>>,
 }
 
 impl Prepared {
@@ -29,6 +33,7 @@ impl Prepared {
         Prepared {
             header: case_header(&scenario),
             clients: client_views(&scenario),
+            counted: scenario::alerts::counted(&scenario),
             scenario,
         }
     }
@@ -62,7 +67,7 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
         counterparties,
         facts,
     } = visible_to(scenario, day, &open);
-    let alerts = alert_views(scenario, day, &open, &facts.first_seen);
+    let alerts = alert_views(scenario, &prepared.counted, day, &open, &facts.first_seen);
     tag_transactions(&mut transactions, &alerts);
     GameView {
         game_id: game_id.clone(),

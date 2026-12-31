@@ -13,6 +13,11 @@ minute: number, change: AlertChange,
  */
 txns: Array<TxnId>, 
 /**
+ * The transactions its rationale counts, in time order: those of `txns`, and earlier ones the
+ * rule still looks back to.
+ */
+counted: Array<TxnId>, 
+/**
  * Those of `txns` the rule is about, rather than the client's whole day: payments with a new
  * counterparty for a funnel, every one for similar or round amounts or foreign activity, none for other
  * rules.

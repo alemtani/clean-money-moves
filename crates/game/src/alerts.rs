@@ -1,7 +1,7 @@
 //! Alerts in the view (DESIGN.md §6.5): each open client's alert as it stood at the end of the
 //! view's day, built from the updates the scenario file holds.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use scenario::alerts::{
     above_expected_profile, change_from_previous, funnel, rapid_movement, round_amounts,
@@ -16,9 +16,12 @@ use crate::view::{AlertChange, AlertUpdateView, AlertView, FirstSeen, Rationale,
 use crate::visibility::usd_to_home;
 
 /// The alerts of the `open` clients, with their updates through `day`, most recently updated
-/// first. `first_seen` is the view's: the day each client met each counterparty. Ties keep the scenario's order: rulebook order, then the order they opened.
+/// first. `counted` is [`scenario::alerts::counted`]'s, and `first_seen` the view's: the day each
+/// client met each counterparty. Ties keep the scenario's order: rulebook order, then the order
+/// they opened.
 pub(crate) fn alert_views(
     scenario: &Scenario,
+    counted: &HashMap<AlertId, BTreeMap<Day, Vec<TxnId>>>,
     day: Day,
     open: &[&ClientId],
     first_seen: &[FirstSeen],
@@ -27,7 +30,7 @@ pub(crate) fn alert_views(
         .alerts
         .iter()
         .filter(|alert| open.contains(&&alert.client))
-        .filter_map(|alert| as_of(scenario, alert, day, first_seen))
+        .filter_map(|alert| as_of(scenario, alert, counted.get(&alert.id)?, day, first_seen))
         .collect();
     views.sort_by_key(|view| view.rule);
     // Stable: equal times keep rulebook order, then opening order.
@@ -40,6 +43,7 @@ pub(crate) fn alert_views(
 fn as_of(
     scenario: &Scenario,
     alert: &Alert,
+    counted: &BTreeMap<Day, Vec<TxnId>>,
     day: Day,
     first_seen: &[FirstSeen],
 ) -> Option<AlertView> {
@@ -53,7 +57,19 @@ fn as_of(
         .updates
         .iter()
         .take_while(|update| update.day <= day)
-        .map(|update| update_view(scenario, update, update.day == opened, &met))
+        .map(|update| AlertUpdateView {
+            day: update.day,
+            minute: update.minute,
+            change: if update.day == opened {
+                AlertChange::Opened
+            } else {
+                AlertChange::Updated
+            },
+            txns: update.txns.clone(),
+            counted: counted.get(&update.day).cloned().unwrap_or_default(),
+            singled_out: singled_out(scenario, update, &met),
+            rationale: rationale(scenario, update, &met),
+        })
         .collect();
     (!updates.is_empty()).then(|| AlertView {
         id: alert.id.clone(),
@@ -66,27 +82,6 @@ fn as_of(
 /// When an alert was last updated. Every view has an update.
 fn latest(view: &AlertView) -> (Day, u16) {
     view.updates.last().map_or((0, 0), |u| (u.day, u.minute))
-}
-
-/// `met` is the day the alert's client first dealt with each counterparty.
-fn update_view(
-    scenario: &Scenario,
-    update: &AlertUpdate,
-    first: bool,
-    met: &HashMap<&AccountId, Day>,
-) -> AlertUpdateView {
-    AlertUpdateView {
-        day: update.day,
-        minute: update.minute,
-        change: if first {
-            AlertChange::Opened
-        } else {
-            AlertChange::Updated
-        },
-        txns: update.txns.clone(),
-        singled_out: singled_out(scenario, update, met),
-        rationale: rationale(scenario, update),
-    }
 }
 
 /// The update's transactions its rule is about: a funnel's with a new counterparty, all of them for
@@ -128,9 +123,15 @@ fn transactions<'a>(
 
 /// The measured numbers against the rule's thresholds, over the rule's window. Rules measure in
 /// USD; the player reads what they measured, and their thresholds, in the home currency.
-fn rationale(scenario: &Scenario, update: &AlertUpdate) -> Rationale {
+/// `met` is the day the alert's client first dealt with each counterparty.
+fn rationale(
+    scenario: &Scenario,
+    update: &AlertUpdate,
+    met: &HashMap<&AccountId, Day>,
+) -> Rationale {
     let day = update.day;
     let home: &dyn Fn(f64) -> f64 = &|usd| usd_to_home(scenario, usd);
+    let new_today = || first_seen_that_day(scenario, update, met);
     match update.measured {
         Measured::RapidMovement {
             money_in_usd,
@@ -147,11 +148,11 @@ fn rationale(scenario: &Scenario, update: &AlertUpdate) -> Rationale {
         Measured::FunnelIn {
             senders,
             new_senders,
-        } => funnel_rationale(day, Direction::In, senders, new_senders),
+        } => funnel_rationale(day, Direction::In, senders, new_senders, new_today()),
         Measured::FunnelOut {
             recipients,
             new_recipients,
-        } => funnel_rationale(day, Direction::Out, recipients, new_recipients),
+        } => funnel_rationale(day, Direction::Out, recipients, new_recipients, new_today()),
         Measured::AboveExpectedProfile {
             money_in_usd,
             expected_in_usd,
@@ -202,8 +203,15 @@ fn rationale(scenario: &Scenario, update: &AlertUpdate) -> Rationale {
     }
 }
 
-/// Funnel in or out on `day`: distinct counterparties that way over the window, and new ones.
-fn funnel_rationale(day: Day, direction: Direction, parties: u32, new: u32) -> Rationale {
+/// Funnel in or out on `day`: distinct counterparties that way over the window, those of them new
+/// in it, and those of them new on `day`.
+fn funnel_rationale(
+    day: Day,
+    direction: Direction,
+    parties: u32,
+    new: u32,
+    new_today: u32,
+) -> Rationale {
     let (window_from, min_parties, min_new) = (
         window_start(day, funnel::WINDOW_DAYS),
         funnel::MIN_COUNTERPARTIES,
@@ -215,6 +223,7 @@ fn funnel_rationale(day: Day, direction: Direction, parties: u32, new: u32) -> R
             window_to: day,
             senders: parties,
             new_senders: new,
+            new_today,
             min_senders: min_parties,
             min_new,
         },
@@ -223,10 +232,25 @@ fn funnel_rationale(day: Day, direction: Direction, parties: u32, new: u32) -> R
             window_to: day,
             recipients: parties,
             new_recipients: new,
+            new_today,
             min_recipients: min_parties,
             min_new,
         },
     }
+}
+
+/// How many of the counterparties in the update's transactions its client first dealt with on the
+/// update's day. All of them are in it: it adds every payment of its day that its rule counts.
+fn first_seen_that_day(
+    scenario: &Scenario,
+    update: &AlertUpdate,
+    met: &HashMap<&AccountId, Day>,
+) -> u32 {
+    let first_seen: BTreeSet<&AccountId> = transactions(scenario, update)
+        .flat_map(|txn| [&txn.from, &txn.to])
+        .filter(|account| met.get(account) == Some(&update.day))
+        .collect();
+    first_seen.len() as u32
 }
 
 /// Change from previous activity on `day`.

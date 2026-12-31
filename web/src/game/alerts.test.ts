@@ -7,7 +7,6 @@ import type { Rationale } from "../api/generated/Rationale";
 import type { TxnView } from "../api/generated/TxnView";
 import {
   alertMeta,
-  alertTxnIds,
   clientAlerts,
   marker,
   rationaleText,
@@ -27,6 +26,7 @@ const opened: AlertUpdateView = {
   minute: 1020,
   change: "opened",
   txns: ["t17", "t20", "t38", "t39", "t27"],
+  counted: ["t17", "t20", "t38", "t39", "t27"],
   singled_out: [],
   rationale: {
     rule: "rapid_movement",
@@ -44,6 +44,7 @@ const updated: AlertUpdateView = {
   minute: 1020,
   change: "updated",
   txns: ["t32", "t40", "t41", "t34"],
+  counted: ["t38", "t39", "t27", "t32", "t40", "t41", "t34"],
   singled_out: [],
   rationale: {
     rule: "rapid_movement",
@@ -111,12 +112,14 @@ describe("rationaleText", () => {
           window_to: 4,
           senders: 6,
           new_senders: 4,
+          new_today: 1,
           min_senders: 5,
           min_new: 3,
         },
         "GBP",
       ),
-    ).toBe("6 senders on days 2–4, 4 of them new (rule: 5 senders, 3 of them new)");
+    ).toBe("6 senders on days 2–4, 4 of them first-timers, 1 today (rule: 5 senders, 3 first-timers)",
+    );
     expect(
       rationaleText(
         {
@@ -125,12 +128,15 @@ describe("rationaleText", () => {
           window_to: 3,
           recipients: 5,
           new_recipients: 3,
+          new_today: 3,
           min_recipients: 5,
           min_new: 3,
         },
         "GBP",
       ),
-    ).toBe("5 recipients on days 1–3, 3 of them new (rule: 5 recipients, 3 of them new)");
+    ).toBe("5 recipients on days 1–3, 3 of them first-timers, all today " +
+        "(rule: 5 recipients, 3 first-timers)",
+    );
   });
 
   it("names only the way that went over the card, or both", () => {
@@ -269,9 +275,9 @@ describe("rationaleText", () => {
 describe("ruleMeaning", () => {
   // The rule asks for 5 senders with 3 of them new, so an alert can have fewer than half new.
   it("doesn't say most of a funnel's counterparties are new", () => {
-    expect(ruleMeaning("funnel_in")).toBe("Many senders within a few days, several of them new.");
+    expect(ruleMeaning("funnel_in")).toBe("Many senders within a few days, several of them first-timers.");
     expect(ruleMeaning("funnel_out")).toBe(
-      "Many recipients within a few days, several of them new.",
+      "Many recipients within a few days, several of them first-timers.",
     );
   });
 });
@@ -288,12 +294,13 @@ describe("shortText", () => {
           window_to: 4,
           senders: 6,
           new_senders: 4,
+          new_today: 1,
           min_senders: 5,
           min_new: 3,
         },
         "GBP",
       ),
-    ).toBe("6 senders in 3 days, 4 new");
+    ).toBe("6 senders in 3 days, 4 of them first-timers, 1 today");
     expect(
       shortText(
         {
@@ -302,12 +309,29 @@ describe("shortText", () => {
           window_to: 2,
           recipients: 5,
           new_recipients: 3,
+          new_today: 3,
           min_recipients: 5,
           min_new: 3,
         },
         "GBP",
       ),
-    ).toBe("5 recipients in 2 days, 3 new");
+    ).toBe("5 recipients in 2 days, 3 of them first-timers, all today");
+  });
+
+  it("says when no first-timer is from today", () => {
+    const quiet = {
+      rule: "funnel_out",
+      window_from: 2,
+      window_to: 4,
+      recipients: 9,
+      new_recipients: 4,
+      new_today: 0,
+      min_recipients: 5,
+      min_new: 3,
+    } as const;
+    expect(shortText(quiet, "GBP")).toBe(
+      "9 recipients in 3 days, 4 of them first-timers, none today",
+    );
   });
 
   it("names only the way that went over the card, or both", () => {
@@ -422,15 +446,16 @@ describe("marker", () => {
 });
 
 describe("alertMeta", () => {
-  it("gives the days covered, the last change and the transactions held", () => {
+  // Day 4 measures days 3–4, so it counts neither t17, from day 2, nor t20 (EXPECTED.md).
+  it("gives the days last measured, the last change and the transactions counted", () => {
     expect(alertMeta(onDay3)).toBe("Days 2–3 · opened day 3, 17:00 · 5 transactions");
-    expect(alertMeta(onDay4)).toBe("Days 2–4 · updated day 4, 17:00 · 9 transactions");
+    expect(alertMeta(onDay4)).toBe("Days 3–4 · updated day 4, 17:00 · 7 transactions");
   });
 
   it("names a single day as a day", () => {
     const oneDay: AlertUpdateView = {
       ...opened,
-      txns: ["t20"],
+      counted: ["t20"],
       rationale: {
         rule: "round_amounts",
         window_from: 3,
@@ -443,10 +468,6 @@ describe("alertMeta", () => {
     expect(alertMeta({ ...onDay3, updates: [oneDay] })).toBe(
       "Day 3 · opened day 3, 17:00 · 1 transaction",
     );
-  });
-
-  it("holds every update's transactions, in the order they were added", () => {
-    expect(alertTxnIds(onDay4)).toEqual([...opened.txns, ...updated.txns]);
   });
 });
 

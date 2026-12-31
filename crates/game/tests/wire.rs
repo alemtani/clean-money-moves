@@ -159,6 +159,7 @@ fn sample_alert() -> AlertView {
             minute: 540,
             change: AlertChange::Opened,
             txns: vec![TxnId::new("t04")],
+            counted: vec![TxnId::new("t04")],
             singled_out: vec![TxnId::new("t04")],
             rationale: Rationale::RapidMovement {
                 window_from: 1,
@@ -184,6 +185,7 @@ fn sample_alert_json() -> Value {
             "minute": 540,
             "change": "opened",
             "txns": ["t04"],
+            "counted": ["t04"],
             "singled_out": ["t04"],
             "rationale": {
                 "rule": "rapid_movement",

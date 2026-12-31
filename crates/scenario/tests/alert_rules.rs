@@ -9,7 +9,7 @@
 mod common;
 
 use common::fixture_value;
-use scenario::alerts::{compute_rules, funnel};
+use scenario::alerts::{compute_rules, counted, funnel};
 use scenario::{
     Alert, AlertId, AlertRule, AlertUpdate, ClientId, Day, Direction, Measured, Minute, Scenario,
     TxnId, from_json,
@@ -56,9 +56,24 @@ fn out_of_d(id: &str, day: Day, minute: Minute, to: &str, gbp: f64) -> Value {
     pay(id, day, minute, "acc_d1", to, gbp)
 }
 
+/// What each update of `rule`'s only alert on the fixture with `txns` counted, by day.
+fn counted_by(rule: AlertRule, txns: Vec<Value>) -> Vec<(Day, Vec<String>)> {
+    let mut scenario = with_txns(txns);
+    scenario.alerts = compute_rules(&scenario, &[rule]);
+    let of_alert = &counted(&scenario)[&scenario.alerts[0].id];
+    of_alert
+        .iter()
+        .map(|(day, txns)| (*day, txns.iter().map(TxnId::to_string).collect()))
+        .collect()
+}
+
 /// The alerts `rule` raises on the fixture with `txns` in place of its transactions, and outside
 /// accounts `x1`, `x2`, … added for the senders and recipients the tests need.
 fn raised(rule: AlertRule, txns: Vec<Value>) -> Vec<Alert> {
+    compute_rules(&with_txns(txns), &[rule])
+}
+
+fn with_txns(txns: Vec<Value>) -> Scenario {
     let mut v = fixture_value();
     let accounts = v["accounts"].as_array_mut().unwrap();
     for n in 1..=9 {
@@ -66,8 +81,7 @@ fn raised(rule: AlertRule, txns: Vec<Value>) -> Vec<Alert> {
     }
     v["transactions"] = Value::Array(txns);
     v["alerts"] = json!([]);
-    let scenario: Scenario = from_json(&v.to_string()).expect("the edited fixture parses");
-    compute_rules(&scenario, &[rule])
+    from_json(&v.to_string()).expect("the edited fixture parses")
 }
 
 fn update(day: Day, minute: Minute, txns: &[&str], measured: Measured) -> AlertUpdate {
@@ -588,6 +602,41 @@ fn a_larger_group_found_later_replaces_a_smaller_one() {
     );
 }
 
+#[test]
+fn an_alert_whose_payments_change_counts_only_the_ones_it_measured() {
+    // £3,000 a day to x1 on days 1 to 4. £4,000 a day to x2 from day 2, so on day 4 it has three
+    // too, for more money: it takes over the alert, which still holds x1's. Day 5 adds only b5, and
+    // counts it with days 3 and 4's.
+    let mut txns: Vec<Value> = (1..=4)
+        .map(|day| out_of_d(&format!("a{day}"), day, 600, "x1", 3000.0))
+        .collect();
+    txns.extend((2..=5).map(|day| out_of_d(&format!("b{day}"), day, 700, "x2", 4000.0)));
+    let ids = |ids: [&str; 3]| ids.map(String::from).to_vec();
+    assert_eq!(
+        counted_by(AlertRule::SimilarAmounts, txns),
+        [
+            (3, ids(["a1", "a2", "a3"])),
+            (4, ids(["b2", "b3", "b4"])),
+            (5, ids(["b3", "b4", "b5"])),
+        ]
+    );
+}
+
+#[test]
+fn money_in_and_money_out_alerts_each_count_their_own_way() {
+    // Both ways have three similar payments on day 1.
+    let mut txns: Vec<Value> = ["i1", "i2", "i3"]
+        .map(|id| into_d(id, 1, 600, "x1", 3000.0))
+        .to_vec();
+    txns.extend(["o1", "o2", "o3"].map(|id| out_of_d(id, 1, 700, "x2", 5000.0)));
+    let mut scenario = with_txns(txns);
+    scenario.alerts = compute_rules(&scenario, &[AlertRule::SimilarAmounts]);
+    let counted = counted(&scenario);
+    let ids = |ids: [&str; 3]| ids.map(TxnId::new).to_vec();
+    assert_eq!(counted[&AlertId::new("al_1")][&1], ids(["i1", "i2", "i3"]));
+    assert_eq!(counted[&AlertId::new("al_2")][&1], ids(["o1", "o2", "o3"]));
+}
+
 // ── Round amounts ───────────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -675,6 +724,54 @@ fn a_breach_that_adds_no_payment_is_no_update() {
                 &["a", "b", "c"],
                 Measured::RoundAmounts { count: 3 }
             )]
+        )]
+    );
+}
+
+/// Three round payments to D on day 2.
+fn three_thousands_on_day_2() -> Vec<Value> {
+    vec![
+        into_d("a", 2, 600, "x1", 1000.0),
+        into_d("b", 2, 610, "x1", 2000.0),
+        into_d("c", 2, 620, "x1", 3000.0),
+    ]
+}
+
+fn opened_on_day_2() -> AlertUpdate {
+    let measured = Measured::RoundAmounts { count: 3 };
+    update(2, 620, &["a", "b", "c"], measured)
+}
+
+#[test]
+fn payments_from_before_never_open_a_second_alert() {
+    // Days 3 and 4 still look back to day 2's three thousands. Day 3 is quiet and day 4's £1,500
+    // isn't round, so neither adds anything.
+    let mut txns = three_thousands_on_day_2();
+    txns.push(into_d("m", 4, 600, "x1", 1500.0));
+    assert_eq!(
+        raised(AlertRule::RoundAmounts, txns),
+        vec![alert(
+            "al_1",
+            "D",
+            AlertRule::RoundAmounts,
+            vec![opened_on_day_2()]
+        )]
+    );
+}
+
+#[test]
+fn an_alert_still_breaching_after_a_quiet_day_is_updated() {
+    // Day 3 is quiet, but still breaches on day 2's payments, so day 4's thousand updates al_1.
+    let mut txns = three_thousands_on_day_2();
+    txns.push(into_d("d", 4, 600, "x1", 4000.0));
+    let day_4 = update(4, 600, &["d"], Measured::RoundAmounts { count: 4 });
+    assert_eq!(
+        raised(AlertRule::RoundAmounts, txns),
+        vec![alert(
+            "al_1",
+            "D",
+            AlertRule::RoundAmounts,
+            vec![opened_on_day_2(), day_4]
         )]
     );
 }
