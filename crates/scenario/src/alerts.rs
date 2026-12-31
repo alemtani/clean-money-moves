@@ -11,6 +11,7 @@
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::ops::RangeInclusive;
 
 use crate::model::{
     AccountId, Alert, AlertId, AlertRule, AlertUpdate, Client, ClientId, Currency, Day, Direction,
@@ -162,6 +163,26 @@ pub fn counted(scenario: &Scenario) -> HashMap<AlertId, BTreeMap<Day, Vec<TxnId>
             Some((update.day, txns))
         });
         (alert.id.clone(), by_day.collect())
+    });
+    by_alert.collect()
+}
+
+/// The days each of the scenario's alerts is open: from its first update for as long as its rule
+/// breaches day after day. That can outlast its last update, because a breach with no transaction
+/// of its own day adds nothing to the alert but keeps it open (PRD §3.8).
+pub fn open_days(scenario: &Scenario) -> HashMap<AlertId, RangeInclusive<Day>> {
+    let movements = movements(scenario);
+    let by_alert = scenario.alerts.iter().filter_map(|alert| {
+        let first = alert.updates.first()?.day;
+        let last = breaches_behind(scenario, &movements, alert)
+            .iter()
+            .map(|breach| breach.day)
+            .filter(|&day| day > first)
+            .zip(first + 1..)
+            .take_while(|(day, next)| day == next)
+            .last()
+            .map_or(first, |(day, _)| day);
+        Some((alert.id.clone(), first..=last))
     });
     by_alert.collect()
 }

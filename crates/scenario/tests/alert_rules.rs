@@ -9,7 +9,7 @@
 mod common;
 
 use common::fixture_value;
-use scenario::alerts::{compute_rules, counted, funnel};
+use scenario::alerts::{compute_rules, counted, funnel, open_days};
 use scenario::{
     Alert, AlertId, AlertRule, AlertUpdate, ClientId, Day, Direction, Measured, Minute, Scenario,
     TxnId, from_json,
@@ -635,6 +635,22 @@ fn money_in_and_money_out_alerts_each_count_their_own_way() {
     let ids = |ids: [&str; 3]| ids.map(TxnId::new).to_vec();
     assert_eq!(counted[&AlertId::new("al_1")][&1], ids(["i1", "i2", "i3"]));
     assert_eq!(counted[&AlertId::new("al_2")][&1], ids(["o1", "o2", "o3"]));
+}
+
+#[test]
+fn money_in_and_money_out_alerts_each_stay_open_on_their_own() {
+    // Three similar payments in on day 1, then three out on day 2. Each group is in the 3-day
+    // window until two days later, with no payment after it but a £1 one on day 5.
+    let mut txns: Vec<Value> = ["i1", "i2", "i3"]
+        .map(|id| into_d(id, 1, 600, "x1", 3000.0))
+        .to_vec();
+    txns.extend(["o1", "o2", "o3"].map(|id| out_of_d(id, 2, 700, "x2", 5000.0)));
+    txns.push(into_d("z", 5, 600, "x1", 1.0));
+    let mut scenario = with_txns(txns);
+    scenario.alerts = compute_rules(&scenario, &[AlertRule::SimilarAmounts]);
+    let open = open_days(&scenario);
+    assert_eq!(open[&AlertId::new("al_1")], 1..=3);
+    assert_eq!(open[&AlertId::new("al_2")], 2..=4);
 }
 
 // ── Round amounts ───────────────────────────────────────────────────────────────────────────

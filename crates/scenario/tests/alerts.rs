@@ -8,7 +8,9 @@
 mod common;
 
 use common::{fixture_path, fixture_value};
-use scenario::alerts::{RULEBOOK_VERSION, compute, compute_rules, rulebook, window_start};
+use scenario::alerts::{
+    RULEBOOK_VERSION, compute, compute_rules, open_days, rulebook, window_start,
+};
 use scenario::{
     Alert, AlertId, AlertRule, AlertUpdate, ClientId, Day, Measured, Minute, Scenario, TxnId,
     from_json, load_file,
@@ -454,4 +456,29 @@ fn the_fixtures_hand_worked_alerts_are_what_the_rulebook_computes() {
     )];
     assert_eq!(fixture.alerts[8..9], rapid);
     assert_eq!(compute(&fixture), fixture.alerts);
+}
+
+#[test]
+fn an_alert_is_open_from_its_first_day_until_its_condition_no_longer_holds() {
+    // The days of each alert's updates (EXPECTED.md, "The alerts"), plus day 5 for al_8: days 3
+    // to 5 still hold six of D's round payments, though none is on day 5. al_9 stops: on days 4
+    // and 5, $8,400 of $10,625 went out after the money came in, 79%.
+    let fixture = load_file(&fixture_path()).unwrap();
+    let open = open_days(&fixture);
+    let days: Vec<_> = fixture.alerts.iter().map(|a| open[&a.id].clone()).collect();
+    assert_eq!(
+        days,
+        [
+            1..=5,
+            1..=4,
+            1..=1,
+            1..=5,
+            2..=2,
+            3..=5,
+            3..=3,
+            3..=5,
+            3..=4,
+            3..=3
+        ]
+    );
 }
