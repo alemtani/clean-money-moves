@@ -61,16 +61,6 @@ impl Game {
         }
     }
 
-    /// The number of actions applied so far (the `ETag`). Every action but giving up moves the
-    /// day on, and every ending action counts once, so the state carries it.
-    pub fn version(&self, scenario: &Scenario) -> u32 {
-        let opening_day = scenario.opening_day();
-        match self {
-            Game::Playing { day, .. } => u32::from(*day - opening_day),
-            Game::Ended { last_day, .. } => u32::from(*last_day - opening_day) + 1,
-        }
-    }
-
     /// SARs the player can still file: the scenario's `max_sars` minus the SARs filed.
     pub fn sars_left(&self, scenario: &Scenario) -> u8 {
         sars_left(self.shown().1, scenario)

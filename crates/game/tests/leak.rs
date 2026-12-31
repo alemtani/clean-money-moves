@@ -353,6 +353,7 @@ fn the_first_view_of_a_case_opening_on_day_3_leaks_nothing() {
     let view = game::build_view(
         &game::Prepared::new(late.clone()),
         &game::GameId::new("g1"),
+        0,
         &game,
     );
     let json = serde_json::to_string(&view).unwrap();

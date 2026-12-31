@@ -44,5 +44,5 @@ pub fn prepared() -> &'static game::Prepared {
 /// The fixture view of `game`, as game `g1`.
 #[allow(dead_code)] // Not every test binary that shares this module builds views.
 pub fn view_of(game: &game::Game) -> game::view::GameView {
-    game::build_view(prepared(), &game::GameId::new("g1"), game)
+    game::build_view(prepared(), &game::GameId::new("g1"), 0, game)
 }

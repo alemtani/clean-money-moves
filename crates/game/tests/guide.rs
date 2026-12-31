@@ -51,7 +51,7 @@ fn caught() -> Game {
 }
 
 fn view(game: &Game) -> GameView {
-    build_view(&Prepared::new(practice()), &GameId::new("g1"), game)
+    build_view(&Prepared::new(practice()), &GameId::new("g1"), 0, game)
 }
 
 fn titles(view: &GameView) -> Vec<&str> {
@@ -177,7 +177,10 @@ fn an_ended_game_and_a_ranked_one_have_no_guide() {
     assert_eq!(view(&caught()).guide, None);
     let ranked = Prepared::new(fixture().clone());
     let start = Game::start(fixture());
-    assert_eq!(build_view(&ranked, &GameId::new("g1"), &start).guide, None);
+    assert_eq!(
+        build_view(&ranked, &GameId::new("g1"), 0, &start).guide,
+        None
+    );
 }
 
 fn debrief(prepared: &Prepared, game: &Game) -> DebriefView {
