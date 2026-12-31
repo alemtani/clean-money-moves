@@ -950,6 +950,19 @@ fn an_alert_on_another_client_is_refused() {
 }
 
 #[test]
+fn an_alert_on_an_unknown_client_or_with_no_updates_is_refused() {
+    // Neither has any payments behind it to work out the days it's open from.
+    refused(
+        |v| al_1(v)["client"] = json!("Z"),
+        Problem::AlertsDiffer(AlertId::new("al_1")),
+    );
+    refused(
+        |v| al_1(v)["updates"] = json!([]),
+        Problem::AlertsDiffer(AlertId::new("al_1")),
+    );
+}
+
+#[test]
 fn an_unknown_rulebook_version_is_refused() {
     refused(
         |v| v["rulebook_version"] = json!(3),
