@@ -523,7 +523,7 @@ pub fn start_grading(conn: &Connection, game: &OwnedGame, now: i64) -> rusqlite:
 
 /// Store round `round`'s credits and the score. Only the latest round, still pending, is
 /// written, so a round taken over can't overwrite its successor and a stored score never
-/// changes.
+/// changes. If it was written, how long after the game's end, in ms.
 pub fn grading_ready(
     conn: &Connection,
     game: &OwnedGame,
@@ -531,13 +531,15 @@ pub fn grading_ready(
     credits: &str,
     score: &Score,
     now: i64,
-) -> rusqlite::Result<()> {
-    conn.execute(
+) -> rusqlite::Result<Option<i64>> {
+    conn.query_row(
         "UPDATE debriefs SET status = 'ready', credits = ?3, score = ?4, total = ?5, updated_at = ?6
-         WHERE game_id = ?1 AND status = 'pending' AND attempts = ?2",
+         WHERE game_id = ?1 AND status = 'pending' AND attempts = ?2
+         RETURNING ?6 - (SELECT last_action_at FROM games WHERE id = ?1)",
         params![game.id.0, round, credits, score_json(score), score.total, now],
+        |r| r.get(0),
     )
-    .map(|_| ())
+    .optional()
 }
 
 /// Record that round `round` failed, and why, if it's still the latest.

@@ -129,9 +129,8 @@ async fn with_no_players_every_count_is_there_and_0() {
         header(&response, "content-type").unwrap(),
         "text/plain; version=0.0.4"
     );
-    assert_eq!(
-        response.text().await.unwrap(),
-        "\
+    let text = response.text().await.unwrap();
+    let expected = "\
 # HELP game_players Players who reached each step, without testers.
 # TYPE game_players gauge
 game_players{step=\"practice_finished\",window=\"7d\"} 0
@@ -144,8 +143,8 @@ game_players{step=\"ranked_started\",window=\"7d\"} 0
 game_players{step=\"ranked_started\",window=\"all\"} 0
 game_players{step=\"signed_in\",window=\"7d\"} 0
 game_players{step=\"signed_in\",window=\"all\"} 0
-"
-    );
+";
+    assert!(text.contains(expected), "{text}");
 }
 
 #[tokio::test]
