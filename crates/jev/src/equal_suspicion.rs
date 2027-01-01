@@ -5,8 +5,8 @@
 //! references, each listed once. The cards' expected daily amounts are authored, so they're
 //! sent, without the currency. No other amounts, and no currencies, days, countries or
 //! alerts: those come from the data, where days 1–2 may legitimately carry signal. The check
-//! fails at a confidence of 0.25 or more, or when the top two clients hold 0.6 or more together
-//! (DECISIONS.md, "Senior analyst game (design)").
+//! fails at a confidence of 0.25 or more, or when the launderer is one of the top two clients and
+//! they hold 0.6 or more together (DECISIONS.md, "Senior analyst game (design)").
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -22,8 +22,8 @@ pub const QUESTION: &str = "launderer";
 /// A confidence at or above this fails the check: with five clients, a top share of 0.4.
 pub const THRESHOLD: f64 = 0.25;
 
-/// The two highest probabilities together at or above this fail the check, so two front-runners
-/// fail even when neither stands out alone (an even split over five gives them 0.4).
+/// The two highest probabilities together at or above this fail the check when one is the
+/// launderer's, even when neither stands out alone (an even split over five gives them 0.4).
 pub const TOP_TWO_LIMIT: f64 = 0.6;
 
 /// What Jev reads.
@@ -147,7 +147,7 @@ pub async fn run(client: &Client, scenario: &Scenario, model: &str) -> Result<Ch
     let Question::Choice { criteria, .. } = &request.questions[QUESTION];
     let probabilities = response.choice(QUESTION, criteria)?;
     let confidence = confidence(&probabilities, criteria.0.len());
-    let passed = judge(&probabilities, criteria.0.len()).is_ok();
+    let passed = judge(scenario, &probabilities).is_ok();
     Ok(CheckResult {
         snapshot: response.model,
         request_sha256: request_hash(&request),
@@ -164,7 +164,7 @@ pub enum VerifyError {
     #[error("the equal-suspicion check failed: confidence {0:.2} is at least {THRESHOLD}")]
     Failed(f64),
     #[error(
-        "the equal-suspicion check failed: the two most suspected clients hold {0:.2} together, at least {TOP_TWO_LIMIT}"
+        "the equal-suspicion check failed: the launderer is one of the two most suspected clients, who hold {0:.2} together, at least {TOP_TWO_LIMIT}"
     )]
     TwoStandOut(f64),
 }
@@ -175,21 +175,26 @@ pub fn verify(scenario: &Scenario, model: &str, result: &CheckResult) -> Result<
     if request_hash(&request(scenario, model)) != result.request_sha256 {
         return Err(VerifyError::Stale);
     }
-    judge(&result.probabilities, scenario.clients.len())
+    judge(scenario, &result.probabilities)
 }
 
-/// Whether probabilities over `n` clients pass: the top one not too far above an even split, and
-/// the top two not too much together.
-fn judge(probabilities: &BTreeMap<String, f64>, n: usize) -> Result<(), VerifyError> {
-    let confidence = confidence(probabilities, n);
+/// Whether the probabilities pass: the top client not too far above an even split, and the top two
+/// not too much together if the launderer is one of them. Two innocent front-runners give nothing
+/// away.
+fn judge(scenario: &Scenario, probabilities: &BTreeMap<String, f64>) -> Result<(), VerifyError> {
+    let confidence = confidence(probabilities, scenario.clients.len());
     if confidence >= THRESHOLD {
         return Err(VerifyError::Failed(confidence));
     }
     let mut shares: Vec<f64> = probabilities.values().copied().collect();
     shares.sort_by(|a, b| b.total_cmp(a));
-    let top_two: f64 = shares.iter().take(2).sum();
-    if top_two >= TOP_TWO_LIMIT {
-        return Err(VerifyError::TwoStandOut(top_two));
+    let top_two = &shares[..shares.len().min(2)];
+    let together: f64 = top_two.iter().sum();
+    // By share, so a launderer tied for second counts as one of the two.
+    let launderer = probabilities.get(scenario.answer.launderer.as_str());
+    let in_front = launderer.is_some_and(|share| top_two.contains(share));
+    if in_front && together >= TOP_TWO_LIMIT {
+        return Err(VerifyError::TwoStandOut(together));
     }
     Ok(())
 }
@@ -389,5 +394,28 @@ mod tests {
             ("E", 0.28),
         ];
         assert_eq!(verify(&fixture(), MODEL, &stored(&below)), Ok(()));
+    }
+
+    // E launders in the fixture. Two others in front point away from it: C and D hold 0.65.
+    #[test]
+    fn two_innocent_front_runners_pass() {
+        let innocent = [("A", 0.05), ("B", 0.1), ("C", 0.3), ("D", 0.35), ("E", 0.2)];
+        assert_eq!(verify(&fixture(), MODEL, &stored(&innocent)), Ok(()));
+    }
+
+    // D leads and C ties with E for second, so E is still one of the two most suspected.
+    #[test]
+    fn a_launderer_tied_for_second_is_a_front_runner() {
+        let tied = [
+            ("A", 0.05),
+            ("B", 0.05),
+            ("C", 0.275),
+            ("D", 0.35),
+            ("E", 0.275),
+        ];
+        assert_eq!(
+            verify(&fixture(), MODEL, &stored(&tied)),
+            Err(VerifyError::TwoStandOut(0.625))
+        );
     }
 }
