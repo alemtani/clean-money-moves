@@ -108,16 +108,15 @@ pub fn view(actions: &[Action]) -> GameView {
 /// What the player sees of `client` on `day`, everyone kept until then.
 pub fn seeing(prepared: &Prepared, day: Day, client: &str) -> QueuedClient {
     let mut game = Game::start(prepared);
-    loop {
+    // Each step is a later day, so `day` comes within `day` of them or never.
+    for _ in 0..day {
         let view = view_on(prepared, &game);
-        let Game::Playing { day: today, .. } = game else {
-            panic!("{client} is never in the queue on day {day}");
-        };
-        if today == day {
+        if matches!(game, Game::Playing { day: today, .. } if today == day) {
             return in_queue(&view, client);
         }
-        game = apply(&game, keep_all(&view), prepared).expect("keeping everyone is always legal");
+        game = apply(&game, keep_all(&view), prepared).expect("the game ended before then");
     }
+    panic!("{client} is never in the queue on day {day}");
 }
 
 /// `client`, who must be in `view`'s queue.

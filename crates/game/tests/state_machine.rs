@@ -269,6 +269,8 @@ proptest! {
         let mut actions = Vec::new();
         let mut decisions = decisions.into_iter();
         while let Game::Playing { .. } = game {
+            // A day each, or it would never end.
+            prop_assert!(actions.len() < 4, "still playing after {actions:?}");
             let view = common::view_on(prepared(), &game);
             let mut today: Vec<DayDecision> = Vec::new();
             for queued in &view.queue {

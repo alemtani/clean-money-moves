@@ -306,7 +306,9 @@ proptest! {
         let scanner = scanner();
         let mut decisions = decisions.into_iter();
         let mut game = Game::start(prepared());
-        loop {
+        // Four days at most, then the end.
+        for played in 0.. {
+            prop_assert!(played <= 4, "still playing: {game:?}");
             let view = view_on(prepared(), &game);
             let json = serde_json::to_string(&view).unwrap();
             prop_assert_eq!(scanner.scan(&json, &Moment::of(prepared(), &game)), vec![]);
