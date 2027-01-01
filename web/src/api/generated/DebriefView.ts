@@ -5,9 +5,9 @@ import type { ClientId } from "./ClientId";
 import type { CounterpartyView } from "./CounterpartyView";
 import type { FlowGraph } from "./FlowGraph";
 import type { GameId } from "./GameId";
-import type { Grading } from "./Grading";
 import type { OtherClient } from "./OtherClient";
 import type { Outcome } from "./Outcome";
+import type { Score } from "./Score";
 import type { Takeaway } from "./Takeaway";
 import type { Trail } from "./Trail";
 import type { TxnId } from "./TxnId";
@@ -16,8 +16,8 @@ import type { Typology } from "./Typology";
 import type { Verdict } from "./Verdict";
 
 /**
- * The end-of-game debrief (PRD §3.6), its deterministic part. Only served once the game has
- * ended. The tailored feedback's state joins it with the LLM feedback (DECISIONS.md).
+ * The end-of-game debrief (PRD §3.6), built from the scenario and the game. Only served once
+ * the game has ended.
  */
 export type DebriefView = { game_id: GameId, outcome: Outcome, last_day: number, verdict: Verdict, launderer: ClientId, 
 /**
@@ -33,31 +33,14 @@ launderer_transactions: Array<TxnView>,
  */
 counterparties: Array<CounterpartyView>, laundering_txns: Array<TxnId>, flow: FlowGraph, trail: Trail, 
 /**
- * The innocent clients, in the scenario's order.
+ * The innocent clients the player decided on, in the scenario's order.
  */
-others: Array<OtherClient>, 
+others: Array<OtherClient>, score: Score, 
 /**
- * The game's bracket: when, and on which attempt, the launderer was caught.
- */
-bracket: BracketRow, 
-/**
- * Every bracket the scenario has, highest first: the rubric that set `bracket`.
+ * Every bracket the scenario has, highest first: the rubric that set the score's.
  */
 brackets: Array<BracketRow>, 
 /**
- * The most points one client can earn, the same for each: 2N (PRD §3.6). It says how many days
- * the case has, so only the debrief shows it.
- */
-client_max_points: number, 
-/**
- * The reasons' grading, and the score once every credit is in.
- */
-grading: Grading, 
-/**
  * What to remember, after guided practice. Empty for a ranked case.
  */
-takeaways: Array<Takeaway>, 
-/**
- * How long until the app asks for the debrief again; `null` once the score is in.
- */
-check_again_ms: number | null, };
+takeaways: Array<Takeaway>, };

@@ -5,37 +5,60 @@
 //! crate and raw HTTP bodies from the server. What it looks for depends only on the scenario,
 //! so [`LeakScanner::new`] works it out once and [`LeakScanner::scan`] only searches.
 
-use scenario::{Account, AccountId, AlertId, Day, GuideStep, Holder, Scenario, TxnId};
+use scenario::{Account, AccountId, AlertId, ClientId, Day, Holder, Scenario, TxnId};
 
 use crate::view::Verdict;
-use crate::{Game, Outcome};
+use crate::{Game, Outcome, Prepared};
 
 /// When a response was made: what it may show.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Moment {
-    Playing { day: Day },
-    Ended { outcome: Outcome, last_day: Day },
+    /// `front` is the client in front of the player; `None` before the day starts.
+    Playing {
+        day: Day,
+        front: Option<ClientId>,
+    },
+    Ended {
+        outcome: Outcome,
+        last_day: Day,
+    },
 }
 
 impl Moment {
-    /// The last day the response may show.
-    fn day(self) -> Day {
-        match self {
-            Moment::Playing { day } | Moment::Ended { last_day: day, .. } => day,
-        }
-    }
-}
-
-impl From<&Game> for Moment {
-    fn from(game: &Game) -> Self {
+    pub fn of(prepared: &Prepared, game: &Game) -> Self {
         match game {
-            Game::Playing { day, .. } => Moment::Playing { day: *day },
+            Game::Playing {
+                day,
+                started,
+                turns,
+            } => {
+                let in_front = || prepared.queue().front(*day, turns).cloned();
+                Moment::Playing {
+                    day: *day,
+                    front: started.then(in_front).flatten(),
+                }
+            }
             Game::Ended {
                 outcome, last_day, ..
             } => Moment::Ended {
                 outcome: *outcome,
                 last_day: *last_day,
             },
+        }
+    }
+
+    /// The last day the response may show.
+    fn day(&self) -> Day {
+        match self {
+            Moment::Playing { day, .. } | Moment::Ended { last_day: day, .. } => *day,
+        }
+    }
+
+    /// The one client the response may show.
+    fn front(&self) -> Option<&ClientId> {
+        match self {
+            Moment::Playing { front, .. } => front.as_ref(),
+            Moment::Ended { .. } => None,
         }
     }
 }
@@ -54,44 +77,56 @@ pub enum Leak {
     FutureTxn(TxnId),
     /// An external account first seen on a later day, or a hidden account.
     FutureAccount(AccountId),
-    /// An alert that opens on a later day.
-    FutureAlert(AlertId),
-    /// A step of a later day in guided practice, or a takeaway, by its title.
-    FutureStep(String),
+    /// A client who isn't in front of the player, by their ID.
+    OtherClient(ClientId),
+    /// An alert that opens on a later day, or that isn't the client's in front.
+    HiddenAlert(AlertId),
+    /// A step of guided practice for a later day or another client, or a takeaway, by its title.
+    HiddenStep(String),
     /// A bracket or a score, which only the debrief shows.
     Score,
 }
 
 const MARKER: &str = "[leak:";
 /// The debrief's score fields, as JSON keys.
-const SCORE_KEYS: [&str; 5] = [
+const SCORE_KEYS: [&str; 4] = [
     "\"bracket\":",
     "\"brackets\":",
-    "\"client_max_points\":",
-    "\"grading\":",
+    "\"alerts_came_up\":",
     "\"score\":",
 ];
 
 /// The leak checks for one scenario, worked out once.
 #[derive(Debug)]
 pub struct LeakScanner {
-    /// Transaction, account and alert IDs and the guide's titles, as quoted JSON strings.
-    ids: Vec<Watched>,
+    /// Transaction, account, alert and client IDs and the guide's titles, as quoted JSON strings.
+    watched: Vec<Watched>,
 }
 
-/// An ID and the first day a response may show it; `None` for never during a game.
+/// A string and when a response may show it.
 #[derive(Debug)]
 struct Watched {
     quoted: String,
+    /// The first day; `None` for never during a game.
     visible_from: Option<Day>,
+    /// The client who has to be in front; `None` for any response.
+    about: Option<ClientId>,
     leak: Leak,
 }
 
-fn titled(title: &str, visible_from: Option<Day>) -> Watched {
+impl Watched {
+    fn hidden_at(&self, moment: &Moment) -> bool {
+        self.visible_from.is_none_or(|from| from > moment.day())
+            || (self.about.is_some() && self.about.as_ref() != moment.front())
+    }
+}
+
+fn titled(title: &str, visible_from: Option<Day>, about: Option<&ClientId>) -> Watched {
     Watched {
         quoted: quoted(title),
         visible_from,
-        leak: Leak::FutureStep(title.into()),
+        about: about.cloned(),
+        leak: Leak::HiddenStep(title.into()),
     }
 }
 
@@ -100,6 +135,7 @@ impl LeakScanner {
         let txns = scenario.transactions.iter().map(|t| Watched {
             quoted: quoted(t.id.as_str()),
             visible_from: Some(t.day),
+            about: None,
             leak: Leak::FutureTxn(t.id.clone()),
         });
         let external = scenario
@@ -112,22 +148,30 @@ impl LeakScanner {
             .hidden_accounts
             .iter()
             .map(|a| account(a, None));
+        let clients = scenario.clients.iter().map(|c| Watched {
+            quoted: quoted(c.id.as_str()),
+            visible_from: Some(1),
+            about: Some(c.id.clone()),
+            leak: Leak::OtherClient(c.id.clone()),
+        });
         let alerts = scenario.alerts.iter().map(|a| Watched {
             quoted: quoted(a.id.as_str()),
             visible_from: a.updates.first().map(|u| u.day),
-            leak: Leak::FutureAlert(a.id.clone()),
+            about: Some(a.client.clone()),
+            leak: Leak::HiddenAlert(a.id.clone()),
         });
         let guide = scenario.answer.guide.iter();
         let steps = guide.clone().flat_map(|g| &g.days).flat_map(|d| {
-            let title = |step: &GuideStep| titled(&step.title, Some(d.day));
-            d.steps.iter().map(title).collect::<Vec<_>>()
+            let steps = d.steps.iter();
+            steps.map(|s| titled(&s.title, Some(d.day), Some(&s.client)))
         });
         let takeaways = guide.flat_map(|g| &g.takeaways);
-        let takeaways = takeaways.map(|t| titled(&t.title, None));
+        let takeaways = takeaways.map(|t| titled(&t.title, None, None));
         LeakScanner {
-            ids: txns
+            watched: txns
                 .chain(external)
                 .chain(hidden)
+                .chain(clients)
                 .chain(alerts)
                 .chain(steps)
                 .chain(takeaways)
@@ -136,27 +180,19 @@ impl LeakScanner {
     }
 
     /// Every leak in `json` for a response made at `moment`. Empty means clean.
-    pub fn scan(&self, json: &str, moment: Moment) -> Vec<Leak> {
+    pub fn scan(&self, json: &str, moment: &Moment) -> Vec<Leak> {
         let mut leaks = markers(json);
         leaks.extend(word_leaks(json, moment));
-        leaks.extend(self.id_leaks(json, moment.day()));
+        let hidden = self.watched.iter().filter(|w| w.hidden_at(moment));
+        let shown = hidden.filter(|w| json.contains(&w.quoted));
+        leaks.extend(shown.map(|w| w.leak.clone()));
         leaks
-    }
-
-    /// IDs a response through `day` can't show yet.
-    fn id_leaks(&self, json: &str, day: Day) -> Vec<Leak> {
-        self.ids
-            .iter()
-            .filter(|w| w.visible_from.is_none_or(|from| from > day))
-            .filter(|w| json.contains(&w.quoted))
-            .map(|w| w.leak.clone())
-            .collect()
     }
 }
 
 /// The launderer's role, unless the game ended on them or its verdict says it, the cash-out and
 /// the score.
-fn word_leaks(json: &str, moment: Moment) -> Vec<Leak> {
+fn word_leaks(json: &str, moment: &Moment) -> Vec<Leak> {
     let names_launderer = match moment {
         Moment::Playing { .. } => json.to_lowercase().contains("launderer"),
         Moment::Ended {
@@ -164,7 +200,7 @@ fn word_leaks(json: &str, moment: Moment) -> Vec<Leak> {
             ..
         } => false,
         Moment::Ended { outcome, .. } => json
-            .replace(&Verdict::from(outcome).detail, "")
+            .replace(&Verdict::from(*outcome).detail, "")
             .to_lowercase()
             .contains("launderer"),
     };
@@ -185,6 +221,7 @@ fn account(account: &Account, visible_from: Option<Day>) -> Watched {
     Watched {
         quoted: quoted(account.id.as_str()),
         visible_from,
+        about: None,
         leak: Leak::FutureAccount(account.id.clone()),
     }
 }

@@ -1,20 +1,19 @@
 //! Building the game view (DESIGN.md §6.5) from a game and its scenario.
 //!
-//! Work that depends only on the scenario (the case header, the client cards, what each alert
-//! counted) is done once, in [`Prepared::new`]. Each request does only what depends on the game: one
-//! [`visible_to`] call for the day and the open clients, and the status, SARs, banner and resolved
-//! clients from the state.
+//! Work that depends only on the scenario (the case header, the client cards, the queue's alerts,
+//! what each alert counted) is done once, in [`Prepared::new`]. Each request does only what depends
+//! on the game.
 
 use std::collections::{BTreeMap, HashMap};
 
+use scenario::queue::{Alerts, Turn};
 use scenario::{AlertId, BankId, ClientId, Day, GuideStep, Holder, Minute, Scenario, TxnId};
 
 use crate::alerts::{alert_views, tag_transactions};
-use crate::state::last_day;
-use crate::view::{
-    AccountView, CaseHeader, ClientView, Facts, GameView, ResolvedView, SarBanner, SarView, Status,
-};
-use crate::{Decided, DecisionKind, Game, GameId, Outcome, SarResult, Visible, visible_to};
+use crate::state::{last_day, reported_on, reports_filed};
+use crate::view::{AccountView, CaseHeader, ClientView, Facts, GameView, Status};
+use crate::words::{news, past};
+use crate::{Game, GameId, Outcome, Visible, visible_to};
 
 /// A scenario with the parts of the view that depend only on it, built once per scenario
 /// version. The server keeps one per loaded scenario.
@@ -23,6 +22,7 @@ pub struct Prepared {
     scenario: Scenario,
     header: CaseHeader,
     clients: Vec<ClientView>,
+    queue: Alerts,
     /// See [`scenario::alerts::counted`].
     counted: HashMap<AlertId, BTreeMap<Day, Vec<TxnId>>>,
 }
@@ -33,6 +33,7 @@ impl Prepared {
         Prepared {
             header: case_header(&scenario),
             clients: client_views(&scenario),
+            queue: Alerts::new(&scenario),
             counted: scenario::alerts::counted(&scenario),
             scenario,
         }
@@ -42,68 +43,86 @@ impl Prepared {
         &self.scenario
     }
 
+    /// The scenario's alerts as the queue needs them.
+    pub(crate) fn queue(&self) -> &Alerts {
+        &self.queue
+    }
+
     /// The case header every view of this scenario carries; also what the case list shows.
     pub fn header(&self) -> &CaseHeader {
         &self.header
     }
 }
 
-/// Everything the player can see of `game`, which has had `version` actions applied. Before the
-/// game ends this holds nothing hidden: no launderer, labels, cash-out day or future days. Once it
-/// has ended it shows days 1 to the last day played and the verdict; the rest is the debrief's.
+/// Everything the player can see of `game`, which has had `version` actions applied: the client in
+/// front of them and nobody else. Before the day starts, and once the game has ended, nobody is.
+/// It holds nothing hidden: no launderer, labels, cash-out day, future days or other clients.
 pub fn build_view(prepared: &Prepared, game_id: &GameId, version: u32, game: &Game) -> GameView {
     let scenario = &prepared.scenario;
-    let (day, decisions) = game.shown();
-    let resolved = resolved(scenario, decisions);
-    let clients: Vec<ClientView> = prepared
-        .clients
-        .iter()
-        .filter(|c| !resolved.iter().any(|r| r.client == c.id))
-        .cloned()
+    let turns = game.turns();
+    let (day, front) = match game {
+        Game::Playing { day, started, .. } => {
+            let in_front = || prepared.queue.front(*day, turns);
+            (*day, started.then(in_front).flatten())
+        }
+        Game::Ended { last_day, .. } => (*last_day, None),
+    };
+    let unsettled: Vec<&AlertId> = front
+        .into_iter()
+        .flat_map(|client| prepared.queue.unsettled(client, day, turns))
         .collect();
-    let open: Vec<&ClientId> = clients.iter().map(|c| &c.id).collect();
     let Visible {
         mut transactions,
         counterparties,
         facts,
-    } = visible_to(scenario, day, &open);
-    let alerts = alert_views(scenario, &prepared.counted, day, &open, &facts.first_seen);
+    } = visible_to(scenario, day, front.as_slice());
+    let (counted, first_seen) = (&prepared.counted, &facts.first_seen);
+    let alerts = alert_views(scenario, counted, day, &unsettled, first_seen);
     tag_transactions(&mut transactions, &alerts);
     GameView {
         game_id: game_id.clone(),
         version,
         case: prepared.header.clone(),
-        status: status(game, scenario, &facts),
-        sars: sar_views(scenario, decisions),
-        banner: banner(game, scenario),
-        clients,
-        resolved,
+        status: status(prepared, game, &facts),
+        news: news(prepared, game),
+        client: front.and_then(|id| prepared.clients.iter().find(|c| c.id == *id).cloned()),
+        past: front.map_or_else(Vec::new, |id| past(id, turns, day)),
         alerts,
         counterparties,
         transactions,
         facts,
-        guide: guide(game, scenario),
+        guide: front.and_then(|id| guide(scenario, day, id)),
     }
 }
 
-/// Today's steps in guided practice.
-fn guide(game: &Game, scenario: &Scenario) -> Option<Vec<GuideStep>> {
-    match game {
-        Game::Playing { day, .. } => scenario.guide_steps(*day).map(<[_]>::to_vec),
-        Game::Ended { .. } => None,
-    }
+/// The guide's steps for `client` on `day`, in guided practice.
+fn guide(scenario: &Scenario, day: Day, client: &ClientId) -> Option<Vec<GuideStep>> {
+    let steps = scenario.guide_steps(day)?.iter();
+    Some(steps.filter(|s| s.client == *client).cloned().collect())
 }
 
-/// Playing with today's SAR options, or ended with the verdict. `facts` are the view's,
-/// for today's weekday.
-fn status(game: &Game, scenario: &Scenario, facts: &Facts) -> Status {
+/// Playing with how many are waiting and the reports left, or ended with the verdict. `facts` are
+/// the view's, for today's weekday.
+fn status(prepared: &Prepared, game: &Game, facts: &Facts) -> Status {
+    let scenario = &prepared.scenario;
     match game {
-        Game::Playing { day, .. } => Status::Playing {
-            day: *day,
-            // `visible` worked out every day's weekday, through today: today's is the last.
-            weekday: facts.days[facts.days.len() - 1].weekday,
-            sars_left: game.sars_left(scenario),
-        },
+        Game::Playing {
+            day,
+            started,
+            turns,
+        } => {
+            let to_see = waiting(prepared, *day, turns);
+            Status::Playing {
+                day: *day,
+                // `visible_to` worked out every day's weekday, through today: today's is the last.
+                weekday: facts.days[facts.days.len() - 1].weekday,
+                started: *started,
+                // The one in front has been called in.
+                waiting: if *started { to_see - 1 } else { to_see },
+                reports_left: scenario.rules.max_sars - reports_filed(turns),
+                can_report: !reported_on(*day, turns),
+            }
+        }
         Game::Ended {
             outcome, last_day, ..
         } => Status::Ended {
@@ -115,6 +134,12 @@ fn status(game: &Game, scenario: &Scenario, facts: &Facts) -> Status {
     }
 }
 
+/// How many in `day`'s queue the player hasn't decided on that day.
+fn waiting(prepared: &Prepared, day: Day, turns: &[Turn]) -> usize {
+    let seen = turns.iter().filter(|t| t.day == day).count();
+    prepared.queue.queue(day, turns).len() - seen
+}
+
 /// How close the cash-out was, when the game was caught on the last day of play (DESIGN.md §2.1).
 fn near_miss(scenario: &Scenario, outcome: Outcome, ended_on: Day) -> Option<String> {
     if outcome != Outcome::Caught || ended_on != last_day(scenario) {
@@ -122,8 +147,8 @@ fn near_miss(scenario: &Scenario, outcome: Outcome, ended_on: Day) -> Option<Str
     }
     let due_out = cash_out_minute(scenario);
     Some(format!(
-        "Your SAR went in at close of business on day {ended_on}. \
-         The last payment was due out at {:02}:{:02}.",
+        "You reported them on day {ended_on}. The last payment was due out at {:02}:{:02} the next \
+         day.",
         due_out / 60,
         due_out % 60
     ))
@@ -137,67 +162,6 @@ pub(crate) fn cash_out_minute(scenario: &Scenario) -> Minute {
         .iter()
         .find(|t| t.id == answer.cash_out_txn)
         .map_or(0, |t| t.minute)
-}
-
-/// The SARs among the decisions, in filing order, with their results.
-pub(crate) fn sar_views(scenario: &Scenario, decisions: &[Decided]) -> Vec<SarView> {
-    (1..)
-        .zip(
-            decisions
-                .iter()
-                .filter_map(|d| Some((d, d.sar_result(scenario)?))),
-        )
-        .map(|(index, (d, result))| SarView {
-            index,
-            day: d.day,
-            client: d.client.clone(),
-            result,
-            reason: d.reason.clone(),
-        })
-        .collect()
-}
-
-/// Clients closed, or cleared by a wrong SAR, in decision order. A SAR on the launderer ends the
-/// game without resolving its client; a close on the launderer resolves it like any other.
-fn resolved(scenario: &Scenario, decisions: &[Decided]) -> Vec<ResolvedView> {
-    decisions
-        .iter()
-        .filter_map(|d| {
-            if d.sar_result(scenario) == Some(SarResult::Launderer) {
-                return None;
-            }
-            Some(ResolvedView {
-                client: d.client.clone(),
-                name: scenario.client(&d.client)?.name.clone(),
-                day: d.day,
-                reason: d.reason.clone(),
-            })
-        })
-        .collect()
-}
-
-/// The result of the SAR filed last night: at the end of yesterday, or of the day the game ended.
-fn banner(game: &Game, scenario: &Scenario) -> Option<SarBanner> {
-    let (last_night, decisions) = match game {
-        Game::Playing { day, decisions } => (day - 1, decisions),
-        Game::Ended {
-            last_day,
-            decisions,
-            ..
-        } => (*last_day, decisions),
-    };
-    let sar = decisions
-        .iter()
-        .find(|d| d.day == last_night && d.kind == DecisionKind::Sar)?;
-    let result = sar.sar_result(scenario)?;
-    let name = &scenario.client(&sar.client)?.name;
-    let text = match result {
-        SarResult::Innocent => format!("Your SAR on {name} came back clean."),
-        SarResult::Launderer => {
-            format!("Your SAR on {name} came back: they're the launderer.")
-        }
-    };
-    Some(SarBanner { result, text })
 }
 
 /// `client`'s name. Lint guarantees every client named is in the scenario.

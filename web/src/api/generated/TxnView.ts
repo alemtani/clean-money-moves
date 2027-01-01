@@ -11,6 +11,6 @@ import type { TxnId } from "./TxnId";
  */
 export type TxnView = { id: TxnId, day: number, minute: number, from: AccountId, to: AccountId, amount_paid: number, currency_paid: Currency, amount_received: number, currency_received: Currency, home_paid: number, home_received: number, format: PaymentFormat, reference: string, 
 /**
- * The alerts of open clients it belongs to, through the view's day.
+ * The view's alerts it belongs to.
  */
 alerts: Array<AlertId>, };

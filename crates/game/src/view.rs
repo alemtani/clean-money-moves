@@ -12,7 +12,7 @@ use scenario::{
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{GameId, Outcome, SarResult};
+use crate::{GameId, Outcome};
 
 /// Everything the player can see of a game, returned whole by every game endpoint.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -23,26 +23,23 @@ pub struct GameView {
     pub version: u32,
     pub case: CaseHeader,
     pub status: Status,
-    /// SARs filed so far, in order.
-    pub sars: Vec<SarView>,
-    /// The result of last night's SAR: the morning banner, or, when the game ended that night, the
-    /// verdict screen's.
-    pub banner: Option<SarBanner>,
-    /// The open clients: the ones that can still be decided on. Each has a tab.
-    pub clients: Vec<ClientView>,
-    /// Clients closed, or cleared by a wrong SAR, in the order they were decided. No tab.
-    pub resolved: Vec<ResolvedView>,
-    /// The alerts of clients still open, each as it stood at the end of the view's day, most
-    /// recently updated first, ties in rulebook order.
+    /// What happened since the player last acted, in words, in order: the last decision's result, who
+    /// left the queue by themselves, the days nobody came in on. The app shows them as they come.
+    pub news: Vec<String>,
+    /// The client in front of the player. `None` until they start the day, and once the game has
+    /// ended.
+    pub client: Option<ClientView>,
+    /// What the player decided on that client on earlier days, in words.
+    pub past: Vec<String>,
+    /// That client's alerts the player hasn't settled, each as it stood at the end of the view's
+    /// day, most recently updated first, ties in rulebook order.
     pub alerts: Vec<AlertView>,
-    /// The other accounts in the released transactions: external ones, and resolved clients'
-    /// accounts under the client's name.
+    /// The other accounts in the released transactions, another client's under that client's name.
     pub counterparties: Vec<CounterpartyView>,
-    /// Days 1 to the current day only, in time order, each with a side in an open client's
-    /// accounts.
+    /// Days 1 to the current day only, in time order, each with a side in that client's accounts.
     pub transactions: Vec<TxnView>,
     pub facts: Facts,
-    /// Today's steps in guided practice, in order. `None` in a ranked case and once it has ended.
+    /// Today's steps on that client in guided practice, in order. `None` in a ranked case.
     pub guide: Option<Vec<GuideStep>>,
 }
 
@@ -61,11 +58,16 @@ pub struct CaseHeader {
 #[serde(tag = "state", rename_all = "snake_case")]
 #[ts(export)]
 pub enum Status {
-    /// Every client in `clients` can be decided on today; at most one SAR a day.
     Playing {
         day: Day,
         weekday: Weekday,
-        sars_left: u8,
+        /// Whether the player has pressed start on `day`.
+        started: bool,
+        /// How many clients are waiting, besides the one in front.
+        waiting: usize,
+        reports_left: u8,
+        /// Whether a report can be filed today: one a day at most.
+        can_report: bool,
     },
     /// `near_miss` (DESIGN.md §2.1) says when the launderer's last payment was due out, on a
     /// catch on the last day of play. `None` otherwise.
@@ -94,10 +96,10 @@ impl From<Outcome> for Verdict {
                 "Your report went in before the money got away.",
             ),
             Outcome::ClosedLaunderer => (
-                "You cleared the launderer",
-                "You closed their case without a report, and the money got away.",
+                "You closed the launderer",
+                "The money was already moving, and nobody is watching it now.",
             ),
-            Outcome::OutOfSars => (
+            Outcome::OutOfReports => (
                 "You're out of reports",
                 "Both went to innocent clients, and the launderer got away.",
             ),
@@ -115,36 +117,6 @@ impl From<Outcome> for Verdict {
             detail: detail.into(),
         }
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct SarView {
-    /// 1 for the first SAR.
-    pub index: u8,
-    /// The day it was filed, at the end of that day.
-    pub day: Day,
-    pub client: ClientId,
-    pub result: SarResult,
-    pub reason: String,
-}
-
-/// A client that has left the tabs: closed, or taken off by a SAR that found nothing.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct ResolvedView {
-    pub client: ClientId,
-    pub name: String,
-    /// The day it was decided, at the end of that day.
-    pub day: Day,
-    pub reason: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct SarBanner {
-    pub result: SarResult,
-    pub text: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -195,11 +167,11 @@ pub struct TxnView {
     pub home_received: f64,
     pub format: PaymentFormat,
     pub reference: String,
-    /// The alerts of open clients it belongs to, through the view's day.
+    /// The view's alerts it belongs to.
     pub alerts: Vec<AlertId>,
 }
 
-/// An alert of an open client (PRD §3.8): its updates through the view's day only.
+/// An alert the player hasn't settled (PRD §3.8): its updates through the view's day only.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct AlertView {
@@ -377,8 +349,8 @@ pub struct FirstSeen {
 
 // ── Debrief ─────────────────────────────────────────────────────────────────────────────────
 
-/// The end-of-game debrief (PRD §3.6), its deterministic part. Only served once the game has
-/// ended. The tailored feedback's state joins it with the LLM feedback (DECISIONS.md).
+/// The end-of-game debrief (PRD §3.6), built from the scenario and the game. Only served once
+/// the game has ended.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct DebriefView {
@@ -399,58 +371,20 @@ pub struct DebriefView {
     pub laundering_txns: Vec<TxnId>,
     pub flow: FlowGraph,
     pub trail: Trail,
-    /// The innocent clients, in the scenario's order.
+    /// The innocent clients the player decided on, in the scenario's order.
     pub others: Vec<OtherClient>,
-    /// The game's bracket: when, and on which attempt, the launderer was caught.
-    pub bracket: BracketRow,
-    /// Every bracket the scenario has, highest first: the rubric that set `bracket`.
+    pub score: Score,
+    /// Every bracket the scenario has, highest first: the rubric that set the score's.
     pub brackets: Vec<BracketRow>,
-    /// The most points one client can earn, the same for each: 2N (PRD §3.6). It says how many days
-    /// the case has, so only the debrief shows it.
-    pub client_max_points: f64,
-    /// The reasons' grading, and the score once every credit is in.
-    pub grading: Grading,
     /// What to remember, after guided practice. Empty for a ranked case.
     pub takeaways: Vec<Takeaway>,
-    /// How long until the app asks for the debrief again; `null` once the score is in.
-    pub check_again_ms: Option<u32>,
-}
-
-/// The grading of the reasons (DESIGN.md §6.7), run when the debrief is opened: one Jev request
-/// per graded decision. The score is stored once every credit is in, and never changes.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(tag = "status", rename_all = "snake_case")]
-#[ts(export)]
-pub enum Grading {
-    /// Nothing for Jev to grade (no graded decision, or guided practice, whose reasons it graded
-    /// before the case shipped), so the score was written at once.
-    NotNeeded { score: Score },
-    /// The credits aren't all in yet.
-    Pending,
-    /// Every credit is in.
-    Ready { score: Score },
-    /// The last round failed. The server runs another in its own time.
-    Failed,
-}
-
-impl Grading {
-    /// How long the app waits before asking for the score again: about as long as a round takes,
-    /// or, after a failure, about as long as the server waits to run another. `None` once the
-    /// score is in, since it never changes.
-    pub fn check_again_ms(&self) -> Option<u32> {
-        match self {
-            Grading::NotNeeded { .. } | Grading::Ready { .. } => None,
-            Grading::Pending => Some(1_000),
-            Grading::Failed => Some(30_000),
-        }
-    }
 }
 
 /// The launderer's days, with the player's own moves on them, in words (PRD §3.9).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Trail {
-    /// The days up to the player's last move on the launderer, then those after it.
+    /// The days up to the one the game ended on, then those after it.
     pub sections: Vec<TrailSection>,
     /// What the money was for.
     pub ending: String,
@@ -474,8 +408,8 @@ pub struct TrailDay {
     pub text: String,
     /// Only on the first day with enough evidence to report.
     pub report_here: Option<ReportHere>,
-    /// What the player did about the launderer; `None` once they no longer could.
-    pub you: Option<PlayerMove>,
+    /// What the player did about the launderer; `None` once the game had ended.
+    pub you: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -486,21 +420,14 @@ pub struct ReportHere {
     pub strong_reason: String,
 }
 
-/// What the player did about a client, with the reason they gave if it needed one.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct PlayerMove {
-    pub line: String,
-    pub reason: Option<String>,
-}
-
-/// An innocent client in the debrief: what the player did, then what a right reason says.
+/// An innocent client in the debrief: what the player did, a line for each kind of
+/// decision, then why closing them was right.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct OtherClient {
     pub client: ClientId,
     pub name: String,
-    pub you: PlayerMove,
+    pub you: Vec<String>,
     pub right_reason: String,
 }
 
@@ -552,40 +479,6 @@ pub struct FlowEdge {
     pub visible: bool,
 }
 
-/// The tailored LLM feedback's state (DESIGN.md §6.7).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(tag = "status", rename_all = "snake_case")]
-#[ts(export)]
-pub enum Feedback {
-    /// No SAR had a reason, so there's no call.
-    NotNeeded,
-    Pending,
-    Ready {
-        sars: Vec<SarFeedback>,
-        overall: String,
-    },
-    Failed {
-        retries_left: u8,
-    },
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct SarFeedback {
-    pub sar_index: u8,
-    pub reasoning: Reasoning,
-    pub feedback: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum Reasoning {
-    Sound,
-    PartlySound,
-    Unsound,
-}
-
 // ── Score ───────────────────────────────────────────────────────────────────────────────────
 
 /// A score band (PRD §3.6), set by when, and on which attempt, the launderer was caught.
@@ -593,9 +486,9 @@ pub enum Reasoning {
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(export)]
 pub enum Bracket {
-    /// The SAR that caught the launderer was the player's `attempt`-th, filed at the end of `day`.
+    /// The report that caught the launderer was the player's `attempt`-th, on `day`.
     Caught { attempt: u8, day: Day },
-    /// Closed the launderer, out of SARs, the money's gone, or gave up.
+    /// Closed the launderer, out of reports, the money's gone, or gave up.
     NotCaught,
 }
 
@@ -607,52 +500,26 @@ pub struct BracketRow {
     pub floor: u32,
 }
 
-/// The points within the bracket (PRD §3.6): each client's, and the total.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+/// An ended game's score (PRD §3.6).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Score {
-    /// N: the number of days the player could decide on. Also an innocent client's half points.
-    pub decision_days: u8,
-    /// Every client, in the scenario's order.
+    /// When, and on which report, the launderer was caught.
+    pub bracket: BracketRow,
+    /// Every client the player decided on, in the scenario's order.
     pub clients: Vec<ClientPoints>,
-    pub earned: f64,
-    /// What deciding every client rightly on the opening day, with sure reasons, earns.
-    pub max: f64,
-    /// The bracket's floor + ⌊99 × earned ÷ max⌋.
+    pub alerts_closed: u32,
+    /// Those the player could have closed.
+    pub alerts_came_up: u32,
+    /// The bracket's floor + ⌊99 × closed ÷ came up⌋.
     pub total: u32,
 }
 
-/// One client's points and the rule that set them.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+/// The alerts closed on one client, a point each.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct ClientPoints {
     pub client: ClientId,
-    #[serde(flatten)]
-    pub rule: PointsRule,
-    pub points: f64,
-}
-
-/// Which of PRD §3.6's rules scored a client. `days_left` is r = D − d + 1, and `credit` is the
-/// reason's credit p, from 0 to 1.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
-#[serde(tag = "rule", rename_all = "snake_case")]
-#[ts(export)]
-pub enum PointsRule {
-    /// An innocent client closed: N + r × (1 + p) ÷ 2.
-    ClosedInnocent {
-        day: Day,
-        days_left: u8,
-        credit: f64,
-    },
-    /// An innocent client still open at the end: N, half points.
-    OpenInnocent,
-    /// A SAR on an innocent client: 0.
-    SarOnInnocent { day: Day },
-    /// The SAR that caught the launderer: 2N × p, as much as any client, whatever the day. When
-    /// the catch came is the bracket's.
-    Caught { day: Day, credit: f64 },
-    /// The launderer closed: 0.
-    ClosedLaunderer { day: Day },
-    /// The launderer never decided on: 0.
-    LaundererOpen,
+    pub name: String,
+    pub points: u32,
 }

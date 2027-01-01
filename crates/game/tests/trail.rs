@@ -1,16 +1,17 @@
 //! The debrief's trail and its other clients on the fixture (PRD §3.9, DESIGN.md §6.7). The
-//! launderer is E, Fixture School of Motoring; the game is played on days 2 to 4, and the cash-out
+//! launderer is E, Fixture School of Motoring; it launders from day 1, the game is played on days 1 to 4, and the cash-out
 //! is on day 5. The answer key's first day with enough evidence is day 3. E's one alert, activity
 //! above its expected profile, opens on day 1 (EXPECTED.md, "The alerts"). The day texts, the
 //! ending and the right reasons are the answer key's in `v1.json`, read by hand.
 
 mod common;
 
-use common::{fixture, opening_on_day_3, prepared};
-use game::view::{
-    DebriefView, Grading, OtherClient, PlayerMove, ReportHere, Trail, TrailDay, TrailSection,
+use common::{
+    close, days, edited, fixture, give_up, laundering_from_day_3, play_on, prepared, report, start,
+    watch,
 };
-use game::{Action, Decision, DecisionKind, GameId, Prepared, build_debrief, replay};
+use game::view::{DebriefView, OtherClient, ReportHere, Trail, TrailDay, TrailSection};
+use game::{Action, GameId, Prepared, build_debrief};
 use scenario::{Alert, AlertId, AlertRule, ClientId, Day, Scenario};
 
 const DAY_1: &str = "Everything is new on day 1. [leak:walkthrough-1]";
@@ -25,89 +26,56 @@ const STRONG_REASON: &str = "Strangers who never paid before or again sent sums 
                              new recipients abroad: gathered, then scattered. \
                              [leak:model-answer-E]";
 
-const NOT_YET: &str = "You hadn't taken over yet.";
 const WATCHED: &str = "You kept watching.";
+const WAITING: &str = "They were still waiting to be seen.";
 const COULD_HAVE: &str = "You could have reported it here.";
 
-fn end_day() -> Action {
-    Action::EndDay { decisions: vec![] }
-}
-
-fn decide(client: &str, decision: DecisionKind, reason: &str) -> Action {
-    Action::EndDay {
-        decisions: vec![Decision {
-            client: ClientId::new(client),
-            decision,
-            reason: reason.into(),
-        }],
-    }
-}
-
-fn sar(client: &str, reason: &str) -> Action {
-    decide(client, DecisionKind::Sar, reason)
-}
-
-fn close(client: &str, reason: &str) -> Action {
-    decide(client, DecisionKind::Close, reason)
+/// Day 1 with everyone but E closed.
+fn day_1_without_e(on_e: Action) -> [Action; 5] {
+    [start(), close("A"), close("D"), close("B"), on_e]
 }
 
 fn debrief_of(prepared: &Prepared, actions: &[Action]) -> DebriefView {
-    let game = replay(prepared.scenario(), actions).expect("every action is legal");
-    build_debrief(prepared, &GameId::new("g1"), &game, Grading::Pending).expect("the game ended")
+    let game = play_on(prepared, actions);
+    build_debrief(prepared, &GameId::new("g1"), &game).expect("the game ended")
 }
 
 fn trail(actions: &[Action]) -> Trail {
     debrief_of(prepared(), actions).trail
 }
 
-/// The trail of a game given up on its opening day, on the fixture after `edit`.
+/// The trail of a game given up on day 1, on the fixture after `edit`.
 fn trail_after(edit: impl FnOnce(&mut Scenario)) -> Trail {
-    let mut scenario = fixture().clone();
-    edit(&mut scenario);
-    debrief_of(&Prepared::new(scenario), &[Action::GiveUp {}]).trail
+    debrief_of(&edited(edit), &[give_up()]).trail
 }
 
 /// A day with no new alert that isn't the day to report, with the player's move if they had one.
-fn day(day: Day, text: &str, you: Option<PlayerMove>) -> TrailDay {
+fn day(day: Day, text: &str, you: Option<&str>) -> TrailDay {
     TrailDay {
         day,
         new_alerts: vec![],
         text: text.into(),
         report_here: None,
-        you,
+        you: you.map(Into::into),
     }
 }
 
-/// Day 1, when E's alert opens and nobody has decided anything.
-fn day_1() -> TrailDay {
+/// Day 1, when E's alert opens.
+fn day_1(you: &str) -> TrailDay {
     TrailDay {
         new_alerts: vec!["more than its card expects".into()],
-        ..day(1, DAY_1, line(NOT_YET))
+        ..day(1, DAY_1, Some(you))
     }
 }
 
 /// Day 3, the first with enough evidence, saying so as `report_line`.
-fn day_3(report_line: &str, you: Option<PlayerMove>) -> TrailDay {
+fn day_3(report_line: &str, you: Option<&str>) -> TrailDay {
     TrailDay {
         report_here: Some(ReportHere {
             line: report_line.into(),
             strong_reason: STRONG_REASON.into(),
         }),
         ..day(3, DAY_3, you)
-    }
-}
-
-fn line(line: &str) -> Option<PlayerMove> {
-    Some(PlayerMove {
-        line: line.into(),
-        reason: None,
-    })
-}
-
-fn with_reason(line: &str, reason: &str) -> PlayerMove {
-    PlayerMove {
-        line: line.into(),
-        reason: Some(reason.into()),
     }
 }
 
@@ -123,20 +91,24 @@ fn section(heading: Option<&str>, days: Vec<TrailDay>) -> TrailSection {
 /// Caught on the first day with enough evidence.
 #[test]
 fn a_catch_shows_each_day_to_the_report_then_what_it_stopped() {
-    let caught = with_reason(
-        "You reported Fixture School of Motoring. Caught.",
-        "strangers, then euros",
-    );
+    let caught_on_3 = days([
+        &day_1_without_e(watch("E")),
+        &[start(), watch("E"), close("C")],
+        &[start(), report("E")],
+    ]);
     assert_eq!(
-        trail(&[end_day(), sar("E", "strangers, then euros")]),
+        trail(&caught_on_3),
         Trail {
             sections: vec![
                 section(
                     None,
                     vec![
-                        day_1(),
-                        day(2, DAY_2, line(WATCHED)),
-                        day_3("This was the day to report it.", Some(caught)),
+                        day_1(WATCHED),
+                        day(2, DAY_2, Some(WATCHED)),
+                        day_3(
+                            "This was the day to report it.",
+                            Some("You reported Fixture School of Motoring. Caught.")
+                        ),
                     ]
                 ),
                 section(
@@ -151,15 +123,16 @@ fn a_catch_shows_each_day_to_the_report_then_what_it_stopped() {
     );
 }
 
-/// Caught on day 2, before the evidence was all in: "you could have" would be wrong.
+/// Caught on day 1, before the evidence was all in: "you could have" would be wrong.
 #[test]
 fn an_early_catch_marks_the_day_the_evidence_was_in() {
-    let t = trail(&[sar("E", "strangers")]);
+    let t = trail(&day_1_without_e(report("E")));
     assert_eq!(
         t.sections[1],
         section(
             Some("If you hadn't reported Fixture School of Motoring"),
             vec![
+                day(2, DAY_2, None),
                 day_3("By now there was enough evidence to report it.", None),
                 day(4, DAY_4, None),
                 day(5, DAY_5, None),
@@ -171,25 +144,31 @@ fn an_early_catch_marks_the_day_the_evidence_was_in() {
 /// Caught on day 4, a day after it could have been.
 #[test]
 fn a_late_catch_could_have_come_sooner() {
-    let t = trail(&[end_day(), end_day(), sar("E", "strangers")]);
-    assert_eq!(t.sections[0].days[2], day_3(COULD_HAVE, line(WATCHED)));
+    let t = trail(&days([
+        &day_1_without_e(watch("E")),
+        &[start(), watch("E"), close("C")],
+        &[start(), watch("E"), close("A"), close("B"), close("D")],
+        &[start(), report("E")],
+    ]));
+    assert_eq!(t.sections[0].days[2], day_3(COULD_HAVE, Some(WATCHED)));
     assert_eq!(t.sections[1].days, vec![day(5, DAY_5, None)]);
 }
 
-/// Closing E on day 2 ends the player's part, though the game runs to day 4.
 #[test]
 fn closing_the_launderer_splits_the_trail_on_that_day() {
-    let closed = with_reason(
-        "You closed Fixture School of Motoring, and the money got away.",
-        "quiet lessons",
-    );
     assert_eq!(
-        trail(&[close("E", "quiet lessons"), end_day(), end_day()]).sections,
+        trail(&day_1_without_e(close("E"))).sections,
         vec![
-            section(None, vec![day_1(), day(2, DAY_2, Some(closed))]),
+            section(
+                None,
+                vec![day_1(
+                    "You closed Fixture School of Motoring, and the money got away."
+                )]
+            ),
             section(
                 Some("After you closed Fixture School of Motoring"),
                 vec![
+                    day(2, DAY_2, None),
                     day_3(COULD_HAVE, None),
                     day(4, DAY_4, None),
                     day(5, DAY_5, None),
@@ -199,87 +178,89 @@ fn closing_the_launderer_splits_the_trail_on_that_day() {
     );
 }
 
-/// Closing E stays the player's last move on it, whatever they do on another client later.
 #[test]
-fn giving_up_after_closing_the_launderer_still_splits_on_the_close() {
-    let t = trail(&[close("E", "quiet lessons"), Action::GiveUp {}]);
-    assert_eq!(
-        t.sections[1].heading.as_deref(),
-        Some("After you closed Fixture School of Motoring")
-    );
-    assert_eq!(t.sections[1].days.len(), 3);
-}
-
-#[test]
-fn giving_up_is_the_last_days_move() {
-    let t = trail(&[end_day(), Action::GiveUp {}]);
+fn giving_up_leaves_the_launderer_waiting() {
+    let t = trail(&days([&day_1_without_e(watch("E")), &[give_up()]]));
     assert_eq!(
         t.sections[0].days,
-        vec![
-            day_1(),
-            day(2, DAY_2, line(WATCHED)),
-            day_3(COULD_HAVE, line("You gave up.")),
-        ]
+        vec![day_1(WATCHED), day(2, DAY_2, Some(WAITING))]
     );
-    assert_eq!(
-        t.sections[1],
-        section(
-            Some("After you gave up"),
-            vec![day(4, DAY_4, None), day(5, DAY_5, None)]
-        )
-    );
+    assert_eq!(t.sections[1].heading.as_deref(), Some("After you gave up"));
 }
 
-/// Moves on other clients never show: only that the launderer was still being watched.
+/// Moves on other clients never show.
 #[test]
-fn wrong_reports_leave_the_launderer_watched() {
-    let t = trail(&[sar("C", "burst"), sar("A", "cash")]);
+fn a_last_wrong_report_leaves_the_launderer_waiting() {
+    let t = trail(&days([
+        &[start(), report("A"), watch("D"), watch("B"), watch("E")],
+        &[start(), report("D")],
+    ]));
     assert_eq!(
-        t.sections,
-        vec![
-            section(
-                None,
-                vec![
-                    day_1(),
-                    day(2, DAY_2, line(WATCHED)),
-                    day_3(COULD_HAVE, line(WATCHED)),
-                ]
-            ),
-            section(
-                Some("After your last report"),
-                vec![day(4, DAY_4, None), day(5, DAY_5, None)]
-            ),
-        ]
+        t.sections[0].days,
+        vec![day_1(WATCHED), day(2, DAY_2, Some(WAITING))]
+    );
+    assert_eq!(
+        t.sections[1].heading.as_deref(),
+        Some("After your last report")
     );
 }
 
 #[test]
 fn running_out_of_days_leaves_only_the_cash_out() {
-    let t = trail(&[end_day(), end_day(), end_day()]);
+    let t = trail(&days([
+        &day_1_without_e(watch("E")),
+        &[start(), watch("E"), close("C")],
+        &[start(), watch("E"), close("A"), close("B"), close("D")],
+        &[start(), watch("E")],
+    ]));
     assert_eq!(t.sections[0].days.len(), 4);
-    assert_eq!(t.sections[0].days[3], day(4, DAY_4, line(WATCHED)));
+    assert_eq!(t.sections[0].days[3], day(4, DAY_4, Some(WATCHED)));
     assert_eq!(
         t.sections[1],
         section(Some("After your last day"), vec![day(5, DAY_5, None)])
     );
 }
 
-/// EXPECTED.md, "Opening later": days 1 and 2 are both history.
+/// EXPECTED.md, "Laundering from day 3": what the player did about E before that day.
 #[test]
-fn every_day_before_the_opening_is_history() {
-    let t = debrief_of(&Prepared::new(opening_on_day_3()), &[sar("E", "euros")]).trail;
-    let you: Vec<Option<PlayerMove>> = t.sections[0].days.iter().map(|d| d.you.clone()).collect();
+fn before_the_laundering_starts_there_was_nothing_to_find() {
+    let case = laundering_from_day_3();
+    let moves = |on_day_1| -> Vec<Option<String>> {
+        let actions = days([
+            &day_1_without_e(on_day_1),
+            &[start(), close("C")],
+            &[give_up()],
+        ]);
+        let t = debrief_of(&case, &actions).trail;
+        t.sections[0].days.iter().map(|d| d.you.clone()).collect()
+    };
+    let away = || Some("They weren't on your desk.".into());
     assert_eq!(
-        you,
-        vec![
-            line(NOT_YET),
-            line(NOT_YET),
-            Some(with_reason(
-                "You reported Fixture School of Motoring. Caught.",
-                "euros"
-            )),
+        moves(close("E")),
+        [
+            Some("You closed Fixture School of Motoring. There was nothing to find yet.".into()),
+            away(),
+            away(),
         ]
     );
+    assert_eq!(
+        moves(report("E")),
+        [
+            Some(
+                "You reported Fixture School of Motoring, before there was anything to find."
+                    .into()
+            ),
+            away(),
+            away(),
+        ]
+    );
+}
+
+#[test]
+fn a_launderer_who_hasnt_come_up_yet_hasnt_been_met() {
+    let t = trail_after(|s| s.alerts.retain(|a| a.client.as_str() != "E"));
+    let you = t.sections[0].days[0].you.as_deref();
+    assert_eq!(you, Some("You hadn't met them yet."));
 }
 
 // ── New alerts ──────────────────────────────────────────────────────────────────────────────
@@ -350,8 +331,8 @@ fn a_rule_that_fires_twice_in_a_day_is_named_once() {
         ];
     });
     assert_eq!(
-        t.sections[0].days[1].new_alerts,
-        ["payments of nearly the same size"]
+        new_alerts(&t)[1],
+        (2, vec!["payments of nearly the same size".into()])
     );
 }
 
@@ -362,33 +343,31 @@ fn other_clients_alerts_stay_out_of_the_trail() {
     assert_eq!(new_alerts(&t), days);
 }
 
-// ── The other four ──────────────────────────────────────────────────────────────────────────
+// ── The other clients ───────────────────────────────────────────────────────────────────────
 
-/// A closed on day 2, C reported on day 3, B and D never decided.
+/// A and B closed on day 1, D kept twice. C came up on day 2 and was never decided.
 #[test]
-fn the_other_clients_show_the_players_move_and_the_right_reason() {
+fn the_other_clients_decided_on_show_the_players_moves_and_the_right_reason() {
     let d = debrief_of(
         prepared(),
-        &[
-            close("A", "same flour bill"),
-            sar("C", "burst"),
-            Action::GiveUp {},
-        ],
+        &days([
+            &[start(), close("A"), watch("D"), close("B"), watch("E")],
+            &[start(), watch("D"), watch("E"), give_up()],
+        ]),
     );
-    let other = |client: &str, name: &str, you: PlayerMove, right_reason: &str| OtherClient {
+    let other = |client: &str, name: &str, you: &str, right_reason: &str| OtherClient {
         client: ClientId::new(client),
         name: name.into(),
-        you,
+        you: vec![you.into()],
         right_reason: right_reason.into(),
     };
-    let never = || line("You never decided.").unwrap();
     assert_eq!(
         d.others,
         vec![
             other(
                 "A",
                 "Test Street Bakery",
-                with_reason("You closed this case on day 2.", "same flour bill"),
+                "You closed them on day 1.",
                 "It pays the same flour mill £1,000 in cash every morning and takes card money \
                  from its till, as its card says: a bakery paying its supplier. \
                  [leak:model-answer-A]"
@@ -396,26 +375,15 @@ fn the_other_clients_show_the_players_move_and_the_right_reason() {
             other(
                 "B",
                 "Robin Testwell",
-                never(),
+                "You closed them on day 1.",
                 "A salary comes in from an employer and goes out as rent and a small spend at a \
                  local shop: the ordinary current account its card describes. \
                  [leak:model-answer-B]"
             ),
             other(
-                "C",
-                "Testmoor Athletic FC",
-                with_reason(
-                    "You reported this client on day 3, and they were innocent.",
-                    "burst"
-                ),
-                "Four local businesses paid box renewals and sponsorship on one day, as its card \
-                 says, and the money stayed put, moved only into the club's own ground fund. \
-                 [leak:model-answer-C]"
-            ),
-            other(
                 "D",
                 "Test Travel",
-                never(),
+                "You kept watching them on days 1 and 2.",
                 "It pays its Australian tour operator in Australian dollars every day, as its \
                  card says, and the alert's large sums are a school's trip deposit and balance \
                  passed straight to that same operator. [leak:model-answer-D]"

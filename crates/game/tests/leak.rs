@@ -5,17 +5,27 @@
 
 mod common;
 
-use common::{fixture, opening_on_day_3, prepared, view_of};
+use common::{fixture, play, prepared, report, seeing, start, view_on, watch};
 use game::leak::{Leak, LeakScanner, Moment};
-use game::{Action, Decision, DecisionKind, Game, Outcome, apply, replay};
-use scenario::{AccountId, AlertId, ClientId, TxnId};
+use game::{Action, Game, Outcome, apply};
+use proptest::prelude::*;
+use scenario::queue::Decision;
+use scenario::{AccountId, AlertId, ClientId, Day, TxnId};
 
 fn scanner() -> LeakScanner {
     LeakScanner::new(fixture())
 }
 
-fn on_day(day: u8) -> Moment {
-    Moment::Playing { day }
+/// Nobody in front.
+fn on_day(day: Day) -> Moment {
+    Moment::Playing { day, front: None }
+}
+
+fn with_in_front(day: Day, client: &str) -> Moment {
+    Moment::Playing {
+        day,
+        front: Some(ClientId::new(client)),
+    }
 }
 
 fn ended(outcome: Outcome, last_day: u8) -> Moment {
@@ -23,20 +33,23 @@ fn ended(outcome: Outcome, last_day: u8) -> Moment {
 }
 
 fn scan(json: &str, moment: Moment) -> Vec<Leak> {
-    scanner().scan(json, moment)
+    scanner().scan(json, &moment)
 }
 
 // ── Moments ─────────────────────────────────────────────────────────────────────────────────
 
 #[test]
 fn a_game_gives_its_moment() {
-    assert_eq!(Moment::from(&Game::start(fixture())), on_day(2));
-    let caught = Game::Ended {
-        outcome: Outcome::Caught,
-        decisions: vec![],
-        last_day: 2,
-    };
-    assert_eq!(Moment::from(&caught), ended(Outcome::Caught, 2));
+    assert_eq!(Moment::of(prepared(), &play(&[])), on_day(1));
+    assert_eq!(
+        Moment::of(prepared(), &play(&[start(), watch("A")])),
+        with_in_front(1, "D")
+    );
+    let caught = [start(), watch("A"), watch("D"), watch("B"), report("E")];
+    assert_eq!(
+        Moment::of(prepared(), &play(&caught)),
+        ended(Outcome::Caught, 1)
+    );
 }
 
 // ── Markers ─────────────────────────────────────────────────────────────────────────────────
@@ -92,7 +105,7 @@ fn an_ended_response_may_not_carry_hidden_text() {
 fn the_launderer_role_is_a_leak_unless_the_game_ended_on_them() {
     let json = r#"{"result":"launderer"}"#;
     assert_eq!(scan(json, on_day(2)), vec![Leak::LaundererRole]);
-    for outcome in [Outcome::OutOfSars, Outcome::MoneyGone, Outcome::GaveUp] {
+    for outcome in [Outcome::OutOfReports, Outcome::MoneyGone, Outcome::GaveUp] {
         assert_eq!(
             scan(json, ended(outcome, 3)),
             vec![Leak::LaundererRole],
@@ -110,11 +123,7 @@ fn an_ending_may_say_launderer_in_its_own_verdict_only() {
     let money_gone = r#"{"detail":"The launderer cashed out before you reported them."}"#;
     assert_eq!(scan(money_gone, ended(Outcome::MoneyGone, 4)), vec![]);
     for moment in [on_day(3), ended(Outcome::GaveUp, 3)] {
-        assert_eq!(
-            scan(money_gone, moment),
-            vec![Leak::LaundererRole],
-            "{moment:?}"
-        );
+        assert_eq!(scan(money_gone, moment), vec![Leak::LaundererRole]);
     }
     let and_more =
         r#"["The launderer cashed out before you reported them.",{"result":"launderer"}]"#;
@@ -144,8 +153,7 @@ fn a_bracket_or_a_score_is_a_leak_in_any_game_response() {
     for json in [
         r#"{"bracket":{"kind":"not_caught"}}"#,
         r#"{"brackets":[]}"#,
-        // It says how many days the case has.
-        r#"{"client_max_points":6.0}"#,
+        r#"{"alerts_came_up":3}"#,
         r#"{"score":{"total":44}}"#,
     ] {
         assert_eq!(scan(json, on_day(2)), vec![Leak::Score], "{json}");
@@ -161,16 +169,10 @@ fn a_bracket_or_a_score_is_a_leak_in_any_game_response() {
 
 #[test]
 fn the_debrief_is_what_the_score_check_finds() {
-    let game = replay(fixture(), &[Action::GiveUp {}]).unwrap();
-    let debrief = game::build_debrief(
-        prepared(),
-        &game::GameId::new("g1"),
-        &game,
-        game::view::Grading::Pending,
-    )
-    .unwrap();
+    let game = play(&[common::give_up()]);
+    let debrief = game::build_debrief(prepared(), &game::GameId::new("g1"), &game).unwrap();
     let json = serde_json::to_string(&debrief).unwrap();
-    assert!(scan(&json, ended(Outcome::GaveUp, 2)).contains(&Leak::Score));
+    assert!(scan(&json, ended(Outcome::GaveUp, 1)).contains(&Leak::Score));
 }
 
 // ── Future days ─────────────────────────────────────────────────────────────────────────────
@@ -241,23 +243,33 @@ fn a_clients_account_is_never_a_leak() {
 
 #[test]
 fn an_alert_opened_on_a_later_day_is_a_leak() {
-    // al_9 opens on day 3 (EXPECTED.md, "Alerts").
+    // al_9, D's, opens on day 3 (EXPECTED.md, "Alerts").
     let json = r#"{"alerts":[{"id":"al_9"}]}"#;
-    assert_eq!(
-        scan(json, on_day(2)),
-        vec![Leak::FutureAlert(AlertId::new("al_9"))]
-    );
-    assert_eq!(scan(json, on_day(3)), vec![]);
+    let leak = || vec![Leak::HiddenAlert(AlertId::new("al_9"))];
+    assert_eq!(scan(json, with_in_front(2, "D")), leak());
+    assert_eq!(scan(json, with_in_front(3, "D")), vec![]);
+    // It isn't A's.
+    assert_eq!(scan(json, with_in_front(3, "A")), leak());
+    assert_eq!(scan(json, on_day(3)), leak());
+}
+
+#[test]
+fn any_client_but_the_one_in_front_is_a_leak() {
+    let json = r#"{"client":"B"}"#;
+    let leak = || vec![Leak::OtherClient(ClientId::new("B"))];
+    assert_eq!(scan(json, with_in_front(1, "B")), vec![]);
+    assert_eq!(scan(json, with_in_front(1, "A")), leak());
+    assert_eq!(scan(json, on_day(1)), leak());
+    assert_eq!(scan(json, ended(Outcome::Caught, 1)), leak());
 }
 
 #[test]
 fn an_alert_update_on_a_later_day_shows_no_trace_on_the_day_before() {
     // al_9 is updated on day 4 with t32, t40, t41 and t34, measuring $21,250 in. On day 3 the
     // view holds the alert as it stood then: none of that, and no "updated" marker on it.
-    let game = replay(fixture(), &[Action::EndDay { decisions: vec![] }]).unwrap();
-    let view = view_of(&game);
+    let view = seeing(prepared(), 3, "D");
     let json = serde_json::to_string(&view).unwrap();
-    assert_eq!(scanner().scan(&json, on_day(3)), vec![]);
+    assert_eq!(scan(&json, with_in_front(3, "D")), vec![]);
     for later in ["21250", r#""t40""#, r#""t41""#] {
         assert!(!json.contains(later), "{later} in the day-3 view");
     }
@@ -285,78 +297,40 @@ fn every_kind_of_leak_is_reported_together() {
     }
 }
 
-// ── Every path through the state machine ────────────────────────────────────────────────────
+// ── Any path through the state machine ──────────────────────────────────────────────────────
 
-fn every_action() -> Vec<Action> {
-    let decision = |client: &str, decision| Decision {
-        client: ClientId::new(client),
-        decision,
-        reason: "a reason".into(),
-    };
-    let mut actions = vec![Action::EndDay { decisions: vec![] }, Action::GiveUp {}];
-    for client in ["A", "B", "C", "D", "E"] {
-        for kind in [DecisionKind::Close, DecisionKind::Sar] {
-            actions.push(Action::EndDay {
-                decisions: vec![decision(client, kind)],
+proptest! {
+    /// Every view on the way through a game, whatever the decisions, and giving up at any point.
+    #[test]
+    fn no_view_on_any_path_leaks(
+        decisions in prop::collection::vec(0..3_usize, 20),
+        give_up_after in 0..30_usize,
+    ) {
+        let scanner = scanner();
+        let mut decisions = decisions.into_iter();
+        let mut game = Game::start(prepared());
+        for step in 0.. {
+            let view = view_on(prepared(), &game);
+            let json = serde_json::to_string(&view).unwrap();
+            prop_assert_eq!(scanner.scan(&json, &Moment::of(prepared(), &game)), vec![]);
+            if matches!(game, Game::Ended { .. }) {
+                break;
+            }
+            let mut decide = |client: ClientId| {
+                let any = [Decision::Watch, Decision::Close, Decision::Report];
+                let decision = any[decisions.next().unwrap_or(0)];
+                Action::Decide { client, decision }
+            };
+            let action = if step == give_up_after {
+                Action::GiveUp {}
+            } else {
+                view.client.clone().map_or(Action::StartDay {}, |c| decide(c.id))
+            };
+            // Only a second report in a day is refused.
+            game = apply(&game, action, prepared()).unwrap_or_else(|_| {
+                let front = view.client.expect("a decision needs someone in front");
+                apply(&game, watch(front.id.as_str()), prepared()).unwrap()
             });
         }
     }
-    // Same-night pairs: a close beside a SAR (DESIGN.md §4).
-    actions.push(Action::EndDay {
-        decisions: vec![
-            decision("A", DecisionKind::Close),
-            decision("C", DecisionKind::Sar),
-        ],
-    });
-    actions.push(Action::EndDay {
-        decisions: vec![
-            decision("C", DecisionKind::Sar),
-            decision("E", DecisionKind::Close),
-        ],
-    });
-    actions
-}
-
-/// Every game reachable on the fixture, from the start, through accepted actions only.
-fn every_game() -> Vec<Game> {
-    let mut games = Vec::new();
-    let mut todo = vec![Game::start(fixture())];
-    while let Some(game) = todo.pop() {
-        for action in every_action() {
-            if let Ok(next) = apply(&game, action, fixture()) {
-                todo.push(next);
-            }
-        }
-        games.push(game);
-    }
-    games
-}
-
-#[test]
-fn no_view_on_any_path_leaks() {
-    let scanner = scanner();
-    let games = every_game();
-    // Every path ends: the opening day, 2 more days of play, then SARs and endings. Enough to
-    // cover them all.
-    assert!(games.len() > 50, "{} games", games.len());
-    for game in games {
-        let json = serde_json::to_string(&view_of(&game)).unwrap();
-        assert_eq!(scanner.scan(&json, Moment::from(&game)), vec![], "{game:?}");
-    }
-}
-
-/// The first view of a case that opens later holds more days, and still nothing past them.
-#[test]
-fn the_first_view_of_a_case_opening_on_day_3_leaks_nothing() {
-    let late = opening_on_day_3();
-    let game = Game::start(&late);
-    let view = game::build_view(
-        &game::Prepared::new(late.clone()),
-        &game::GameId::new("g1"),
-        0,
-        &game,
-    );
-    let json = serde_json::to_string(&view).unwrap();
-    assert_eq!(LeakScanner::new(&late).scan(&json, on_day(3)), vec![]);
-    assert_eq!(Moment::from(&game), on_day(3));
 }

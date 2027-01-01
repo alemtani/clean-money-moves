@@ -5,7 +5,7 @@ import type { AlertUpdateView } from "./AlertUpdateView";
 import type { ClientId } from "./ClientId";
 
 /**
- * An alert of an open client (PRD §3.8): its updates through the view's day only.
+ * An alert the player hasn't settled (PRD §3.8): its updates through the view's day only.
  */
 export type AlertView = { id: AlertId, client: ClientId, rule: AlertRule, 
 /**

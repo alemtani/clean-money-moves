@@ -2,10 +2,11 @@
 //! out by hand: it's the contract with the web app, and stored actions are replayed from it.
 
 use game::view::*;
-use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult};
+use game::{Action, GameId, Outcome};
+use scenario::queue::Decision;
 use scenario::{
-    AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, ExpectedActivity, GuideDecision,
-    GuideStep, Light, PaymentFormat, ScenarioId, TxnId, Weekday,
+    AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, ExpectedActivity, GuideStep,
+    Light, PaymentFormat, ScenarioId, TxnId, Weekday,
 };
 use serde_json::{Value, json};
 
@@ -16,95 +17,55 @@ fn to_value<T: serde::Serialize>(t: &T) -> Value {
 // ── Actions ─────────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn actions_read_the_api_shapes() {
-    let parse = |s: &str| serde_json::from_str::<Action>(s).unwrap();
-    assert_eq!(
-        parse(r#"{ "type": "end_day", "decisions": [] }"#),
-        Action::EndDay { decisions: vec![] }
-    );
-    assert_eq!(parse(r#"{ "type": "give_up" }"#), Action::GiveUp {});
-    // DESIGN.md §6.4's example.
-    assert_eq!(
-        parse(
-            r#"{ "type": "end_day", "decisions": [
-                { "client": "A", "decision": "close", "reason": "same supplier both days" },
-                { "client": "E", "decision": "sar", "reason": "strangers paying in once" }
-            ] }"#
-        ),
-        Action::EndDay {
-            decisions: vec![
-                Decision {
-                    client: ClientId::new("A"),
-                    decision: DecisionKind::Close,
-                    reason: "same supplier both days".into(),
-                },
-                Decision {
-                    client: ClientId::new("E"),
-                    decision: DecisionKind::Sar,
-                    reason: "strangers paying in once".into(),
-                },
-            ]
-        }
-    );
-}
-
-#[test]
-fn actions_are_stored_in_the_api_shape() {
-    assert_eq!(
-        to_value(&Action::EndDay { decisions: vec![] }),
-        json!({ "type": "end_day", "decisions": [] })
-    );
-    assert_eq!(to_value(&Action::GiveUp {}), json!({ "type": "give_up" }));
-    assert_eq!(
-        to_value(&Action::EndDay {
-            decisions: vec![Decision {
-                client: ClientId::new("E"),
-                decision: DecisionKind::Sar,
-                reason: "fan-in".into(),
-            }]
-        }),
-        json!({ "type": "end_day", "decisions": [{ "client": "E", "decision": "sar", "reason": "fan-in" }] })
-    );
-}
-
-#[test]
-fn the_old_actions_are_refused() {
-    // DECISIONS.md, "Contract (M0)": games stored before the batch were wiped, not read.
-    let parse = |s: &str| serde_json::from_str::<Action>(s);
-    assert!(parse(r#"{ "type": "end_day" }"#).is_err());
-    assert!(parse(r#"{ "type": "file_sar", "client": "D", "reason": "x" }"#).is_err());
-}
-
-#[test]
-fn a_decision_needs_its_client_kind_and_reason_and_nothing_else() {
-    let parse = |d: &str| {
-        serde_json::from_str::<Action>(&format!(r#"{{ "type": "end_day", "decisions": [{d}] }}"#))
+fn actions_read_and_are_stored_in_the_api_shapes() {
+    let decide = |decision| Action::Decide {
+        client: ClientId::new("A"),
+        decision,
     };
-    assert!(parse(r#"{ "client": "A", "decision": "close", "reason": "x" }"#).is_ok());
-    assert!(parse(r#"{ "client": "A", "decision": "close" }"#).is_err());
-    assert!(parse(r#"{ "client": "A", "decision": "close", "reason": null }"#).is_err());
-    assert!(parse(r#"{ "client": "A", "reason": "x" }"#).is_err());
-    assert!(parse(r#"{ "decision": "sar", "reason": "x" }"#).is_err());
-    assert!(parse(r#"{ "client": "A", "decision": "edd", "reason": "x" }"#).is_err());
-    assert!(parse(r#"{ "client": "A", "decision": "sar", "reason": "x", "day": 9 }"#).is_err());
+    for (action, shape) in [
+        (Action::StartDay {}, json!({ "type": "start_day" })),
+        (
+            decide(Decision::Watch),
+            json!({ "type": "decide", "client": "A", "decision": "watch" }),
+        ),
+        (
+            decide(Decision::Close),
+            json!({ "type": "decide", "client": "A", "decision": "close" }),
+        ),
+        (
+            decide(Decision::Report),
+            json!({ "type": "decide", "client": "A", "decision": "report" }),
+        ),
+        (Action::GiveUp {}, json!({ "type": "give_up" })),
+    ] {
+        assert_eq!(to_value(&action), shape);
+        assert_eq!(serde_json::from_value::<Action>(shape).unwrap(), action);
+    }
 }
 
 #[test]
-fn unknown_actions_and_fields_are_refused() {
-    assert!(serde_json::from_str::<Action>(r#"{ "type": "next_day" }"#).is_err());
-    assert!(
-        serde_json::from_str::<Action>(r#"{ "type": "end_day", "decisions": [], "day": 9 }"#)
-            .is_err()
-    );
-    assert!(serde_json::from_str::<Action>(r#"{ "type": "give_up", "day": 9 }"#).is_err());
+fn anything_else_is_refused() {
+    for json in [
+        // The old flow's: its games are cleared, not read.
+        r#"{ "type": "end_day", "decisions": [] }"#,
+        r#"{ "type": "next_day" }"#,
+        r#"{ "type": "start_day", "day": 9 }"#,
+        r#"{ "type": "give_up", "day": 9 }"#,
+        r#"{ "type": "decide", "client": "A" }"#,
+        r#"{ "type": "decide", "decision": "close" }"#,
+        r#"{ "type": "decide", "client": "A", "decision": "sar" }"#,
+        r#"{ "type": "decide", "client": "A", "decision": "close", "reason": "x" }"#,
+    ] {
+        assert!(serde_json::from_str::<Action>(json).is_err(), "{json}");
+    }
 }
 
 #[test]
-fn outcomes_and_sar_results_are_snake_case() {
+fn outcomes_are_snake_case() {
     let outcomes = [
         Outcome::Caught,
         Outcome::ClosedLaunderer,
-        Outcome::OutOfSars,
+        Outcome::OutOfReports,
         Outcome::MoneyGone,
         Outcome::GaveUp,
     ];
@@ -113,14 +74,10 @@ fn outcomes_and_sar_results_are_snake_case() {
         json!([
             "caught",
             "closed_launderer",
-            "out_of_sars",
+            "out_of_reports",
             "money_gone",
             "gave_up"
         ])
-    );
-    assert_eq!(
-        to_value(&[SarResult::Innocent, SarResult::Launderer]),
-        json!(["innocent", "launderer"])
     );
 }
 
@@ -204,7 +161,7 @@ fn sample_alert_json() -> Value {
 /// A guide's step with one of every light.
 fn sample_step() -> GuideStep {
     GuideStep {
-        client: Some(ClientId::new("B")),
+        client: ClientId::new("B"),
         through_day: 1,
         light: vec![
             Light::Card {},
@@ -221,15 +178,12 @@ fn sample_step() -> GuideStep {
         title: "Salary".into(),
         text: vec!["The same every month.".into()],
         question: Some("Enough?".into()),
-        decision: Some(GuideDecision::Close {
-            reason: "salary".into(),
-        }),
+        decision: Some(Decision::Close),
         button: "Close".into(),
     }
 }
 
-/// The fixture's view on the morning of day 2 would be much bigger; this is a cut-down one with
-/// one of each element, enough to pin every field name and tag.
+/// A cut-down view with one of each element, enough to pin every field name and tag.
 fn sample_view(status: Status) -> GameView {
     GameView {
         game_id: GameId::new("g-1"),
@@ -243,24 +197,9 @@ fn sample_view(status: Status) -> GameView {
             briefing: "Find them.".into(),
         },
         status,
-        sars: vec![SarView {
-            index: 1,
-            day: 2,
-            client: ClientId::new("D"),
-            result: SarResult::Innocent,
-            reason: "burst".into(),
-        }],
-        banner: Some(SarBanner {
-            result: SarResult::Innocent,
-            text: "Your SAR on Test Travel came back clean.".into(),
-        }),
-        clients: vec![sample_client()],
-        resolved: vec![ResolvedView {
-            client: ClientId::new("D"),
-            name: "Test Travel".into(),
-            day: 2,
-            reason: "burst".into(),
-        }],
+        news: vec!["You closed Test Travel: 1 alert, 1 point.".into()],
+        client: Some(sample_client()),
+        past: vec!["You closed them on day 1.".into()],
         alerts: vec![sample_alert()],
         counterparties: vec![CounterpartyView {
             account: AccountId::new("acc_x_employer"),
@@ -323,8 +262,30 @@ fn sample_step_json() -> serde_json::Value {
                 "title": "Salary",
                 "text": ["The same every month."],
                 "question": "Enough?",
-                "decision": { "kind": "close", "reason": "salary" },
+                "decision": "close",
                 "button": "Close"
+    })
+}
+
+fn sample_client_json() -> Value {
+    json!({
+        "id": "B",
+        "name": "Robin Testwell",
+        "kind": "individual",
+        "category": null,
+        "description": "A personal current account.",
+        "expected": {
+            "daily_in": 70.0,
+            "daily_out": 50.0,
+            "formats": ["ach", "credit_card"],
+            "counterparties": "An employer and a landlord.",
+            "source_of_funds": "A salary."
+        },
+        "accounts": [{
+            "id": "acc_b1",
+            "number": "10-00-01 41000002",
+            "bank_name": "Fixture Bank"
+        }]
     })
 }
 
@@ -333,7 +294,10 @@ fn a_playing_view_has_this_shape() {
     let view = sample_view(Status::Playing {
         day: 2,
         weekday: Weekday::Friday,
-        sars_left: 1,
+        started: true,
+        waiting: 2,
+        reports_left: 1,
+        can_report: false,
     });
     assert_eq!(
         to_value(&view),
@@ -352,30 +316,14 @@ fn a_playing_view_has_this_shape() {
                 "state": "playing",
                 "day": 2,
                 "weekday": "friday",
-                "sars_left": 1
+                "started": true,
+                "waiting": 2,
+                "reports_left": 1,
+                "can_report": false
             },
-            "sars": [{ "index": 1, "day": 2, "client": "D", "result": "innocent", "reason": "burst" }],
-            "banner": { "result": "innocent", "text": "Your SAR on Test Travel came back clean." },
-            "clients": [{
-                "id": "B",
-                "name": "Robin Testwell",
-                "kind": "individual",
-                "category": null,
-                "description": "A personal current account.",
-                "expected": {
-                    "daily_in": 70.0,
-                    "daily_out": 50.0,
-                    "formats": ["ach", "credit_card"],
-                    "counterparties": "An employer and a landlord.",
-                    "source_of_funds": "A salary."
-                },
-                "accounts": [{
-                    "id": "acc_b1",
-                    "number": "10-00-01 41000002",
-                    "bank_name": "Fixture Bank"
-                }]
-            }],
-            "resolved": [{ "client": "D", "name": "Test Travel", "day": 2, "reason": "burst" }],
+            "news": ["You closed Test Travel: 1 alert, 1 point."],
+            "client": sample_client_json(),
+            "past": ["You closed them on day 1."],
             "alerts": [sample_alert_json()],
             "counterparties": [{
                 "account": "acc_x_employer",
@@ -432,48 +380,37 @@ fn an_ended_status_carries_the_outcome_and_verdict() {
     );
 }
 
-#[test]
-fn a_view_with_no_banner_says_null() {
-    let mut view = sample_view(Status::Playing {
-        day: 1,
-        weekday: Weekday::Thursday,
-        sars_left: 2,
-    });
-    view.banner = None;
-    assert_eq!(to_value(&view)["banner"], Value::Null);
-}
-
 // ── The debrief ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn feedback_states_have_this_shape() {
+fn a_score_has_this_shape() {
+    let score = Score {
+        bracket: BracketRow {
+            bracket: Bracket::Caught { attempt: 2, day: 4 },
+            floor: 100,
+        },
+        clients: vec![ClientPoints {
+            client: ClientId::new("A"),
+            name: "Test Street Bakery".into(),
+            points: 2,
+        }],
+        alerts_closed: 2,
+        alerts_came_up: 9,
+        total: 122,
+    };
     assert_eq!(
-        to_value(&Feedback::NotNeeded),
-        json!({ "status": "not_needed" })
-    );
-    assert_eq!(to_value(&Feedback::Pending), json!({ "status": "pending" }));
-    assert_eq!(
-        to_value(&Feedback::Failed { retries_left: 2 }),
-        json!({ "status": "failed", "retries_left": 2 })
-    );
-    assert_eq!(
-        to_value(&Feedback::Ready {
-            sars: vec![SarFeedback {
-                sar_index: 1,
-                reasoning: Reasoning::PartlySound,
-                feedback: "One day only.".into(),
-            }],
-            overall: "Look for change over days.".into(),
-        }),
+        to_value(&score),
         json!({
-            "status": "ready",
-            "sars": [{ "sar_index": 1, "reasoning": "partly_sound", "feedback": "One day only." }],
-            "overall": "Look for change over days."
+            "bracket": { "bracket": { "kind": "caught", "attempt": 2, "day": 4 }, "floor": 100 },
+            "clients": [{ "client": "A", "name": "Test Street Bakery", "points": 2 }],
+            "alerts_closed": 2,
+            "alerts_came_up": 9,
+            "total": 122
         })
     );
     assert_eq!(
-        to_value(&[Reasoning::Sound, Reasoning::PartlySound, Reasoning::Unsound]),
-        json!(["sound", "partly_sound", "unsound"])
+        to_value(&Bracket::NotCaught),
+        json!({ "kind": "not_caught" })
     );
 }
 

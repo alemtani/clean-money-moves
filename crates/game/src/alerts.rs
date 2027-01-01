@@ -1,5 +1,5 @@
-//! Alerts in the view (DESIGN.md §6.5): each open client's alert as it stood at the end of the
-//! view's day, built from the updates the scenario file holds.
+//! Alerts in the view (DESIGN.md §6.5): each unsettled alert as it stood at the end of the view's
+//! day, built from the updates the scenario file holds.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -8,28 +8,28 @@ use scenario::alerts::{
     similar_amounts, window_start,
 };
 use scenario::{
-    AccountId, Alert, AlertId, AlertUpdate, ClientId, Currency, Day, Direction, Measured, Scenario,
-    Txn, TxnId,
+    AccountId, Alert, AlertId, AlertUpdate, Currency, Day, Direction, Measured, Scenario, Txn,
+    TxnId,
 };
 
 use crate::view::{AlertChange, AlertUpdateView, AlertView, FirstSeen, Rationale, TxnView};
 use crate::visibility::usd_to_home;
 
-/// The alerts of the `open` clients, with their updates through `day`, most recently updated
-/// first. `counted` is [`scenario::alerts::counted`]'s, and `first_seen` the view's: the day each
-/// client met each counterparty. Ties keep the scenario's order: rulebook order, then the order
+/// The `shown` alerts, with their updates through `day`, most recently updated first. `counted` is
+/// [`scenario::alerts::counted`]'s, and `first_seen` the view's: the day each client met each
+/// counterparty. Ties keep the scenario's order: rulebook order, then the order
 /// they opened.
 pub(crate) fn alert_views(
     scenario: &Scenario,
     counted: &HashMap<AlertId, BTreeMap<Day, Vec<TxnId>>>,
     day: Day,
-    open: &[&ClientId],
+    shown: &[&AlertId],
     first_seen: &[FirstSeen],
 ) -> Vec<AlertView> {
     let mut views: Vec<AlertView> = scenario
         .alerts
         .iter()
-        .filter(|alert| open.contains(&&alert.client))
+        .filter(|alert| shown.contains(&&alert.id))
         .filter_map(|alert| as_of(scenario, alert, counted.get(&alert.id)?, day, first_seen))
         .collect();
     views.sort_by_key(|view| view.rule);

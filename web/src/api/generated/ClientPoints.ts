@@ -2,6 +2,6 @@
 import type { ClientId } from "./ClientId";
 
 /**
- * One client's points and the rule that set them.
+ * The alerts closed on one client, a point each.
  */
-export type ClientPoints = { client: ClientId, points: number, } & ({ "rule": "closed_innocent", day: number, days_left: number, credit: number, } | { "rule": "open_innocent" } | { "rule": "sar_on_innocent", day: number, } | { "rule": "caught", day: number, credit: number, } | { "rule": "closed_launderer", day: number, } | { "rule": "launderer_open" });
+export type ClientPoints = { client: ClientId, name: string, points: number, };

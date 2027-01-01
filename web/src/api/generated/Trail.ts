@@ -6,7 +6,7 @@ import type { TrailSection } from "./TrailSection";
  */
 export type Trail = { 
 /**
- * The days up to the player's last move on the launderer, then those after it.
+ * The days up to the one the game ended on, then those after it.
  */
 sections: Array<TrailSection>, 
 /**

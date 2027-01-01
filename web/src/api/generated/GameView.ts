@@ -6,9 +6,6 @@ import type { CounterpartyView } from "./CounterpartyView";
 import type { Facts } from "./Facts";
 import type { GameId } from "./GameId";
 import type { GuideStep } from "./GuideStep";
-import type { ResolvedView } from "./ResolvedView";
-import type { SarBanner } from "./SarBanner";
-import type { SarView } from "./SarView";
 import type { Status } from "./Status";
 import type { TxnView } from "./TxnView";
 
@@ -21,38 +18,33 @@ export type GameView = { game_id: GameId,
  */
 version: number, case: CaseHeader, status: Status, 
 /**
- * SARs filed so far, in order.
+ * What happened since the player last acted, in words, in order: the last decision's result, who
+ * left the queue by themselves, the days nobody came in on. The app shows them as they come.
  */
-sars: Array<SarView>, 
+news: Array<string>, 
 /**
- * The result of last night's SAR: the morning banner, or, when the game ended that night, the
- * verdict screen's.
+ * The client in front of the player. `None` until they start the day, and once the game has
+ * ended.
  */
-banner: SarBanner | null, 
+client: ClientView | null, 
 /**
- * The open clients: the ones that can still be decided on. Each has a tab.
+ * What the player decided on that client on earlier days, in words.
  */
-clients: Array<ClientView>, 
+past: Array<string>, 
 /**
- * Clients closed, or cleared by a wrong SAR, in the order they were decided. No tab.
- */
-resolved: Array<ResolvedView>, 
-/**
- * The alerts of clients still open, each as it stood at the end of the view's day, most
- * recently updated first, ties in rulebook order.
+ * That client's alerts the player hasn't settled, each as it stood at the end of the view's
+ * day, most recently updated first, ties in rulebook order.
  */
 alerts: Array<AlertView>, 
 /**
- * The other accounts in the released transactions: external ones, and resolved clients'
- * accounts under the client's name.
+ * The other accounts in the released transactions, another client's under that client's name.
  */
 counterparties: Array<CounterpartyView>, 
 /**
- * Days 1 to the current day only, in time order, each with a side in an open client's
- * accounts.
+ * Days 1 to the current day only, in time order, each with a side in that client's accounts.
  */
 transactions: Array<TxnView>, facts: Facts, 
 /**
- * Today's steps in guided practice, in order. `None` in a ranked case and once it has ended.
+ * Today's steps on that client in guided practice, in order. `None` in a ranked case.
  */
 guide: Array<GuideStep> | null, };

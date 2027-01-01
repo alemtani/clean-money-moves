@@ -6,7 +6,7 @@ The fixture is PRD §3.6's worked example: five clients A to E, E the launderer,
 
 ## Setup
 
-- *k* = 5: the game opens at the end of day 2, the player decides at the end of days 2, 3 and 4, and the cash-out (`t36`) is at 00:50 on day 5.
+- *k* = 5: the player decides on days 1 to 4, and the cash-out (`t36`) is at 00:50 on day 5.
 - Launderer: **E** (Fixture School of Motoring). Decoys: A (cash), C (burst of senders), D (foreign currency, and a school trip whose money goes straight on to the tour operator). B is a quiet individual.
 - Weekdays: day 1 Thursday, day 2 Friday, day 3 Saturday, day 4 Sunday, day 5 Monday.
 - USD per unit: GBP 1.25, EUR 1.1, AUD 0.7, USD 1.0.
@@ -32,7 +32,8 @@ The fixture passes every content check:
 - 3 decoys (A, C, D), each with a misconception and an explanation; at least 2 are needed.
 - No blank text: every client's description and card text, all 41 references, and the names of all 18 public external accounts and the hidden one (`acc_h_u1`).
 - Laundering visible before day *k* = 5: `t05` on day 1, `t15`, `t16` (day 2), `t21`, `t22` (day 3), `t29`, `t30` (day 4). Only `t36` is on day 5.
-- The trail has one text for each of days 1 to 5; the opening day (2) to the cash-out day (5) are needed. `report_from_day` is 3, one of the days the player can act on (2 to 4).
+- The trail has one text for each of days 1 to 5; the day the laundering starts (1) to the cash-out day (5) are needed. `report_from_day` is 3, one of the days the player can act on (1 to 4).
+- Every client has a right reason, for the debrief.
 - E's alerts keep it in play (PRD §4.2). The laundering starts on day 1 (`t05`), and `al_4` ("Alerts") opens that day and is updated on days 2, 3 and 4. So E has an alert on every laundering day before *k*, a new one on the first, and one opened since the start on every day from 1 to 4.
 - No dataset IDs: no "#" followed by digits in any string, and no nine-hex-digit word starting `80`. The closest is `acc_x_r2`'s routing number `021000000`, which starts `02`.
 
@@ -48,7 +49,7 @@ D's school trip, `t38` to `t41`, was added after the rest, so its IDs come last 
 | 4 | t01–t35, t38–t41 | 39 |
 | 5 (debrief only) | t01–t41 | 41 |
 
-A new game opens on day 2, so its view holds t01–t18. Same-minute order: `t25` and `t26` are both at 12:00 on day 3, and `t23` and `t38` both at 10:00; the transaction ID breaks the tie. Day 3 runs t19–t23, t38, t24–t26, t39, t27, t28; day 4 runs t29–t32, t40, t33, t41, t34, t35.
+Same-minute order: `t25` and `t26` are both at 12:00 on day 3, and `t23` and `t38` both at 10:00; the transaction ID breaks the tie. Day 3 runs t19–t23, t38, t24–t26, t39, t27, t28; day 4 runs t29–t32, t40, t33, t41, t34, t35.
 
 ## Daily totals (£)
 
@@ -183,7 +184,7 @@ Money in over days *d* − 1 and *d*, and money out after the window's first mon
 
 `al_9` and `al_10` open at the same minute on the same client: rapid movement comes first in rule order. The profile alerts measure the card's amounts too: A's $125 in and $750 out, B's $87.50 and $62.50, C's $375 and $187.50, D's $625 and $437.50, E's $62.50 and $25.
 
-So the view on day 2 holds `al_1` to `al_5`, one per client; on day 3 `al_6` to `al_10` open, `al_9` with its first update only, and `t09`, out before any money came in, isn't in `al_9`; on day 4 `al_9` is updated. A wrong SAR on D at the end of day 2 clears D, and with it `al_2` and every alert D would have opened.
+Of D's alerts, day 3 shows `al_9` with its first update only, and `t09`, out before any money came in, isn't in it; on day 4 `al_9` is updated.
 
 ### The queue
 
@@ -204,118 +205,93 @@ So on day 3, D's page has the tour operator and the school in red, not the card 
 
 ## The state machine on the fixture
 
-Each day ends with one batch of decisions: a close or a SAR on any open client, each with a reason; a client left out stays on EDD. The rows of DESIGN.md §6.1 are tried in order: a close on E, a SAR on E, a second SAR on an innocent client, the end of day 4, otherwise the next day.
+The player decides on one client at a time, in "The queue"'s order. E launders from day 1, so closing or reporting it ends the game on any day.
 
 | Path | Result |
 |---|---|
-| A new game | Playing day 2 (Friday), version 0, 2 SARs left, A to E open, nothing resolved, no banner |
-| SAR on E at the end of day 2, 3 or 4 | Ended: caught, last day = the filing day; E stays open, nothing resolved |
-| SAR on E at the end of day 4 | Caught on the last day of play: the cash-out was due out at 00:50 on day 5 |
-| SAR on E with a close on A, end of day 2 | Ended: caught on day 2; A resolved (closed, day 2) |
-| Close on E at the end of day 3 | Playing day 4 (Sunday), 2 SARs left, A to D open, E resolved (day 3), no banner: a close says nothing |
-| Close on E at the end of day 2, then EDD on days 3 and 4 | Ended: closed the launderer, last day 4 (not money gone) |
-| Close on E with a SAR on C at the end of day 2 | Playing day 3, banner "C innocent", 1 SAR left, A, B, D open |
-| …then a SAR on A at the end of day 3 | Ended: closed the launderer (not out of SARs), last day 3 |
-| Close on E at the end of day 2, then give up | Ended: gave up, last day 3 |
-| Close A, B, D, E with a SAR on C at the end of day 2 | Ended: closed the launderer on day 2: no client is left open |
-| Close on B at the end of day 2 | Playing day 3, 2 SARs left, A, C, D, E open, B resolved (closed, day 2), no banner |
-| SAR on C at the end of day 2 | Playing day 3, banner "C innocent", 1 SAR left, A, B, D, E open, C resolved (cleared, day 2) |
-| …then a SAR on A at the end of day 3 | Ended: out of SARs (two wrong SARs), last day 3 |
-| …then a SAR on A at the end of day 4 (End day 3 first) | Ended: out of SARs, last day 4 (not money gone) |
-| …then a SAR on E at the end of day 3 | Ended: caught, last day 3 |
-| …then End day 3 and End day 4 | Ended: money gone, last day 4 |
-| First SAR wrong at the end of day 4 | Ended: money gone, last day 4 (no extra day) |
-| End day 2, 3 and 4 with every client on EDD | Ended: money gone, last day 4 |
-| Give up on any day | Ended: gave up, last day = that day |
-| A batch with a decision on "Z", on a closed or cleared client, two for one client, two SARs, a reason of only spaces, or closes on every open client (A to E on day 2); or any action after the end | Rejected (`422`), nothing stored, even a decision in it that would catch E |
+| A new game | Day 1, not started, 4 waiting, 2 reports left |
+| Start day 1, then close A | Day 1, D in front, 2 waiting behind: B and E |
+| Day 1 with everyone kept | Day 2, not started, 4 waiting: A, D, E, C. B's alert stopped |
+| E reported on any day from 1 to 4 | Caught on that day, at once. On day 4 it's the last day of play: the cash-out was due out at 00:50 on day 5 |
+| E closed on any day | Closed the launderer on that day, at once |
+| A reported on day 1, D reported on day 2 | Out of reports on day 2, at once |
+| Everyone kept to the end of day 4 | Money gone, last day 4 |
+| A first wrong report on day 4, then the rest of the queue | Money gone, last day 4 |
+| Give up, on a day started or not | Gave up on that day |
+| A decision before the day starts, or on anyone but the client in front (not met yet, already seen that day, or unknown); starting a day twice; a second report in a day; anything after the end | Refused, nothing stored |
 
-### What a resolved client takes out of the view
+## Scoring
 
-A closed or cleared client leaves the clients, and its transactions, daily totals and first appearances leave the view. A transaction with a side in an open client stays; the resolved client's account in it becomes a counterparty, under the client's name.
-
-| After | Transactions through day 3 | Counterparties |
-|---|---|---|
-| SAR on C, day 2 | t01–t28 and D's t38, t39, less C's t10–t13 and t26: 25 | 16 less b1–b4: 12 |
-| Close on B, day 2 | t01–t28 and D's t38, t39, less B's t03 and t23; t24 (B pays A) stays: 28 | 16 less employer and landlord, plus `acc_b1` as "Robin Testwell": 15 |
-
-Versions: a new game is version 0 on day 2, and each applied action adds 1. So day *d* is version *d* − 2 while playing, and a game that ended on day *d* is version *d* − 1.
-
-## Scoring: PRD §3.6's worked example
-
-Let D = *k* − 1 = 4, the last day the player can act, and N = 3, the days they can decide on from the opening day (2, 3 and 4). A decision on day *d* has r = D − d + 1 days left: 3 on day 2, 2 on day 3, 1 on day 4. The launderer's reason earns 2N × p on any day. The most a game can earn, max = 10N = 30.
+The launderer can be caught on days 1 to 4, and a second report comes the day after the first at the earliest. Brackets are 100 points wide.
 
 | Bracket | Points |
 |---|---|
-| 1st attempt, day 2 | 500–599 |
-| 1st attempt, day 3 | 400–499 |
-| 1st attempt, day 4 | 300–399 |
-| 2nd attempt, day 3 | 200–299 |
-| 2nd attempt, day 4 | 100–199 |
+| First report, day 1 | 700–799 |
+| First report, day 2 | 600–699 |
+| First report, day 3 | 500–599 |
+| First report, day 4 | 400–499 |
+| Second report, day 2 | 300–399 |
+| Second report, day 3 | 200–299 |
+| Second report, day 4 | 100–199 |
 | Not caught | 0–99 |
 
-The game:
+Within a bracket, 99 × alerts closed ÷ alerts that came up, rounded down. An alert came up when it opened by the last day, except E's from the laundering and those opened since the player last decided on a client who was still waiting at the end. So everyone but E raises `al_1` to `al_3` on day 1, `al_5` on day 2 and `al_6` to `al_10` on day 3: nine in all.
 
-| Day | Decision | Credit p | Earns | Worked out |
-|---|---|---|---|---|
-| 2 | close B (innocent) | 1 | 6 | N + r × (1 + p) ÷ 2 = 3 + 3 × 2 ÷ 2 |
-| 3 | close C (innocent), Jev's 0.45 | 0.5 | 4.5 | 3 + 2 × 1.5 ÷ 2 |
-| 3 | SAR on D (innocent): one SAR used | | 0 | |
-| 4 | SAR on E (the launderer): caught, 2nd attempt, day 4 | 1 | 6 | 2N × p = 6 × 1 |
-| end | A still open | | 3 | N, half points |
+The worked example:
 
-Earned = 6 + 4.5 + 0 + 6 + 3 = 19.5 of 30. Bracket "2nd attempt, day 4", floor 100. Score = 100 + ⌊99 × 19.5 ÷ 30⌋ = 100 + ⌊1,930.5 ÷ 30⌋ = 100 + ⌊64.35⌋ = **164**.
-
-A credit is Jev's probability rounded to a band: below 0.3 → 0, 0.3 to below 0.7 → 0.5, 0.7 and up → 1.
-
-One game in each bracket, every credit 1 unless given. An innocent client still open earns N = 3; a SAR on an innocent client 0; the launderer closed or never reported 0.
-
-| Game | Bracket | Earned | Score |
+| Day | Decisions | Closed | Came up |
 |---|---|---|---|
-| Day 2: close A, B, C, D and a SAR on E | 1st attempt, day 2 | 4 × (3 + 3 × 2 ÷ 2) + 6 = 30 | 500 + ⌊99 × 30 ÷ 30⌋ = **599**, the top |
-| Day 2: a SAR on E, nothing else | 1st attempt, day 2 | 4 × 3 + 6 = 18 | 500 + ⌊59.4⌋ = **559** |
-| Day 3: a SAR on E | 1st attempt, day 3 | 18 | 400 + ⌊59.4⌋ = **459** |
-| Day 4: a SAR on E | 1st attempt, day 4 | 18 | 300 + ⌊59.4⌋ = **359** |
-| Day 2: a SAR on C; day 3: a SAR on E | 2nd attempt, day 3 | 3 × 3 + 6 = 15 | 200 + ⌊49.5⌋ = **249** |
-| Day 2: a SAR on C; day 4: a SAR on E, its reason p = 0 | 2nd attempt, day 4 | 3 × 3 + 0 = 9 | 100 + ⌊29.7⌋ = **129** |
-| The worked example with C's p = 1 | 2nd attempt, day 4 | 6 + 5 + 0 + 6 + 3 = 20 | 100 + ⌊66.0⌋ = **166** |
-| Day 2: give up | Not caught | 4 × 3 = 12 | ⌊39.6⌋ = **39** |
-| Day 2: close E, then days on EDD to day 4 | Not caught | 12 | **39** |
-| Day 2: a SAR on C; day 3: a SAR on A | Not caught | 2 × 3 = 6 | ⌊19.8⌋ = **19** |
-| Day 4: close A and B, then the money's gone | Not caught | 2 × (3 + 1 × 2 ÷ 2) + 2 × 3 = 14 | ⌊46.2⌋ = **46** |
-| *k* = 6 (the cash-out a day later, N = 4, max 40): day 2, a SAR on E | 1st attempt, day 2 of 8 brackets, floor 700 | 4 × 4 + 8 = 24 | 700 + ⌊59.4⌋ = **759** |
+| 1 | close A, keep D, B, E | `al_1` | `al_1`, `al_2`, `al_3` |
+| 2 | report D (innocent), keep E, C. B's alert stopped | | `al_5` |
+| 3 | keep E, close A, keep B, D | `al_6` | `al_6`, `al_7`, `al_8`, `al_9`, `al_10` |
+| 4 | report E: caught, second report, day 4 | | |
+
+100 + ⌊99 × 2 ÷ 9⌋ = 100 + 22 = **122**.
+
+| Game | Bracket | Closed ÷ came up | Score |
+|---|---|---|---|
+| Day 1: close A, D, B, report E | First, day 1 | 3 ÷ 3 | **799**, the top |
+| Day 1: keep A, D, B, report E | First, day 1 | 0 ÷ 3 | **700** |
+| Day 1: close A, keep the rest. Day 2: keep D, report E, with C still waiting: `al_5` doesn't count | First, day 2 | 1 ÷ 3 | 600 + 33 = **633** |
+| Day 1: close A and B. Day 2: close D and C. Day 3: report E, first in the queue: A, B and D's new alerts don't count | First, day 3 | 4 ÷ 4 | 500 + 99 = **599** |
+| Day 1: report A, close D and B. Day 2: keep E, report C | Not caught | 2 ÷ 4 | ⌊49.5⌋ = **49** |
+| Everyone but E closed the day they come up, E kept to the end of day 4 | Not caught | 9 ÷ 9 | **99**; D has 4 points, 3 of them on day 3 |
+| Day 1: close A, D, B and E | Not caught | 3 ÷ 3 | **99** |
+| Give up before starting day 1 | Not caught | 0 ÷ 0 | **0** |
 
 ## Guided practice
 
-`guide.json` is a guide for the fixture, kept beside it so `v1.json` stays an ordinary case; tests put it in as `answer.guide`. Its reasons are `short_right` samples of A, C and E.
+`guide.json` is a guide for the fixture, kept beside it so `v1.json` stays an ordinary case; tests put it in as `answer.guide`.
 
 | Day | Steps | Decisions |
 |---|---|---|
-| 2 | 7 | close A |
-| 3 | 4 | close C, a SAR on E: caught |
+| 1 | 7: A 4, D 1, B 1, E 1 | close A, D and B, keep E |
+| 2 | 4: E 3, C 1 | keep E, close C |
+| 3 | 3, all E | report E: caught |
 
-Every credit is 1. A earns 3 + 3 × 2 ÷ 2 = 6, C 3 + 2 × 2 ÷ 2 = 5, E 2 × 3 × 1 = 6, and B and D stay open for 3 each: 23 of 30. Bracket "1st attempt, day 3", floor 400: 400 + ⌊99 × 23 ÷ 30⌋ = 400 + ⌊75.9⌋ = **475**.
+E is first in the queue on day 3, so A, B and D's new alerts never come up: 4 of 4. First report, day 3: 500 + 99 = **599**.
 
-## Opening later
+## Laundering from day 3
 
-A game opens on the first laundering day, or day 2 if that's later. The fixture's laundering is `t05` (day 1), `t15`, `t16` (day 2), `t21`, `t22` (day 3), `t29`, `t30` (day 4) and `t36` (day 5 = *k*), so it opens on day 2. With only some of them labelled laundering:
+With only `t21`, `t22`, `t29`, `t30` and `t36` labelled laundering, it starts on day 3. Until then E is like anyone else: closing it settles `al_4`, and reporting it is a wrong report. `al_4` runs on through day 3, so E closed on day 1 never comes back, which is why lint refuses such a case: it's for tests only.
 
-| Laundering | Opens on | Days to decide on |
-|---|---|---|
-| `t15`, `t36` | 2 | 2, 3, 4 |
-| `t21`, `t22`, `t29`, `t30`, `t36` | 3 | 3, 4 |
-| `t29`, `t30`, `t36` | 4 | 4 |
-| `t36` | 5 | none: lint refuses it |
-
-Opening on day 3: the first view holds t01–t28, `t38` and `t39` at version 0, End day makes it day 4 at version 1, and End day again ends it (money gone, last day 4) at version 2. N = 2 and max = 20.
+A first report can be wrong before day 3, so a second can catch on day 3.
 
 | Bracket | Points |
 |---|---|
-| 1st attempt, day 3 | 300–399 |
-| 1st attempt, day 4 | 200–299 |
-| 2nd attempt, day 4 | 100–199 |
+| First report, day 3 | 400–499 |
+| First report, day 4 | 300–399 |
+| Second report, day 3 | 200–299 |
+| Second report, day 4 | 100–199 |
 | Not caught | 0–99 |
 
-Day 3: close A and a SAR on E, every credit 1. A earns 2 + 2 × 2 ÷ 2 = 4, B, C and D stay open for 2 each, E earns 2 × 2 × 1 = 4: 14 of 20. 300 + ⌊99 × 14 ÷ 20⌋ = 300 + ⌊69.3⌋ = **369**.
+`al_4` opened before the laundering, so it counts like anyone's alert.
+
+| Game | Closed ÷ came up | Score |
+|---|---|---|
+| Day 1: close A, D, B and E. Day 2: give up with C waiting | 4 ÷ 4 | **99** |
+| Day 1: close A, D and B. Day 2: close C. Day 3: report E | 4 ÷ 5 | 400 + ⌊79.2⌋ = **479** |
+| Everyone closed the day they come up: nobody is left on day 4 | 10 ÷ 10 | money gone, last day 4: **99** |
 
 ## The debrief's trail
 
@@ -323,30 +299,26 @@ The answer key's first day with enough evidence is day 3: three strangers have p
 
 | Game | Days with the player | What day 3 says | Heading of the days after |
 |---|---|---|---|
-| E reported on day 2 | 1–2 | By now there was enough evidence to report it. | If you hadn't reported Fixture School of Motoring |
+| E reported on day 1 | 1 | By now there was enough evidence to report it. | If you hadn't reported Fixture School of Motoring |
 | E reported on day 3 | 1–3 | This was the day to report it. | the same |
 | E reported on day 4 | 1–4 | You could have reported it here. | the same |
-| E closed on day 2, whatever follows | 1–2 | You could have reported it here. | After you closed Fixture School of Motoring |
-| Gave up on day 3 | 1–3 | You could have reported it here. | After you gave up |
-| SARs on C (day 2) and A (day 3) | 1–3 | You could have reported it here. | After your last report |
-| No decision | 1–4 | You could have reported it here. | After your last day |
+| E closed on day 1 | 1 | You could have reported it here. | After you closed Fixture School of Motoring |
+| Gave up on day 2 | 1–2 | You could have reported it here. | After you gave up |
+| A reported on day 1, D on day 2 | 1–2 | You could have reported it here. | After your last report |
+| E kept to the end | 1–4 | You could have reported it here. | After your last day |
 
-Day 1 always says the player hadn't taken over yet. Moves on A to D never show in the trail, only under the other four.
+Moves on A to D never show in the trail, only under the other clients, which lists those the player decided on.
 
 ## Leak markers
 
-Every hidden text in the fixture carries a `[leak:…]` marker: the typology text, the launderer's `why`, the trail's days, the decoy explanations, each client's reason criteria (its first criterion, first misconception, model answer and first right sample), the hidden account's name and its bank's name, and the reference of `t36`. The leak test checks:
+Every hidden text in the fixture carries a `[leak:…]` marker: the typology text, the launderer's `why`, the trail's days, the decoy explanations, each client's right reason, the hidden account's name and its bank's name, and the reference of `t36`. The leak test checks:
 
-- No response but the debrief contains `[leak:`. While the game is playing, none contains the launderer's role, `cash_out`, or the ID of a transaction, account or alert first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`; `al_6` to `al_10` before day 3). On day 3, `al_9` shows none of its day-4 update.
+- No response but the debrief contains `[leak:`. While the game is playing, none contains the launderer's role, `cash_out`, the ID of a transaction or account first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`), any client but the one in front, or an alert that isn't theirs or opens later. On day 3, `al_9` shows none of its day-4 update.
 - Only a game that ended on the launderer (caught, or closed them) may say "launderer"; any other ending may say it in its own verdict's words only.
-
-## Reason grading
-
-Each client has one sample reason of each kind, so the check sends 25 requests: A's five, then B's, to E's, each in the order right, short right, misconception, vague, wrong. A to D are sent as closes and E as a SAR, its right decision. The right samples are the long ones carrying `[leak:samples-…]`, and the short right ones are the five-to-nine-word lines of `short_right`. Every other sample states a misconception, says nothing ("looks fine") or gets the facts wrong (A "only ever receives card payments"; E "pays the same supplier in cash").
 
 ## Heuristic baselines
 
-`scenario-baselines` ranks the clients on each SAR day (days 2, 3 and 4), using days 1 to *d* (DECISIONS.md, A5). A client's transactions are those on its tab: either side in one of its accounts, each counted once, so `t21`, `t29` and `t26` count once for E and C, and `t24` counts for both A and B. Volume and cash are the USD value of the amount paid (so `t21` is £1,800 = $2,250, not €2,000). A counterparty is the other account, when it isn't the client's own, so `t21`, `t26` and `t29` have none. Foreign means a currency other than GBP on either side. One-off counts the client's transactions with a counterparty whose (counterparty, amount paid to the cent) pair appears in no other of its transactions, the spike's `oneoff_txn`. On the fixture every repeated counterparty repeats its amount too, so the count equals the number of counterparties seen once, except for D from day 3: the tour operator is paid A$1,000 and A$12,000. With `t18` changed to £120, A has 2 one-offs on day 2 (`t07`, `t18`) and 2 on day 3 (`t18`, `t24`).
+`scenario-baselines` ranks the clients on days 2, 3 and 4 (a day to compare from, up to the last a report can come), using days 1 to *d* (DECISIONS.md, A5). A client's transactions are those on its tab: either side in one of its accounts, each counted once, so `t21`, `t29` and `t26` count once for E and C, and `t24` counts for both A and B. Volume and cash are the USD value of the amount paid (so `t21` is £1,800 = $2,250, not €2,000). A counterparty is the other account, when it isn't the client's own, so `t21`, `t26` and `t29` have none. Foreign means a currency other than GBP on either side. One-off counts the client's transactions with a counterparty whose (counterparty, amount paid to the cent) pair appears in no other of its transactions, the spike's `oneoff_txn`. On the fixture every repeated counterparty repeats its amount too, so the count equals the number of counterparties seen once, except for D from day 3: the tour operator is paid A$1,000 and A$12,000. With `t18` changed to £120, A has 2 one-offs on day 2 (`t07`, `t18`) and 2 on day 3 (`t18`, `t24`).
 
 | Client | Day | Volume | Cash | Counterparties | Foreign | One-off | Worked out |
 |---|---|---|---|---|---|---|---|
