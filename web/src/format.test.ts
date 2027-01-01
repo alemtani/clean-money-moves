@@ -50,28 +50,20 @@ describe("formatShort", () => {
 describe("accountName", () => {
   // Only the fields accountName reads; the rest of the view doesn't matter here.
   const view = {
-    clients: [
-      {
-        id: "A",
-        name: "The Wheatsheaf",
-        accounts: [{ id: "acc_a1", number: "10-00-01 41000001", bank_name: "Fixture Bank" }],
-      },
-      {
-        id: "D",
-        name: "Fixture Town FC",
-        accounts: [
-          { id: "acc_d1", number: "1", bank_name: "Fixture Bank" },
-          { id: "acc_d2", number: "2", bank_name: "Fixture Bank" },
-        ],
-      },
-    ],
+    client: {
+      id: "D",
+      name: "Fixture Town FC",
+      accounts: [
+        { id: "acc_d1", number: "1", bank_name: "Fixture Bank" },
+        { id: "acc_d2", number: "2", bank_name: "Fixture Bank" },
+      ],
+    },
     counterparties: [
       { account: "acc_x_flour", name: "Millers Flour", number: "3", bank_name: "Northgate" },
     ],
   } as unknown as GameView;
 
-  it("names a client's account after the client", () => {
-    expect(accountName(view, "acc_a1")).toBe("The Wheatsheaf");
+  it("names the client's own account after the client", () => {
     expect(accountName(view, "acc_d2")).toBe("Fixture Town FC");
   });
 
@@ -125,27 +117,27 @@ describe("fxTag", () => {
 });
 
 describe("ownAccountNote", () => {
-  // The fixture's clients C (one account) and D (two), and the transactions that stay with them.
+  // The fixture's client C, with two accounts.
   const view = {
-    clients: [
-      { id: "C", name: "Fixture School of Motoring", accounts: [{ id: "acc_c1" }] },
-      { id: "D", name: "Testmoor Athletic FC", accounts: [{ id: "acc_d1" }, { id: "acc_d2" }] },
-    ],
+    client: {
+      id: "C",
+      name: "Testmoor Athletic FC",
+      accounts: [{ id: "acc_c1" }, { id: "acc_c2" }],
+    },
     counterparties: [],
   } as unknown as GameView;
   const txn = (from: string, to: string) => ({ from, to }) as unknown as TxnView;
 
   it("notes money that stays in the same account, whatever its currency", () => {
-    expect(ownAccountNote(view, txn("acc_c1", "acc_c1"))).toBe("(same account)"); // t26, t35
+    expect(ownAccountNote(view, txn("acc_c1", "acc_c1"))).toBe("(same account)");
   });
 
   it("notes money moved to another of the client's accounts", () => {
-    expect(ownAccountNote(view, txn("acc_d1", "acc_d2"))).toBe("(their other account)"); // t31
+    expect(ownAccountNote(view, txn("acc_c1", "acc_c2"))).toBe("(their other account)"); // t26
   });
 
   it("is nothing when the money leaves the client", () => {
-    expect(ownAccountNote(view, txn("acc_c1", "acc_x_r1"))).toBeNull(); // t27
-    expect(ownAccountNote(view, txn("acc_x_b1", "acc_d1"))).toBeNull(); // t13
-    expect(ownAccountNote(view, txn("acc_c1", "acc_d1"))).toBeNull();
+    expect(ownAccountNote(view, txn("acc_c1", "acc_x_b1"))).toBeNull();
+    expect(ownAccountNote(view, txn("acc_x_b1", "acc_c1"))).toBeNull(); // t10
   });
 });

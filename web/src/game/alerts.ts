@@ -9,7 +9,7 @@ import type { Currency } from "../api/generated/Currency";
 import type { GameView } from "../api/generated/GameView";
 import type { Rationale } from "../api/generated/Rationale";
 import type { TxnId } from "../api/generated/TxnId";
-import { formatShort, formatTime } from "../format";
+import { count, formatShort, formatTime } from "../format";
 
 const RULE: Record<AlertRule, string> = {
   rapid_movement: "Rapid movement of funds",
@@ -236,11 +236,6 @@ function usualDay(amount: number, average: number): string {
     maximumFractionDigits: amount / average < 10 ? 1 : 0,
   });
   return `${multiple}× its usual day`;
-}
-
-/** "1 sender", "6 senders". */
-function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 /** A multiple to one decimal place, as "3.0×". */

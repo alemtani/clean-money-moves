@@ -45,7 +45,7 @@ const z: ClientView = {
   ],
 } as unknown as ClientView;
 const view = {
-  clients: [z],
+  client: z,
   counterparties: [
     { account: "k1", name: "Kay One", number: "11", bank_name: "Theirs" },
     { account: "k2", name: "Kay Two", number: "12", bank_name: "Theirs" },

@@ -4,15 +4,15 @@ import { useOverlay } from "../overlay";
 import { BriefingDialog } from "./BriefingDialog";
 
 /** The way back to the case list, which case this is, its briefing and help. Heads every game
- * screen. `startDay` is the day a game opens on, while nothing has been played. A guest has no list,
+ * screen. `begun` is whether anything has been played. A guest has no list,
  * only practice, so there's a way back to it from any game but itself, or one that's over. */
 export function CaseLine({
   header,
-  startDay = null,
+  begun = true,
   backToPractice = false,
 }: {
   header: CaseHeader;
-  startDay?: number | null;
+  begun?: boolean;
   backToPractice?: boolean;
 }) {
   const { open } = useOverlay();
@@ -33,7 +33,7 @@ export function CaseLine({
           Help
         </button>
       </p>
-      <BriefingDialog header={header} startDay={startDay} />
+      <BriefingDialog header={header} begun={begun} />
     </>
   );
 }

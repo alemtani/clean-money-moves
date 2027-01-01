@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./player";
+import { D, openAt, openTheGame } from "./turns";
 
 // Currencies (#86): the home currency is named once, amounts not in it are tagged FX and
 // show their value in it. Expected values are worked out by hand from
@@ -18,14 +19,8 @@ const rows = (page: Page) => page.getByRole("table", { name: "Transactions" }).l
 const graph = (page: Page) => page.getByRole("group", { name: /^Counterparty graph of/ });
 const card = (page: Page) => page.getByRole("region", { name: "Details" });
 
-async function start(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
-}
-
 test("the case header names the home currency", async ({ page }, info) => {
-  await start(page);
-  await page.getByRole("button", { name: "Start day 2" }).click();
+  await openTheGame(page);
   await expect(
     page.getByText("Five on Fixture Street · Fixture Bank · home currency GBP"),
   ).toBeVisible();
@@ -35,9 +30,7 @@ test("the case header names the home currency", async ({ page }, info) => {
 test("a foreign amount is tagged FX in the table and the graph's card", async ({
   page,
 }, info) => {
-  await start(page);
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  await page.getByRole("tab", { name: "Test Travel", exact: true }).click();
+  await openAt(page, 2, D);
 
   await page.getByRole("button", { name: "Every payment" }).click();
   // t02 in Australian dollars is foreign; t06 in pounds isn't, and stands alone. Day 1's

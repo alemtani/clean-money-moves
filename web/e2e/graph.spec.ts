@@ -1,13 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./player";
+import { A, C, D, decide, E, openAt, startDay } from "./turns";
 import { expectBadgesClear, expectLabelsClear } from "./labels";
 
 // M2 visualizations (#57): the per-client counterparty graph and its details card. Every expected
 // value is worked out by hand from fixtures/scenarios/fixture/v1.json and EXPECTED.md, on
 // E (Fixture School of Motoring): LessonBook pays £50 by card every day, A. Pennyworth pays on
 // day 1 only, B. Okonkwo-Hale and C. Marchetti first pay on day 2, and on day 3 E pays €2,000 to
-// Rhein Fahrzeuge (t22) and converts money within its own account (t21, not drawn). The game
-// opens on day 2.
+// Rhein Fahrzeuge (t22) and converts money within its own account (t21, not drawn). 
 
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({
@@ -20,13 +20,6 @@ const graph = (page: Page) => page.getByRole("group", { name: /^Counterparty gra
 const box = (page: Page, name: string) => graph(page).getByRole("img", { name });
 const edge = (page: Page, name: string) => graph(page).getByRole("button", { name });
 const card = (page: Page) => page.getByRole("region", { name: "Details" });
-
-async function openE(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  await page.getByRole("tab", { name: "Fixture School of Motoring", exact: true }).click();
-}
 
 /** On a phone the graph opens with `box` centred in its scrolling panel, which can still scroll
  * both ways. */
@@ -44,15 +37,10 @@ async function expectCentred(page: Page, box: Locator) {
   expect(left).toBeLessThan(max);
 }
 
-async function endDay(page: Page, nextDay: string) {
-  await page.getByRole("button", { name: "End day" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(nextDay);
-}
-
 test("the graph marks first appearances and mutes counterparties not active today", async ({
   page,
 }, info) => {
-  await openE(page);
+  await openAt(page, 2, E);
   await expect(graph(page)).toHaveAccessibleName(
     "Counterparty graph of Fixture School of Motoring through day 2",
   );
@@ -87,7 +75,7 @@ test("the graph marks first appearances and mutes counterparties not active toda
 });
 
 test("selecting an edge shows its details under the graph", async ({ page }, info) => {
-  await openE(page);
+  await openAt(page, 2, E);
   await expect(card(page)).toHaveText("Tap a line for its details.");
 
   // t05: Pennyworth's one payment, on day 1, when it was first seen (EXPECTED.md).
@@ -117,7 +105,11 @@ test("selecting an edge shows its details under the graph", async ({ page }, inf
   ]);
 
   // Day 3: €2,000 out to a new recipient, tagged FX (not GBP), with its value in pounds; t21 adds no edge.
-  await endDay(page, "Day 3 · Saturday");
+  await decide(page, E, "Keep watching");
+  await decide(page, C, "Keep watching");
+  await startDay(page, 3);
+  await decide(page, A, "Keep watching");
+  await decide(page, D, "Keep watching");
   await expect(graph(page).getByRole("button")).toHaveCount(5);
   await graph(page).getByRole("button", { name: "···0006 to Rhein Fahrzeuge Test GmbH" }).focus();
   await page.keyboard.press("Enter");
@@ -137,8 +129,7 @@ test("selecting an edge shows its details under the graph", async ({ page }, inf
 });
 
 test("the day window moves the graph back, with day N's marks", async ({ page }) => {
-  await openE(page);
-  await endDay(page, "Day 3 · Saturday");
+  await openAt(page, 3, E);
   await expect(box(page, "Rhein Fahrzeuge Test GmbH, @ Rhine Test Bank, NEW")).toBeVisible();
 
   // Through day 2: no t22, so no recipient; Okonkwo-Hale and Marchetti are new again (t15, t16).
@@ -155,8 +146,7 @@ test("the graph scrolls sideways in its panel, and an edge takes a tap beside it
   page,
 }, info) => {
   const phone = info.project.name === "phone";
-  await openE(page);
-  await endDay(page, "Day 3 · Saturday");
+  await openAt(page, 3, E);
   const scroller = page.locator(".graph-scroll");
   const overflow = () =>
     scroller.evaluate((el) => ({
@@ -186,13 +176,13 @@ test("on a phone the graph opens centred on the client, and again on another day
   page,
 }, info) => {
   test.skip(info.project.name !== "phone", "a desktop shows the whole graph");
-  await openE(page);
+  await openAt(page, 2, E);
   await expectCentred(page, box(page, "···0006, Fixture Bank"));
-  // Scrolled away, then the next day: centred again.
+  // Scrolled away, then another day: centred again.
   await page.locator(".graph-scroll").evaluate((el) => el.scrollTo({ left: 0 }));
-  await endDay(page, "Day 3 · Saturday");
+  await page.getByRole("button", { name: "Day 1", exact: true }).click();
   await expectCentred(page, box(page, "···0006, Fixture Bank"));
-  await shot(page, "day3-centred", info.project.name);
+  await shot(page, "centred", info.project.name);
 });
 
 // A counterparty that both pays and is paid goes in the row underneath, with an edge each way.
@@ -206,8 +196,7 @@ test("a counterparty paid and paying sits in the row underneath", async ({ page 
     if (t22) view.transactions.push({ ...t22, id: "t22b", minute: 600, to: "acc_x_booking" });
     await route.fulfill({ response, json: view });
   });
-  await openE(page);
-  await endDay(page, "Day 3 · Saturday");
+  await openAt(page, 3, E);
   const lessonBook = box(page, "LessonBook Test Ltd, @ Northgate Test Bank");
   const client = box(page, "···0006, Fixture Bank");
   await expect(lessonBook).toBeVisible();

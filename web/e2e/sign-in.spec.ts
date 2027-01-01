@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { begin, closeTheBriefing, followDay1, step } from "./guide";
 
 // Signing in with Google (a stub, google-stub.mjs), the account window and signing out
 // (DESIGN.md §6.3). Every test uses its own Google accounts, since they share a server: the one
@@ -16,9 +17,9 @@ const accountButton = (page: Page) => page.getByRole("button", { name: /^analyst
 
 async function signIn(page: Page, account: string) {
   // A guest is in practice, whose briefing covers the button on their first visit.
-  await expect(page.locator(".coach")).toBeVisible();
-  const start = page.getByRole("button", { name: "Start day 2" });
-  if (await start.isVisible()) await start.click();
+  await expect(page.locator(".case-line")).toBeVisible();
+  const briefing = page.getByRole("dialog", { name: "Briefing" });
+  if (await briefing.isVisible()) await closeTheBriefing(page);
   await signInButton(page).click();
   await page.getByLabel("Account").fill(account);
   await page.getByRole("button", { name: "Continue" }).click();
@@ -30,29 +31,14 @@ const caseLine = (page: Page, title: string) =>
 const PRACTICE = "Five on Fixture Street";
 const RANKED = "Five More on Fixture Street";
 
-/** Follows practice's first day from its briefing, so it's on day 3. */
+/** Follows practice's first day from its briefing, so day 2 is next. */
 async function playADay(page: Page) {
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  await followDay2(page);
+  await begin(page);
+  await followDay1(page);
 }
 
-async function followDay2(page: Page) {
-  const coach = page.getByRole("region", { name: "Guided practice" });
-  for (const button of [
-    "Start",
-    "Look at the alert",
-    "See who got it",
-    "Look back at day 1",
-    "Back to day 2",
-    "Close",
-    "Keep watching and end day 2",
-  ])
-    await coach.getByRole("button", { name: button, exact: true }).click();
-  await expectDay3(page);
-}
-
-const expectDay3 = (page: Page) =>
-  expect(page.getByRole("heading", { name: "Yesterday's burst is over" })).toBeVisible();
+const expectDay2 = (page: Page) =>
+  expect(page.getByRole("button", { name: "Start day 2" })).toBeVisible();
 
 test("a guest's game goes with them into their account, and to another device", async ({
   page,
@@ -80,7 +66,7 @@ test("a guest's game goes with them into their account, and to another device", 
   await laptop.goto("/");
   await signIn(laptop, account);
   await laptop.getByRole("button", { name: "Resume" }).click();
-  await expectDay3(laptop);
+  await expectDay2(laptop);
   await other.close();
 });
 
@@ -89,14 +75,15 @@ test("signing in keeps the account's own game", async ({ page, browser }, info) 
   await page.goto("/");
   await signIn(page, account);
   await caseLine(page, PRACTICE).getByRole("button", { name: "Resume" }).click();
-  await followDay2(page);
+  await page.getByRole("button", { name: "Start day 1" }).click();
+  await followDay1(page);
 
   const other = await browser.newContext();
   const laptop = await other.newPage();
   await laptop.goto("/");
   await signIn(laptop, account);
   await laptop.getByRole("button", { name: "Resume" }).click();
-  await expectDay3(laptop);
+  await expectDay2(laptop);
   await other.close();
 });
 
@@ -137,11 +124,11 @@ test("signing out leaves a guest with no games, and signing in brings them back"
   await page.getByRole("button", { name: "Sign out" }).click();
 
   await expect(signInButton(page)).toBeVisible();
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  await expect(page.getByRole("heading", { name: "One step at a time" })).toBeVisible();
+  await begin(page);
+  await expect(step(page)).toHaveText("One step at a time");
   await signIn(page, account);
   await page.getByRole("button", { name: "Resume" }).click();
-  await expectDay3(page);
+  await expectDay2(page);
 });
 
 test("signing in from practice opens the real cases", async ({ page }, info) => {
@@ -171,10 +158,10 @@ test("a session that ends mid-game leaves a guest, who can sign in again", async
   await page.goto("/");
   await signIn(page, `kay-${info.project.name}`);
   await caseLine(page, RANKED).getByRole("button", { name: "Start" }).click();
-  await page.getByRole("button", { name: "Start day 2" }).click();
+  await closeTheBriefing(page);
   await page.evaluate(() => localStorage.setItem("ftml.playerToken", "expired"));
-  await page.getByRole("button", { name: "End day" }).click();
-  await page.getByRole("button", { name: "Start day 2" }).click();
+  await page.getByRole("button", { name: "Start day 1" }).click();
+  await begin(page);
   await expect(page.getByRole("alert")).toHaveText(
     "Your session has expired, so this game is no longer available.",
   );
@@ -188,13 +175,13 @@ test("cancelling at Google comes back as the same guest", async ({ page }) => {
   await playADay(page);
   await signInButton(page).click();
   await page.getByRole("button", { name: "Cancel" }).click();
-  await expectDay3(page);
+  await expectDay2(page);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("a sign-in link someone else started is refused", async ({ page }, info) => {
   await page.goto("/?state=theirs&code=theirs");
-  await page.getByRole("button", { name: "Start day 2" }).click();
+  await closeTheBriefing(page);
   await expect(page.getByRole("alert")).toHaveText("That sign-in didn't go through, try again.");
   await expect(signInButton(page)).toBeVisible();
   await shot(page, "sign-in-refused", info.project.name);
@@ -202,7 +189,7 @@ test("a sign-in link someone else started is refused", async ({ page }, info) =>
 
 test("the privacy page is a tap away in Help", async ({ page }, info) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Start day 2" }).click();
+  await closeTheBriefing(page);
   await page.getByRole("button", { name: "Help" }).click();
   await page.getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");

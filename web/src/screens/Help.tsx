@@ -2,11 +2,12 @@
 // about any one of them (DECISIONS.md, Track C).
 
 const RULES = [
-  "Each day, look at every client, then keep watching, close or report each one.",
+  "Clients with alerts come to you one at a time. Close, keep watching or report each one.",
   "Check their money against their card.",
   "Alerts are leads, and many are false alarms.",
   "You get two reports, one per day.",
-  "Every close and report needs a reason, and it counts towards your score.",
+  "Closing someone settles the alerts they have now. They come back if a new one goes off.",
+  "Catching the launderer early counts most. Each alert you close adds to your score.",
 ];
 
 /** One short page. `onClose` closes the pop-up it sits in. */

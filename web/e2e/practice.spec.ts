@@ -1,37 +1,39 @@
 import { expect, type Page, test } from "@playwright/test";
+import { begin, closeTheBriefing, coach, followDay1, press, pressLit, step } from "./guide";
+import { A, client, D, decision, E, heading, news } from "./turns";
 
-// Guided practice (DESIGN.md §6.10) on the fixture with guide.json as its guide: day 2 has 7 steps
-// and closes the bakery, day 3 has 4 steps, closes the football club and reports the driving
-// school. The score is EXPECTED.md's, "Guided practice": 475. Its own server and app, on this port.
+// Guided practice (DESIGN.md §6.10) on the fixture with guide.json as its guide: day 1 closes A, D
+// and B and keeps E, day 2 keeps E and closes C, and day 3 reports E. The score is EXPECTED.md's,
+// "Guided practice": 599. Its own server and app, on this port.
 test.use({ baseURL: "http://localhost:5174" });
 
 const shot = (page: Page, name: string, project: string) =>
-  page.screenshot({ path: `test-results/screenshots/practice-${name}-${project}.png` });
+  page.screenshot({
+    path: `test-results/screenshots/practice-${name}-${project}.png`,
+    animations: "disabled",
+  });
 
-const coach = (page: Page) => page.getByRole("region", { name: "Guided practice" });
 const lit = (page: Page) => page.locator("[data-lit]");
 
 /** The coach is on this step, and the parts lit are these, in page order. */
 async function onStep(page: Page, title: string, parts: string[]) {
-  await expect(coach(page).getByRole("heading")).toHaveText(title);
+  await expect(step(page)).toHaveText(title);
   expect(await lit(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-lit")))).toEqual(
     parts,
   );
 }
 
-const press = (page: Page, button: string) =>
-  coach(page).getByRole("button", { name: button, exact: true }).click();
-
 async function start(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Start day 2" }).click();
+  await begin(page);
 }
 
-/** The lit part shows above the coach, not behind it. */
+/** The lit part shows between the day on top and the coach, not behind either. */
 async function expectInView(page: Page, part: string) {
   const top = async () => (await page.locator(`[data-lit="${part}"]`).first().boundingBox())!.y;
+  const day = (await page.locator(".day-line").boundingBox())!;
   const coachTop = (await coach(page).boundingBox())!.y;
-  await expect.poll(top).toBeGreaterThanOrEqual(0);
+  await expect.poll(top).toBeGreaterThanOrEqual(day.y + day.height);
   await expect.poll(top).toBeLessThan(coachTop - 40);
 }
 
@@ -39,18 +41,25 @@ test("walks through practice to the takeaways", async ({ page }, testInfo) => {
   const project = testInfo.project.name;
   // Each step jumps to its part, so a screenshot never catches the page halfway.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await start(page);
-  await onStep(page, "One step at a time", []);
-  await expect(coach(page)).toContainText("Step 1 of 7");
-  await expect(page.getByRole("button", { name: "End day" })).toHaveCount(0);
+  await page.goto("/");
+  await closeTheBriefing(page);
+  // Before the day starts there's nobody to coach on, and no giving up.
+  await expect(page.getByText("4 clients are waiting to see you.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Give up" })).toHaveCount(0);
-  await shot(page, "1-start", project);
+  await expect(page.getByRole("link", { name: "Guided practice" })).toHaveCount(0);
+  await shot(page, "1-day-1", project);
+  await page.getByRole("button", { name: "Start day 1" }).click();
+
+  await onStep(page, "One step at a time", []);
+  await expect(coach(page)).toContainText("Step 1 of 4");
+  await expect(decision(page, "Close")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Give up" })).toHaveCount(0);
+  await shot(page, "2-start", project);
 
   await press(page, "Start");
   await onStep(page, "Start with the card", ["card"]);
-  await expect(page.getByLabel("Expected activity")).toBeVisible();
   await expectInView(page, "card");
-  await shot(page, "2-card", project);
+  await shot(page, "3-card", project);
 
   await press(page, "Look at the alert");
   await onStep(page, "Why did it alert?", [
@@ -59,74 +68,74 @@ test("walks through practice to the takeaways", async ({ page }, testInfo) => {
   ]);
   // The alert opens, and in it the row it names, down to what the payment was for.
   await expect(page.locator(".alert").getByText("BREAD ORDER")).toBeVisible();
-  await expect(page.locator(".client-card details[open]")).toHaveCount(0);
+  await expect(coach(page)).toContainText("Does a bakery buy flour?");
   await expectInView(page, "alert:above_expected_profile");
-  await shot(page, "3-alert", project);
+  await shot(page, "4-alert", project);
 
+  // The decision's own button is lit, and the others are off.
   await press(page, "See who got it");
-  await onStep(page, "One big payment", ["day:1", "counterparty:Morning Flour Co"]);
-  await expectInView(page, "counterparty:Morning Flour Co");
-  await shot(page, "4-counterparty", project);
-
-  await press(page, "Look back at day 1");
-  await onStep(page, "The same on day 1", ["day:2", "counterparty:Morning Flour Co"]);
-  await expect(page.getByText("Looking back at day 1")).toBeVisible();
-  await expect(coach(page)).toContainText("Is that enough to close them?");
-  await press(page, "Back to day 2");
-
-  // The decision and its reason are filled in; there's nothing to type.
   await onStep(page, "Close the bakery", ["decision"]);
-  await expect(page.getByRole("radio", { name: "Close" })).toBeChecked();
-  const why = page.getByLabel("Why close");
-  await expect(why).toHaveValue("same flour mill, same cash amount daily, matches its card");
-  await expect(why).toBeDisabled();
-  await expectInView(page, "decision");
+  await expect(coach(page).getByRole("button")).toHaveCount(0);
+  await expect(decision(page, "Close")).toBeEnabled();
+  await expect(decision(page, "Keep watching")).toBeDisabled();
+  await expect(decision(page, "Report")).toBeDisabled();
   await shot(page, "5-close", project);
-  await press(page, "Close");
+  await pressLit(page, "Close");
 
-  await onStep(page, "Two new names", [
-    "decision",
+  // The coach says what it did, then goes on to the next client.
+  await onStep(page, "The travel agent", ["decision"]);
+  await expect(client(page).getByRole("heading")).toHaveText(D);
+  await expect(news(page)).toHaveText(`You closed ${A}: 1 alert, 1 point.`);
+  await expect(news(page)).toBeInViewport();
+  await shot(page, "6-next-client", project);
+  await pressLit(page, "Close");
+  await onStep(page, "One big payment in", ["decision"]);
+  await pressLit(page, "Close");
+  await onStep(page, "A new name", ["counterparty:A. Pennyworth", "decision"]);
+  await expectInView(page, "counterparty:A. Pennyworth");
+  await pressLit(page, "Keep watching");
+
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await onStep(page, "Two more new names", [
+    "day:1",
     "counterparty:C. Marchetti",
     "counterparty:B. Okonkwo-Hale",
   ]);
-  await expect(page.getByRole("tab", { name: "Test Street Bakery · Close" })).toBeVisible();
-  await press(page, "Keep watching and end day 2");
+  await press(page, "Look back at day 1");
+  await onStep(page, "One on day 1", ["day:2", "counterparty:A. Pennyworth"]);
+  await expect(page.getByText("Looking back at day 1")).toBeVisible();
+  await press(page, "Back to day 2");
+  await pressLit(page, "Keep watching");
+  await onStep(page, "Four sponsors", ["totals", "decision"]);
+  await pressLit(page, "Close");
 
-  await onStep(page, "Yesterday's burst is over", ["decision", "totals"]);
-  await expect(coach(page)).toContainText("Step 1 of 4");
-  await expect(page.getByRole("tab", { name: "Test Street Bakery" })).toHaveCount(0);
-  await press(page, "Close");
+  await page.getByRole("button", { name: "Start day 3" }).click();
   await press(page, "See the whole shape");
   await onStep(page, "Strangers in, abroad out", ["graph"]);
   await expectInView(page, "graph");
-  await shot(page, "6-graph", project);
-  await press(page, "See a strong reason");
+  await shot(page, "7-graph", project);
+  await press(page, "Go on");
   await onStep(page, "Report the driving school", ["decision"]);
-  await expect(page.getByLabel("Why report")).toHaveValue(
-    "one-off senders, then the money sent abroad",
-  );
-  await shot(page, "7-report", project);
-  await press(page, "Report and end day 3");
+  await shot(page, "8-report", project);
+  await pressLit(page, "Report");
 
-  await expect(page.getByRole("heading", { name: "You caught the launderer" })).toBeVisible();
+  await expect(heading(page)).toHaveText("You caught the launderer");
   await expect(coach(page)).toHaveCount(0);
   await page.getByRole("link", { name: "See the debrief" }).click();
-  await expect(page.getByRole("heading", { name: "Your score: 475" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your score: 599" })).toBeVisible();
   const takeaways = page.getByRole("region", { name: "Before you go" });
   await expect(takeaways.getByRole("listitem")).toHaveCount(2);
   await takeaways.scrollIntoViewIfNeeded();
-  await shot(page, "8-takeaways", project);
+  await shot(page, "9-takeaways", project);
   await expect(page.getByRole("button", { name: "Sign in to play a real case" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Try a real case" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Practice again" }).scrollIntoViewIfNeeded();
-  await shot(page, "9-what-next", project);
 
   // Coming back opens the debrief, and practising again starts from the briefing.
   await page.goto("/#/");
-  await expect(page.getByRole("heading", { name: "Your score: 475" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your score: 599" })).toBeVisible();
   await page.getByRole("button", { name: "Practice again" }).click();
   await page.getByRole("button", { name: "Delete and start over" }).click();
-  await page.getByRole("button", { name: "Start day 2" }).click();
+  await begin(page);
   await onStep(page, "One step at a time", []);
 });
 
@@ -134,10 +143,9 @@ test("a guest lands in practice, with its briefing and no page before it", async
   page,
 }, info) => {
   await page.goto("/");
-  const briefing = page.getByRole("dialog", { name: "Briefing" });
-  await expect(briefing).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Briefing" })).toBeVisible();
   await shot(page, "0-first-visit", info.project.name);
-  await briefing.getByRole("button", { name: "Start day 2" }).click();
+  await begin(page);
   await onStep(page, "One step at a time", []);
   await expect(page.getByRole("button", { name: "Sign in to play" })).toBeVisible();
   // There's no list to go back to.
@@ -146,6 +154,7 @@ test("a guest lands in practice, with its briefing and no page before it", async
 
 test("a second tab opens the same practice", async ({ page, context }) => {
   await start(page);
+  await onStep(page, "One step at a time", []);
   const other = await context.newPage();
   await other.goto("/#/");
   await onStep(other, "One step at a time", []);
@@ -165,6 +174,7 @@ test("practice started in another tab meanwhile opens as it is", async ({ page, 
   await starting;
   const other = await context.newPage();
   await start(other);
+  await onStep(other, "One step at a time", []);
   release();
   await onStep(page, "One step at a time", []);
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -172,14 +182,13 @@ test("practice started in another tab meanwhile opens as it is", async ({ page, 
 
 test("a guest's game that isn't guided has a way to practice", async ({ page }) => {
   // One from before ranked cases needed an account, say. Its view has no steps.
-  await page.route("**/api/v1/games/*", async (route) => {
+  await page.route("**/api/v1/games/**", async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), guide: null } });
   });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  await expect(page.getByRole("button", { name: "End day" })).toBeVisible();
-  await page.unroute("**/api/v1/games/*");
+  await start(page);
+  await expect(page.getByRole("button", { name: "Give up" })).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
   await page.getByRole("link", { name: "Guided practice" }).click();
   await onStep(page, "One step at a time", []);
 });
@@ -201,24 +210,37 @@ test("a lit part moves on when pressed, and the rest of the page can't be", asyn
     "alert:above_expected_profile",
     "counted:Morning Flour Co",
   ]);
-  await page.locator('[data-lit^="alert"] summary').first().click({ position: { x: 20, y: 10 } });
-  await onStep(page, "One big payment", ["day:1", "counterparty:Morning Flour Co"]);
 
-  // The sheet takes a tap on anything dimmed, a tab here.
-  const tab = page.getByRole("tab", { name: "Fixture School of Motoring" });
-  await tab.scrollIntoViewIfNeeded();
-  const box = (await tab.boundingBox())!;
+  // The sheet takes a tap on anything dimmed, a fold here, and the keyboard doesn't get there.
+  const fold = page.getByRole("button", { name: "Every payment" });
+  await fold.scrollIntoViewIfNeeded();
+  const box = (await fold.boundingBox())!;
   await page.mouse.click(box.x + 5, box.y + 5);
-  await expect(tab).toHaveAttribute("aria-selected", "false");
-  // Nor does the keyboard get there.
-  await tab.focus();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await fold.focus();
   await expect(coach(page).getByRole("button")).toBeFocused();
 
-  await page.getByRole("button", { name: "Day 1", exact: true }).click();
-  await onStep(page, "The same on day 1", ["day:2", "counterparty:Morning Flour Co"]);
+  await page.locator('[data-lit^="alert"] summary').first().click({ position: { x: 20, y: 10 } });
+  await onStep(page, "Close the bakery", ["decision"]);
+  // On a decision, the keyboard goes to the one button to press.
+  await fold.focus();
+  await expect(decision(page, "Close")).toBeFocused();
 });
 
-test("a refresh starts the day again, and help stays in reach", async ({ page }) => {
+test("on a decision, only its button decides", async ({ page }) => {
+  await start(page);
+  for (const button of ["Start", "Look at the alert", "See who got it"]) await press(page, button);
+  for (const title of ["Close the bakery", "The travel agent", "One big payment in"]) {
+    await onStep(page, title, ["decision"]);
+    await pressLit(page, "Close");
+  }
+  await onStep(page, "A new name", ["counterparty:A. Pennyworth", "decision"]);
+  await page.locator('[data-lit^="counterparty"] summary').click({ position: { x: 20, y: 10 } });
+  await onStep(page, "A new name", ["counterparty:A. Pennyworth", "decision"]);
+  await expect(client(page).getByRole("heading")).toHaveText(E);
+});
+
+test("a refresh starts the client's steps again, and help stays in reach", async ({ page }) => {
   await start(page);
   await press(page, "Start");
   await press(page, "Look at the alert");
@@ -231,21 +253,22 @@ test("a refresh starts the day again, and help stays in reach", async ({ page })
   await onStep(page, "One step at a time", []);
 });
 
-test("a day that doesn't get through can be sent again", async ({ page }) => {
+test("a decision that doesn't get through can be sent again", async ({ page }) => {
   await start(page);
-  for (const button of [
-    "Start",
-    "Look at the alert",
-    "See who got it",
-    "Look back at day 1",
-    "Back to day 2",
-    "Close",
-  ])
-    await press(page, button);
+  for (const button of ["Start", "Look at the alert", "See who got it"]) await press(page, button);
   await page.route("**/actions", (route) => route.abort());
-  await press(page, "Keep watching and end day 2");
+  await pressLit(page, "Close");
   await expect(coach(page).getByRole("alert")).toContainText("No connection.");
   await page.unroute("**/actions");
   await press(page, "Try again");
-  await onStep(page, "Yesterday's burst is over", ["decision", "totals"]);
+  await onStep(page, "The travel agent", ["decision"]);
+});
+
+test("practice left between days comes back to the day to start", async ({ page }) => {
+  await start(page);
+  await followDay1(page);
+  await page.goto("/");
+  await expect(heading(page)).toHaveText("Day 2 · Friday");
+  await page.getByRole("button", { name: "Start day 2" }).click();
+  await expect(step(page)).toHaveText("Two more new names");
 });

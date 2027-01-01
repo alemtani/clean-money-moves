@@ -24,7 +24,6 @@ type Fixture = {
     holder: { kind: string; client?: string; name?: string };
   }[];
   case: { home_currency: string };
-  clients: { id: string; name: string }[];
   transactions: Omit<TxnView, "home_paid" | "home_received">[];
   usd_rates: Record<string, number>;
 };
@@ -86,13 +85,13 @@ const debrief = {
 
 const view = {
   case: fixture.case,
-  clients: fixture.clients.map((c) => ({
-    id: c.id,
-    name: c.name,
+  client: {
+    id: "E",
+    name: "Fixture School of Motoring",
     accounts: fixture.accounts
-      .filter((a) => a.holder.client === c.id)
+      .filter((a) => a.holder.client === "E")
       .map((a) => ({ id: a.id, number: a.number, bank_name: bank(a.bank) })),
-  })),
+  },
   counterparties: fixture.accounts
     .filter((a) => a.holder.kind === "external" && a.id !== "acc_h_u1")
     .map((a) => ({

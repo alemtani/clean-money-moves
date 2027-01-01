@@ -40,10 +40,19 @@ export function formatPayment(format: PaymentFormat): string {
   return PAYMENT[format];
 }
 
-/** The client holding the account, else the counterparty's name, else the bare ID. */
+/** "1 report", "3 reports". */
+export function count(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
+/** Whether the account is one of the client's in the view. */
+function isOwn(view: GameView, account: AccountId): boolean {
+  return view.client?.accounts.some((a) => a.id === account) ?? false;
+}
+
+/** The client's name for an account of theirs, else the counterparty's name, else the bare ID. */
 export function accountName(view: GameView, account: AccountId): string {
-  const client = view.clients.find((c) => c.accounts.some((a) => a.id === account));
-  if (client) return client.name;
+  if (view.client !== null && isOwn(view, account)) return view.client.name;
   return view.counterparties.find((c) => c.account === account)?.name ?? account;
 }
 
@@ -70,8 +79,7 @@ export function withTag(amount: string, tag: string | null): string {
 /** A note for a transaction that never leaves the client: the same account, or another of its
  * own. Nothing for any other transaction. Currencies on the row show a conversion. */
 export function ownAccountNote(view: GameView, txn: TxnView): string | null {
-  const owner = view.clients.find((c) => c.accounts.some((a) => a.id === txn.from));
-  if (owner === undefined || !owner.accounts.some((a) => a.id === txn.to)) return null;
+  if (!isOwn(view, txn.from) || !isOwn(view, txn.to)) return null;
   return txn.from === txn.to ? "(same account)" : "(their other account)";
 }
 

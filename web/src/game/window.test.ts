@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { GameView } from "../api/generated/GameView";
-import { through, windowView } from "./window";
+import { windowView } from "./window";
 
 // Clients C and D of the fixture (v1.json) through day 3, with only the fields windowView reads.
 // The alerts are made up: C's opened on day 2 and updated on day 3, D's opened on day 3.
 const totals = (day: number) => ({ day, money_in_home: 0, money_out_home: 0 });
-const status = { state: "playing", day: 3, weekday: "saturday", sars_left: 2 };
+const status = { state: "playing", day: 3, weekday: "saturday", reports_left: 2 };
 const view = {
   status,
   counterparties: ["acc_x_booking", "acc_x_s1", "acc_x_s2", "acc_x_r1", "acc_x_b1"].map(
@@ -103,19 +103,5 @@ describe("windowView", () => {
   it("returns the view itself through today or later", () => {
     expect(windowView(view, 3)).toBe(view);
     expect(windowView(view, 4)).toBe(view);
-  });
-});
-
-describe("through", () => {
-  it("is today with no window", () => {
-    expect(through(null, 3)).toBe(3);
-  });
-
-  it("is the window's day while today is the day it was set on", () => {
-    expect(through({ through: 1, setOn: 3 }, 3)).toBe(1);
-  });
-
-  it("goes back to today once the day has ended", () => {
-    expect(through({ through: 1, setOn: 3 }, 4)).toBe(4);
   });
 });

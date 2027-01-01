@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type { ClientView } from "../api/generated/ClientView";
 import type { Currency } from "../api/generated/Currency";
 import { MaybeTerm } from "../Term";
@@ -6,15 +5,13 @@ import { useLit } from "./lit";
 import { expectedLines, kycHeadline } from "./kyc";
 
 /** The client's KYC card: kind, category and accounts, description and expected
- * activity. `actions` sit under the card, beside the client they act on: the day's decision. */
+ * activity. */
 export function ClientCard({
   client,
   home,
-  actions,
 }: {
   client: ClientView;
   home: Currency;
-  actions?: ReactNode;
 }) {
   const lit = useLit();
   return (
@@ -32,7 +29,6 @@ export function ClientCard({
           </div>
         ))}
       </dl>
-      {actions}
     </section>
   );
 }

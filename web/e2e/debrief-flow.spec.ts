@@ -1,9 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./player";
-import { decide, endTheDay } from "./decide";
+import { decide, E, openAt } from "./turns";
 import { expectBadgesClear, expectLabelsClear } from "./labels";
 
-// The debrief's flow graph (PRD §3.6), after catching the launderer at the end of day 2.
+// The debrief's flow graph (PRD §3.6), after catching the launderer on day 1.
 // Expected values are worked out by hand from fixtures/scenarios/fixture/v1.json and EXPECTED.md:
 // E (Fixture School of Motoring, acc_e1) launders through seven hops, in time order: t05
 // Pennyworth → E £900 (d1 14:00), the hidden hop Upstream Holder → Okonkwo-Hale £1,250 = $1,562.50
@@ -42,20 +42,16 @@ async function expectCentred(page: Page, box: Locator) {
   expect(left).toBeLessThan(max);
 }
 
-async function catchEOnDay2(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
-  await decide(page, "Fixture School of Motoring", "Report", "Strangers paying in once.");
-  await endTheDay(page);
+async function catchE(page: Page) {
+  await openAt(page, 1, E);
+  await decide(page, E, "Report");
   await page.getByRole("link", { name: "See the debrief" }).click();
 }
 
 test("the flow graph shows every hop, hidden ones included, numbered in time order", async ({
   page,
 }, info) => {
-  await catchEOnDay2(page);
+  await catchE(page);
   await expect(
     box(page, "Fixture School of Motoring, ···0006 · your client, LAUNDERER"),
   ).toBeVisible();
@@ -108,7 +104,7 @@ test("the flow graph shows every hop, hidden ones included, numbered in time ord
 test("the replay steps through the hops in time order and back to all of them", async ({
   page,
 }, info) => {
-  await catchEOnDay2(page);
+  await catchE(page);
   await expect(back(page)).toBeDisabled();
 
   await next(page).click();
@@ -165,7 +161,7 @@ test("repeated hops and a cycle keep their labels apart", async ({ page }, info)
     );
     await route.fulfill({ response, json: debrief });
   });
-  await catchEOnDay2(page);
+  await catchE(page);
   await expect(replay(page)).toContainText("all 11 hops · d1 → d5");
   await expect(graph(page).locator(".edge-label .step text")).toHaveCount(11);
   const pennyworth = box(page, "A. Pennyworth, @ Kestrel Test Bank");
@@ -183,7 +179,7 @@ test("repeated hops and a cycle keep their labels apart", async ({ page }, info)
 
 test("on a phone the flow graph opens centred on the launderer", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "a desktop shows the whole graph");
-  await catchEOnDay2(page);
+  await catchE(page);
   const launderer = box(page, "Fixture School of Motoring, ···0006 · your client, LAUNDERER");
   await expectCentred(page, launderer);
 });

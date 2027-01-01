@@ -55,7 +55,7 @@ function Screen({ notice: firstNotice }: { notice: string | null }) {
         </p>
       )}
       {route.screen === "game" ? (
-        <GameScreen key={gameId} gameId={gameId} client={route.client} onOpen={go} />
+        <GameScreen key={gameId} gameId={gameId} onOpen={go} />
       ) : (
         <DebriefScreen key={gameId} gameId={gameId} onOpen={go} />
       )}

@@ -2,15 +2,6 @@
 // It's view state, so it lives in the app, and it cuts only what the server already sent.
 import type { GameView } from "../api/generated/GameView";
 
-/** The day the window shows through, and the day it was set on. */
-export type DayWindow = { through: number; setOn: number };
-
-/** The day the window shows through. One set on an earlier day is spent: the next day opens on
- * today, so End day never leaves its new transactions out of sight. */
-export function through(window: DayWindow | null, today: number): number {
-  return window !== null && window.setOn === today ? window.through : today;
-}
-
 /** The view cut to days 1..n: its transactions, days, daily totals, first appearances, the
  * counterparties in those transactions, and each alert as it stood on day n, with the alerts
  * on each transaction to match. The game's status is left alone. Through the view's last day

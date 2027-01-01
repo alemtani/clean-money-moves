@@ -1,4 +1,3 @@
-import type { Action } from "../api/generated/Action";
 import type { ClientId } from "../api/generated/ClientId";
 import type { ClientView } from "../api/generated/ClientView";
 import type { DailyTotals } from "../api/generated/DailyTotals";
@@ -14,21 +13,6 @@ export function clientTransactions(view: GameView, client: ClientView): TxnView[
 /** The view's latest day: the current day, or the day window's last day. */
 export function lastDay(view: GameView): number {
   return view.facts.days.at(-1)?.day ?? 1;
-}
-
-/** A client's name from the view, by ID: an open client's, or a resolved one's. */
-export function clientName(view: GameView, id: ClientId): string {
-  return (
-    view.clients.find((c) => c.id === id)?.name ??
-    view.resolved.find((r) => r.client === id)?.name ??
-    id
-  );
-}
-
-/** What a tab says when its action was refused as stale (`412`): the game moved on elsewhere. */
-export function staleNotice(action: Action): string {
-  const what = action.type === "end_day" ? "End day" : "Give up";
-  return `This game moved on in another tab. Your ${what} wasn't applied.`;
 }
 
 /** A client's daily totals from the view's facts, day 1 first. */

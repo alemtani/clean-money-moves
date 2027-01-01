@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./player";
-import { decide, endTheDay } from "./decide";
+import { C, D, openAt } from "./turns";
 
 // Alerts end to end, rulebook 2's eight rules on the fixture. Every expected value is worked out by
 // hand in fixtures/scenarios/fixture/EXPECTED.md, "Alerts". Each client's card raises its first
@@ -17,7 +17,6 @@ const shot = (page: Page, name: string, project: string) =>
     animations: "disabled",
   });
 
-const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 const alerts = (page: Page) => page.getByRole("region", { name: /^Alerts/ });
 const items = (page: Page) => alerts(page).getByRole("listitem", { name: /alert$/ });
 const table = (page: Page) => page.getByRole("table", { name: "Transactions" });
@@ -47,21 +46,8 @@ const SHORT_PROFILE_DAY_3 = "£8.5k in, £500 expected; £7.28k out, £350 expec
 const SHORT_CHANGE_DAY_3 = "£15.8k moved, 15× its usual day";
 const SHORT_ROUND_DAY_3 = "5 payments in round thousands";
 
-async function endDay(page: Page, next: string) {
-  await page.getByRole("button", { name: "End day" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(next);
-}
-
-async function start(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
-}
-
-test("on day 2 every client's card has raised an alert", async ({ page }, info) => {
-  await start(page);
-  await tab(page, "Test Travel").click();
+test("a day above the card raises an alert, its numbers a tap away", async ({ page }, info) => {
+  await openAt(page, 2, D);
   // al_2: D's A$1,000 out on days 1 and 2, each over 150% of its card ($656.25).
   await expect(alerts(page)).toContainText("Alerts today · 1");
   const alert = items(page).first();
@@ -80,27 +66,23 @@ test("on day 2 every client's card has raised an alert", async ({ page }, info) 
   await expect(redParties(page)).toHaveCount(0);
   await expect(redEdges(page)).toHaveCount(0);
   await shot(page, "day-2", info.project.name);
+});
 
+test("an alert that opens today is new", async ({ page }) => {
   // C: four sponsors' £500 on day 2, $2,500 against $375 a day.
-  await tab(page, "Testmoor Athletic FC").click();
+  await openAt(page, 2, C);
   const club = items(page).first();
   await expect(club.locator(".alert-mark")).toHaveText("New");
   await expect(club).toContainText(
     "£2k in on day 2, against the card's £300 a day (rule: over 150%)",
   );
   await expect(club).toContainText("Day 2 · opened day 2, 11:00 · 4 transactions");
-  for (const name of ["Test Street Bakery", "Robin Testwell", "Fixture School of Motoring"]) {
-    await tab(page, name).click();
-    await expect(alerts(page)).toContainText("Alerts today · ");
-  }
 });
 
 test("on day 3 new alerts open with their rationales, most recently updated first", async ({
   page,
 }, info) => {
-  await start(page);
-  await endDay(page, "Day 3 · Saturday");
-  await tab(page, "Test Travel").click();
+  await openAt(page, 3, D);
   // All at 17:00 but round amounts (15:00): rapid movement, profile, change, in rulebook order.
   await expect(items(page)).toHaveCount(4);
   await expect(items(page).locator(".alert-rule")).toHaveText([
@@ -186,9 +168,7 @@ test("on day 3 new alerts open with their rationales, most recently updated firs
 test("the feed filters to alerted rows, and a tap on a red one shows why it's red", async ({
   page,
 }, info) => {
-  await start(page);
-  await endDay(page, "Day 3 · Saturday");
-  await tab(page, "Test Travel").click();
+  await openAt(page, 3, D);
 
   await open(page, "Every payment");
   await filter(page).selectOption({ label: "Alerted only" });
@@ -227,10 +207,7 @@ test("the feed filters to alerted rows, and a tap on a red one shows why it's re
 test("on day 4 the alert is updated, and the window shows it as it stood", async ({
   page,
 }, info) => {
-  await start(page);
-  await endDay(page, "Day 3 · Saturday");
-  await endDay(page, "Day 4 · Sunday");
-  await tab(page, "Test Travel").click();
+  await openAt(page, 4, D);
   const rapid = items(page).filter({ hasText: "Rapid movement of funds" });
   await expect(rapid.locator(".alert-mark")).toHaveText("Updated");
   await expect(rapid).toContainText(DAY_4);
@@ -244,14 +221,9 @@ test("on day 4 the alert is updated, and the window shows it as it stood", async
   await expect(rapid.locator(".party .who .new")).toHaveCount(0);
   await expect(rapid.locator(".payments li")).toHaveCount(7);
   await expect(rapid.locator(".payments li .new")).toHaveCount(4);
-  // al_2, al_8 and al_9 are updated on day 4; al_10 stays as it was on day 3, folded away.
+  // al_2, al_8 and al_9 go on. al_10 stopped after day 3, so it's gone.
   await expect(alerts(page)).toContainText("Alerts today · 3");
-  const change = items(page).filter({ hasText: "Change from previous activity" });
-  await expect(change).toBeHidden();
-  await alerts(page).getByText("1 from earlier days").click();
-  await expect(change.locator("summary strong")).toHaveText(SHORT_CHANGE_DAY_3);
-  await expect(change.locator(".alert-day")).toHaveText("Day 3");
-  await expect(change.locator(".alert-mark")).toHaveCount(0);
+  await expect(items(page).filter({ hasText: "Change from previous activity" })).toHaveCount(0);
   await shot(page, "day-4", info.project.name);
 
   // Back to day 3: the alert as it stood then, new, with its first update only.
@@ -266,19 +238,4 @@ test("on day 4 the alert is updated, and the window shows it as it stood", async
   await expect(alerts(page)).toContainText("Alerts on day 2 · 1");
   await expect(rapid).toHaveCount(0);
   await expect(items(page).first()).toContainText(PROFILE_DAY_2);
-});
-
-test("a client cleared by a wrong SAR takes its alerts with it", async ({ page }) => {
-  await start(page);
-  await decide(page, "Test Travel", "Report", "Money in, straight out.");
-  await endTheDay(page);
-  // The SAR ends day 2; on day 3 D is cleared, and with it its four alerts.
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
-  await expect(tab(page, "Test Travel")).toHaveCount(0);
-  // A: its card's alert, and round amounts on day 3 (£1,000 on each of days 1–3).
-  await tab(page, "Test Street Bakery").click();
-  await expect(items(page).locator(".alert-rule")).toHaveText([
-    "Activity above expected profile",
-    "Round amounts",
-  ]);
 });

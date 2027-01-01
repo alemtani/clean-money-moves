@@ -14,7 +14,6 @@ import { type Go, routeHash } from "../route";
 import { google, signIn, useAccountState } from "../Account";
 import { LoadError } from "./LoadError";
 import { StartOver } from "./StartOver";
-import { useCheckAgain } from "./useCheckAgain";
 import { useLoaded } from "./useLoaded";
 
 const TYPOLOGIES: Record<Typology, string> = {
@@ -29,23 +28,21 @@ const TYPOLOGIES: Record<Typology, string> = {
 };
 
 /** The deterministic debrief (PRD §3.9), rendered as the server words it: the result, the trail, the
- * other clients, then the whole scheme for the curious. The game's view names the clients in the
- * score, the graph and the payments. */
+ * other clients, then the whole scheme for the curious. */
 export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }) {
   const loaded = useLoaded(() => Promise.all([api.getGame(gameId), api.getDebrief(gameId)]));
-  const { value, set } = loaded;
-  useCheckAgain(
-    value?.[1].check_again_ms ?? null,
-    () => api.getDebrief(gameId),
-    (debrief) => set((v) => v && [v[0], debrief]),
-  );
+  const { value } = loaded;
   if (loaded.error !== null)
     return <LoadError cause={loaded.cause} gameId={gameId} onOpen={onOpen} />;
   if (value === null) return <main>Loading…</main>;
   const [game, debrief] = value;
-  // Names for the debrief's rows: the game's clients, and the debrief's counterparties, which
-  // reach the cash-out day.
-  const names: GameView = { ...game, counterparties: debrief.counterparties };
+  // The launderer's page as the graph and the payments read it: an ended game's view has nobody in
+  // front.
+  const names: GameView = {
+    ...game,
+    client: debrief.launderer,
+    counterparties: debrief.counterparties,
+  };
   return (
     <main>
       <CaseLine header={game.case} />
@@ -53,7 +50,7 @@ export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }
       <h2>{debrief.verdict.headline}</h2>
       <p>{debrief.verdict.detail}</p>
       <p>{debrief.reveal}</p>
-      <ScoreCard view={game} debrief={debrief} />
+      <ScoreCard debrief={debrief} />
       <Trail trail={debrief.trail} />
       <OtherClients clients={debrief.others} />
       <DebriefFlow view={names} debrief={debrief} />
