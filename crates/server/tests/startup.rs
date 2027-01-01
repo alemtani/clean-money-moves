@@ -333,6 +333,24 @@ async fn migration_13_lets_the_old_case_files_be_withdrawn() {
     assert_eq!(started.send().await.unwrap().status(), 201);
 }
 
+/// A migration runs with foreign keys off, so what it leaves is checked before it's kept.
+#[tokio::test]
+async fn a_migration_that_leaves_broken_references_is_refused() {
+    let s = TestServer::start().await;
+    s.new_guest().await;
+    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &[]));
+    back_to(&s, 12);
+    // The guest's session outlives its player.
+    s.db()
+        .execute_batch("PRAGMA foreign_keys = OFF; DELETE FROM players; PRAGMA foreign_keys = ON;")
+        .unwrap();
+    match s.try_restart().await {
+        Err(StartupError::Db(server::db::DbError::BrokenReferences(1))) => {}
+        Err(e) => panic!("wrong error: {e}"),
+        Ok(_) => panic!("started on a broken database"),
+    }
+}
+
 #[tokio::test]
 async fn migrating_to_sessions_keeps_every_token() {
     let s = TestServer::start().await;
