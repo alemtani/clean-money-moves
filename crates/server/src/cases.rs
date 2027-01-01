@@ -1,7 +1,6 @@
 //! `GET /api/v1/scenarios`: the case list (DESIGN.md §6.4). Each case is one the player may play,
 //! at its scenario's current version; a player's status on it comes from replaying their game, and
-//! its score is the one
-//! stored when the game ended.
+//! its score is the one stored when the game ended.
 
 use std::sync::Arc;
 

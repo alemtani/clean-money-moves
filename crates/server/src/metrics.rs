@@ -20,8 +20,8 @@ use crate::error::ApiErrorResponse;
 
 mod players;
 
-/// Upper bounds in seconds. A decision has a target (DESIGN.md §3), 0.5 s, so that's
-/// a bound of its own.
+/// Upper bounds in seconds. A decision has a target (DESIGN.md §3), 0.5 s, so that's a bound of its
+/// own.
 const REQUEST_SECONDS: [f64; 10] = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 10.0];
 
 /// What the server measures as it runs. A clone is another handle on the same numbers.
