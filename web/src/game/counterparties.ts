@@ -3,7 +3,7 @@
 import type { AccountId } from "../api/generated/AccountId";
 import type { ClientView } from "../api/generated/ClientView";
 import type { Currency } from "../api/generated/Currency";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { TxnView } from "../api/generated/TxnView";
 import {
   accountName,
@@ -33,7 +33,7 @@ type Payment = { txn: TxnView; own: AccountId; other: AccountId; into: boolean }
 
 /** The client's payments through `day` with someone else. A transfer between its own accounts
  * is neither in nor out, so it's left out. */
-function payments(view: GameView, client: ClientView, day: number): Payment[] {
+function payments(view: PageView, client: ClientView, day: number): Payment[] {
   const mine = new Set(client.accounts.map((a) => a.id));
   return clientTransactions(view, client)
     .filter((t) => t.day <= day && !(mine.has(t.from) && mine.has(t.to)))
@@ -46,7 +46,7 @@ function payments(view: GameView, client: ClientView, day: number): Payment[] {
 /** Each of the client's counterparties through `day`, in order of first appearance: "new" on
  * its first day, "active" on a later day with a payment that day, else "muted". */
 export function counterpartyMarks(
-  view: GameView,
+  view: PageView,
   client: ClientView,
   day: number,
 ): Map<AccountId, CounterpartyMark> {
@@ -67,7 +67,7 @@ export function counterpartyMarks(
 /** The client's counterparty graph through `day`: senders left, its accounts in a box in the
  * middle, recipients right, counterparties both ways underneath. One edge per counterparty,
  * account and direction. Every edge has details for the card under the graph. */
-export function clientGraph(view: GameView, client: ClientView, day: number): ClientGraphModel {
+export function clientGraph(view: PageView, client: ClientView, day: number): ClientGraphModel {
   const marks = counterpartyMarks(view, client, day);
   const all = payments(view, client, day);
   const ways = new Map<AccountId, Set<boolean>>();
@@ -112,7 +112,7 @@ export function clientGraph(view: GameView, client: ClientView, day: number): Cl
 }
 
 function counterpartyNode(
-  view: GameView,
+  view: PageView,
   id: AccountId,
   mark: CounterpartyMark | undefined,
 ): GraphNode {
@@ -215,7 +215,7 @@ function dayRange(group: Payment[]): string {
 /** Each edge's label, its counterparty's bank, the day that counterparty was first seen, and the
  * rules singling the edge out today. */
 function details(
-  view: GameView,
+  view: PageView,
   client: ClientView,
   input: GraphInput,
   marks: Map<AccountId, CounterpartyMark>,
@@ -241,7 +241,7 @@ function details(
 }
 
 /** An account's bank and number, a client's or a counterparty's. */
-export function account(view: GameView, id: AccountId): { bank: string; number: string } {
+export function account(view: PageView, id: AccountId): { bank: string; number: string } {
   const own = view.client?.accounts.find((a) => a.id === id);
   if (own) return { bank: own.bank_name, number: own.number };
   const other = view.counterparties.find((c) => c.account === id);

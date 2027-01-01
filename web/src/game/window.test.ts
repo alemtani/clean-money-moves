@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import { windowView } from "./window";
 
 // Clients C and D of the fixture (v1.json) through day 3, with only the fields windowView reads.
 // The alerts are made up: C's opened on day 2 and updated on day 3, D's opened on day 3.
 const totals = (day: number) => ({ day, money_in_home: 0, money_out_home: 0 });
-const status = { state: "playing", day: 3, weekday: "saturday", reports_left: 2 };
 const view = {
-  status,
   counterparties: ["acc_x_booking", "acc_x_s1", "acc_x_s2", "acc_x_r1", "acc_x_b1"].map(
     (account) => ({ account, name: account, number: account, bank_name: "Fixture Bank" }),
   ),
@@ -49,7 +47,7 @@ const view = {
       { client: "D", counterparty: "acc_x_b1", day: 2 },
     ],
   },
-} as unknown as GameView;
+} as unknown as PageView;
 
 describe("windowView", () => {
   const shown = windowView(view, 2);
@@ -94,10 +92,6 @@ describe("windowView", () => {
       ["t17", ["al_1"]],
       ["t18", []],
     ]);
-  });
-
-  it("leaves the game's status alone", () => {
-    expect(shown.status).toBe(status);
   });
 
   it("returns the view itself through today or later", () => {

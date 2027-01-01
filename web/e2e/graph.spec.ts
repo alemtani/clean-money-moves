@@ -192,8 +192,9 @@ test("a counterparty paid and paying sits in the row underneath", async ({ page 
   await page.route(/\/api\/v1\/games\/[^/]+(\/actions)?$/, async (route) => {
     const response = await route.fetch();
     const view = await response.json();
-    const t22 = view.transactions?.find((t: { id: string }) => t.id === "t22");
-    if (t22) view.transactions.push({ ...t22, id: "t22b", minute: 600, to: "acc_x_booking" });
+    const e = view.queue?.find((q: { client: { id: string } }) => q.client.id === "E");
+    const t22 = e?.transactions.find((t: { id: string }) => t.id === "t22");
+    if (t22) e.transactions.push({ ...t22, id: "t22b", minute: 600, to: "acc_x_booking" });
     await route.fulfill({ response, json: view });
   });
   await openAt(page, 3, E);

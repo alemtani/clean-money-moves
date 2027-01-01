@@ -1,12 +1,11 @@
 // The day window: a view-only look at the game through an earlier day (DESIGN.md §2, step 4).
 // It's view state, so it lives in the app, and it cuts only what the server already sent.
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 
 /** The view cut to days 1..n: its transactions, days, daily totals, first appearances, the
  * counterparties in those transactions, and each alert as it stood on day n, with the alerts
- * on each transaction to match. The game's status is left alone. Through the view's last day
- * or later, the view itself. */
-export function windowView(view: GameView, n: number): GameView {
+ * on each transaction to match. Through the view's last day or later, the view itself. */
+export function windowView(view: PageView, n: number): PageView {
   const lastDay = view.facts.days.at(-1)?.day ?? 0;
   if (n >= lastDay) return view;
   const alerts = view.alerts

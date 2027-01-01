@@ -1,4 +1,4 @@
-/** What the server says happened since the player last acted, as it comes. */
+/** How the last day went, in the server's words. */
 export function News({ news }: { news: string[] }) {
   if (news.length === 0) return null;
   return (

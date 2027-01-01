@@ -314,7 +314,7 @@ Moves on A to D never show in the trail, only under the other clients, which lis
 
 Every hidden text in the fixture carries a `[leak:…]` marker: the typology text, the launderer's `why`, the trail's days, the decoy explanations, each client's right reason, the hidden account's name and its bank's name, and the reference of `t36`. The leak test checks:
 
-- No response but the debrief contains `[leak:`. While the game is playing, none contains the launderer's role, `cash_out`, the ID of a transaction or account first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`), any client but the one in front, or an alert that isn't theirs or opens later. On day 3, `al_9` shows none of its day-4 update.
+- No response but the debrief contains `[leak:`. While the game is playing, none contains the launderer's role, `cash_out`, the ID of a transaction or account first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2` before day 4; `acc_x_r3`; `acc_h_u1`), a client who isn't in the day's queue, or an alert that isn't one of theirs or opens later. On day 3, `al_9` shows none of its day-4 update.
 - Only a game that ended on the launderer (caught, or closed them) may say "launderer"; any other ending may say it in its own verdict's words only.
 
 ## Heuristic baselines

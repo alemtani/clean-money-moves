@@ -1,6 +1,19 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./player";
-import { A, client, D, decide, decision, E, heading, openTheGame, playTo, startDay } from "./turns";
+import {
+  A,
+  B,
+  client,
+  D,
+  decide,
+  E,
+  heading,
+  keepTheRest,
+  news,
+  openTheGame,
+  playTo,
+  startDay,
+} from "./turns";
 
 // Leaving and coming back, and a connection that drops, on the fixture.
 
@@ -47,36 +60,47 @@ test("an ended case shows its score on the list, and opens its debrief", async (
   await expect(page.getByText(`It was ${E}.`)).toBeVisible();
 });
 
-test("Try again resubmits the same decision after the connection drops", async ({
-  page,
-}, info) => {
+test("a day that's over is kept and sent again until it gets through", async ({ page }, info) => {
   await openTheGame(page);
-  await startDay(page, 1);
-
-  // Every attempt fails in the network (the client's own retries included) until we let one
-  // through. Each carries the same Idempotency-Key: it's one intent.
+  // Deciding doesn't need the network: nothing is sent until the day is over.
   const keys: string[] = [];
   let online = false;
   await page.route("**/api/v1/games/*/actions", (route) => {
     keys.push(route.request().headers()["idempotency-key"] ?? "");
     return online ? route.continue() : route.abort("internetdisconnected");
   });
-
+  await startDay(page, 1);
   await decide(page, A, "Close");
-  const tryAgain = page.getByRole("button", { name: "Try again" });
-  await expect(tryAgain).toBeVisible({ timeout: 10_000 });
-  await expect(tryAgain).toBeInViewport();
-  await page.screenshot({
-    path: `test-results/screenshots/offline-${info.project.name}.png`,
-    animations: "disabled",
-  });
-  await expect(client(page).getByRole("heading")).toHaveText(A);
+  await keepTheRest(page, [D, B]);
+  expect(keys).toEqual([]);
 
+  await keepTheRest(page, [E]);
+  const tryNow = page.getByRole("button", { name: "Try now" });
+  await expect(page.getByRole("alert")).toContainText("They're saved on this device");
+  await expect(tryNow).toBeEnabled();
+  await shot(page, "offline", info.project.name);
+
+  // It's still there after a reload, and goes by itself once there's a connection.
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("They're saved on this device");
   online = true;
-  await tryAgain.click();
-  await expect(client(page).getByRole("heading")).toHaveText(D);
-  await expect(tryAgain).toHaveCount(0);
-  await expect(decision(page, "Close")).toBeEnabled();
-  expect(keys).toHaveLength(4); // three attempts, then the Try again
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await expect(heading(page)).toHaveText("Day 2 · Friday");
+  await expect(news(page)).toContainText(`You closed ${A}: 1 alert, 1 point.`);
+  // One day, one key, however often it was sent.
+  expect(keys.length).toBeGreaterThan(3);
   expect(new Set(keys).size).toBe(1);
+  // Nothing of it is left on the device.
+  await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).not.toContain("ftml.day");
+});
+
+test("giving up without a connection can be tried again", async ({ page }) => {
+  await openTheGame(page);
+  await page.route("**/actions", (route) => route.abort());
+  await page.getByRole("button", { name: "Give up" }).click();
+  await page.getByRole("button", { name: "Confirm give up" }).click();
+  await expect(page.getByRole("alert")).toContainText("No connection.");
+  await page.unroute("**/actions");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(heading(page)).toHaveText("You gave up");
 });

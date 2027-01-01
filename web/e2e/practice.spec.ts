@@ -1,9 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
-import { begin, closeTheBriefing, coach, followDay1, press, pressLit, step } from "./guide";
+import { begin, closeTheBriefing, coach, decideDay1, followDay1, press, pressLit, step } from "./guide";
 import { A, client, D, decision, E, heading, news } from "./turns";
 
 // Guided practice (DESIGN.md §6.10) on the fixture with guide.json as its guide: day 1 closes A, D
-// and B and keeps E, day 2 keeps E and closes C, and day 3 reports E. The score is EXPECTED.md's,
+// and B and keeps E, day 2 keeps E and closes C, and day 3 reports E and closes A, B and D. The score is EXPECTED.md's,
 // "Guided practice": 599. Its own server and app, on this port.
 test.use({ baseURL: "http://localhost:5174" });
 
@@ -82,11 +82,9 @@ test("walks through practice to the takeaways", async ({ page }, testInfo) => {
   await shot(page, "5-close", project);
   await pressLit(page, "Close");
 
-  // The coach says what it did, then goes on to the next client.
+  // The coach goes on to the next client.
   await onStep(page, "The travel agent", ["decision"]);
   await expect(client(page).getByRole("heading")).toHaveText(D);
-  await expect(news(page)).toHaveText(`You closed ${A}: 1 alert, 1 point.`);
-  await expect(news(page)).toBeInViewport();
   await shot(page, "6-next-client", project);
   await pressLit(page, "Close");
   await onStep(page, "One big payment in", ["decision"]);
@@ -96,6 +94,7 @@ test("walks through practice to the takeaways", async ({ page }, testInfo) => {
   await expectInView(page, "counterparty:A. Pennyworth");
   await pressLit(page, "Keep watching");
 
+  await expect(news(page)).toContainText(`You closed ${A}: 1 alert, 1 point.`);
   await page.getByRole("button", { name: "Start day 2" }).click();
   await onStep(page, "Two more new names", [
     "day:1",
@@ -119,6 +118,11 @@ test("walks through practice to the takeaways", async ({ page }, testInfo) => {
   await onStep(page, "Report the driving school", ["decision"]);
   await shot(page, "8-report", project);
   await pressLit(page, "Report");
+  // The day goes on after the report.
+  for (const title of ["The bakery again", "The rent is due", "A school trip"]) {
+    await onStep(page, title, ["decision"]);
+    await pressLit(page, "Close");
+  }
 
   await expect(heading(page)).toHaveText("You caught the launderer");
   await expect(coach(page)).toHaveCount(0);
@@ -241,28 +245,31 @@ test("on a decision, only its button decides", async ({ page }) => {
   await expect(client(page).getByRole("heading")).toHaveText(E);
 });
 
-test("a refresh starts the client's steps again, and help stays in reach", async ({ page }) => {
+test("a refresh comes back to the client, at their first step, and help stays in reach", async ({ page }) => {
   await start(page);
   await press(page, "Start");
   await press(page, "Look at the alert");
   await page.reload();
   await onStep(page, "One step at a time", []);
+  for (const button of ["Start", "Look at the alert", "See who got it"]) await press(page, button);
+  await pressLit(page, "Close");
+  await page.reload();
+  await onStep(page, "The travel agent", ["decision"]);
 
   await page.getByRole("button", { name: "Help" }).click();
   await expect(page.getByRole("dialog", { name: "Help" })).toBeVisible();
   await page.goBack();
-  await onStep(page, "One step at a time", []);
+  await onStep(page, "The travel agent", ["decision"]);
 });
 
-test("a decision that doesn't get through can be sent again", async ({ page }) => {
+test("a day of practice that doesn't get through can be sent again", async ({ page }) => {
   await start(page);
-  for (const button of ["Start", "Look at the alert", "See who got it"]) await press(page, button);
   await page.route("**/actions", (route) => route.abort());
-  await pressLit(page, "Close");
-  await expect(coach(page).getByRole("alert")).toContainText("No connection.");
+  await decideDay1(page);
+  await expect(page.getByRole("alert")).toContainText("They're saved on this device");
   await page.unroute("**/actions");
-  await press(page, "Try again");
-  await onStep(page, "The travel agent", ["decision"]);
+  await page.getByRole("button", { name: "Try now" }).click();
+  await expect(heading(page)).toHaveText("Day 2 · Friday");
 });
 
 test("practice left between days comes back to the day to start", async ({ page }) => {

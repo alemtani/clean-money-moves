@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AlertView } from "../api/generated/AlertView";
 import type { ClientView } from "../api/generated/ClientView";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { TxnView } from "../api/generated/TxnView";
 import { alertParties, counterpartyList, type CounterpartyRow } from "./counterpartyList";
 
@@ -68,7 +68,7 @@ const view = {
       { client: "Y", counterparty: "k1", day: 3 },
     ],
   },
-} as unknown as GameView;
+} as unknown as PageView;
 
 const list = counterpartyList(view, z, 3);
 const row = (rows: CounterpartyRow[], name: string) => rows.find((r) => r.name === name)!;
@@ -130,7 +130,7 @@ const withK4 = {
     ...view.counterparties,
     { account: "k4", name: "Kay Four", number: "14", bank_name: "Theirs" },
   ],
-} as GameView;
+} as PageView;
 const alertOn = (day: number, counted: string[]) =>
   ({
     updates: [{ day, counted, rationale: { window_from: 1, window_to: day } }],

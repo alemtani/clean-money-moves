@@ -1,17 +1,18 @@
 import { Fragment, useLayoutEffect } from "react";
 import { api } from "../api";
-import type { Decision } from "../api/generated/Decision";
 import type { GameId } from "../api/generated/GameId";
 import type { GameView } from "../api/generated/GameView";
+import { reportedToday } from "../game/day";
+import { DayLine } from "../game/DayLine";
+import { DaySending } from "../game/DaySending";
 import { DayStart } from "../game/DayStart";
 import { DayView } from "../game/DayView";
 import { DecisionBar } from "../game/DecisionBar";
 import { GiveUp } from "../game/GiveUp";
-import { News } from "../game/News";
 import { Practice } from "../game/Practice";
 import { Problems } from "../game/Problems";
 import { Verdict } from "../game/Verdict";
-import { useAction } from "../game/useAction";
+import { useDay } from "../game/useDay";
 import type { Go } from "../route";
 import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
@@ -24,7 +25,8 @@ export function GameScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }) {
   return <Playing view={game.value} onView={game.set} onOpen={onOpen} />;
 }
 
-/** A day to start, the client in front, or the verdict. Each new view starts at its top, afresh. */
+/** A day to start, the client in front, the day being sent, or the verdict. Each starts at its top,
+ * afresh. */
 function Playing({
   view,
   onView,
@@ -34,55 +36,63 @@ function Playing({
   onView: (view: GameView) => void;
   onOpen: Go;
 }) {
-  const action = useAction(view, onView, (r) =>
+  const { day, action, start, decide, giveUp, resend } = useDay(view, onView, (r) =>
     onOpen(r.route, { replace: true, notice: r.notice }),
   );
+  const seen = day?.decisions.length ?? 0;
+  const shown = `${view.version}-${day === null ? "start" : seen}`;
   // Before practice's own effect, which brings a client's first lit part into view.
   useLayoutEffect(() => {
     scrollTo(0, 0);
-  }, [view.version]);
-  const { status, client, version, guide } = view;
+  }, [shown]);
+  const { status, guide } = view;
   const problems = <Problems action={action} />;
   if (status.state === "ended") return <Verdict view={view} status={status} notice={problems} />;
-  const giveUp = guide === null && (
-    <GiveUp onGiveUp={() => action.run({ type: "give_up" })} pending={action.pending} />
-  );
-  if (client === null)
+  const leave = guide === null && <GiveUp onGiveUp={giveUp} pending={action.pending} />;
+  if (day === null)
     return (
       <DayStart
-        key={version}
+        key={shown}
         view={view}
         status={status}
-        onStart={() => action.run({ type: "start_day" })}
-        pending={action.pending}
+        onStart={start}
         problems={problems}
-        giveUp={giveUp}
+        giveUp={leave}
       />
     );
-  const shown = { view, status, client };
-  const onDecide = (decision: Decision) =>
-    action.run({ type: "decide", client: client.id, decision });
+  const front = view.queue[seen];
+  if (front === undefined)
+    return (
+      <DaySending
+        view={view}
+        status={status}
+        stuck={action.problem !== null}
+        pending={action.pending}
+        onResend={resend}
+      />
+    );
+  const reported = reportedToday(day);
+  const page = {
+    view,
+    today: status.day,
+    front,
+    line: <DayLine status={status} waiting={view.queue.length - seen - 1} reported={reported} />,
+  };
   if (guide !== null)
     return (
       <Practice
-        key={version}
-        {...shown}
-        steps={guide}
-        onDecide={onDecide}
-        pending={action.pending}
-        problems={problems}
+        key={shown}
+        {...page}
+        steps={guide.filter((step) => step.client === front.client.id)}
+        onDecide={decide}
       />
     );
   return (
-    <Fragment key={version}>
-      <DayView {...shown} news={<News news={view.news} />} footer={giveUp} />
+    <Fragment key={shown}>
+      <DayView {...page} footer={leave} />
       <div className="dock">
         {problems}
-        <DecisionBar
-          canReport={status.can_report}
-          onDecide={onDecide}
-          pending={action.pending}
-        />
+        <DecisionBar canReport={!reported} onDecide={decide} />
       </div>
     </Fragment>
   );

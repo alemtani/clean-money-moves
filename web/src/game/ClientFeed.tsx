@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ClientView } from "../api/generated/ClientView";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import { formatPayment } from "../format";
 import { singledOut } from "./alerts";
 import { clientTransactions } from "./clients";
@@ -14,7 +14,7 @@ export function ClientFeed({
   client,
   day,
 }: {
-  view: GameView;
+  view: PageView;
   client: ClientView;
   day: number;
 }) {

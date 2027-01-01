@@ -22,8 +22,8 @@ export async function begin(page: Page) {
   await page.getByRole("button", { name: "Start day 1" }).click();
 }
 
-/** Day 1, from its first step to day 2 before it starts. */
-export async function followDay1(page: Page) {
+/** Every step of day 1, to its last decision. */
+export async function decideDay1(page: Page) {
   for (const button of ["Start", "Look at the alert", "See who got it"]) await press(page, button);
   for (const [title, choice] of [
     ["Close the bakery", "Close"],
@@ -34,5 +34,10 @@ export async function followDay1(page: Page) {
     await step(page).filter({ hasText: title }).waitFor();
     await pressLit(page, choice);
   }
+}
+
+/** Day 1, from its first step to day 2 before it starts. */
+export async function followDay1(page: Page) {
+  await decideDay1(page);
   await page.getByRole("button", { name: "Start day 2" }).waitFor();
 }

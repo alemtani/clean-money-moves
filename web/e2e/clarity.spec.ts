@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./player";
-import { client, D, E, heading, openAt, openTheGame, startDay } from "./turns";
+import { A, B, client, D, E, heading, keepTheRest, openAt, openTheGame, startDay } from "./turns";
 import { signInAs, tester } from "./accounts";
 
 // Clarity fixes from the M1 playtest, one test each. Expected values are worked out by hand
@@ -75,8 +75,9 @@ test("P1.6: a game that's gone goes to the case list and says so", async ({ page
   await other.getByRole("button", { name: "Delete and start over" }).click();
   await expect(other.getByRole("dialog", { name: "Briefing" })).toBeVisible();
 
-  // An action on it.
+  // A day on it.
   await startDay(page, 1);
+  await keepTheRest(page, [A, D, B, E]);
   await expect(page.getByRole("heading", { name: "Your cases" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveText("This game no longer exists.");
   await shot(page, "p1-6-gone-on-action", info.project.name);

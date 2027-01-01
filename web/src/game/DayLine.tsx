@@ -5,9 +5,18 @@ import { Term } from "../Term";
 
 export type PlayingStatus = Extract<Status, { state: "playing" }>;
 
-/** The day, how many more clients are waiting and the reports left, kept at the top of the screen.
+/** The day, how many more clients are `waiting` once it has started, and the reports left, kept at the top of the screen.
  * A new one takes the focus, so the keyboard and a screen reader follow the page to its top. */
-export function DayLine({ status }: { status: PlayingStatus }) {
+export function DayLine({
+  status,
+  waiting,
+  reported = false,
+}: {
+  status: PlayingStatus;
+  waiting?: number;
+  /** Whether one of the reports left is used today. */
+  reported?: boolean;
+}) {
   const day = useRef<HTMLHeadingElement>(null);
   useEffect(() => day.current?.focus({ preventScroll: true }), []);
   return (
@@ -15,10 +24,10 @@ export function DayLine({ status }: { status: PlayingStatus }) {
       <h2 ref={day} tabIndex={-1}>
         Day {status.day} · {capitalise(status.weekday)}
       </h2>
-      {status.started && (
-        <span>{status.waiting === 0 ? "Nobody else waiting" : `${status.waiting} more waiting`}</span>
+      {waiting !== undefined && (
+        <span>{waiting === 0 ? "Nobody else waiting" : `${waiting} more waiting`}</span>
       )}
-      <Term word="SAR" text={`${count(status.reports_left, "report")} left`} />
+      <Term word="SAR" text={`${count(status.reports_left - (reported ? 1 : 0), "report")} left`} />
     </div>
   );
 }

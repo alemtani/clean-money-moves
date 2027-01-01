@@ -53,7 +53,8 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 
 - *k* is the only timing number. The game plays days 1 to *k* − 1 and, if the launderer is still free, ends on the morning of day *k*: "the money's gone". Day *k*'s cash-out appears only in the debrief. Outcomes: caught, closed the launderer, out of reports, money gone, gave up.
 - The game starts on day 1, whenever the laundering starts. The false alarms before it are the game: the player has to stay ready without knowing whether the launderer has come up yet.
-- A decision's result shows at once. A report takes effect when it's made, so a right one on day *k* − 1 lands before the cash-out during day *k*, and the verdict screen shows the near miss. A second report waits for the next day even so: two in one day is guessing.
+- A day's decisions go in together, and their results come when the day is over. A report takes effect that day, so a right one on day *k* − 1 lands before the cash-out during day *k*, and the verdict screen shows the near miss. One report a day: two in one day is guessing.
+- The day runs on the player's device: it keeps the decisions and their times until the day is over, then sends them until they get through. A slow or dropped connection never costs the player a decision, and the server never ends a day by itself. The times are trusted as sent.
 
 ## Player tools and display
 

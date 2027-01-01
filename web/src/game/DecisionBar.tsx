@@ -6,12 +6,10 @@ import { DECISION, DECISIONS } from "./decisions";
 export function DecisionBar({
   canReport,
   onDecide,
-  pending,
   asks,
 }: {
   canReport: boolean;
   onDecide: (decision: Decision) => void;
-  pending: boolean;
   asks?: Decision;
 }) {
   const off = (decision: Decision) =>
@@ -24,7 +22,7 @@ export function DecisionBar({
           className={`secondary ${decision}`}
           data-lit={decision === asks ? "decision" : undefined}
           onClick={() => onDecide(decision)}
-          disabled={pending || off(decision)}
+          disabled={off(decision)}
         >
           {DECISION[decision]}
         </button>

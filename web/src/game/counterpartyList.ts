@@ -5,7 +5,7 @@ import type { AccountId } from "../api/generated/AccountId";
 import type { AlertView } from "../api/generated/AlertView";
 import type { ClientView } from "../api/generated/ClientView";
 import type { Currency } from "../api/generated/Currency";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { TxnView } from "../api/generated/TxnView";
 import { accountName } from "../format";
 import { latestUpdate } from "./alerts";
@@ -34,7 +34,7 @@ export type CounterpartyRow = {
 /** The client's counterparties through `day`, most recently active first: those with a payment
  * on `day`, and the rest. The view's transactions come in (day, minute) order. */
 export function counterpartyList(
-  view: GameView,
+  view: PageView,
   client: ClientView,
   day: number,
 ): { today: CounterpartyRow[]; quiet: CounterpartyRow[] } {
@@ -46,7 +46,7 @@ export function counterpartyList(
  * that day, those it first dealt with earlier in the days measured, and those from before them.
  * Everyone first appears on day 1, so nobody is new on it. */
 export function alertParties(
-  view: GameView,
+  view: PageView,
   client: ClientView,
   alert: AlertView,
 ): { today: CounterpartyRow[]; earlier: CounterpartyRow[]; known: CounterpartyRow[] } {
@@ -73,7 +73,7 @@ export function alertParties(
 /** One row per counterparty in `txns`, which come in (day, minute) order: the most recently active
  * first. `isNew` says whether a first appearance on a day makes a counterparty new. */
 function groupRows(
-  view: GameView,
+  view: PageView,
   client: ClientView,
   txns: TxnView[],
   day: number,
@@ -105,7 +105,7 @@ function moved(row: CounterpartyRow): number {
   return row.totals.reduce((sum, t) => sum + t.value, 0);
 }
 
-function named(view: GameView, id: AccountId): { name: string; bank: string } {
+function named(view: PageView, id: AccountId): { name: string; bank: string } {
   return { name: accountName(view, id), bank: account(view, id).bank };
 }
 

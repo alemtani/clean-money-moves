@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./player";
-import { A, B, D, decide, decideOn, E, openAt, openTheGame, startDay } from "./turns";
+import { A, B, C, D, decide, decideOn, E, keepTheRest, openAt, openTheGame, startDay } from "./turns";
 
 // The deterministic debrief (PRD §3.9), after catching the launderer.
 // Expected values are worked out by hand from fixtures/scenarios/fixture/EXPECTED.md and v1.json:
@@ -27,7 +27,7 @@ const everyPayment = (page: Page) =>
 test("the debrief reveals the launderer, the trail and the other clients", async ({
   page,
 }, info) => {
-  // A closed and D and B kept on day 1, then E reported on day 2, with C still waiting.
+  // A closed and D and B kept on day 1, then E reported on day 2, before C.
   await openTheGame(page);
   await startDay(page, 1);
   await decideOn(page, [
@@ -40,6 +40,7 @@ test("the debrief reveals the launderer, the trail and the other clients", async
   await decideOn(page, [
     [D, "Keep watching"],
     [E, "Report"],
+    [C, "Close"],
   ]);
   await page.getByRole("link", { name: "See the debrief" }).click();
   await expect(page.getByText(`It was ${E}.`)).toBeVisible();
@@ -61,12 +62,12 @@ test("the debrief reveals the launderer, the trail and the other clients", async
   );
   await expect(page.getByRole("heading", { name: "Where the money was going" })).toBeVisible();
 
-  // Only those decided on, in the case's order: C never came in, so it isn't mentioned.
+  // Everyone else who came in, in the case's order.
   const others = page.getByRole("list", { name: "The other clients" }).getByRole("listitem");
-  await expect(others).toHaveCount(3);
+  await expect(others).toHaveCount(4);
   await expect(others.nth(0)).toContainText(`${A}You closed them on day 1.`);
   await expect(others.nth(0)).toContainText("The right reason: It pays the same flour mill");
-  await expect(others.nth(2)).toContainText(`${D}You kept watching them on days 1 and 2.`);
+  await expect(others.nth(3)).toContainText(`${D}You kept watching them on days 1 and 2.`);
 
   // The pattern's text is shown on request.
   const typology = page.getByText(/^Gather-scatter: money is gathered/);
@@ -101,6 +102,7 @@ test("a report on the first day with enough evidence is told it was the day", as
 }, info) => {
   await openAt(page, 3, E);
   await decide(page, E, "Report");
+  await keepTheRest(page, [B]);
   await page.getByRole("link", { name: "See the debrief" }).click();
 
   // The fixture's `report_from_day` is 3 (EXPECTED.md, "The debrief's trail").

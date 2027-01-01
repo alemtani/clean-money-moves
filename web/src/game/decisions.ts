@@ -12,17 +12,6 @@ export const DECISION: Record<Decision, string> = {
 
 /** What a tab says when its action was refused as stale (`412`): the game moved on elsewhere. */
 export function staleNotice(action: Action): string {
-  return `This game moved on in another tab. Your "${button(action)}" wasn't applied.`;
-}
-
-/** What the button the player pressed reads. */
-function button(action: Action): string {
-  switch (action.type) {
-    case "start_day":
-      return "Start day";
-    case "decide":
-      return DECISION[action.decision];
-    case "give_up":
-      return "Give up";
-  }
+  const what = action.type === "end_day" ? "What you decided here" : "Giving up";
+  return `This game moved on in another tab. ${what} wasn't applied.`;
 }

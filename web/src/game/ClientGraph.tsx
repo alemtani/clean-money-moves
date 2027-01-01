@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ClientView } from "../api/generated/ClientView";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import { GraphCard, PHONE, useMedia } from "../graph/GraphCard";
 import { FULL, TOUCH } from "../graph/layout";
 import { type GraphSelection, LayeredGraph } from "../graph/LayeredGraph";
@@ -15,7 +15,7 @@ export function ClientGraph({
   client,
   day,
 }: {
-  view: GameView;
+  view: PageView;
   client: ClientView;
   day: number;
 }) {

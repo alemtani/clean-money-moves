@@ -326,17 +326,25 @@ describe("starting a game", () => {
   });
 });
 
+const GIVE_UP: Action = { type: "give_up" };
+const reporting = (client: string): Action => ({
+  type: "end_day",
+  started_at: 1000,
+  decisions: [{ client, decision: "report", at: 2000 }],
+  ended_at: 3000,
+});
+
 describe("actions", () => {
   it("sends If-Match with the view's version and a fresh Idempotency-Key", async () => {
     const { api, calls } = client([{ status: 200, body: view(4) }]);
 
-    const result = await api.submit(api.intend(view(3), { type: "start_day" }));
+    const result = await api.submit(api.intend(view(3), GIVE_UP));
 
     expect(result).toEqual({ kind: "applied", view: view(4) });
     expect(calls[0]).toMatchObject({
       method: "POST",
       path: "/api/v1/games/g-1/actions",
-      body: { type: "start_day" },
+      body: GIVE_UP,
     });
     expect(calls[0]?.headers["if-match"]).toBe('"v3"');
     expect(calls[0]?.headers["idempotency-key"]).toBe("key-1");
@@ -350,8 +358,8 @@ describe("actions", () => {
       { status: 200, body: view(5) },
     ]);
 
-    await api.submit(api.intend(view(3), { type: "start_day" }));
-    await api.submit(api.intend(view(4), { type: "start_day" }));
+    await api.submit(api.intend(view(3), GIVE_UP));
+    await api.submit(api.intend(view(4), GIVE_UP));
 
     expect(calls.map((c) => c.headers["idempotency-key"])).toEqual(["key-1", "key-2"]);
     expect(calls.map((c) => c.headers["if-match"])).toEqual(['"v3"', '"v4"']);
@@ -359,7 +367,7 @@ describe("actions", () => {
 
   it("retries a network failure with the same key and version", async () => {
     const { api, calls } = client(["network-error", "network-error", { status: 200, body: view(4) }]);
-    const report: Action = { type: "decide", client: "D", decision: "report" };
+    const report = reporting("D");
 
     const result = await api.submit(api.intend(view(3), report));
 
@@ -375,7 +383,7 @@ describe("actions", () => {
       ["network-error", "network-error", "network-error", { status: 200, body: view(4) }],
       { retries: 2 },
     );
-    const intent = api.intend(view(3), { type: "start_day" });
+    const intent = api.intend(view(3), GIVE_UP);
 
     await expect(api.submit(intent)).rejects.toBeInstanceOf(NetworkFailure);
     expect(calls).toHaveLength(3);
@@ -392,7 +400,7 @@ describe("actions", () => {
   it("does not retry a server error", async () => {
     const { api, calls } = client([{ status: 500, body: apiError("internal") }]);
 
-    await expect(api.submit(api.intend(view(3), { type: "start_day" }))).rejects.toMatchObject({
+    await expect(api.submit(api.intend(view(3), GIVE_UP))).rejects.toMatchObject({
       status: 500,
       code: "internal",
     });
@@ -404,7 +412,7 @@ describe("actions", () => {
       { status: 412, body: apiError("version_mismatch", { current_view: view(5) }) },
     ]);
 
-    expect(await api.submit(api.intend(view(3), { type: "start_day" }))).toEqual({
+    expect(await api.submit(api.intend(view(3), GIVE_UP))).toEqual({
       kind: "stale",
       view: view(5),
     });
@@ -414,7 +422,7 @@ describe("actions", () => {
     const reason = "only one report can be filed a day";
     const { api } = client([{ status: 422, body: { ...apiError("illegal_action"), message: reason } }]);
 
-    const report: Action = { type: "decide", client: "A", decision: "report" };
+    const report = reporting("A");
     expect(await api.submit(api.intend(view(0), report))).toEqual({ kind: "refused", reason });
   });
 });

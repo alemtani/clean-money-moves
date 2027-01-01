@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DebriefView } from "../api/generated/DebriefView";
 import type { FlowEdge } from "../api/generated/FlowEdge";
 import type { FlowGraph } from "../api/generated/FlowGraph";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { TxnView } from "../api/generated/TxnView";
 import { edgeWidth } from "../graph/layout";
 import { debriefFlow, flowAt, hopColumns } from "./debriefFlow";
@@ -100,7 +100,7 @@ const view = {
       number: a.number,
       bank_name: bank(a.bank),
     })),
-} as unknown as GameView;
+} as unknown as PageView;
 
 const model = debriefFlow(view, debrief);
 const edge = (step: number) => model.input.edges.find((e) => e.step === step);

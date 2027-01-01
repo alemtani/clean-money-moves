@@ -1,5 +1,5 @@
 import type { ClientView } from "../api/generated/ClientView";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import { ClientAlerts } from "./ClientAlerts";
 import { ClientCard } from "./ClientCard";
 import { ClientFeed } from "./ClientFeed";
@@ -15,7 +15,7 @@ export function ClientPage({
   client,
   through,
 }: {
-  view: GameView;
+  view: PageView;
   client: ClientView;
   through: number;
 }) {

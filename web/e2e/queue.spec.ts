@@ -11,14 +11,15 @@ import {
   decision,
   E,
   heading,
+  keepTheRest,
   news,
   openTheGame,
   playTo,
   startDay,
 } from "./turns";
 
-// The queue (DESIGN.md §2, §6.1): one client at a time, a decision on each, its result at once, and
-// every ending. Expected values are worked out by hand from EXPECTED.md ("The queue", "The state
+// The queue (DESIGN.md §2, §6.1): one client at a time, a decision on each, the results when the day
+// is over, and every ending. Expected values are worked out by hand from EXPECTED.md ("The queue", "The state
 // machine on the fixture"): E launders from day 1, the last day of play is 4 and there are two
 // reports. Each ending's words are DESIGN.md §2.2's.
 
@@ -60,18 +61,15 @@ test("a day opens on how many are waiting, and brings them in one at a time", as
   expect(last.y + last.height).toBeLessThanOrEqual(bar.y);
   await shot(page, "3-scrolled", info.project.name);
 
-  // The result shows at once, above the next client, from the top of their page.
+  // The next client shows at once, from the top of their page. The result waits for the day's end.
   await decision(page, "Close").click();
   await expect(client(page).getByRole("heading")).toHaveText(D);
-  await expect(news(page)).toHaveText(`You closed ${A}: 1 alert, 1 point.`);
-  await expect(news(page)).toBeInViewport();
+  await expect(news(page)).toHaveCount(0);
   await expect(page.getByText("2 more waiting")).toBeVisible();
   await expect(heading(page)).toBeFocused();
-  await shot(page, "4-closed", info.project.name);
+  await expect(heading(page)).toBeInViewport();
 
-  await decide(page, D, "Keep watching");
-  await expect(news(page)).toHaveText(`You're keeping watch on ${D}.`);
-  await decide(page, B, "Keep watching");
+  await keepTheRest(page, [D, B]);
   await expect(page.getByText("Nobody else waiting")).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -90,11 +88,12 @@ test("the next day tells who left, and a closed client comes back with a new ale
     [B, "Keep watching"],
     [E, "Keep watching"],
   ]);
-  // B's only alert stopped after day 1.
-  await expect(news(page)).toContainText(`You're keeping watch on ${E}.`);
-  await expect(news(page)).toContainText(
+  // Each result, and who left by themselves: B's only alert stopped after day 1.
+  await expect(news(page).getByRole("paragraph")).toHaveText([
+    `You closed ${A}: 1 alert, 1 point.`,
+    `You're keeping watch on ${D}, ${B} and ${E}.`,
     `${B}'s alerts have stopped, so they're off your desk.`,
-  );
+  ]);
   await expect(page.getByText("3 clients are waiting to see you.")).toBeVisible();
   await shot(page, "5-next-day", info.project.name);
 
@@ -118,29 +117,31 @@ test("the next day tells who left, and a closed client comes back with a new ale
   await shot(page, "6-back-again", info.project.name);
 });
 
-test("a wrong report is told at once, and turns Report off until tomorrow", async ({
+test("a wrong report is told when the day is over, and turns Report off until then", async ({
   page,
 }, info) => {
   await openTheGame(page);
   await startDay(page, 1);
   await expect(decision(page, "Report")).toBeEnabled();
   await decide(page, A, "Report");
-  await expect(news(page)).toHaveText(
-    `You reported ${A}: nothing illegal in what you've seen so far. You have 1 report left.`,
-  );
+  // Nothing says how it went, and the rest of the day goes on.
+  await expect(client(page).getByRole("heading")).toHaveText(D);
+  await expect(news(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "1 report left" })).toBeVisible();
   await expect(decision(page, "Report")).toBeDisabled();
   await expect(page.getByText("One report a day. You can report again tomorrow.")).toBeVisible();
-  await shot(page, "7-wrong-report", info.project.name);
+  await shot(page, "7-reported", info.project.name);
 
-  await decideOn(page, [
-    [D, "Keep watching"],
-    [B, "Keep watching"],
-    [E, "Keep watching"],
-  ]);
+  await keepTheRest(page, [D, B, E]);
+  await expect(news(page).getByRole("paragraph").first()).toHaveText(
+    `You reported ${A}: nothing illegal in what you've seen so far. You have 1 report left.`,
+  );
+  await shot(page, "8-wrong-report", info.project.name);
   await startDay(page, 2);
-  // The second wrong report ends it.
+  await expect(decision(page, "Report")).toBeEnabled();
+  // The second wrong report ends it, once the day is over.
   await decide(page, D, "Report");
+  await keepTheRest(page, [E, C]);
   await expect(heading(page)).toHaveText("You're out of reports");
   await expect(
     page.getByText("Both went to innocent clients, and the launderer got away."),
@@ -148,10 +149,14 @@ test("a wrong report is told at once, and turns Report off until tomorrow", asyn
   await shot(page, "verdict-out-of-reports", info.project.name);
 });
 
-test("caught: a report on the launderer ends the game at once", async ({ page }, info) => {
+test("caught: a report on the launderer ends the game when the day is over", async ({
+  page,
+}, info) => {
   await openTheGame(page);
-  await playTo(page, 1, E);
+  await playTo(page, 2, E);
   await decide(page, E, "Report");
+  // C is behind them.
+  await decide(page, C, "Close");
   await expect(heading(page)).toHaveText("You caught the launderer");
   await expect(page.getByText("Your report went in before the money got away.")).toBeVisible();
   await expect(page.getByRole("group", { name: "Your decision" })).toHaveCount(0);
@@ -177,7 +182,7 @@ test("caught on the last day: the near miss", async ({ page }, info) => {
   await shot(page, "verdict-near-miss", info.project.name);
 });
 
-test("closing the launderer while they launder ends the game at once", async ({ page }, info) => {
+test("closing the launderer while they launder ends the game", async ({ page }, info) => {
   await openTheGame(page);
   await playTo(page, 1, E);
   await decide(page, E, "Close");
@@ -203,7 +208,7 @@ test("money gone: everyone kept to the end", async ({ page }, info) => {
   await expect(page.getByRole("list", { name: "After your last day" })).toContainText("Day 5");
 });
 
-test("giving up asks first, and ends the game on a day started or not", async ({ page }, info) => {
+test("giving up asks first, and ends the game on that day", async ({ page }, info) => {
   await openTheGame(page);
   const giveUp = page.getByRole("button", { name: "Give up" });
   const question = page.getByText("Give up this case? It ends as a loss.");

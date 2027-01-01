@@ -73,7 +73,10 @@ test("the worked example scores 122", async ({ page }, info) => {
     [D, "Keep watching"],
   ]);
   await startDay(page, 4);
-  await decideOn(page, [[E, "Report"]]);
+  await decideOn(page, [
+    [E, "Report"],
+    [D, "Keep watching"],
+  ]);
   await seeTheScore(page);
   await expect(page.getByRole("heading", { name: "Your score: 122" })).toBeVisible();
   await expect(page.locator("tr.yours")).toHaveText("2nd report, day 4100–199Yours");

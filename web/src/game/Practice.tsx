@@ -1,37 +1,32 @@
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import type { ClientView } from "../api/generated/ClientView";
 import type { Decision } from "../api/generated/Decision";
 import type { GameView } from "../api/generated/GameView";
 import type { GuideStep } from "../api/generated/GuideStep";
-import type { PlayingStatus } from "./DayLine";
+import type { QueuedClient } from "../api/generated/QueuedClient";
 import { DayView } from "./DayView";
 import { DecisionBar } from "./DecisionBar";
 import { LitContext, litParts } from "./lit";
-import { News } from "./News";
 
 /** What stays in reach while the page is dimmed: the lit parts, the coach, pop-ups, and the way out
  * and to help. */
 const REACHABLE = "[data-lit], .dock, dialog, .app-bar, .case-line";
 
 /** One client in guided practice (DESIGN.md §6.10), a step at a time: their page with the step's
- * parts lit and the rest dimmed, and the coach at the bottom, who first says what the last decision
- * did. The coach's button or a lit part moves on; the last step lights the decision it asks for. */
+ * parts lit and the rest dimmed, and the coach at the bottom. The coach's button or a lit part moves on; the last step lights the decision it asks for. */
 export function Practice({
   view,
-  status,
-  client,
+  today,
+  front,
+  line,
   steps,
   onDecide,
-  pending,
-  problems,
 }: {
   view: GameView;
-  status: PlayingStatus;
-  client: ClientView;
+  today: number;
+  front: QueuedClient;
+  line: ReactNode;
   steps: GuideStep[];
   onDecide: (decision: Decision) => void;
-  pending: boolean;
-  problems: ReactNode;
 }) {
   const [at, setAt] = useState(0);
   const dock = useRef<HTMLDivElement>(null);
@@ -58,13 +53,12 @@ export function Practice({
   return (
     <LitContext.Provider value={litParts(step)}>
       <div className="practice" onClickCapture={press}>
-        <DayView view={view} status={status} client={client} day={step.through_day} />
+        <DayView view={view} today={today} front={front} line={line} day={step.through_day} />
       </div>
       <div className="dim" />
       <div className="dock" ref={dock}>
         <section className="coach" aria-label="Guided practice">
           <div aria-live="polite">
-            {at === 0 && <News news={view.news} />}
             {steps.length > 1 && (
               <p className="progress">
                 Step {at + 1} of {steps.length}
@@ -76,16 +70,10 @@ export function Practice({
             ))}
             {step.question !== null && <p className="question">{step.question}</p>}
           </div>
-          {problems}
           {step.decision === null && <button onClick={goOn}>{step.button}</button>}
         </section>
         {step.decision !== null && (
-          <DecisionBar
-            canReport={status.can_report}
-            onDecide={onDecide}
-            pending={pending}
-            asks={step.decision}
-          />
+          <DecisionBar canReport onDecide={onDecide} asks={step.decision} />
         )}
       </div>
     </LitContext.Provider>

@@ -6,7 +6,7 @@ import type { AlertUpdateView } from "../api/generated/AlertUpdateView";
 import type { AlertView } from "../api/generated/AlertView";
 import type { ClientId } from "../api/generated/ClientId";
 import type { Currency } from "../api/generated/Currency";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { Rationale } from "../api/generated/Rationale";
 import type { TxnId } from "../api/generated/TxnId";
 import { count, formatShort, formatTime } from "../format";
@@ -58,7 +58,7 @@ export function marker(alert: AlertView, day: number): AlertMarker {
 
 /** The client's alerts in the view, most recently updated first. The sort is stable, so ties
  * keep the server's order: rulebook order, then the order they opened. */
-export function clientAlerts(view: GameView, client: ClientId): AlertView[] {
+export function clientAlerts(view: PageView, client: ClientId): AlertView[] {
   const at = (a: AlertView) => {
     const last = latestUpdate(a);
     return last.day * 1440 + last.minute;
@@ -259,7 +259,7 @@ export type SingledOut = ReadonlyMap<TxnId, AlertView[]>;
 
 /** What the client's alerts opened or updated on `day` single out, as the server lists it, in the
  * view's order. It's what turns red. */
-export function singledOut(view: GameView, client: ClientId, day: number): SingledOut {
+export function singledOut(view: PageView, client: ClientId, day: number): SingledOut {
   const out = new Map<TxnId, AlertView[]>();
   for (const alert of view.alerts.filter((a) => a.client === client)) {
     const update = alert.updates.find((u) => u.day === day);

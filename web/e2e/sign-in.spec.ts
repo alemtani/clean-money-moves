@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { begin, closeTheBriefing, followDay1, step } from "./guide";
+import { A, B, D, E, keepTheRest, startDay } from "./turns";
 
 // Signing in with Google (a stub, google-stub.mjs), the account window and signing out
 // (DESIGN.md §6.3). Every test uses its own Google accounts, since they share a server: the one
@@ -160,7 +161,9 @@ test("a session that ends mid-game leaves a guest, who can sign in again", async
   await caseLine(page, RANKED).getByRole("button", { name: "Start" }).click();
   await closeTheBriefing(page);
   await page.evaluate(() => localStorage.setItem("ftml.playerToken", "expired"));
-  await page.getByRole("button", { name: "Start day 1" }).click();
+  // The server hears of the day, and so says the session is over, when the day is.
+  await startDay(page, 1);
+  await keepTheRest(page, [A, D, B, E]);
   await begin(page);
   await expect(page.getByRole("alert")).toHaveText(
     "Your session has expired, so this game is no longer available.",

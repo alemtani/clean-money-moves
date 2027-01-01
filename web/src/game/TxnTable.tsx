@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import type { Currency } from "../api/generated/Currency";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { TxnId } from "../api/generated/TxnId";
 import type { TxnView } from "../api/generated/TxnView";
 import {
@@ -41,7 +41,7 @@ export function TxnTable({
   laundering,
   singled,
 }: {
-  view: GameView;
+  view: PageView;
   transactions: TxnView[];
   laundering?: ReadonlySet<TxnId>;
   singled?: SingledOut;
@@ -176,7 +176,7 @@ function arrow(sort: FeedSort): string {
 }
 
 /** Who received it, noted when the money stayed with the client. */
-function Recipient({ view, txn }: { view: GameView; txn: TxnView }) {
+function Recipient({ view, txn }: { view: PageView; txn: TxnView }) {
   const note = ownAccountNote(view, txn);
   return (
     <td className="to">

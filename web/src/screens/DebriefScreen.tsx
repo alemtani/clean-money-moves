@@ -2,7 +2,7 @@ import { api } from "../api";
 import { CaseLine } from "../game/CaseLine";
 import type { DebriefView } from "../api/generated/DebriefView";
 import type { GameId } from "../api/generated/GameId";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "../game/pageView";
 import type { Takeaway } from "../api/generated/Takeaway";
 import type { Typology } from "../api/generated/Typology";
 import { DebriefFlow } from "../game/DebriefFlow";
@@ -37,11 +37,15 @@ export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }
   if (value === null) return <main>Loading…</main>;
   const [game, debrief] = value;
   // The launderer's page as the graph and the payments read it: an ended game's view has nobody in
-  // front.
-  const names: GameView = {
-    ...game,
+  // its queue.
+  const names: PageView = {
+    case: game.case,
     client: debrief.launderer,
+    past: [],
+    alerts: [],
     counterparties: debrief.counterparties,
+    transactions: debrief.launderer_transactions,
+    facts: { days: [], daily: [], first_seen: [] },
   };
   return (
     <main>

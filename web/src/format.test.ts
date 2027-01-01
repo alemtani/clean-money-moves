@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GameView } from "./api/generated/GameView";
+import type { PageView } from "./game/pageView";
 import type { TxnView } from "./api/generated/TxnView";
 import {
   accountName,
@@ -61,7 +61,7 @@ describe("accountName", () => {
     counterparties: [
       { account: "acc_x_flour", name: "Millers Flour", number: "3", bank_name: "Northgate" },
     ],
-  } as unknown as GameView;
+  } as unknown as PageView;
 
   it("names the client's own account after the client", () => {
     expect(accountName(view, "acc_d2")).toBe("Fixture Town FC");
@@ -125,7 +125,7 @@ describe("ownAccountNote", () => {
       accounts: [{ id: "acc_c1" }, { id: "acc_c2" }],
     },
     counterparties: [],
-  } as unknown as GameView;
+  } as unknown as PageView;
   const txn = (from: string, to: string) => ({ from, to }) as unknown as TxnView;
 
   it("notes money that stays in the same account, whatever its currency", () => {

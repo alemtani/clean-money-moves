@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ClientView } from "../api/generated/ClientView";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import { clientTransactions, lastDay } from "./clients";
 
 // Fixture accounts and transactions (v1.json), only the fields clientTransactions reads.
@@ -20,7 +20,7 @@ const view = {
     { id: "t29", day: 3, from: "acc_b1", to: "acc_a1" },
     { id: "t31", day: 3, from: "acc_d1", to: "acc_d2" },
   ],
-} as unknown as GameView;
+} as unknown as PageView;
 const ids = (client: string) =>
   clientTransactions(view, clients.find((c) => c.id === client)!).map((t) => t.id);
 
@@ -51,7 +51,7 @@ const fixture: Fixture = JSON.parse(
 const fixtureView = (day: number) =>
   ({
     transactions: fixture.transactions.filter((t) => t.day <= day),
-  }) as unknown as GameView;
+  }) as unknown as PageView;
 const fixtureClients = fixture.clients.map((c) => ({
   id: c.id,
   accounts: fixture.accounts.filter((a) => a.holder.client === c.id).map((a) => account(a.id)),
@@ -83,7 +83,7 @@ describe("lastDay", () => {
     const through = (days: number[]) =>
       ({
         facts: { days: days.map((day) => ({ day, weekday: "thursday" })) },
-      }) as unknown as GameView;
+      }) as unknown as PageView;
     expect(lastDay(through([1, 2, 3]))).toBe(3);
     expect(lastDay(through([1]))).toBe(1);
   });

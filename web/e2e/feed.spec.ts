@@ -82,9 +82,10 @@ test("a busy day folds past eight rows", async ({ page }) => {
   await page.route(/\/api\/v1\/games\/[^/]+(\/actions)?$/, async (route) => {
     const response = await route.fetch();
     const view = await response.json();
-    const t27 = view.transactions?.find((t: { id: string }) => t.id === "t27");
+    const d = view.queue?.find((q: { client: { id: string } }) => q.client.id === "D");
+    const t27 = d?.transactions.find((t: { id: string }) => t.id === "t27");
     for (let i = 0; t27 && i < 10; i++) {
-      view.transactions.push({ ...t27, id: `more${i}`, from: `acc_more${i}`, minute: 1100 + i });
+      d.transactions.push({ ...t27, id: `more${i}`, from: `acc_more${i}`, minute: 1100 + i });
     }
     await route.fulfill({ response, json: view });
   });

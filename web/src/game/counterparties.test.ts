@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ClientView } from "../api/generated/ClientView";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { TxnView } from "../api/generated/TxnView";
 import { edgeWidth } from "../graph/layout";
 import { clientGraph, counterpartyMarks } from "./counterparties";
@@ -98,7 +98,7 @@ const view = (id: string) =>
     facts: {
       first_seen: FIRST_SEEN.map(([client, counterparty, day]) => ({ client, counterparty, day })),
     },
-  }) as unknown as GameView;
+  }) as unknown as PageView;
 const marks = (id: string, day: number) =>
   Object.fromEntries(counterpartyMarks(view(id), client(id), day));
 
@@ -327,7 +327,7 @@ describe("clientGraph, both ways", () => {
     transactions: [txn("u1", 1, "acc_p", "acc_x", 100), txn("u2", 2, "acc_x", "acc_p", 40)],
     alerts: [],
     facts: { first_seen: [{ client: "X", counterparty: "acc_p", day: 1 }] },
-  } as unknown as GameView;
+  } as unknown as PageView;
 
   it("totals repeats in different currencies in the home currency, tagged", () => {
     // u1 $100 (£80) and u3 £100 from P: £180 in all, with a currency foreign to GBP.
@@ -339,7 +339,7 @@ describe("clientGraph, both ways", () => {
       home_received: 100,
     };
     const mixed = { ...both, transactions: [txn("u1", 1, "acc_p", "acc_x", 100), u3] };
-    expect(clientGraph(mixed as GameView, x, 2).input.edges[0]?.label).toEqual([
+    expect(clientGraph(mixed as PageView, x, 2).input.edges[0]?.label).toEqual([
       "2× · £180.00 FX",
       "Wire · d1–2",
     ]);
@@ -350,7 +350,7 @@ describe("clientGraph, both ways", () => {
     const alerts = [
       { client: "X", rule: "round_amounts", updates: [{ day: 3, singled_out: ["u1"] }] },
     ];
-    const g = clientGraph({ ...both, alerts } as unknown as GameView, x, 3);
+    const g = clientGraph({ ...both, alerts } as unknown as PageView, x, 3);
     expect(g.input.edges.map((e) => [e.id, e.tone])).toEqual([
       ["acc_p>acc_x", "alerted-muted"],
       ["acc_x>acc_p", "muted"],

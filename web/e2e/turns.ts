@@ -39,7 +39,7 @@ export async function openTheGame(page: Page) {
   await expect(heading(page)).toHaveText(DAY[1]!);
 }
 
-/** Calls in the day's first client. */
+/** Starts the day, with its first client in front. */
 export async function startDay(page: Page, day: number) {
   await expect(heading(page)).toHaveText(DAY[day]!);
   await page.getByRole("button", { name: `Start day ${day}` }).click();
@@ -53,6 +53,14 @@ export async function decide(page: Page, name: string, choice: Decision) {
 
 export async function decideOn(page: Page, choices: [string, Decision][]) {
   for (const [name, choice] of choices) await decide(page, name, choice);
+}
+
+/** Keeps everyone still waiting, in this order, which ends the day. */
+export async function keepTheRest(page: Page, names: string[]) {
+  await decideOn(
+    page,
+    names.map((name) => [name, "Keep watching"]),
+  );
 }
 
 /** Keeps everyone until `name` is in front on `day`, from day 1 before it starts. */

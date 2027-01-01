@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ClientView } from "../api/generated/ClientView";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { TxnView } from "../api/generated/TxnView";
 import { clientTransactions } from "./clients";
 import {
@@ -125,7 +125,7 @@ const view = (id: string) =>
         day,
       })),
     },
-  }) as unknown as GameView;
+  }) as unknown as PageView;
 const ids = (txns: TxnView[]) => txns.map((t) => t.id);
 
 describe("filterFeed", () => {
