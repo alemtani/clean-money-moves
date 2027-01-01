@@ -51,7 +51,7 @@ The game starts on day 1 and moves **one day at a time**. A day is a queue of cl
 2. Clients whose alerts have all stopped leave the queue. Alerts nobody closed earn nothing.
 3. Clients with a new alert join the back of the queue. The clients kept from the day before stay ahead of them, in the order they came.
 4. If the queue is empty, the game skips to the next day with someone in it.
-5. The player presses start and handles each client in turn. The day ends when everyone in the queue has been seen, or when the clock runs out. Only then does the player hear how the day went.
+5. The player presses start and handles each client in turn. The day ends when everyone in the queue has been seen, or when the clock runs out. Only then does the player hear how a report went.
 
 **The clock is the same length every day, however many clients are waiting.** An analyst has a fixed day, not a fixed time per client, and that's the reason to decide quickly and well. **Default:** two minutes, set in playtests. When it runs out, everyone not yet decided counts as **keep watching**; nothing else is lost. The player's device keeps the clock, so a slow connection never costs a decision made in time. Each day waits for the player to press start, so leaving the app costs at most the day it was left on. Guided practice has no clock.
 
@@ -65,7 +65,7 @@ For the client in front of them, the player picks one:
 - **Close.** "I've seen these alerts, and there's an ordinary explanation." It settles every alert the client has that day. Later updates to those alerts stay quiet. A **new** alert (§3.8) brings the client back, with only what hasn't been settled.
 - **Report (SAR).** "This client is laundering money." It settles the alerts too. At most **one a day** and **two a game**.
 
-The results come together when the day is over. Until then the player decides on the next clients without knowing how a report went, as an analyst does:
+The results come when the day is over, and only a report's is told: the player knows what else they decided, and points wait for the debrief. Until then the player decides on the next clients without knowing how a report went, as an analyst does:
 
 | Decision | Launderer, from the day the laundering starts | Anyone else, or the launderer before that day |
 |---|---|---|

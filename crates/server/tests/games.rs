@@ -70,7 +70,7 @@ async fn starting_a_game_returns_201_with_its_location_etag_and_day_1() {
     let clients = view["queue"].as_array().unwrap().iter();
     let clients: Vec<&Value> = clients.map(|q| &q["client"]["id"]).collect();
     assert_eq!(clients, ["A", "D", "B", "E"]);
-    assert_eq!(view["news"], json!([]));
+    assert_eq!(view["news"], Value::Null);
 }
 
 #[tokio::test]

@@ -90,12 +90,7 @@ async fn ending_a_day_returns_the_next_days_queue_with_the_new_etag() {
     assert_eq!(queue(&view), ["E", "C"]);
     assert_eq!(
         view["news"],
-        json!([
-            "You reported Test Travel: nothing illegal in what you've seen so far. You have 1 report left.",
-            "You closed Test Street Bakery: 1 alert, 1 point.",
-            "You're keeping watch on Robin Testwell and Fixture School of Motoring.",
-            "Robin Testwell's alerts have stopped, so they're off your desk.",
-        ])
+        "You reported Test Travel: nothing illegal in what you've seen so far. You have 1 report left."
     );
     // Reading the game afterwards gives the same view.
     assert_eq!(get_game(&s, &token, &id).await, view);

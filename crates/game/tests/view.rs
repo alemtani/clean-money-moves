@@ -5,10 +5,7 @@
 
 mod common;
 
-use common::{
-    close, edited, end_day, give_up, in_queue, play, play_on, prepared, report, seeing, view,
-    view_on, watch,
-};
+use common::{close, end_day, give_up, in_queue, play, prepared, report, seeing, view, watch};
 use game::view::{
     AccountView, CaseHeader, ClientView, CounterpartyView, QueuedClient, Status, Verdict,
 };
@@ -39,7 +36,7 @@ fn a_new_game_shows_the_day_and_has_everyone_waiting() {
             reports_left: 2,
         }
     );
-    assert!(v.news.is_empty());
+    assert_eq!(v.news, None);
     let past: Vec<String> = v.queue.iter().flat_map(|q| q.past.clone()).collect();
     assert_eq!(past, [""; 0]);
 }
@@ -161,81 +158,24 @@ fn a_client_has_their_kyc_card_and_every_account() {
 // ── News ────────────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn a_new_day_tells_how_the_last_one_went() {
-    // The report first, then each close, then everyone kept together. All three kept are back.
+fn a_new_day_tells_how_yesterdays_report_went_and_nothing_else() {
+    // A is closed and D and E are kept, none of which is news.
     let day_1 = end_day(&[close("A"), watch("D"), report("B"), watch("E")]);
     assert_eq!(
-        view(&[day_1]).news,
-        [
+        view(&[day_1]).news.as_deref(),
+        Some(
             "You reported Robin Testwell: nothing illegal in what you've seen so far. You have 1 \
-             report left.",
-            "You closed Test Street Bakery: 1 alert, 1 point.",
-            "You're keeping watch on Test Travel and Fixture School of Motoring.",
-        ]
+             report left."
+        )
     );
 }
 
 #[test]
-fn it_tells_of_the_last_day_only() {
-    let news = view(&[end_day(&[close("A"), report("D")]), kept()]).news;
-    assert_eq!(
-        news,
-        [
-            "You're keeping watch on Fixture School of Motoring and Testmoor Athletic FC.",
-            "Testmoor Athletic FC's alerts have stopped, so they're off your desk.",
-        ]
-    );
-}
-
-#[test]
-fn a_close_counts_every_alert_it_settles() {
-    // D on day 3: al_2, al_8, al_9 and al_10.
-    let v = view(&[kept(), kept(), end_day(&[watch("A"), close("D")])]);
-    assert_eq!(v.news[0], "You closed Test Travel: 4 alerts, 4 points.");
-}
-
-#[test]
-fn a_new_day_tells_who_left_by_themselves() {
-    // B's alert stopped after day 1.
-    let stopped = "Robin Testwell's alerts have stopped, so they're off your desk.";
-    assert_eq!(view(&[kept()]).news[1..], [stopped]);
-    // Nobody is missed who was closed.
-    let closed = end_day(&[watch("A"), watch("D"), close("B"), watch("E")]);
-    assert!(!view(&[closed]).news.iter().any(|line| line == stopped));
-}
-
-#[test]
-fn several_who_left_are_told_together_and_so_are_days_with_nobody() {
-    // Only A and B's alerts of day 1, and a made-up one of D's on day 4.
-    let quiet = edited(|s| {
-        s.alerts
-            .retain(|a| matches!(a.id.as_str(), "al_1" | "al_3"));
-        let mut later = s.alerts[0].clone();
-        later.id = scenario::AlertId::new("al_later");
-        later.client = ClientId::new("D");
-        later.updates.drain(..3);
-        later.updates.truncate(1);
-        // Counting nothing, it's open only on the day it opens.
-        s.alerts[0].updates.truncate(1);
-        s.alerts[0].updates[0].txns.clear();
-        s.alerts.push(later);
-    });
-    assert_eq!(
-        view_on(&quiet, &play_on(&quiet, &[kept()])).news,
-        [
-            "You're keeping watch on Test Street Bakery and Robin Testwell.",
-            "The alerts on Test Street Bakery and Robin Testwell have stopped, so they're off \
-             your desk.",
-            "Nobody came in on days 2 and 3.",
-        ]
-    );
-}
-
-#[test]
-fn a_case_that_opens_quietly_says_so() {
-    let quiet = edited(|s| s.alerts.retain(|a| a.updates[0].day > 1));
-    let v = view_on(&quiet, &game::Game::start(&quiet));
-    assert_eq!(v.news, ["Nobody came in on day 1."]);
+fn a_day_without_a_report_has_no_news() {
+    assert_eq!(view(&[end_day(&[close("A"), watch("D")])]).news, None);
+    // A report is told once: D's, on day 1, is old news by day 3.
+    let reported = end_day(&[close("A"), report("D")]);
+    assert_eq!(view(&[reported, kept()]).news, None);
 }
 
 // ── The end ─────────────────────────────────────────────────────────────────────────────────
@@ -303,7 +243,7 @@ fn an_ended_game_shows_the_verdict_and_nobody() {
             near_miss: None,
         }
     );
-    assert!(v.news.is_empty() && v.queue.is_empty());
+    assert!(v.news.is_none() && v.queue.is_empty());
 }
 
 #[test]

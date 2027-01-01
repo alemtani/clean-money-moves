@@ -208,7 +208,7 @@ fn sample_view(status: Status) -> GameView {
             briefing: "Find them.".into(),
         },
         status,
-        news: vec!["You closed Test Travel: 1 alert, 1 point.".into()],
+        news: Some("You have 1 report left.".into()),
         queue: vec![sample_queued()],
         guide: Some(vec![sample_step()]),
     }
@@ -333,7 +333,7 @@ fn a_playing_view_has_this_shape() {
                 "weekday": "friday",
                 "reports_left": 1
             },
-            "news": ["You closed Test Travel: 1 alert, 1 point."],
+            "news": "You have 1 report left.",
             "queue": [{
                 "client": sample_client_json(),
                 "past": ["You closed them on day 1."],

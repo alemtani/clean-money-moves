@@ -14,10 +14,9 @@ export type GameView = { game_id: GameId,
  */
 version: number, case: CaseHeader, status: Status, 
 /**
- * How the last day went, in words, in order: the results, who left the queue by themselves, the
- * days nobody came in on. The app shows them as they come.
+ * How the last day's report went, in words. `None` after a day without one.
  */
-news: Array<string>, 
+news: string | null, 
 /**
  * The day's clients, in the order they're seen. Empty once the game has ended.
  */

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { begin, closeTheBriefing, coach, decideDay1, followDay1, press, pressLit, step } from "./guide";
-import { A, client, D, decision, E, heading, news } from "./turns";
+import { A, client, D, decision, E, heading } from "./turns";
 
 // Guided practice (DESIGN.md §6.10) on the fixture with guide.json as its guide: day 1 closes A, D
 // and B and keeps E, day 2 keeps E and closes C, and day 3 reports E and closes A, B and D. The score is EXPECTED.md's,
@@ -94,7 +94,6 @@ test("walks through practice to the takeaways", async ({ page }, testInfo) => {
   await expectInView(page, "counterparty:A. Pennyworth");
   await pressLit(page, "Keep watching");
 
-  await expect(news(page)).toContainText(`You closed ${A}: 1 alert, 1 point.`);
   await page.getByRole("button", { name: "Start day 2" }).click();
   await onStep(page, "Two more new names", [
     "day:1",

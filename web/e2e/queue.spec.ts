@@ -88,13 +88,9 @@ test("the next day tells who left, and a closed client comes back with a new ale
     [B, "Keep watching"],
     [E, "Keep watching"],
   ]);
-  // Each result, and who left by themselves: B's only alert stopped after day 1.
-  await expect(news(page).getByRole("paragraph")).toHaveText([
-    `You closed ${A}: 1 alert, 1 point.`,
-    `You're keeping watch on ${D}, ${B} and ${E}.`,
-    `${B}'s alerts have stopped, so they're off your desk.`,
-  ]);
+  // B's only alert stopped after day 1. A day without a report has no result to tell.
   await expect(page.getByText("3 clients are waiting to see you.")).toBeVisible();
+  await expect(news(page)).toHaveCount(0);
   await shot(page, "5-next-day", info.project.name);
 
   await startDay(page, 2);
@@ -133,7 +129,7 @@ test("a wrong report is told when the day is over, and turns Report off until th
   await shot(page, "7-reported", info.project.name);
 
   await keepTheRest(page, [D, B, E]);
-  await expect(news(page).getByRole("paragraph").first()).toHaveText(
+  await expect(news(page)).toHaveText(
     `You reported ${A}: nothing illegal in what you've seen so far. You have 1 report left.`,
   );
   await shot(page, "8-wrong-report", info.project.name);

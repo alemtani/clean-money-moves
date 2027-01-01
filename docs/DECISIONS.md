@@ -147,7 +147,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - **Track C** (the browser displays, never decides; every rule it shows comes from the view):
   - The app keeps its screen in the URL hash, so a refresh returns to the same screen.
   - The day view shows the client in front of the player: the card and every transaction touching their accounts. The card lists no accounts: those belong in the columns of the table of every payment.
-  - The three decisions stay at the bottom of the screen: Close, Keep watching (EDD) and Report (a SAR). Each brings in the next client at once; the day's results show above the next day.
+  - The three decisions stay at the bottom of the screen: Close, Keep watching (EDD) and Report (a SAR). Each brings in the next client at once; how the day's report went shows above the next day, and nothing else does.
   - An ended game shows its verdict screen in place of the day view. The debrief has its own route.
   - Give up, after its confirm, also lands on the verdict screen, not straight on the debrief (DESIGN.md §3, functional 5): it says so like every other ending.
   - The transaction table shows the latest day first, each day in time order.

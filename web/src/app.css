@@ -535,7 +535,7 @@ main.with-dock {
   background: #1d1410;
   border-radius: 0;
 }
-/* What the last decision did, and what happened since. */
+/* How the last report went. */
 .news {
   margin: 12px 0;
   padding: 10px 14px;
@@ -543,9 +543,6 @@ main.with-dock {
   border: 1px solid rgba(46, 230, 197, 0.25);
   border-left: 3px solid var(--accent);
   border-radius: 4px;
-}
-.news p {
-  margin: 0;
 }
 .past {
   margin: 12px 0 0;
@@ -1587,9 +1584,6 @@ button.unfold {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
-}
-.coach .news {
-  margin: 0 0 10px;
 }
 .coach .question {
   font-weight: 700;

@@ -9,7 +9,6 @@ import {
   E,
   heading,
   keepTheRest,
-  news,
   openTheGame,
   playTo,
   startDay,
@@ -86,7 +85,8 @@ test("a day that's over is kept and sent again until it gets through", async ({ 
   online = true;
   await page.evaluate(() => dispatchEvent(new Event("online")));
   await expect(heading(page)).toHaveText("Day 2 · Friday");
-  await expect(news(page)).toContainText(`You closed ${A}: 1 alert, 1 point.`);
+  // A was closed.
+  await expect(page.getByText("3 clients are waiting to see you.")).toBeVisible();
   // One day, one key, however often it was sent.
   expect(keys.length).toBeGreaterThan(3);
   expect(new Set(keys).size).toBe(1);

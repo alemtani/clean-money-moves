@@ -23,9 +23,8 @@ pub struct GameView {
     pub version: u32,
     pub case: CaseHeader,
     pub status: Status,
-    /// How the last day went, in words, in order: the results, who left the queue by themselves, the
-    /// days nobody came in on. The app shows them as they come.
-    pub news: Vec<String>,
+    /// How the last day's report went, in words. `None` after a day without one.
+    pub news: Option<String>,
     /// The day's clients, in the order they're seen. Empty once the game has ended.
     pub queue: Vec<QueuedClient>,
     /// The day's steps in guided practice, in order, each on one client in the queue. `None` in a

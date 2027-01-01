@@ -17,7 +17,7 @@ Scenario 28 is guided practice, so its answer may be shown here. Redd Driving Sc
 |---|---|---|---|
 | 1 | **Pick a case** | A list of cases: story title, bank and country. Nothing that hints at the typology or the answer. A case already played shows "Resume" or "See debrief" instead of "Start". | |
 | 2 | **Start** | The story and a Start button; the rest is explained just in time (PRD §3.10). | |
-| 3 | **A day opens** | How yesterday went: each close and report with its result, who is being watched, clients whose alerts stopped, days skipped. Then the day, how many clients are waiting, and a button to start it. | Day 1: 3 clients waiting. |
+| 3 | **A day opens** | How yesterday's report went, if there was one. Then the day, how many clients are waiting, and a button to start it. | Day 1: 3 clients waiting. |
 | 4 | **One client** | The day, the clock and how many more are waiting stay on top. Then the KYC card, the unsettled alerts, who moved money that day and the counterparty graph, with a button per day to look back; the table of every payment is folded. The three decisions stay in reach at the bottom. | Flight Centra: more money in than its card expects. |
 | 5 | **Decide** | **Close**, **Keep watching** or **Report**, and the next client is there at once. Results come when the day is over. | Close Flight Centra. |
 | 6 | **They come back** | A closed client is quiet until a new alert. Then they rejoin the queue with only the new alerts, and a line saying when they were closed. | Day 2: Flight Centra is back, with a new alert on many first-time senders. |
@@ -314,7 +314,7 @@ A game is a resource created under its scenario, so starting one is a `POST` to 
 What `GET /games/{id}` and every action return: everything the player can see now, whole, so there are no partial updates to get out of sync.
 
 - **Status:** `playing` with the day and the reports left; or `ended` with the outcome and the verdict's words (§2.2).
-- **What just happened,** in words the server chooses: the result of each close and report of the last day, who is being watched, clients whose alerts stopped, days skipped. The app shows them as they come.
+- **What just happened,** in words the server chooses: how the last day's report went. After a day without one there's nothing to say.
 - **The day's queue,** in order, each client with what follows. The screen shows one at a time, and before the day starts only how many: reading ahead takes changing the app, which is trusted like the clock.
 - **The client:** name, KYC card (individual or business, category, number of accounts, expected activity), accounts, and what the player decided on them before, with the days.
 - **That client's unsettled alerts, as each stood at the end of day *d*:** rule, window, the transactions in it through day *d*, the rationale's measured numbers against the threshold, what the KYC card expects where the rule measures against it, the time of its last update, and "new" or "updated" (PRD §3.8). An update on a later day isn't in the view, not even as a marker. The scenario file holds each alert as its updates, computed at build by the rulebook version the file names. Each update in the view also lists the transactions its numbers count (`counted`) and which of them it singles out (`singled_out`, PRD §3.8). A funnel's rationale says how many of its first-timers were first seen on the update's day (`new_today`). All three are worked out from the rule and the client's transactions, not stored in the file.
