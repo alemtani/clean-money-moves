@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { testerEmails } from "./e2e/accounts";
 
-// The real Rust server on the fixture with a fresh SQLite file, behind the Vite dev server's
-// proxy (DECISIONS.md, track C). Players sign in with a stub of Google (e2e/google-stub.mjs).
+// The real Rust server on the fixture with a fresh SQLite file, behind the proxy of Vite's
+// preview of the built app (DECISIONS.md, track C). Players sign in with a stub of Google (e2e/google-stub.mjs).
 const apiPort = "8787";
 const googlePort = "8789";
 const webPort = "5173";
@@ -53,9 +53,13 @@ const server = (port: string, scenarios: string, database: string) => ({
   reuseExistingServer: false,
 });
 
-/** The app on the server at `apiPort`. */
+/** The built app, as it ships, on the server at `apiPort`. The dev server's StrictMode runs effects
+ * twice, which can hide one that runs in the wrong order. */
 const app = (port: string, apiPort: string) => ({
-  command: `npx vite --port ${port} --strictPort`,
+  command: [
+    `npx vite build --outDir ${join(temp, port)} --emptyOutDir`,
+    `npx vite preview --outDir ${join(temp, port)} --port ${port} --strictPort`,
+  ].join(" && "),
   env: {
     API_PORT: apiPort,
     VITE_GOOGLE_CLIENT_ID: "e2e-app",

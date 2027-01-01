@@ -92,6 +92,7 @@ test("walks through practice to the takeaways", async ({ page }, testInfo) => {
   await onStep(page, "One big payment in", ["decision"]);
   await pressLit(page, "Close");
   await onStep(page, "A new name", ["counterparty:A. Pennyworth", "decision"]);
+  // Their first step lights a part: the page opens on it, not at its top.
   await expectInView(page, "counterparty:A. Pennyworth");
   await pressLit(page, "Keep watching");
 

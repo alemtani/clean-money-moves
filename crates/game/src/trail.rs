@@ -60,7 +60,7 @@ pub(crate) fn others(scenario: &Scenario, turns: &[Turn]) -> Vec<OtherClient> {
         .map(|client| OtherClient {
             client: client.id.clone(),
             name: client.name.clone(),
-            you: past(&client.id, turns, Day::MAX),
+            you: past(&client.id, turns),
             right_reason: right_reason(scenario, &client.id),
         })
         .collect()
@@ -141,13 +141,15 @@ fn move_on_launderer(prepared: &Prepared, ending: &Ending, day: Day) -> String {
     let launderer = &scenario.answer.launderer;
     let name = client_name(scenario, launderer);
     let laundering = scenario.is_laundering(launderer, day);
-    let mut theirs = ending.turns.iter().filter(|t| t.client == *launderer);
-    let decided = theirs.clone().find(|t| t.day == day).map(|t| t.decision);
+    let decided_on = |day| {
+        let mut theirs = ending.turns.iter().filter(|t| t.client == *launderer);
+        theirs.find(|t| t.day == day).map(|t| t.decision)
+    };
     let waiting = || {
         let queue = prepared.queue().queue(day, ending.turns);
         queue.contains(&launderer)
     };
-    match decided {
+    match decided_on(day) {
         Some(Decision::Watch) => "You kept watching.".into(),
         Some(Decision::Report) if laundering => format!("You reported {name}. Caught."),
         Some(Decision::Close) if laundering => {
@@ -159,7 +161,7 @@ fn move_on_launderer(prepared: &Prepared, ending: &Ending, day: Day) -> String {
         Some(Decision::Close) => format!("You closed {name}. There was nothing to find yet."),
         // The game ended before the player got to them.
         None if waiting() => "They were still waiting to be seen.".into(),
-        None if theirs.any(|t| t.day < day) => "They weren't on your desk.".into(),
+        None if (1..day).any(|d| decided_on(d).is_some()) => "They weren't on your desk.".into(),
         None => "You hadn't met them yet.".into(),
     }
 }

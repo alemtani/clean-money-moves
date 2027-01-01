@@ -83,13 +83,13 @@ fn gone(prepared: &Prepared, turns: &[Turn], last_day: Day, today: Day) -> Optio
     }
 }
 
-/// What the player decided on `client` on the days before `before`, a line for each kind of
+/// What the player decided on `client`, a line for each kind of
 /// decision: e.g. "You closed them on day 1."
-pub(crate) fn past(client: &ClientId, turns: &[Turn], before: Day) -> Vec<String> {
+pub(crate) fn past(client: &ClientId, turns: &[Turn]) -> Vec<String> {
     let on = |decision| -> Vec<Day> {
         turns
             .iter()
-            .filter(|t| t.client == *client && t.decision == decision && t.day < before)
+            .filter(|t| t.client == *client && t.decision == decision)
             .map(|t| t.day)
             .collect()
     };

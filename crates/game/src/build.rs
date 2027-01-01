@@ -91,7 +91,7 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, version: u32, game: &Ga
         status: status(prepared, game, &facts),
         news: news(prepared, game),
         client: front.and_then(|id| prepared.client(id)),
-        past: front.map_or_else(Vec::new, |id| past(id, turns, day)),
+        past: front.map_or_else(Vec::new, |id| past(id, turns)),
         alerts,
         counterparties,
         transactions,

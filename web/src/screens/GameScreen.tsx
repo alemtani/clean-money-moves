@@ -1,4 +1,4 @@
-import { Fragment, useEffect } from "react";
+import { Fragment, useLayoutEffect } from "react";
 import { api } from "../api";
 import type { Decision } from "../api/generated/Decision";
 import type { GameId } from "../api/generated/GameId";
@@ -37,7 +37,8 @@ function Playing({
   const action = useAction(view, onView, (r) =>
     onOpen(r.route, { replace: true, notice: r.notice }),
   );
-  useEffect(() => {
+  // Before practice's own effect, which brings a client's first lit part into view.
+  useLayoutEffect(() => {
     scrollTo(0, 0);
   }, [view.version]);
   const { status, client, version, guide } = view;
