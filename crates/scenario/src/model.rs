@@ -1,4 +1,4 @@
-//! The scenario file format, version 7 (DESIGN.md §6.9, DECISIONS.md "Contract (M0)").
+//! The scenario file format, version 8 (DESIGN.md §6.9, DECISIONS.md "Contract (M0)").
 //!
 //! Everything hidden from the player lives in [`AnswerKey`]. Transactions, clients and accounts
 //! carry no label, role or cash-out field, so code that builds a player view can't reach hidden
@@ -9,12 +9,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// A game day, starting at 1. Day 1 is history: see [`Scenario::opening_day`].
-pub type Day = u8;
+use crate::queue::Decision;
 
-/// No game opens before the end of day 2 (PRD §3.2): day 1 alone gives nothing to compare
-/// against.
-const EARLIEST_OPENING_DAY: Day = 2;
+/// A game day, starting at 1.
+pub type Day = u8;
 
 /// Minutes since midnight, 0..1440, after the scenario's time-of-day warp (DESIGN.md §5.3).
 pub type Minute = u16;
@@ -225,10 +223,6 @@ pub struct Client {
     pub category: Option<String>,
     /// One line for the client card.
     pub description: String,
-    /// A rumour about the client, in the older files that games are pinned to. The game never
-    /// shows it; only the equal-suspicion check still reads it, to verify those files' results.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub word_on_street: Option<String>,
     /// The activity the client declared at onboarding: the baseline the player compares the
     /// transactions against (PRD §3.7).
     pub expected: ExpectedActivity,
@@ -383,8 +377,8 @@ pub struct AnswerKey {
     /// The first day with enough evidence to report the launderer, set by the case's author.
     pub report_from_day: Day,
     pub decoys: Vec<Decoy>,
-    /// Each client's reason criteria, model answer and sample reasons.
-    pub reasons: Vec<ReasonCriteria>,
+    /// Each client's right reason, for the debrief.
+    pub right_reasons: Vec<RightReason>,
     /// The fixed path through the case, in guided practice. A ranked case has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guide: Option<Guide>,
@@ -394,7 +388,7 @@ pub struct AnswerKey {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Guide {
-    /// One entry a day, from the opening day to the day of the report.
+    /// One entry for each day with a queue, from the first to the day of the report.
     pub days: Vec<GuideDay>,
     /// What to remember, shown after the debrief.
     pub takeaways: Vec<Takeaway>,
@@ -404,7 +398,7 @@ pub struct Guide {
 #[serde(deny_unknown_fields)]
 pub struct GuideDay {
     pub day: Day,
-    /// In order. Moving on from the last one ends the day.
+    /// In order, client by client as the queue brings them.
     pub steps: Vec<GuideStep>,
 }
 
@@ -413,9 +407,8 @@ pub struct GuideDay {
 #[serde(deny_unknown_fields)]
 #[ts(export)]
 pub struct GuideStep {
-    /// Whose tab is open. `None` leaves the page as it is.
-    #[serde(default)]
-    pub client: Option<ClientId>,
+    /// The client in front of the player.
+    pub client: ClientId,
     /// The day the page shows: today, or an earlier one to look back at.
     pub through_day: Day,
     /// The parts of the page lit up. The rest is dimmed. A step with a `decision` lights that too.
@@ -427,9 +420,9 @@ pub struct GuideStep {
     /// A question to pause on.
     #[serde(default)]
     pub question: Option<String>,
-    /// The decision this step makes on `client`.
+    /// The decision this step asks for, which brings up the next client.
     #[serde(default)]
-    pub decision: Option<GuideDecision>,
+    pub decision: Option<Decision>,
     /// What the button that moves on reads.
     pub button: String,
 }
@@ -452,31 +445,6 @@ pub enum Light {
     Totals {},
     /// The counterparty graph.
     Graph {},
-}
-
-/// What a step decides on its client.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-#[ts(export)]
-pub enum GuideDecision {
-    /// Keep watching.
-    Edd {},
-    Close {
-        reason: String,
-    },
-    Sar {
-        reason: String,
-    },
-}
-
-impl GuideDecision {
-    /// The reason a close or a report gives.
-    pub fn reason(&self) -> Option<&str> {
-        match self {
-            GuideDecision::Edd {} => None,
-            GuideDecision::Close { reason } | GuideDecision::Sar { reason } => Some(reason),
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -523,37 +491,12 @@ pub struct Decoy {
     pub explanation: String,
 }
 
-/// The longest reason a player can give, in characters (DESIGN.md §4).
-pub const MAX_REASON_CHARS: usize = 500;
-
-/// What a right reason for one client's right decision says (PRD §3.3): Jev grades a player's
-/// reason against `criteria` and `misconceptions` (DESIGN.md §6.7). The right decision is a SAR
-/// for the launderer and a close for anyone else.
+/// Why the right decision on a client is right: a report for the launderer, a close for anyone else.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ReasonCriteria {
+pub struct RightReason {
     pub client: ClientId,
-    /// What a right reason meets.
-    pub criteria: Vec<String>,
-    /// What a right reason must not rest on.
-    pub misconceptions: Vec<String>,
-    /// The reason the debrief shows as right.
-    pub model_answer: String,
-    pub samples: SampleReasons,
-}
-
-/// Reasons written to test the criteria: the reason-grading check sends each to Jev as the game
-/// would (PRD §6). Right and short right ones must be graded right, every other one not.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SampleReasons {
-    pub right: Vec<String>,
-    /// Right, in a few words.
-    pub short_right: Vec<String>,
-    /// Resting on one of the client's misconceptions.
-    pub misconception: Vec<String>,
-    pub vague: Vec<String>,
-    pub wrong: Vec<String>,
+    pub text: String,
 }
 
 impl Scenario {
@@ -565,19 +508,21 @@ impl Scenario {
         self.accounts.iter().find(|a| &a.id == id)
     }
 
-    /// The day the game opens at the end of, and the first the player decides on: the day of the
-    /// first laundering transaction, and never before [`EARLIEST_OPENING_DAY`] (PRD §3.2). A case
-    /// that opened with no laundering yet would only ask the player to wait. The reason a case
-    /// opens when it does is hidden information.
-    pub fn opening_day(&self) -> Day {
+    /// The day of the launderer's first laundering transaction: from then on a close or a report on
+    /// them ends the game (PRD §3.3). Hidden information, like the labels it comes from. `None` only
+    /// with no such transaction in the file, which lint refuses.
+    pub fn laundering_starts(&self) -> Option<Day> {
         let laundering = &self.answer.laundering_txns;
         self.transactions
             .iter()
             .filter(|t| laundering.contains(&t.id))
             .map(|t| t.day)
             .min()
-            .unwrap_or(EARLIEST_OPENING_DAY)
-            .max(EARLIEST_OPENING_DAY)
+    }
+
+    /// Whether `client` is laundering on `day`.
+    pub fn is_laundering(&self, client: &ClientId, day: Day) -> bool {
+        *client == self.answer.launderer && self.laundering_starts().is_some_and(|s| s <= day)
     }
 
     /// Whether this version is guided practice. Ask it of a case's newest version: a game can be
@@ -593,8 +538,10 @@ impl Scenario {
         Some(today.map_or(&[], |d| &d.steps))
     }
 
-    /// A client's reason criteria.
-    pub fn reasons(&self, id: &ClientId) -> Option<&ReasonCriteria> {
-        self.answer.reasons.iter().find(|r| &r.client == id)
+    /// The answer key's reason for the right decision on `id`.
+    pub fn right_reason(&self, id: &ClientId) -> Option<&str> {
+        let reasons = &self.answer.right_reasons;
+        let reason = reasons.iter().find(|r| &r.client == id)?;
+        Some(&reason.text)
     }
 }

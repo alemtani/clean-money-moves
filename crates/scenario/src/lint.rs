@@ -19,7 +19,6 @@ use crate::model::{
     Account, AccountId, Alert, AlertId, AlertRule, AlertUpdate, BankId, ClientId, Currency, Day,
     Holder, Minute, Scenario, Txn, TxnId,
 };
-use crate::model::{MAX_REASON_CHARS, ReasonCriteria, SampleReasons};
 use crate::money::approx_eq;
 
 /// An ID of any kind, for problems about IDs.
@@ -66,11 +65,6 @@ pub enum Problem {
     BadUsdRate(Currency),
     #[error("max_sars is 0")]
     NoSars,
-    #[error(
-        "no day to decide on: the game opens on day {opening_day}, not before the cash-out day \
-         {cash_out_day}"
-    )]
-    NoWinningSarDay { opening_day: Day, cash_out_day: Day },
     #[error("cash-out transaction {0} isn't labelled laundering")]
     CashOutNotLaundering(TxnId),
     #[error("cash-out transaction {txn} is on day {day}, not the cash-out day {cash_out_day}")]
@@ -125,38 +119,29 @@ pub enum Problem {
     )]
     LaundererLeavesQueue(Day),
     #[error(
-        "report_from_day is day {day}, outside the days the player can report on, {opening_day} to \
-         {last_day}"
+        "report_from_day is day {day}, outside the days the launderer can be reported, {first_day} \
+         to {last_day}"
     )]
     ReportDayOutsidePlay {
         day: Day,
-        opening_day: Day,
+        first_day: Day,
         last_day: Day,
     },
     #[error("the walkthrough has no step for day {0}")]
     NoWalkthroughStep(Day),
     #[error("the walkthrough's step for day {0} is out of order or repeated")]
     WalkthroughOutOfOrder(Day),
-    #[error("client {0} has no reason criteria")]
-    NoReasonCriteria(ClientId),
-    #[error("client {0}'s reason criteria are listed twice")]
-    DuplicateReasonCriteria(ClientId),
-    #[error("client {0}'s reason criteria have no criterion")]
-    NoCriteria(ClientId),
-    #[error("client {0}'s reason criteria have no misconception")]
-    NoMisconceptions(ClientId),
-    #[error("client {0} has no {1} sample reason")]
-    NoSamples(ClientId, &'static str),
-    #[error("a {1} sample reason for client {0} is longer than {MAX_REASON_CHARS} characters")]
-    SampleTooLong(ClientId, &'static str),
+    #[error("client {0} has no right reason")]
+    NoRightReason(ClientId),
+    #[error("client {0}'s right reason is listed twice")]
+    DuplicateRightReason(ClientId),
     #[error(
-        "the guide's days must run from the opening day without a gap: day {0} is out of place"
+        "the guide's days must be the days with a queue, one after the other, before the money is \
+         gone: day {0} is out of place"
     )]
     GuideDayOutOfPlace(Day),
-    #[error("the guide's day {0} has no steps")]
-    GuideDayEmpty(Day),
-    #[error("the guide goes on to day {0}, when the money is gone")]
-    GuideDayTooLate(Day),
+    #[error("the guide's day {0} ends with someone still waiting")]
+    GuideDayUnfinished(Day),
     #[error("the guide leaves the player with no takeaways")]
     NoTakeaways,
     #[error("the guide's last day doesn't report the launderer")]
@@ -173,10 +158,8 @@ pub enum Problem {
 /// What's wrong with one step of a guide.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum GuideProblem {
-    #[error("client {0} isn't open")]
-    ClientNotOpen(ClientId),
-    #[error("it lights or decides on a client, but names none")]
-    NoClient,
+    #[error("client {0} isn't the one in front of the player")]
+    NotInFront(ClientId),
     #[error("it shows or lights day {0}, which hasn't come")]
     DayNotReached(Day),
     #[error("the client has no {0:?} alert by the day shown")]
@@ -185,10 +168,8 @@ pub enum GuideProblem {
     NoCounterparty(String),
     #[error("{0:?} isn't in the alert lit with it")]
     NotInAlert(String),
-    #[error("it reports a client who isn't the launderer, or closes the one who is")]
+    #[error("it reports a client who isn't laundering yet, or closes the one who is")]
     WrongDecision,
-    #[error("its reason isn't one of the client's right samples, so Jev never checked it")]
-    ReasonNotChecked,
     #[error("it says who the launderer is, or uses the word")]
     NamesLaunderer,
 }
@@ -211,7 +192,7 @@ const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
     days_and_minutes,
     amounts,
     usd_rates,
-    rules_leave_a_winning_day,
+    reports_to_file,
     decoys,
     cash_out,
     transactions_touch_a_client,
@@ -224,7 +205,7 @@ const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
     alert_on_every_laundering_day,
     new_alert_as_laundering_starts,
     launderer_stays_in_queue,
-    reason_criteria,
+    right_reasons,
     trail,
     guide,
 ];
@@ -365,9 +346,9 @@ fn references(s: &Scenario, all_accounts: &[&Account]) -> Vec<Ref> {
     );
     refs.extend(
         s.answer
-            .reasons
+            .right_reasons
             .iter()
-            .map(|c| r("reason criteria", Id::Client(c.client.clone()))),
+            .map(|c| r("right reason", Id::Client(c.client.clone()))),
     );
     refs.push(r("cash_out_txn", Id::Txn(s.answer.cash_out_txn.clone())));
     refs
@@ -500,15 +481,9 @@ fn usd_rates(ctx: &Ctx) -> Vec<Problem> {
 
 // ── Rules, decoys and the cash-out ──────────────────────────────────────────────────────────
 
-/// At least one SAR, and at least one winning SAR day (the opening day to k − 1).
-fn rules_leave_a_winning_day(ctx: &Ctx) -> Vec<Problem> {
-    let mut p = unless(ctx.s.rules.max_sars > 0, || Problem::NoSars);
-    let opening_day = ctx.s.opening_day();
-    p.extend(unless(opening_day < ctx.k, || Problem::NoWinningSarDay {
-        opening_day,
-        cash_out_day: ctx.k,
-    }));
-    p
+/// The player has a report to catch the launderer with.
+fn reports_to_file(ctx: &Ctx) -> Vec<Problem> {
+    unless(ctx.s.rules.max_sars > 0, || Problem::NoSars)
 }
 
 fn decoys(ctx: &Ctx) -> Vec<Problem> {
@@ -622,8 +597,8 @@ fn text_present(ctx: &Ctx) -> Vec<Problem> {
         texts.push((what("misconception"), &d.misconception));
         texts.push((what("explanation"), &d.explanation));
     }
-    for r in &s.answer.reasons {
-        texts.extend(reason_texts(r));
+    for r in &s.answer.right_reasons {
+        texts.push((format!("client {}'s right reason", r.client), &r.text));
     }
     texts
         .into_iter()
@@ -632,54 +607,24 @@ fn text_present(ctx: &Ctx) -> Vec<Problem> {
         .collect()
 }
 
-/// A client's reason criteria's text, each named for a problem, e.g. "client A's criterion 2".
-fn reason_texts<'a>(r: &'a ReasonCriteria) -> Vec<(String, &'a str)> {
-    let what = |field: &str| format!("client {}'s {field}", r.client);
-    let mut texts = vec![(what("model answer"), r.model_answer.as_str())];
-    let numbered = |field: &str, list: &'a [String]| numbered(&r.client, field, list);
-    texts.extend(numbered("criterion", &r.criteria));
-    texts.extend(numbered("misconception", &r.misconceptions));
-    for (kind, samples) in sample_kinds(&r.samples) {
-        texts.extend(numbered(&format!("{kind} sample"), samples));
-    }
-    texts
-}
-
-/// Each text in `list`, named by its field and its place from 1.
-fn numbered<'a>(client: &ClientId, field: &str, list: &'a [String]) -> Vec<(String, &'a str)> {
-    let name = |i: usize| format!("client {client}'s {field} {}", i + 1);
-    list.iter()
-        .enumerate()
-        .map(|(i, t)| (name(i), t.as_str()))
-        .collect()
-}
-
-/// Each kind of sample reason, by its name in problems.
-fn sample_kinds(s: &SampleReasons) -> [(&'static str, &[String]); 5] {
-    [
-        ("right", &s.right),
-        ("short right", &s.short_right),
-        ("misconception", &s.misconception),
-        ("vague", &s.vague),
-        ("wrong", &s.wrong),
-    ]
-}
-
-/// What the debrief's trail needs: a day in play marked as the first to report on,
-/// and one walkthrough step for every day from the opening day to the cash-out, in day order.
-/// Steps for the days before it are optional.
+/// What the debrief's trail needs: a day the launderer can be reported on, marked as the first with
+/// enough evidence, and one walkthrough step for every day from the start of the laundering to the
+/// cash-out, in day order. Steps for the days before it are optional.
 fn trail(ctx: &Ctx) -> Vec<Problem> {
-    let s = ctx.s;
-    let opening_day = s.opening_day();
-    let in_play = opening_day..ctx.k;
-    let day = s.answer.report_from_day;
+    // Without one, `laundering_before_cash_out` says so.
+    let Some(&first_day) = ctx.laundering_days.first() else {
+        return Vec::new();
+    };
+    let answer = &ctx.s.answer;
+    let day = answer.report_from_day;
+    let in_play = first_day..ctx.k;
     let mut p = unless(in_play.contains(&day), || Problem::ReportDayOutsidePlay {
         day,
-        opening_day,
-        last_day: ctx.k.saturating_sub(1),
+        first_day,
+        last_day: ctx.k - 1,
     });
-    let days: Vec<Day> = s.answer.walkthrough.iter().map(|step| step.day).collect();
-    let missing = (opening_day..=ctx.k).filter(|day| !days.contains(day));
+    let days: Vec<Day> = answer.walkthrough.iter().map(|step| step.day).collect();
+    let missing = (first_day..=ctx.k).filter(|day| !days.contains(day));
     p.extend(missing.map(Problem::NoWalkthroughStep));
     let unordered = days.windows(2).filter(|pair| pair[1] <= pair[0]);
     p.extend(unordered.map(|pair| Problem::WalkthroughOutOfOrder(pair[1])));
@@ -691,37 +636,17 @@ fn guide(ctx: &Ctx) -> Vec<Problem> {
     lint_guide(ctx.s)
 }
 
-/// Every client has one entry of reason criteria, with at least one criterion and
-/// one misconception, and a sample reason of every kind that the game would accept. Their text
-/// is [`text_present`]'s, and an entry for an unknown client [`references_resolve`]'s.
-fn reason_criteria(ctx: &Ctx) -> Vec<Problem> {
-    let reasons = &ctx.s.answer.reasons;
+/// Every client has one right reason. Its text is [`text_present`]'s, and one for an unknown client
+/// [`references_resolve`]'s.
+fn right_reasons(ctx: &Ctx) -> Vec<Problem> {
+    let reasons = &ctx.s.answer.right_reasons;
     let mut p = Vec::new();
     for c in &ctx.s.clients {
         let n = reasons.iter().filter(|r| r.client == c.id).count();
-        p.extend(unless(n > 0, || Problem::NoReasonCriteria(c.id.clone())));
+        p.extend(unless(n > 0, || Problem::NoRightReason(c.id.clone())));
         p.extend(unless(n < 2, || {
-            Problem::DuplicateReasonCriteria(c.id.clone())
+            Problem::DuplicateRightReason(c.id.clone())
         }));
-    }
-    for r in reasons {
-        p.extend(reason_entry(r));
-    }
-    p
-}
-
-fn reason_entry(r: &ReasonCriteria) -> Vec<Problem> {
-    let id = || r.client.clone();
-    let mut p = unless(!r.criteria.is_empty(), || Problem::NoCriteria(id()));
-    p.extend(unless(!r.misconceptions.is_empty(), || {
-        Problem::NoMisconceptions(id())
-    }));
-    for (kind, samples) in sample_kinds(&r.samples) {
-        p.extend(unless(!samples.is_empty(), || {
-            Problem::NoSamples(id(), kind)
-        }));
-        let too_long = samples.iter().any(|s| s.chars().count() > MAX_REASON_CHARS);
-        p.extend(unless(!too_long, || Problem::SampleTooLong(id(), kind)));
     }
     p
 }

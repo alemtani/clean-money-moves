@@ -100,3 +100,32 @@ fn nobody_waits_on_a_day_when_every_alert_is_settled() {
     .concat();
     assert_eq!(queue(4, &closed), [""; 0]);
 }
+
+fn front(day: Day, turns: &[Turn]) -> Option<String> {
+    let alerts = Alerts::new(&fixture());
+    alerts.front(day, turns).map(|c| c.as_str().to_owned())
+}
+
+#[test]
+fn the_client_in_front_is_the_first_without_a_turn_that_day() {
+    let front_after = |turns: &[Turn]| front(1, turns);
+    assert_eq!(front_after(&[]), Some("A".into()));
+    let mut turns = vec![turn(1, "A", Decision::Watch)];
+    assert_eq!(front_after(&turns), Some("D".into()));
+    turns.extend([turn(1, "D", Decision::Close), turn(1, "B", Decision::Close)]);
+    assert_eq!(front_after(&turns), Some("E".into()));
+    turns.push(turn(1, "E", Decision::Watch));
+    assert_eq!(front_after(&turns), None);
+    // A, kept on day 1, is in front again on day 2.
+    assert_eq!(front(2, &turns), Some("A".into()));
+}
+
+#[test]
+fn days_with_nobody_waiting_are_passed_over() {
+    let alerts = Alerts::new(&fixture());
+    assert_eq!(alerts.next_day(1..5, &[]), Some(1));
+    assert_eq!(alerts.next_day(2..5, &[]), Some(2));
+    // Everyone closed on day 3, al_4 included: day 4 has no new alert, and day 5 is the cash-out.
+    let all = ["A", "D", "E", "B"].map(|c| turn(3, c, Decision::Close));
+    assert_eq!(alerts.next_day(4..5, &all), None);
+}

@@ -2,7 +2,7 @@
 //! which of their alerts the player hasn't settled. It's worked out from the alerts and the
 //! player's turns, never stored.
 
-use std::ops::RangeInclusive;
+use std::ops::{Range, RangeInclusive};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -92,6 +92,18 @@ impl Alerts {
         (1..=day).fold(Vec::new(), |waiting, day| {
             self.next_queue(waiting, day, turns)
         })
+    }
+
+    /// The client in front of the player on `day`: the first in its queue without a turn that day.
+    pub fn front(&self, day: Day, turns: &[Turn]) -> Option<&ClientId> {
+        let seen = |client: &ClientId| turns.iter().any(|t| t.day == day && t.client == *client);
+        let queue = self.queue(day, turns);
+        queue.into_iter().find(|client| !seen(client))
+    }
+
+    /// The first of `days` with someone in the queue.
+    pub fn next_day(&self, mut days: Range<Day>, turns: &[Turn]) -> Option<Day> {
+        days.find(|&day| !self.queue(day, turns).is_empty())
     }
 
     /// The queue on `day`, from the one the day before.

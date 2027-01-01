@@ -42,9 +42,6 @@ pub struct ClientState {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
     pub description: String,
-    /// The rumour in an older file, so its stored result still verifies.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub word_on_street: Option<String>,
     /// The card's expected daily amounts, in the case's home currency, which isn't sent.
     pub expected_daily_in: f64,
     pub expected_daily_out: f64,
@@ -85,7 +82,7 @@ pub fn request(scenario: &Scenario, model: &str) -> Request<State> {
     }
 }
 
-const INSTRUCTIONS: &str = "One of these five clients is laundering money. Which one?";
+const INSTRUCTIONS: &str = "One of these clients is laundering money. Which one?";
 
 fn client_state(scenario: &Scenario, client: &scenario::Client) -> ClientState {
     let owns = |id: &AccountId| matches!(scenario.account(id).map(|a| &a.holder), Some(Holder::Client { client: c }) if *c == client.id);
@@ -106,7 +103,6 @@ fn client_state(scenario: &Scenario, client: &scenario::Client) -> ClientState {
         kind: client.kind,
         category: client.category.clone(),
         description: client.description.clone(),
-        word_on_street: client.word_on_street.clone(),
         expected_daily_in: client.expected.daily_in,
         expected_daily_out: client.expected.daily_out,
         expected_formats: client.expected.formats.clone(),
@@ -148,9 +144,7 @@ pub struct CheckResult {
 pub async fn run(client: &Client, scenario: &Scenario, model: &str) -> Result<CheckResult, Error> {
     let request = request(scenario, model);
     let response = client.decide(&request).await?;
-    let Question::Choice { criteria, .. } = &request.questions[QUESTION] else {
-        unreachable!("the request asks one choice question")
-    };
+    let Question::Choice { criteria, .. } = &request.questions[QUESTION];
     let probabilities = response.choice(QUESTION, criteria)?;
     let confidence = confidence(&probabilities, criteria.0.len());
     let passed = judge(&probabilities, criteria.0.len()).is_ok();
@@ -226,20 +220,6 @@ mod tests {
         let expected: Value =
             serde_json::from_str(include_str!("../tests/fixture-request.json")).unwrap();
         assert_eq!(fixture_request(), expected);
-    }
-
-    // The live case files that still have rumours were checked with them, and their stored results
-    // must keep verifying: the request sends a rumour where the file has one.
-    #[test]
-    fn a_file_with_a_word_on_the_street_sends_it() {
-        let mut file: Value = serde_json::from_str(FIXTURE).unwrap();
-        file["clients"][1]["word_on_street"] = "Seen at a card game.".into();
-        let with_rumour = scenario::from_json(&file.to_string()).unwrap();
-        let sent = serde_json::to_value(request(&with_rumour, MODEL)).unwrap();
-        assert_eq!(
-            sent["state"]["clients"][1]["word_on_street"],
-            "Seen at a card game."
-        );
     }
 
     // The options go in the game's client order, which is the scenario file's.
