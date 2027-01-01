@@ -7,7 +7,7 @@
 
 mod common;
 
-use common::{close, days, give_up, play, prepared, report, start, watch};
+use common::{close, end_day, give_up, play, prepared, report, watch};
 use game::view::{CashOut, DebriefView, FlowEdge, FlowGraph, FlowNode, FlowRole, TxnView};
 use game::{Action, GameId, Outcome, brackets, build_debrief, score};
 use scenario::{AccountId, ClientId, Currency, Day, PaymentFormat, TxnId, Typology};
@@ -34,19 +34,16 @@ fn txn_ids(ids: &[&str]) -> Vec<TxnId> {
 #[test]
 fn there_is_no_debrief_while_the_game_is_playing() {
     assert_eq!(debrief(&[]), None);
-    assert_eq!(debrief(&[start(), report("A")]), None);
+    assert_eq!(debrief(&[end_day(&[report("A")])]), None);
 }
 
 #[test]
 fn each_ending_gives_its_outcome_and_last_day() {
-    let e_last = |last: Action| vec![start(), watch("A"), watch("D"), watch("B"), last];
+    let e_last = |last| end_day(&[watch("A"), watch("D"), watch("B"), last]);
     let cases = [
-        (e_last(report("E")), (Outcome::Caught, 1)),
-        (e_last(close("E")), (Outcome::ClosedLaunderer, 1)),
-        (
-            days([&e_last(watch("E")), &[give_up()]]),
-            (Outcome::GaveUp, 2),
-        ),
+        (vec![e_last(report("E"))], (Outcome::Caught, 1)),
+        (vec![e_last(close("E"))], (Outcome::ClosedLaunderer, 1)),
+        (vec![e_last(watch("E")), give_up()], (Outcome::GaveUp, 2)),
     ];
     for (actions, expected) in cases {
         assert_eq!(ending(&ended(&actions)), expected);
@@ -231,7 +228,7 @@ fn the_flow_graph_runs_from_the_senders_through_e_to_the_recipients() {
 /// Caught on day 1 on the first report, with nobody closed: 700 (EXPECTED.md, "Scoring").
 #[test]
 fn the_debrief_carries_the_score_and_the_rubric_that_set_it() {
-    let actions = [start(), watch("A"), watch("D"), watch("B"), report("E")];
+    let actions = [end_day(&[watch("A"), watch("D"), watch("B"), report("E")])];
     let d = ended(&actions);
     assert_eq!(Some(&d.score), score(prepared(), &play(&actions)).as_ref());
     assert_eq!(d.score.total, 700);

@@ -10,11 +10,16 @@ pub fn actions_path(id: &str) -> String {
     format!("/api/v1/games/{id}/actions")
 }
 
-pub fn start_day() -> Value {
-    json!({ "type": "start_day" })
+/// A day over, with these decisions; anyone left out counts as kept.
+pub fn end_day(decisions: &[Value]) -> Value {
+    json!({ "type": "end_day", "started_at": 1_000, "decisions": decisions, "ended_at": 3_000 })
 }
 
-/// Keep watching `client`, who must be the one in front.
+/// A day over with everyone in the queue kept.
+pub fn day_kept() -> Value {
+    end_day(&[])
+}
+
 pub fn watch(client: &str) -> Value {
     decide(client, "watch")
 }
@@ -28,26 +33,16 @@ pub fn report(client: &str) -> Value {
 }
 
 fn decide(client: &str, decision: &str) -> Value {
-    json!({ "type": "decide", "client": client, "decision": decision })
+    json!({ "client": client, "decision": decision, "at": 2_000 })
 }
 
 pub fn give_up() -> Value {
     json!({ "type": "give_up" })
 }
 
-/// The fixture's first `n` days with everyone in the queue kept (EXPECTED.md, "The queue").
+/// The fixture's first `n` days with everyone kept.
 pub fn days_kept(n: usize) -> Vec<Value> {
-    let queues = ["ADBE", "ADEC", "ADEB", "ADE"];
-    queues[..n]
-        .iter()
-        .flat_map(|queue| day_kept(queue))
-        .collect()
-}
-
-/// A day started, and everyone in its `queue` kept.
-pub fn day_kept(queue: &str) -> Vec<Value> {
-    let decisions = queue.chars().map(|client| watch(&client.to_string()));
-    std::iter::once(start_day()).chain(decisions).collect()
+    vec![day_kept(); n]
 }
 
 /// `before`, then `after`.

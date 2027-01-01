@@ -5,14 +5,6 @@ import type { Weekday } from "./Weekday";
 
 export type Status = { "state": "playing", day: number, weekday: Weekday, 
 /**
- * Whether the player has pressed start on `day`.
+ * At least one: a day takes one report at most, and the second ends the game.
  */
-started: boolean, 
-/**
- * How many clients are waiting, besides the one in front.
- */
-waiting: number, reports_left: number, 
-/**
- * Whether a report can be filed today: one a day at most.
- */
-can_report: boolean, } | { "state": "ended", outcome: Outcome, last_day: number, verdict: Verdict, near_miss: string | null, };
+reports_left: number, } | { "state": "ended", outcome: Outcome, last_day: number, verdict: Verdict, near_miss: string | null, };

@@ -51,7 +51,7 @@ fn play(s: &Scenario, guide: &Guide) -> Vec<Problem> {
                 decision,
             }));
         }
-        if alerts.front(d.day, &turns).is_some() && !d.steps.iter().any(|step| reports(s, step)) {
+        if alerts.front(d.day, &turns).is_some() {
             problems.push(Problem::GuideDayUnfinished(d.day));
         }
     }

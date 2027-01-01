@@ -5,9 +5,9 @@
 
 mod common;
 
-use common::{fixture, play, prepared, report, seeing, start, view_on, watch};
+use common::{end_day, fixture, give_up, in_queue, play, prepared, report, view_on, watch};
 use game::leak::{Leak, LeakScanner, Moment};
-use game::{Action, Game, Outcome, apply};
+use game::{DayDecision, Game, Millis, Outcome, apply};
 use proptest::prelude::*;
 use scenario::queue::Decision;
 use scenario::{AccountId, AlertId, ClientId, Day, TxnId};
@@ -16,15 +16,15 @@ fn scanner() -> LeakScanner {
     LeakScanner::new(fixture())
 }
 
-/// Nobody in front.
+/// Nobody in the queue.
 fn on_day(day: Day) -> Moment {
-    Moment::Playing { day, front: None }
+    with_queue(day, &[])
 }
 
-fn with_in_front(day: Day, client: &str) -> Moment {
+fn with_queue(day: Day, clients: &[&str]) -> Moment {
     Moment::Playing {
         day,
-        front: Some(ClientId::new(client)),
+        queue: clients.iter().map(|c| ClientId::new(*c)).collect(),
     }
 }
 
@@ -40,12 +40,11 @@ fn scan(json: &str, moment: Moment) -> Vec<Leak> {
 
 #[test]
 fn a_game_gives_its_moment() {
-    assert_eq!(Moment::of(prepared(), &play(&[])), on_day(1));
     assert_eq!(
-        Moment::of(prepared(), &play(&[start(), watch("A")])),
-        with_in_front(1, "D")
+        Moment::of(prepared(), &play(&[])),
+        with_queue(1, &["A", "D", "B", "E"])
     );
-    let caught = [start(), watch("A"), watch("D"), watch("B"), report("E")];
+    let caught = [end_day(&[watch("A"), watch("D"), watch("B"), report("E")])];
     assert_eq!(
         Moment::of(prepared(), &play(&caught)),
         ended(Outcome::Caught, 1)
@@ -169,7 +168,7 @@ fn a_bracket_or_a_score_is_a_leak_in_any_game_response() {
 
 #[test]
 fn the_debrief_is_what_the_score_check_finds() {
-    let game = play(&[common::give_up()]);
+    let game = play(&[give_up()]);
     let debrief = game::build_debrief(prepared(), &game::GameId::new("g1"), &game).unwrap();
     let json = serde_json::to_string(&debrief).unwrap();
     assert!(scan(&json, ended(Outcome::GaveUp, 1)).contains(&Leak::Score));
@@ -246,19 +245,19 @@ fn an_alert_opened_on_a_later_day_is_a_leak() {
     // al_9, D's, opens on day 3 (EXPECTED.md, "Alerts").
     let json = r#"{"alerts":[{"id":"al_9"}]}"#;
     let leak = || vec![Leak::HiddenAlert(AlertId::new("al_9"))];
-    assert_eq!(scan(json, with_in_front(2, "D")), leak());
-    assert_eq!(scan(json, with_in_front(3, "D")), vec![]);
-    // It isn't A's.
-    assert_eq!(scan(json, with_in_front(3, "A")), leak());
+    assert_eq!(scan(json, with_queue(2, &["A", "D"])), leak());
+    assert_eq!(scan(json, with_queue(3, &["A", "D"])), vec![]);
+    // D has to be waiting.
+    assert_eq!(scan(json, with_queue(3, &["A"])), leak());
     assert_eq!(scan(json, on_day(3)), leak());
 }
 
 #[test]
-fn any_client_but_the_one_in_front_is_a_leak() {
+fn a_client_who_isnt_in_the_queue_is_a_leak() {
     let json = r#"{"client":"B"}"#;
     let leak = || vec![Leak::OtherClient(ClientId::new("B"))];
-    assert_eq!(scan(json, with_in_front(1, "B")), vec![]);
-    assert_eq!(scan(json, with_in_front(1, "A")), leak());
+    assert_eq!(scan(json, with_queue(1, &["A", "B"])), vec![]);
+    assert_eq!(scan(json, with_queue(1, &["A"])), leak());
     assert_eq!(scan(json, on_day(1)), leak());
     assert_eq!(scan(json, ended(Outcome::Caught, 1)), leak());
 }
@@ -267,17 +266,15 @@ fn any_client_but_the_one_in_front_is_a_leak() {
 fn an_alert_update_on_a_later_day_shows_no_trace_on_the_day_before() {
     // al_9 is updated on day 4 with t32, t40, t41 and t34, measuring $21,250 in. On day 3 the
     // view holds the alert as it stood then: none of that, and no "updated" marker on it.
-    let view = seeing(prepared(), 3, "D");
+    let game = play(&[end_day(&[]), end_day(&[])]);
+    let view = view_on(prepared(), &game);
     let json = serde_json::to_string(&view).unwrap();
-    assert_eq!(scan(&json, with_in_front(3, "D")), vec![]);
+    assert_eq!(scan(&json, Moment::of(prepared(), &game)), vec![]);
     for later in ["21250", r#""t40""#, r#""t41""#] {
         assert!(!json.contains(later), "{later} in the day-3 view");
     }
-    let al_9 = view
-        .alerts
-        .iter()
-        .find(|a| a.id.as_str() == "al_9")
-        .unwrap();
+    let d = in_queue(&view, "D");
+    let al_9 = d.alerts.iter().find(|a| a.id.as_str() == "al_9").unwrap();
     let al_9 = serde_json::to_string(al_9).unwrap();
     assert!(!al_9.contains(r#""updated""#), "{al_9}");
 }
@@ -304,33 +301,27 @@ proptest! {
     #[test]
     fn no_view_on_any_path_leaks(
         decisions in prop::collection::vec(0..3_usize, 20),
-        give_up_after in 0..30_usize,
+        give_up_on in 1..8_u8,
     ) {
         let scanner = scanner();
         let mut decisions = decisions.into_iter();
         let mut game = Game::start(prepared());
-        for step in 0.. {
+        loop {
             let view = view_on(prepared(), &game);
             let json = serde_json::to_string(&view).unwrap();
             prop_assert_eq!(scanner.scan(&json, &Moment::of(prepared(), &game)), vec![]);
-            if matches!(game, Game::Ended { .. }) {
-                break;
-            }
-            let mut decide = |client: ClientId| {
+            let Game::Playing { day, .. } = game else { break };
+            let mut reported = false;
+            let today: Vec<DayDecision> = view.queue.into_iter().map(|q| {
                 let any = [Decision::Watch, Decision::Close, Decision::Report];
-                let decision = any[decisions.next().unwrap_or(0)];
-                Action::Decide { client, decision }
-            };
-            let action = if step == give_up_after {
-                Action::GiveUp {}
-            } else {
-                view.client.clone().map_or(Action::StartDay {}, |c| decide(c.id))
-            };
-            // Only a second report in a day is refused.
-            game = apply(&game, action, prepared()).unwrap_or_else(|_| {
-                let front = view.client.expect("a decision needs someone in front");
-                apply(&game, watch(front.id.as_str()), prepared()).unwrap()
-            });
+                let wanted = any[decisions.next().unwrap_or(0)];
+                // A second report in a day is refused.
+                let decision = if reported && wanted == Decision::Report { Decision::Watch } else { wanted };
+                reported |= decision == Decision::Report;
+                DayDecision { client: q.client.id, decision, at: Millis(0) }
+            }).collect();
+            let action = if day == give_up_on { give_up() } else { end_day(&today) };
+            game = apply(&game, action, prepared()).unwrap();
         }
     }
 }

@@ -23,25 +23,31 @@ pub struct GameView {
     pub version: u32,
     pub case: CaseHeader,
     pub status: Status,
-    /// What happened since the player last acted, in words, in order: the last decision's result, who
-    /// left the queue by themselves, the days nobody came in on. The app shows them as they come.
+    /// How the last day went, in words, in order: the results, who left the queue by themselves, the
+    /// days nobody came in on. The app shows them as they come.
     pub news: Vec<String>,
-    /// The client in front of the player. `None` until they start the day, and once the game has
-    /// ended.
-    pub client: Option<ClientView>,
-    /// What the player decided on that client on earlier days, in words.
+    /// The day's clients, in the order they're seen. Empty once the game has ended.
+    pub queue: Vec<QueuedClient>,
+    /// The day's steps in guided practice, in order, each on one client in the queue. `None` in a
+    /// ranked case.
+    pub guide: Option<Vec<GuideStep>>,
+}
+
+/// One client waiting to be seen, with everything the player can see about them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct QueuedClient {
+    pub client: ClientView,
+    /// What the player decided on them on earlier days, in words.
     pub past: Vec<String>,
-    /// That client's alerts the player hasn't settled, each as it stood at the end of the view's
+    /// Their alerts the player hasn't settled, each as it stood at the end of the view's
     /// day, most recently updated first, ties in rulebook order.
     pub alerts: Vec<AlertView>,
     /// The other accounts in the released transactions, another client's under that client's name.
     pub counterparties: Vec<CounterpartyView>,
-    /// Days 1 to the current day only, in time order, each with a side in that client's accounts.
+    /// Days 1 to the current day only, in time order, each with a side in their accounts.
     pub transactions: Vec<TxnView>,
     pub facts: Facts,
-    /// Today's steps on that client in guided practice, in order; empty with nobody in front.
-    /// `None` in a ranked case.
-    pub guide: Option<Vec<GuideStep>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -62,13 +68,8 @@ pub enum Status {
     Playing {
         day: Day,
         weekday: Weekday,
-        /// Whether the player has pressed start on `day`.
-        started: bool,
-        /// How many clients are waiting, besides the one in front.
-        waiting: usize,
+        /// At least one: a day takes one report at most, and the second ends the game.
         reports_left: u8,
-        /// Whether a report can be filed today: one a day at most.
-        can_report: bool,
     },
     /// `near_miss` (DESIGN.md §2.1) says when the launderer's last payment was due out, on a
     /// catch on the last day of play. `None` otherwise.

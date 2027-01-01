@@ -3,19 +3,20 @@
 //! The state is only what the player did. The launderer, the start of the laundering and *k* stay in
 //! the scenario, so a state can be stored, logged and replayed without holding hidden information.
 
+use std::iter;
+
 use scenario::queue::{Decision, Turn};
-use scenario::{ClientId, Day, Scenario};
+use scenario::{Day, Scenario};
 use thiserror::Error;
 
-use crate::{Action, Outcome, Prepared};
+use crate::{Action, DayDecision, Outcome, Prepared};
 
 /// A game: playing on a day, or ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Game {
     Playing {
+        /// The day to play.
         day: Day,
-        /// Whether the player has pressed start on `day`.
-        started: bool,
         turns: Vec<Turn>,
     },
     Ended {
@@ -28,12 +29,8 @@ pub enum Game {
 /// Why an action was refused. Nothing is applied or stored (`422`).
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum Rejected {
-    #[error("the day hasn't started yet")]
-    NotStarted,
-    #[error("the day has already started")]
-    AlreadyStarted,
-    #[error("client {0} isn't the one in front of you")]
-    NotInFront(ClientId),
+    #[error("the decisions don't follow the day's queue")]
+    OutOfOrder,
     #[error("only one report can be filed a day")]
     AlreadyReported,
     #[error("the game has ended")]
@@ -43,43 +40,24 @@ pub enum Rejected {
 }
 
 impl Game {
-    /// A new game: the first day with someone in the queue, which waits for the player to start it.
+    /// A new game: the first day with someone in the queue.
     pub fn start(prepared: &Prepared) -> Self {
         // Lint puts the launderer in the queue before the cash-out, so there is such a day.
         let days = 1..prepared.scenario().answer.cash_out_day;
         Game::Playing {
             day: prepared.queue().next_day(days, &[]).unwrap_or(1),
-            started: false,
             turns: Vec::new(),
-        }
-    }
-
-    pub(crate) fn turns(&self) -> &[Turn] {
-        match self {
-            Game::Playing { turns, .. } | Game::Ended { turns, .. } => turns,
         }
     }
 }
 
 /// Apply one action to a game. A rejected action changes nothing.
 pub fn apply(game: &Game, action: Action, prepared: &Prepared) -> Result<Game, Rejected> {
-    let Game::Playing {
-        day,
-        started,
-        turns,
-    } = game
-    else {
+    let Game::Playing { day, turns } = game else {
         return Err(Rejected::GameEnded);
     };
     match action {
-        Action::StartDay {} if *started => Err(Rejected::AlreadyStarted),
-        Action::StartDay {} => Ok(Game::Playing {
-            day: *day,
-            started: true,
-            turns: turns.clone(),
-        }),
-        Action::Decide { .. } if !started => Err(Rejected::NotStarted),
-        Action::Decide { client, decision } => decide(*day, turns, client, decision, prepared),
+        Action::EndDay { decisions, .. } => end_day(*day, turns, &decisions, prepared),
         // Everyone in practice takes the same path, to the same end (DESIGN.md §6.10).
         Action::GiveUp {} if prepared.scenario().is_practice() => Err(Rejected::OffGuide),
         Action::GiveUp {} => Ok(Game::Ended {
@@ -110,90 +88,86 @@ pub(crate) fn reports_filed(turns: &[Turn]) -> u8 {
     u8::try_from(filed.count()).unwrap_or(u8::MAX)
 }
 
-/// Whether the day's one report is used.
-pub(crate) fn reported_on(day: Day, turns: &[Turn]) -> bool {
-    let mut today = turns.iter().filter(|t| t.day == day);
-    today.any(|t| t.decision == Decision::Report)
-}
-
-fn decide(
+/// The day's turns join the `earlier` ones, and the game ends on them or goes on to the next day.
+fn end_day(
     day: Day,
     earlier: &[Turn],
-    client: ClientId,
-    decision: Decision,
+    decisions: &[DayDecision],
     prepared: &Prepared,
 ) -> Result<Game, Rejected> {
-    let scenario = prepared.scenario();
-    if prepared.queue().front(day, earlier) != Some(&client) {
-        return Err(Rejected::NotInFront(client));
-    }
-    if decision == Decision::Report && reported_on(day, earlier) {
-        return Err(Rejected::AlreadyReported);
-    }
-    if !guided(scenario, day, &client, decision) {
-        return Err(Rejected::OffGuide);
-    }
-    let laundering = scenario.is_laundering(&client, day);
-    let mut turns = earlier.to_vec();
-    turns.push(Turn {
-        day,
-        client,
-        decision,
-    });
-    Ok(match ending(scenario, laundering, decision, &turns) {
+    let today = todays_turns(day, earlier, decisions, prepared)?;
+    let turns = [earlier, &today].concat();
+    Ok(match ending(prepared.scenario(), &today, &turns) {
         Some(outcome) => Game::Ended {
             outcome,
             turns,
             last_day: day,
         },
-        None => carry_on(day, turns, prepared),
+        None => next_day(day, turns, prepared),
     })
 }
 
-/// Whether the guide asks for `decision` on `client`, or there's no guide to follow.
-fn guided(scenario: &Scenario, day: Day, client: &ClientId, decision: Decision) -> bool {
-    scenario.guide_steps(day).is_none_or(|steps| {
-        let mut theirs = steps.iter().filter(|step| step.client == *client);
-        theirs.any(|step| step.decision == Some(decision))
+/// A turn for everyone in the queue: what the player decided, and keeping watch on anyone they
+/// didn't get to.
+fn todays_turns(
+    day: Day,
+    earlier: &[Turn],
+    decisions: &[DayDecision],
+    prepared: &Prepared,
+) -> Result<Vec<Turn>, Rejected> {
+    let queue = prepared.queue().queue(day, earlier);
+    let decided = decisions.iter().map(|d| &d.client);
+    if !decided.eq(queue.iter().copied().take(decisions.len())) {
+        return Err(Rejected::OutOfOrder);
+    }
+    let made = decisions.iter().map(|d| d.decision);
+    let turns: Vec<Turn> = queue
+        .into_iter()
+        .zip(made.chain(iter::repeat(Decision::Watch)))
+        .map(|(client, decision)| Turn {
+            day,
+            client: client.clone(),
+            decision,
+        })
+        .collect();
+    if reports_filed(&turns) > 1 {
+        return Err(Rejected::AlreadyReported);
+    }
+    if !turns.iter().all(|turn| guided(prepared.scenario(), turn)) {
+        return Err(Rejected::OffGuide);
+    }
+    Ok(turns)
+}
+
+/// Whether the guide asks for `turn`, or there's no guide to follow.
+fn guided(scenario: &Scenario, turn: &Turn) -> bool {
+    scenario.guide_steps(turn.day).is_none_or(|steps| {
+        let mut theirs = steps.iter().filter(|step| step.client == turn.client);
+        theirs.any(|step| step.decision == Some(turn.decision))
     })
 }
 
-/// How the last of `turns` ends the game, if it does: a `decision` on a client who was
-/// `laundering` or not (DESIGN.md §6.1).
-fn ending(
-    scenario: &Scenario,
-    laundering: bool,
-    decision: Decision,
-    turns: &[Turn],
-) -> Option<Outcome> {
-    match decision {
-        Decision::Report if laundering => Some(Outcome::Caught),
-        Decision::Report if reports_filed(turns) >= scenario.rules.max_sars => {
-            Some(Outcome::OutOfReports)
+/// How `today`'s turns end the game, if they do; `turns` is every turn of the game (DESIGN.md §6.1).
+/// What became of the launderer comes before running out of reports.
+fn ending(scenario: &Scenario, today: &[Turn], turns: &[Turn]) -> Option<Outcome> {
+    let laundering = today
+        .iter()
+        .find(|t| scenario.is_laundering(&t.client, t.day));
+    match laundering.map(|t| t.decision) {
+        Some(Decision::Report) => Some(Outcome::Caught),
+        Some(Decision::Close) => Some(Outcome::ClosedLaunderer),
+        // Without a catch, every report was wrong.
+        Some(Decision::Watch) | None => {
+            (reports_filed(turns) >= scenario.rules.max_sars).then_some(Outcome::OutOfReports)
         }
-        Decision::Close if laundering => Some(Outcome::ClosedLaunderer),
-        Decision::Report | Decision::Close | Decision::Watch => None,
     }
 }
 
-/// The next client today, or else the next day with someone in the queue. With none before the
-/// cash-out, the money is gone.
-fn carry_on(day: Day, turns: Vec<Turn>, prepared: &Prepared) -> Game {
-    let queue = prepared.queue();
+/// The next day with someone in the queue. With none before the cash-out, the money is gone.
+fn next_day(day: Day, turns: Vec<Turn>, prepared: &Prepared) -> Game {
     let cash_out_day = prepared.scenario().answer.cash_out_day;
-    if queue.front(day, &turns).is_some() {
-        return Game::Playing {
-            day,
-            started: true,
-            turns,
-        };
-    }
-    match queue.next_day(day + 1..cash_out_day, &turns) {
-        Some(day) => Game::Playing {
-            day,
-            started: false,
-            turns,
-        },
+    match prepared.queue().next_day(day + 1..cash_out_day, &turns) {
+        Some(day) => Game::Playing { day, turns },
         None => Game::Ended {
             outcome: Outcome::MoneyGone,
             turns,

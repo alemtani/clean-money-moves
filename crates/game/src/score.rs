@@ -2,7 +2,7 @@
 //! was caught, and the alerts closed, which set the score within it.
 
 use scenario::Scenario;
-use scenario::queue::{Alerts, Decision, Turn};
+use scenario::queue::{Decision, Turn};
 
 use crate::state::{last_day, reports_filed};
 use crate::view::{Bracket, BracketRow, ClientPoints, Score};
@@ -60,7 +60,7 @@ pub fn score(prepared: &Prepared, game: &Game) -> Option<Score> {
     let bracket = rows.find(|row| row.bracket == bracket)?;
     let clients = client_points(prepared, turns);
     let alerts_closed: u32 = clients.iter().map(|c| c.points).sum();
-    let alerts_came_up = came_up(prepared, turns, *last_day);
+    let alerts_came_up = came_up(scenario, turns);
     // At most every alert that came up is closed, so never into the next bracket.
     let bonus = ((BRACKET_WIDTH - 1) * alerts_closed)
         .checked_div(alerts_came_up)
@@ -96,22 +96,15 @@ fn client_points(prepared: &Prepared, turns: &[Turn]) -> Vec<ClientPoints> {
     met.collect()
 }
 
-/// How many alerts came up by `last_day`: all that opened, less those the laundering raised and
-/// those of clients still waiting that day whom the player hadn't decided on since they opened.
-fn came_up(prepared: &Prepared, turns: &[Turn], last_day: u8) -> u32 {
-    let scenario = prepared.scenario();
-    let queue: &Alerts = prepared.queue();
-    let waiting = queue.queue(last_day, turns);
-    let came_up = scenario.alerts.iter().filter(|alert| {
-        let Some(opened) = alert.updates.first().map(|u| u.day) else {
-            return false;
-        };
-        let seen = turns
-            .iter()
-            .any(|t| t.client == alert.client && t.day >= opened);
-        opened <= last_day
-            && !scenario.is_laundering(&alert.client, opened)
-            && (seen || !waiting.contains(&&alert.client))
+/// How many alerts came up: all that opened by the last day the player finished, less those the
+/// laundering raised.
+fn came_up(scenario: &Scenario, turns: &[Turn]) -> u32 {
+    let last_finished = turns.last().map_or(0, |t| t.day);
+    let opened = scenario.alerts.iter().filter_map(|alert| {
+        let day = alert.updates.first()?.day;
+        Some((&alert.client, day))
     });
+    let came_up = opened
+        .filter(|(client, day)| *day <= last_finished && !scenario.is_laundering(client, *day));
     u32::try_from(came_up.count()).unwrap_or(u32::MAX)
 }

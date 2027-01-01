@@ -209,6 +209,36 @@
           ],
           "button": "Report",
           "decision": "report"
+        },
+        {
+          "client": "A",
+          "through_day": 3,
+          "title": "The bakery again",
+          "text": [
+            "The flour mill, £1,000 a day, as on day 1."
+          ],
+          "button": "Close",
+          "decision": "close"
+        },
+        {
+          "client": "B",
+          "through_day": 3,
+          "title": "The rent is due",
+          "text": [
+            "Rent, and a loaf from the bakery."
+          ],
+          "button": "Close",
+          "decision": "close"
+        },
+        {
+          "client": "D",
+          "through_day": 3,
+          "title": "A school trip",
+          "text": [
+            "The school paid, and it went straight on to the tour operator."
+          ],
+          "button": "Close",
+          "decision": "close"
         }
       ]
     }

@@ -6,22 +6,17 @@
     "day": 1
   },
   {
-    "name": "a day started, one client closed",
+    "name": "a day that ran out after one client closed",
     "actions": [
-      {"type":"start_day"},
-      {"type":"decide","client":"A","decision":"close"}
+      {"type":"end_day","started_at":1798761600000,"decisions":[{"client":"A","decision":"close","at":1798761615000}],"ended_at":1798761630000}
     ],
     "status": "playing",
-    "day": 1
+    "day": 2
   },
   {
     "name": "a wrong report and a close, on the next day",
     "actions": [
-      {"type":"start_day"},
-      {"type":"decide","client":"A","decision":"report"},
-      {"type":"decide","client":"D","decision":"watch"},
-      {"type":"decide","client":"B","decision":"close"},
-      {"type":"decide","client":"E","decision":"watch"}
+      {"type":"end_day","started_at":1798761690000,"decisions":[{"client":"A","decision":"report","at":1798761705000},{"client":"D","decision":"watch","at":1798761720000},{"client":"B","decision":"close","at":1798761735000},{"client":"E","decision":"watch","at":1798761750000}],"ended_at":1798761765000}
     ],
     "status": "playing",
     "day": 2
@@ -29,16 +24,9 @@
   {
     "name": "caught after closing everyone else",
     "actions": [
-      {"type":"start_day"},
-      {"type":"decide","client":"A","decision":"close"},
-      {"type":"decide","client":"D","decision":"close"},
-      {"type":"decide","client":"B","decision":"close"},
-      {"type":"decide","client":"E","decision":"watch"},
-      {"type":"start_day"},
-      {"type":"decide","client":"E","decision":"watch"},
-      {"type":"decide","client":"C","decision":"close"},
-      {"type":"start_day"},
-      {"type":"decide","client":"E","decision":"report"}
+      {"type":"end_day","started_at":1798761825000,"decisions":[{"client":"A","decision":"close","at":1798761840000},{"client":"D","decision":"close","at":1798761855000},{"client":"B","decision":"close","at":1798761870000},{"client":"E","decision":"watch","at":1798761885000}],"ended_at":1798761900000},
+      {"type":"end_day","started_at":1798761960000,"decisions":[{"client":"E","decision":"watch","at":1798761975000},{"client":"C","decision":"close","at":1798761990000}],"ended_at":1798762005000},
+      {"type":"end_day","started_at":1798762065000,"decisions":[{"client":"E","decision":"report","at":1798762080000},{"client":"A","decision":"close","at":1798762095000},{"client":"B","decision":"close","at":1798762110000},{"client":"D","decision":"close","at":1798762125000}],"ended_at":1798762140000}
     ],
     "status": "ended",
     "day": 3,
@@ -47,13 +35,8 @@
   {
     "name": "out of reports",
     "actions": [
-      {"type":"start_day"},
-      {"type":"decide","client":"A","decision":"report"},
-      {"type":"decide","client":"D","decision":"watch"},
-      {"type":"decide","client":"B","decision":"watch"},
-      {"type":"decide","client":"E","decision":"watch"},
-      {"type":"start_day"},
-      {"type":"decide","client":"D","decision":"report"}
+      {"type":"end_day","started_at":1798762200000,"decisions":[{"client":"A","decision":"report","at":1798762215000},{"client":"D","decision":"watch","at":1798762230000},{"client":"B","decision":"watch","at":1798762245000},{"client":"E","decision":"watch","at":1798762260000}],"ended_at":1798762275000},
+      {"type":"end_day","started_at":1798762335000,"decisions":[{"client":"D","decision":"report","at":1798762350000},{"client":"E","decision":"watch","at":1798762365000},{"client":"C","decision":"watch","at":1798762380000}],"ended_at":1798762395000}
     ],
     "status": "ended",
     "day": 2,
@@ -62,11 +45,7 @@
   {
     "name": "the launderer closed",
     "actions": [
-      {"type":"start_day"},
-      {"type":"decide","client":"A","decision":"watch"},
-      {"type":"decide","client":"D","decision":"watch"},
-      {"type":"decide","client":"B","decision":"watch"},
-      {"type":"decide","client":"E","decision":"close"}
+      {"type":"end_day","started_at":1798762455000,"decisions":[{"client":"A","decision":"watch","at":1798762470000},{"client":"D","decision":"watch","at":1798762485000},{"client":"B","decision":"watch","at":1798762500000},{"client":"E","decision":"close","at":1798762515000}],"ended_at":1798762530000}
     ],
     "status": "ended",
     "day": 1,
@@ -75,25 +54,10 @@
   {
     "name": "the money gone",
     "actions": [
-      {"type":"start_day"},
-      {"type":"decide","client":"A","decision":"watch"},
-      {"type":"decide","client":"D","decision":"watch"},
-      {"type":"decide","client":"B","decision":"watch"},
-      {"type":"decide","client":"E","decision":"watch"},
-      {"type":"start_day"},
-      {"type":"decide","client":"A","decision":"watch"},
-      {"type":"decide","client":"D","decision":"watch"},
-      {"type":"decide","client":"E","decision":"watch"},
-      {"type":"decide","client":"C","decision":"watch"},
-      {"type":"start_day"},
-      {"type":"decide","client":"A","decision":"watch"},
-      {"type":"decide","client":"D","decision":"watch"},
-      {"type":"decide","client":"E","decision":"watch"},
-      {"type":"decide","client":"B","decision":"watch"},
-      {"type":"start_day"},
-      {"type":"decide","client":"A","decision":"watch"},
-      {"type":"decide","client":"D","decision":"watch"},
-      {"type":"decide","client":"E","decision":"watch"}
+      {"type":"end_day","started_at":1798762590000,"decisions":[{"client":"A","decision":"watch","at":1798762605000},{"client":"D","decision":"watch","at":1798762620000},{"client":"B","decision":"watch","at":1798762635000},{"client":"E","decision":"watch","at":1798762650000}],"ended_at":1798762665000},
+      {"type":"end_day","started_at":1798762725000,"decisions":[{"client":"A","decision":"watch","at":1798762740000},{"client":"D","decision":"watch","at":1798762755000},{"client":"E","decision":"watch","at":1798762770000},{"client":"C","decision":"watch","at":1798762785000}],"ended_at":1798762800000},
+      {"type":"end_day","started_at":1798762860000,"decisions":[{"client":"A","decision":"watch","at":1798762875000},{"client":"D","decision":"watch","at":1798762890000},{"client":"E","decision":"watch","at":1798762905000},{"client":"B","decision":"watch","at":1798762920000}],"ended_at":1798762935000},
+      {"type":"end_day","started_at":1798762995000,"decisions":[{"client":"A","decision":"watch","at":1798763010000},{"client":"D","decision":"watch","at":1798763025000},{"client":"E","decision":"watch","at":1798763040000}],"ended_at":1798763055000}
     ],
     "status": "ended",
     "day": 4,
@@ -102,12 +66,7 @@
   {
     "name": "given up",
     "actions": [
-      {"type":"start_day"},
-      {"type":"decide","client":"A","decision":"watch"},
-      {"type":"decide","client":"D","decision":"watch"},
-      {"type":"decide","client":"B","decision":"watch"},
-      {"type":"decide","client":"E","decision":"watch"},
-      {"type":"start_day"},
+      {"type":"end_day","started_at":1798763115000,"decisions":[{"client":"A","decision":"watch","at":1798763130000},{"client":"D","decision":"watch","at":1798763145000},{"client":"B","decision":"watch","at":1798763160000},{"client":"E","decision":"watch","at":1798763175000}],"ended_at":1798763190000},
       {"type":"give_up"}
     ],
     "status": "ended",

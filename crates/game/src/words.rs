@@ -8,58 +8,54 @@ use crate::build::client_name;
 use crate::state::reports_filed;
 use crate::{Game, Prepared};
 
-/// What happened since the player last acted: their last decision's result and, before a new day
-/// starts, who left the queue by themselves and which days had nobody. Nothing once the game has
+/// How the last day went, before the next one: each report and close with its result, who is being
+/// watched, who left the queue by themselves and which days had nobody. Nothing once the game has
 /// ended, when the verdict says it.
 pub(crate) fn news(prepared: &Prepared, game: &Game) -> Vec<String> {
-    let Game::Playing {
-        day,
-        started,
-        turns,
-    } = game
-    else {
+    let Game::Playing { day, turns } = game else {
         return Vec::new();
     };
-    let last = turns.last();
-    let last_day = last.map_or(0, |t| t.day);
-    if *started {
-        let today = last.filter(|t| t.day == *day);
-        return today
-            .map(|t| result(prepared, t, turns))
-            .into_iter()
-            .collect();
-    }
+    let last_day = turns.last().map_or(0, |t| t.day);
+    let of_last_day = |decision| {
+        let made = move |t: &&Turn| t.day == last_day && t.decision == decision;
+        turns.iter().filter(made)
+    };
+    let kept: Vec<&str> = of_last_day(Decision::Watch)
+        .map(|t| client_name(prepared.scenario(), &t.client))
+        .collect();
+    let kept = (!kept.is_empty()).then(|| format!("You're keeping watch on {}.", list(&kept)));
     let skipped: Vec<Day> = (last_day + 1..*day).collect();
     let nobody = (!skipped.is_empty()).then(|| format!("Nobody came in on {}.", days(&skipped)));
-    last.map(|t| result(prepared, t, turns))
-        .into_iter()
+    of_last_day(Decision::Report)
+        .map(|t| wrong_report(prepared, t, turns))
+        .chain(of_last_day(Decision::Close).map(|t| closed(prepared, t, turns)))
+        .chain(kept)
         .chain(gone(prepared, turns, last_day, *day))
         .chain(nobody)
         .collect()
 }
 
-/// The result of `turn`, one of `turns`, which the game went on after.
-fn result(prepared: &Prepared, turn: &Turn, turns: &[Turn]) -> String {
-    let name = client_name(prepared.scenario(), &turn.client);
-    match turn.decision {
-        Decision::Watch => format!("You're keeping watch on {name}."),
-        Decision::Close => {
-            let alerts = prepared.queue().unsettled(&turn.client, turn.day, turns);
-            let n = alerts.count();
-            format!(
-                "You closed {name}: {}, {}.",
-                count(n, "alert"),
-                count(n, "point")
-            )
-        }
-        Decision::Report => {
-            let left = prepared.scenario().rules.max_sars - reports_filed(turns);
-            format!(
-                "You reported {name}: nothing illegal in what you've seen so far. You have {} left.",
-                count(usize::from(left), "report")
-            )
-        }
-    }
+/// The result of the last day's report, which the game went on after.
+fn wrong_report(prepared: &Prepared, turn: &Turn, turns: &[Turn]) -> String {
+    let scenario = prepared.scenario();
+    let left = scenario.rules.max_sars - reports_filed(turns);
+    format!(
+        "You reported {}: nothing illegal in what you've seen so far. You have {} left.",
+        client_name(scenario, &turn.client),
+        count(usize::from(left), "report")
+    )
+}
+
+/// The result of one of the last day's closes, which the game went on after.
+fn closed(prepared: &Prepared, turn: &Turn, turns: &[Turn]) -> String {
+    let alerts = prepared.queue().unsettled(&turn.client, turn.day, turns);
+    let n = alerts.count();
+    format!(
+        "You closed {}: {}, {}.",
+        client_name(prepared.scenario(), &turn.client),
+        count(n, "alert"),
+        count(n, "point")
+    )
 }
 
 /// Who was kept on `last_day`, the last one played, and has no alert by `today`.

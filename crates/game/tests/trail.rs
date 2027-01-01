@@ -7,11 +7,11 @@
 mod common;
 
 use common::{
-    close, days, edited, fixture, give_up, laundering_from_day_3, play_on, prepared, report, start,
+    close, edited, end_day, fixture, give_up, laundering_from_day_3, play_on, prepared, report,
     watch,
 };
 use game::view::{DebriefView, OtherClient, ReportHere, Trail, TrailDay, TrailSection};
-use game::{Action, GameId, Prepared, build_debrief};
+use game::{Action, DayDecision, GameId, Prepared, build_debrief};
 use scenario::{Alert, AlertId, AlertRule, ClientId, Day, Scenario};
 
 const DAY_1: &str = "Everything is new on day 1. [leak:walkthrough-1]";
@@ -31,8 +31,8 @@ const WAITING: &str = "They were still waiting to be seen.";
 const COULD_HAVE: &str = "You could have reported it here.";
 
 /// Day 1 with everyone but E closed.
-fn day_1_without_e(on_e: Action) -> [Action; 5] {
-    [start(), close("A"), close("D"), close("B"), on_e]
+fn day_1_without_e(on_e: DayDecision) -> Action {
+    end_day(&[close("A"), close("D"), close("B"), on_e])
 }
 
 fn debrief_of(prepared: &Prepared, actions: &[Action]) -> DebriefView {
@@ -91,11 +91,11 @@ fn section(heading: Option<&str>, days: Vec<TrailDay>) -> TrailSection {
 /// Caught on the first day with enough evidence.
 #[test]
 fn a_catch_shows_each_day_to_the_report_then_what_it_stopped() {
-    let caught_on_3 = days([
-        &day_1_without_e(watch("E")),
-        &[start(), watch("E"), close("C")],
-        &[start(), report("E")],
-    ]);
+    let caught_on_3 = vec![
+        day_1_without_e(watch("E")),
+        end_day(&[watch("E"), close("C")]),
+        end_day(&[report("E")]),
+    ];
     assert_eq!(
         trail(&caught_on_3),
         Trail {
@@ -126,7 +126,7 @@ fn a_catch_shows_each_day_to_the_report_then_what_it_stopped() {
 /// Caught on day 1, before the evidence was all in: "you could have" would be wrong.
 #[test]
 fn an_early_catch_marks_the_day_the_evidence_was_in() {
-    let t = trail(&day_1_without_e(report("E")));
+    let t = trail(&[day_1_without_e(report("E"))]);
     assert_eq!(
         t.sections[1],
         section(
@@ -144,12 +144,12 @@ fn an_early_catch_marks_the_day_the_evidence_was_in() {
 /// Caught on day 4, a day after it could have been.
 #[test]
 fn a_late_catch_could_have_come_sooner() {
-    let t = trail(&days([
-        &day_1_without_e(watch("E")),
-        &[start(), watch("E"), close("C")],
-        &[start(), watch("E"), close("A"), close("B"), close("D")],
-        &[start(), report("E")],
-    ]));
+    let t = trail(&[
+        day_1_without_e(watch("E")),
+        end_day(&[watch("E"), close("C")]),
+        end_day(&[watch("E"), close("A"), close("B"), close("D")]),
+        end_day(&[report("E")]),
+    ]);
     assert_eq!(t.sections[0].days[2], day_3(COULD_HAVE, Some(WATCHED)));
     assert_eq!(t.sections[1].days, vec![day(5, DAY_5, None)]);
 }
@@ -157,7 +157,7 @@ fn a_late_catch_could_have_come_sooner() {
 #[test]
 fn closing_the_launderer_splits_the_trail_on_that_day() {
     assert_eq!(
-        trail(&day_1_without_e(close("E"))).sections,
+        trail(&[day_1_without_e(close("E"))]).sections,
         vec![
             section(
                 None,
@@ -180,7 +180,7 @@ fn closing_the_launderer_splits_the_trail_on_that_day() {
 
 #[test]
 fn giving_up_leaves_the_launderer_waiting() {
-    let t = trail(&days([&day_1_without_e(watch("E")), &[give_up()]]));
+    let t = trail(&[day_1_without_e(watch("E")), give_up()]);
     assert_eq!(
         t.sections[0].days,
         vec![day_1(WATCHED), day(2, DAY_2, Some(WAITING))]
@@ -190,14 +190,14 @@ fn giving_up_leaves_the_launderer_waiting() {
 
 /// Moves on other clients never show.
 #[test]
-fn a_last_wrong_report_leaves_the_launderer_waiting() {
-    let t = trail(&days([
-        &[start(), report("A"), watch("D"), watch("B"), watch("E")],
-        &[start(), report("D")],
-    ]));
+fn a_last_wrong_report_ends_it_with_the_launderer_kept() {
+    let t = trail(&[
+        end_day(&[report("A"), watch("D"), watch("B"), watch("E")]),
+        end_day(&[report("D")]),
+    ]);
     assert_eq!(
         t.sections[0].days,
-        vec![day_1(WATCHED), day(2, DAY_2, Some(WAITING))]
+        vec![day_1(WATCHED), day(2, DAY_2, Some(WATCHED))]
     );
     assert_eq!(
         t.sections[1].heading.as_deref(),
@@ -207,12 +207,12 @@ fn a_last_wrong_report_leaves_the_launderer_waiting() {
 
 #[test]
 fn running_out_of_days_leaves_only_the_cash_out() {
-    let t = trail(&days([
-        &day_1_without_e(watch("E")),
-        &[start(), watch("E"), close("C")],
-        &[start(), watch("E"), close("A"), close("B"), close("D")],
-        &[start(), watch("E")],
-    ]));
+    let t = trail(&[
+        day_1_without_e(watch("E")),
+        end_day(&[watch("E"), close("C")]),
+        end_day(&[watch("E"), close("A"), close("B"), close("D")]),
+        end_day(&[watch("E")]),
+    ]);
     assert_eq!(t.sections[0].days.len(), 4);
     assert_eq!(t.sections[0].days[3], day(4, DAY_4, Some(WATCHED)));
     assert_eq!(
@@ -225,12 +225,8 @@ fn running_out_of_days_leaves_only_the_cash_out() {
 #[test]
 fn before_the_laundering_starts_there_was_nothing_to_find() {
     let case = laundering_from_day_3();
-    let moves = |on_day_1| -> Vec<Option<String>> {
-        let actions = days([
-            &day_1_without_e(on_day_1),
-            &[start(), close("C")],
-            &[give_up()],
-        ]);
+    let moves = |on_day_1: DayDecision| -> Vec<Option<String>> {
+        let actions = vec![day_1_without_e(on_day_1), end_day(&[close("C")]), give_up()];
         let t = debrief_of(&case, &actions).trail;
         t.sections[0].days.iter().map(|d| d.you.clone()).collect()
     };
@@ -345,15 +341,15 @@ fn other_clients_alerts_stay_out_of_the_trail() {
 
 // ── The other clients ───────────────────────────────────────────────────────────────────────
 
-/// A and B closed on day 1, D kept twice. C came up on day 2 and was never decided.
+/// A and B closed on day 1, D kept. C came up on day 2, which the player gave up on.
 #[test]
 fn the_other_clients_decided_on_show_the_players_moves_and_the_right_reason() {
     let d = debrief_of(
         prepared(),
-        &days([
-            &[start(), close("A"), watch("D"), close("B"), watch("E")],
-            &[start(), watch("D"), watch("E"), give_up()],
-        ]),
+        &[
+            end_day(&[close("A"), watch("D"), close("B"), watch("E")]),
+            give_up(),
+        ],
     );
     let other = |client: &str, name: &str, you: &str, right_reason: &str| OtherClient {
         client: ClientId::new(client),
@@ -383,7 +379,7 @@ fn the_other_clients_decided_on_show_the_players_moves_and_the_right_reason() {
             other(
                 "D",
                 "Test Travel",
-                "You kept watching them on days 1 and 2.",
+                "You kept watching them on day 1.",
                 "It pays its Australian tour operator in Australian dollars every day, as its \
                  card says, and the alert's large sums are a school's trip deposit and balance \
                  passed straight to that same operator. [leak:model-answer-D]"

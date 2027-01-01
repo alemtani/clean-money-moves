@@ -6,89 +6,74 @@
 mod common;
 
 use common::{
-    close, days, edited, give_up, play, prepared, report, seeing, start, view, view_on, watch,
+    close, edited, end_day, give_up, in_queue, play, play_on, prepared, report, seeing, view,
+    view_on, watch,
 };
 use game::view::{
-    AccountView, CaseHeader, ClientView, CounterpartyView, GameView, Status, Verdict,
+    AccountView, CaseHeader, ClientView, CounterpartyView, QueuedClient, Status, Verdict,
 };
 use game::{Action, GameId, Outcome, build_view};
 use scenario::{
     AccountId, ClientId, ClientKind, Currency, ExpectedActivity, PaymentFormat, ScenarioId, Weekday,
 };
 
-fn txns(view: &GameView) -> Vec<&str> {
-    view.transactions.iter().map(|t| t.id.as_str()).collect()
+fn txns(seen: &QueuedClient) -> Vec<&str> {
+    seen.transactions.iter().map(|t| t.id.as_str()).collect()
 }
 
-/// Day 1 with everyone kept.
-fn day_1_kept() -> [Action; 5] {
-    [start(), watch("A"), watch("D"), watch("B"), watch("E")]
+/// A day with everyone kept.
+fn kept() -> Action {
+    end_day(&[])
 }
 
 // ── Where the game stands ───────────────────────────────────────────────────────────────────
 
 #[test]
-fn a_new_game_shows_the_day_and_how_many_are_waiting_and_nobody() {
+fn a_new_game_shows_the_day_and_has_everyone_waiting() {
     let v = view(&[]);
     assert_eq!(
         v.status,
         Status::Playing {
             day: 1,
             weekday: Weekday::Thursday,
-            started: false,
-            waiting: 4,
             reports_left: 2,
-            can_report: true,
         }
     );
-    assert_eq!(v.client, None);
-    assert_eq!((v.news, v.past), (vec![], vec![]));
-    assert!(v.alerts.is_empty() && v.transactions.is_empty() && v.counterparties.is_empty());
-    assert!(v.facts.daily.is_empty() && v.facts.first_seen.is_empty());
+    assert!(v.news.is_empty());
+    let past: Vec<String> = v.queue.iter().flat_map(|q| q.past.clone()).collect();
+    assert_eq!(past, [""; 0]);
 }
 
 #[test]
-fn a_started_day_shows_the_client_in_front_and_how_many_are_behind_them() {
-    let v = view(&[start()]);
-    assert_eq!(v.client.map(|c| c.id), Some(ClientId::new("A")));
-    let status = |actions: &[Action]| match view(actions).status {
-        Status::Playing {
-            day,
-            started,
-            waiting,
-            ..
-        } => (day, started, waiting),
-        Status::Ended { .. } => panic!("still playing"),
+fn the_queue_is_everyone_waiting_that_day_in_order() {
+    let queue = |actions: &[Action]| -> Vec<String> {
+        let queue = view(actions).queue;
+        queue.into_iter().map(|q| q.client.id.0).collect()
     };
-    assert_eq!(status(&[start()]), (1, true, 3));
-    assert_eq!(status(&[start(), close("A")]), (1, true, 2));
-    assert_eq!(status(&day_1_kept()[..4]), (1, true, 0));
-    // A, D, E and C.
-    assert_eq!(status(&day_1_kept()), (2, false, 4));
+    assert_eq!(queue(&[]), ["A", "D", "B", "E"]);
+    assert_eq!(queue(&[kept()]), ["A", "D", "E", "C"]);
+    assert_eq!(queue(&[end_day(&[close("A")])]), ["D", "E", "C"]);
 }
 
 #[test]
-fn a_report_uses_up_the_day() {
-    let reports = |actions: &[Action]| match view(actions).status {
+fn a_report_is_one_less() {
+    let v = view(&[end_day(&[report("A")])]);
+    assert_eq!(
+        v.status,
         Status::Playing {
-            reports_left,
-            can_report,
-            ..
-        } => (reports_left, can_report),
-        Status::Ended { .. } => panic!("still playing"),
-    };
-    let day_1 = [start(), report("A"), watch("D"), watch("B"), watch("E")];
-    assert_eq!(reports(&day_1[..1]), (2, true));
-    assert_eq!(reports(&day_1[..2]), (1, false));
-    assert_eq!(reports(&day_1), (1, true));
+            day: 2,
+            weekday: Weekday::Friday,
+            reports_left: 1,
+        }
+    );
 }
 
-// ── The client in front ─────────────────────────────────────────────────────────────────────
+// ── A client in the queue ───────────────────────────────────────────────────────────────────
 
 #[test]
-fn a_view_holds_only_the_client_in_fronts_transactions_through_the_day() {
+fn each_has_only_their_own_transactions_through_the_day() {
     // A's £1,000 to the mill and £100 in, a day.
-    assert_eq!(txns(&view(&[start()])), ["t01", "t07"]);
+    assert_eq!(txns(&seeing(prepared(), 1, "A")), ["t01", "t07"]);
     // D's through day 3, its school trip in place by time.
     assert_eq!(
         txns(&seeing(prepared(), 3, "D")),
@@ -120,35 +105,23 @@ fn another_client_who_paid_them_is_named() {
 
 #[test]
 fn what_the_player_decided_on_them_before_is_listed_by_decision() {
-    let twice_kept = days([
-        &day_1_kept(),
-        &[start(), watch("A"), watch("D"), watch("E"), watch("C")],
-        &[start()],
-    ]);
+    let past = |actions: &[Action], client| in_queue(&view(actions), client).past;
     assert_eq!(
-        view(&twice_kept).past,
+        past(&[kept(), kept()], "A"),
         ["You kept watching them on days 1 and 2."]
     );
-    // D, closed on day 2, is back on day 3 behind A, E and B.
-    let closed = days([
-        &day_1_kept(),
-        &[start(), watch("A"), close("D"), watch("E"), watch("C")],
-        &[start(), watch("A"), watch("E"), watch("B")],
-    ]);
+    // D, closed on day 2, is back on day 3.
+    let closed = [kept(), end_day(&[watch("A"), close("D")])];
     assert_eq!(
-        view(&closed).past,
+        past(&closed, "D"),
         [
             "You kept watching them on day 1.",
             "You closed them on day 2."
         ]
     );
-    // A, reported on day 1, is back on day 3 behind D and E.
-    let reported = days([
-        &[start(), report("A"), watch("D"), watch("B"), watch("E")],
-        &[start(), watch("D"), watch("E"), watch("C")],
-        &[start(), watch("D"), watch("E")],
-    ]);
-    assert_eq!(view(&reported).past, ["You reported them on day 1."]);
+    // A, reported on day 1, is back on day 3.
+    let reported = [end_day(&[report("A")]), kept()];
+    assert_eq!(past(&reported, "A"), ["You reported them on day 1."]);
 }
 
 fn account(id: &str, number: &str) -> AccountView {
@@ -164,7 +137,7 @@ fn a_client_has_their_kyc_card_and_every_account() {
     // C's second account is on the card before it's first used, on day 3.
     assert_eq!(
         seeing(prepared(), 2, "C").client,
-        Some(ClientView {
+        ClientView {
             id: ClientId::new("C"),
             name: "Testmoor Athletic FC".into(),
             kind: ClientKind::Business,
@@ -181,58 +154,54 @@ fn a_client_has_their_kyc_card_and_every_account() {
                 account("acc_c1", "10-00-01 41000003"),
                 account("acc_c2", "10-00-01 41000004"),
             ],
-        })
+        }
     );
 }
 
 // ── News ────────────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn each_decisions_result_is_told_above_the_next_client() {
+fn a_new_day_tells_how_the_last_one_went() {
+    // The report first, then each close, then everyone kept together. All three kept are back.
+    let day_1 = end_day(&[close("A"), watch("D"), report("B"), watch("E")]);
     assert_eq!(
-        view(&[start(), watch("A")]).news,
-        ["You're keeping watch on Test Street Bakery."]
-    );
-    assert_eq!(
-        view(&[start(), close("A")]).news,
-        ["You closed Test Street Bakery: 1 alert, 1 point."]
-    );
-    assert_eq!(
-        view(&[start(), report("A")]).news,
+        view(&[day_1]).news,
         [
-            "You reported Test Street Bakery: nothing illegal in what you've seen so far. You \
-             have 1 report left."
+            "You reported Robin Testwell: nothing illegal in what you've seen so far. You have 1 \
+             report left.",
+            "You closed Test Street Bakery: 1 alert, 1 point.",
+            "You're keeping watch on Test Travel and Fixture School of Motoring.",
+        ]
+    );
+}
+
+#[test]
+fn it_tells_of_the_last_day_only() {
+    let news = view(&[end_day(&[close("A"), report("D")]), kept()]).news;
+    assert_eq!(
+        news,
+        [
+            "You're keeping watch on Fixture School of Motoring and Testmoor Athletic FC.",
+            "Testmoor Athletic FC's alerts have stopped, so they're off your desk.",
         ]
     );
 }
 
 #[test]
 fn a_close_counts_every_alert_it_settles() {
-    // D on day 3: al_2, al_8, al_9 and al_10. B is the last that day.
-    let v = view(&days([
-        &day_1_kept(),
-        &[start(), watch("A"), watch("D"), watch("E"), watch("C")],
-        &[start(), watch("A"), close("D")],
-    ]));
-    assert_eq!(v.news, ["You closed Test Travel: 4 alerts, 4 points."]);
+    // D on day 3: al_2, al_8, al_9 and al_10.
+    let v = view(&[kept(), kept(), end_day(&[watch("A"), close("D")])]);
+    assert_eq!(v.news[0], "You closed Test Travel: 4 alerts, 4 points.");
 }
 
 #[test]
 fn a_new_day_tells_who_left_by_themselves() {
-    // B's alert stopped.
-    let day_2 = view(&day_1_kept());
-    assert_eq!(
-        day_2.news,
-        [
-            "You're keeping watch on Fixture School of Motoring.",
-            "Robin Testwell's alerts have stopped, so they're off your desk.",
-        ]
-    );
-    // It's told once.
-    assert!(view(&days([&day_1_kept(), &[start()]])).news.is_empty());
+    // B's alert stopped after day 1.
+    let stopped = "Robin Testwell's alerts have stopped, so they're off your desk.";
+    assert_eq!(view(&[kept()]).news[1..], [stopped]);
     // Nobody is missed who was closed.
-    let closed = [start(), watch("A"), watch("D"), close("B"), watch("E")];
-    assert_eq!(view(&closed).news.len(), 1);
+    let closed = end_day(&[watch("A"), watch("D"), close("B"), watch("E")]);
+    assert!(!view(&[closed]).news.iter().any(|line| line == stopped));
 }
 
 #[test]
@@ -251,11 +220,10 @@ fn several_who_left_are_told_together_and_so_are_days_with_nobody() {
         s.alerts[0].updates[0].txns.clear();
         s.alerts.push(later);
     });
-    let game = common::play_on(&quiet, &[start(), watch("A"), watch("B")]);
     assert_eq!(
-        view_on(&quiet, &game).news,
+        view_on(&quiet, &play_on(&quiet, &[kept()])).news,
         [
-            "You're keeping watch on Robin Testwell.",
+            "You're keeping watch on Test Street Bakery and Robin Testwell.",
             "The alerts on Test Street Bakery and Robin Testwell have stopped, so they're off \
              your desk.",
             "Nobody came in on days 2 and 3.",
@@ -324,8 +292,8 @@ fn each_ending_has_its_verdict() {
 }
 
 #[test]
-fn an_ended_game_shows_the_verdict_and_no_client() {
-    let v = view(&days([&day_1_kept(), &[start(), give_up()]]));
+fn an_ended_game_shows_the_verdict_and_nobody() {
+    let v = view(&[kept(), give_up()]);
     assert_eq!(
         v.status,
         Status::Ended {
@@ -335,29 +303,26 @@ fn an_ended_game_shows_the_verdict_and_no_client() {
             near_miss: None,
         }
     );
-    assert_eq!(v.client, None);
-    assert!(v.news.is_empty() && v.past.is_empty() && v.transactions.is_empty());
+    assert!(v.news.is_empty() && v.queue.is_empty());
 }
 
 #[test]
 fn a_catch_on_the_last_day_says_how_close_it_was() {
-    let until_day_4 = days([
-        &day_1_kept(),
-        &[start(), watch("A"), watch("D"), watch("E"), watch("C")],
-        &[start(), watch("A"), watch("D"), watch("E"), watch("B")],
-        &[start(), watch("A"), watch("D")],
-    ]);
+    let on_day_4 = |on_e| {
+        let day_4 = end_day(&[watch("A"), watch("D"), on_e]);
+        [kept(), kept(), kept(), day_4]
+    };
     let near_miss = |actions: &[Action]| match view(actions).status {
         Status::Ended { near_miss, .. } => near_miss,
         Status::Playing { .. } => panic!("the game is over"),
     };
     assert_eq!(
-        near_miss(&days([&until_day_4, &[report("E")]])).as_deref(),
+        near_miss(&on_day_4(report("E"))).as_deref(),
         Some("You reported them on day 4. The last payment was due out at 00:50 the next day.")
     );
-    assert_eq!(near_miss(&days([&until_day_4, &[close("E")]])), None);
-    let early = [start(), watch("A"), watch("D"), watch("B"), report("E")];
-    assert_eq!(near_miss(&early), None);
+    assert_eq!(near_miss(&on_day_4(close("E"))), None);
+    let early = end_day(&[watch("A"), watch("D"), watch("B"), report("E")]);
+    assert_eq!(near_miss(&[early]), None);
 }
 
 // ── The case ────────────────────────────────────────────────────────────────────────────────

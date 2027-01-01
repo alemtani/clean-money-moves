@@ -10,7 +10,7 @@ use axum::extract::{Path, State};
 use axum::http::header::{CONTENT_TYPE, ETAG};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use game::{Action, Game, GameId, Outcome, apply, build_view, score};
+use game::{Action, GameId, apply, build_view, score};
 use rusqlite::{Connection, TransactionBehavior};
 use uuid::Uuid;
 
@@ -135,11 +135,7 @@ fn apply_and_store(
         now,
     };
     db::insert_action(conn, &loaded.owned, &new)?;
-    let day_over = match &game {
-        Game::Playing { started, .. } => !started,
-        Game::Ended { outcome, .. } => *outcome != Outcome::GaveUp,
-    };
-    if day_over {
+    if matches!(action, Action::EndDay { .. }) {
         db::first_day_ended(conn, &loaded.owned, now)?;
     }
     if let Some(score) = score(&loaded.prepared, &game) {

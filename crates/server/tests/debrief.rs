@@ -6,14 +6,14 @@
 
 mod common;
 
-use common::actions::{close, days_kept, give_up, report, start_day, then, watch};
+use common::actions::{close, days_kept, end_day, give_up, report, then, watch};
 use common::{TestServer, error_body, status_and_json};
 use reqwest::Response;
 use serde_json::{Value, json};
 
-/// Day 1 up to E, everyone before them kept.
-fn until_e() -> Vec<Value> {
-    vec![start_day(), watch("A"), watch("D"), watch("B")]
+/// Day 1 with everyone before E kept.
+fn day_1(on_e: Value) -> Value {
+    end_day(&[watch("A"), watch("D"), watch("B"), on_e])
 }
 
 async fn debrief(s: &TestServer, token: &str, id: &str) -> Response {
@@ -75,21 +75,19 @@ async fn a_game_still_playing_has_no_debrief_yet() {
 
 #[tokio::test]
 async fn caught_on_day_1() {
-    let actions = then(until_e(), [report("E")]);
-    assert_debrief(&actions, stub("caught", 1)).await;
+    assert_debrief(&[day_1(report("E"))], stub("caught", 1)).await;
 }
 
 #[tokio::test]
 async fn out_of_reports_on_day_2() {
-    let day_1 = vec![start_day(), report("A"), watch("D"), watch("B"), watch("E")];
-    let actions = then(day_1, [start_day(), report("D")]);
+    let day_1 = vec![end_day(&[report("A"), watch("D"), watch("B"), watch("E")])];
+    let actions = then(day_1, [end_day(&[report("D")])]);
     assert_debrief(&actions, stub("out_of_reports", 2)).await;
 }
 
 #[tokio::test]
 async fn closed_the_launderer_on_day_1() {
-    let actions = then(until_e(), [close("E")]);
-    assert_debrief(&actions, stub("closed_launderer", 1)).await;
+    assert_debrief(&[day_1(close("E"))], stub("closed_launderer", 1)).await;
 }
 
 #[tokio::test]
@@ -105,7 +103,7 @@ async fn gave_up_on_day_1() {
 /// Every field of `DebriefView`: only what the screen shows.
 #[tokio::test]
 async fn the_whole_debrief_is_served() {
-    let body = ended_debrief(&then(days_kept(1), [start_day(), give_up()])).await;
+    let body = ended_debrief(&then(days_kept(1), [give_up()])).await;
     let mut keys: Vec<&str> = body
         .as_object()
         .unwrap()
@@ -167,7 +165,7 @@ async fn the_whole_debrief_is_served() {
         sections[0]["days"][1]["you"],
         json!("They were still waiting to be seen.")
     );
-    // A, B and D: C came up and was never decided on.
+    // A, B and D: C came up on the day given up on.
     assert_eq!(body["others"].as_array().unwrap().len(), 3);
 }
 
@@ -175,7 +173,7 @@ async fn the_whole_debrief_is_served() {
 /// came up, and E caught on day 1 on the first report, 700 + 33.
 #[tokio::test]
 async fn the_score_and_its_rubric_are_served() {
-    let day_1 = [start_day(), close("A"), watch("D"), watch("B"), report("E")];
+    let day_1 = [end_day(&[close("A"), watch("D"), watch("B"), report("E")])];
     let body = ended_debrief(&day_1).await;
     let caught = |attempt: u8, day: u8, floor: u32| json!({ "bracket": { "kind": "caught", "attempt": attempt, "day": day }, "floor": floor });
     let points = |client: &str, name: &str, points: u32| json!({ "client": client, "name": name, "points": points });

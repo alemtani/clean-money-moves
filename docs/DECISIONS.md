@@ -93,7 +93,8 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - **One client at a time.** The part that wasn't fun was switching between five clients, each with several alerts. So a day is a queue, and the player decides on one client before seeing the next. The screen says how many are waiting, which is the pressure, and not who.
 - **Closing settles alerts, not clients:** "I've seen this, stop telling me", as with an on-call alarm. Updates stay quiet and a new alert brings the client back, however often. New names in an alert already running are an update (PRD §3.8), so a busy client doesn't return every day.
 - **No process of elimination.** The number of clients varies by case and is never told, and nobody is ever cleared for good.
-- **The clock is per day, not per client.** Attention is what's limited, and clearing false alarms fast is what buys time for the one that matters. Running out costs a day, never the game. The server keeps it (DESIGN.md §6.1).
+- **The clock is per day, not per client.** Attention is what's limited, and clearing false alarms fast is what buys time for the one that matters. Running out costs a day, never the game. The player's device keeps it and is trusted (DESIGN.md §6.1): only the device knows what was decided in time, and a server that cut a day off would take decisions away from someone on a slow connection.
+- **A day is sent once, when it's over,** and its results come then. The next client shows without waiting for the network, and a report doesn't tell the player anything about the clients still in the queue.
 - **Points are alerts closed,** like tickets. The brackets by report and day stay above them, or letting the launderer run would earn more than catching them.
 - **No written reasons and no grading.** Explainability matters in AML, but here a reason moved the score little next to the decisions themselves, and the stakes are better kept low.
 - **Few rules on cases, added only when playing shows a need.** The three in PRD §4.2 only keep the launderer in play. There's no limit on how often a client returns, how short an alert is, or how many clients come up in a day. An unwanted alert is removed by leaving out its background payments.
@@ -145,7 +146,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
 - **Track C** (the browser displays, never decides; every rule it shows comes from the view):
   - The app keeps its screen in the URL hash, so a refresh returns to the same screen.
   - The day view shows the client in front of the player: the card and every transaction touching their accounts. The card lists no accounts: those belong in the columns of the table of every payment.
-  - The three decisions stay at the bottom of the screen: Close, Keep watching (EDD) and Report (a SAR). Each is sent as it's pressed, and its result shows above the next client.
+  - The three decisions stay at the bottom of the screen: Close, Keep watching (EDD) and Report (a SAR). Each brings in the next client at once; the day's results show above the next day.
   - An ended game shows its verdict screen in place of the day view. The debrief has its own route.
   - Give up, after its confirm, also lands on the verdict screen, not straight on the debrief (DESIGN.md §3, functional 5): it says so like every other ending.
   - The transaction table shows the latest day first, each day in time order.

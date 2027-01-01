@@ -10,8 +10,9 @@ use scenario::queue::{Alerts, Turn};
 use scenario::{AlertId, BankId, ClientId, Day, GuideStep, Holder, Minute, Scenario, TxnId};
 
 use crate::alerts::{alert_views, tag_transactions};
-use crate::state::{last_day, reported_on, reports_filed};
-use crate::view::{AccountView, CaseHeader, ClientView, Facts, GameView, Status};
+use crate::state::{last_day, reports_filed};
+use crate::view::{AccountView, CaseHeader, ClientView, GameView, QueuedClient, Status};
+use crate::visibility::weekday;
 use crate::words::{news, past};
 use crate::{Game, GameId, Outcome, Visible, visible_to};
 
@@ -59,80 +60,64 @@ impl Prepared {
     }
 }
 
-/// Everything the player can see of `game`, which has had `version` actions applied: the client in
-/// front of them and nobody else. Before the day starts, and once the game has ended, nobody is.
-/// It holds nothing hidden: no launderer, labels, cash-out day, future days or other clients.
+/// Everything the player can see of `game`, which has had `version` actions applied: the day's whole
+/// queue, so no client waits for the network. It holds nothing hidden: no launderer, labels,
+/// cash-out day, future days or clients who aren't in the queue.
 pub fn build_view(prepared: &Prepared, game_id: &GameId, version: u32, game: &Game) -> GameView {
     let scenario = &prepared.scenario;
-    let turns = game.turns();
-    let (day, front) = match game {
-        Game::Playing { day, started, .. } => {
-            let in_front = || prepared.queue.front(*day, turns);
-            (*day, started.then(in_front).flatten())
+    let (queue, guide) = match game {
+        Game::Playing { day, turns } => {
+            let clients = prepared.queue.queue(*day, turns).into_iter();
+            (
+                clients
+                    .filter_map(|id| queued(prepared, id, *day, turns))
+                    .collect(),
+                scenario.guide_steps(*day).map(<[GuideStep]>::to_vec),
+            )
         }
-        Game::Ended { last_day, .. } => (*last_day, None),
+        Game::Ended { .. } => (Vec::new(), scenario.is_practice().then(Vec::new)),
     };
-    let unsettled: Vec<&AlertId> = front
-        .into_iter()
-        .flat_map(|client| prepared.queue.unsettled(client, day, turns))
-        .collect();
-    let Visible {
-        mut transactions,
-        counterparties,
-        facts,
-    } = visible_to(scenario, day, front.as_slice());
-    let (counted, first_seen) = (&prepared.counted, &facts.first_seen);
-    let alerts = alert_views(scenario, counted, day, &unsettled, first_seen);
-    tag_transactions(&mut transactions, &alerts);
     GameView {
         game_id: game_id.clone(),
         version,
         case: prepared.header.clone(),
-        status: status(prepared, game, &facts),
+        status: status(scenario, game),
         news: news(prepared, game),
-        client: front.and_then(|id| prepared.client(id)),
-        past: front.map_or_else(Vec::new, |id| past(id, turns)),
+        queue,
+        guide,
+    }
+}
+
+/// What the player sees of `id`, in `day`'s queue.
+fn queued(prepared: &Prepared, id: &ClientId, day: Day, turns: &[Turn]) -> Option<QueuedClient> {
+    let scenario = &prepared.scenario;
+    let unsettled: Vec<&AlertId> = prepared.queue.unsettled(id, day, turns).collect();
+    let Visible {
+        mut transactions,
+        counterparties,
+        facts,
+    } = visible_to(scenario, day, &[id]);
+    let (counted, first_seen) = (&prepared.counted, &facts.first_seen);
+    let alerts = alert_views(scenario, counted, day, &unsettled, first_seen);
+    tag_transactions(&mut transactions, &alerts);
+    Some(QueuedClient {
+        client: prepared.client(id)?,
+        past: past(id, turns),
         alerts,
         counterparties,
         transactions,
         facts,
-        guide: guide(scenario, day, front),
-    }
+    })
 }
 
-/// The guide's steps for the client in `front` on `day`, in guided practice.
-fn guide(scenario: &Scenario, day: Day, front: Option<&ClientId>) -> Option<Vec<GuideStep>> {
-    let steps = scenario.guide_steps(day)?.iter();
-    Some(
-        steps
-            .filter(|s| Some(&s.client) == front)
-            .cloned()
-            .collect(),
-    )
-}
-
-/// Playing with how many are waiting and the reports left, or ended with the verdict. `facts` are
-/// the view's, for today's weekday.
-fn status(prepared: &Prepared, game: &Game, facts: &Facts) -> Status {
-    let scenario = &prepared.scenario;
+/// Playing with the reports left, or ended with the verdict.
+fn status(scenario: &Scenario, game: &Game) -> Status {
     match game {
-        Game::Playing {
-            day,
-            started,
-            turns,
-        } => {
-            let to_see = waiting(prepared, *day, turns);
-            Status::Playing {
-                day: *day,
-                // `visible_to` worked out every day's weekday, through today: today's is the last.
-                weekday: facts.days[facts.days.len() - 1].weekday,
-                started: *started,
-                // The one in front has been called in.
-                waiting: if *started { to_see - 1 } else { to_see },
-                reports_left: scenario.rules.max_sars - reports_filed(turns),
-                can_report: !reported_on(*day, turns),
-            }
-        }
+        Game::Playing { day, turns } => Status::Playing {
+            day: *day,
+            weekday: weekday(scenario.case.day1_weekday, *day),
+            reports_left: scenario.rules.max_sars - reports_filed(turns),
+        },
         Game::Ended {
             outcome, last_day, ..
         } => Status::Ended {
@@ -142,12 +127,6 @@ fn status(prepared: &Prepared, game: &Game, facts: &Facts) -> Status {
             near_miss: near_miss(scenario, *outcome, *last_day),
         },
     }
-}
-
-/// How many in `day`'s queue the player hasn't decided on that day.
-fn waiting(prepared: &Prepared, day: Day, turns: &[Turn]) -> usize {
-    let seen = turns.iter().filter(|t| t.day == day).count();
-    prepared.queue.queue(day, turns).len() - seen
 }
 
 /// How close the cash-out was, when the game was caught on the last day of play (DESIGN.md §2.1).

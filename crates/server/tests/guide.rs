@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::actions::{act, close, give_up, key, start_day, watch};
+use common::actions::{act, close, end_day, give_up, key, watch};
 use common::{Options, TestServer, practice_fixture, status_and_json};
 use game::leak::{LeakScanner, Moment};
 use scenario::ClientId;
@@ -45,32 +45,26 @@ impl Played {
     }
 }
 
-/// What the app sends next: start the day, or the decision the view's steps end with.
+/// The day the app sends: each decision the view's steps ask for.
 fn guided(view: &Value) -> Value {
-    let client = &view["client"]["id"];
-    let steps = view["guide"].as_array().into_iter().flatten();
-    match steps.last() {
-        Some(step) => {
-            json!({ "type": "decide", "client": client, "decision": step["decision"] })
-        }
-        None => start_day(),
-    }
+    let steps = view["guide"].as_array().unwrap().iter();
+    let decisions = steps.filter(|step| !step["decision"].is_null());
+    let decisions = decisions
+        .map(|step| json!({ "client": step["client"], "decision": step["decision"], "at": 2_000 }));
+    end_day(&decisions.collect::<Vec<_>>())
 }
 
-/// Three days: A, D and B closed and E kept; E kept and C closed; E reported.
+/// Three days: A, D and B closed and E kept; E kept and C closed; E reported, and A, B and D closed.
 #[tokio::test]
 async fn following_the_guide_catches_the_launderer_and_scores_599() {
     let (game, mut view) = Played::start().await;
-    let mut played = Vec::new();
-    while view["status"]["state"] == "playing" {
+    for n in 1..=3 {
+        assert_eq!(view["status"]["state"], "playing");
         let action = guided(&view);
-        let n = u32::try_from(played.len()).unwrap() + 1;
         let (status, next) = game.send(n, &action).await;
         assert_eq!(status, 200, "{action}: {next}");
-        played.push(action);
         view = next;
     }
-    assert_eq!(played.len(), 10);
     assert_eq!(view["status"]["outcome"], "caught");
     assert_eq!(view["status"]["last_day"], 3);
 
@@ -84,17 +78,16 @@ async fn following_the_guide_catches_the_launderer_and_scores_599() {
 
 #[tokio::test]
 async fn leaving_the_guide_is_refused_and_changes_nothing() {
-    let (game, _) = Played::start().await;
-    assert_eq!(game.send(1, &start_day()).await.0, 200);
-    for off in [give_up(), watch("A")] {
-        let (status, body) = game.send(2, &off).await;
+    let (game, view) = Played::start().await;
+    for off in [give_up(), end_day(&[watch("A"), close("D"), close("B")])] {
+        let (status, body) = game.send(1, &off).await;
         assert_eq!(status, 422, "{body}");
         assert_eq!(
             body["message"],
             "guided practice takes the guide's decisions only"
         );
     }
-    let (status, _) = game.send(2, &close("A")).await;
+    let (status, _) = game.send(1, &guided(&view)).await;
     assert_eq!(status, 200, "still at the same version");
 }
 
@@ -102,18 +95,16 @@ async fn leaving_the_guide_is_refused_and_changes_nothing() {
 async fn no_practice_response_leaks_a_later_step() {
     let (game, new) = Played::start().await;
     let scanner = LeakScanner::new(&serde_json::from_str(&practice_fixture()).unwrap());
-    let clean = |body: &Value, front: Option<&str>| {
+    let clean = |body: &Value, day: u8, queue: &[&str]| {
         let moment = Moment::Playing {
-            day: 1,
-            front: front.map(ClientId::new),
+            day,
+            queue: queue.iter().map(|c| ClientId::new(*c)).collect(),
         };
         assert_eq!(scanner.scan(&body.to_string(), &moment), vec![]);
     };
-    clean(&new, None);
+    clean(&new, 1, &["A", "D", "B", "E"]);
     let (_, refused) = game.send(1, &give_up()).await;
-    clean(&refused, None);
-    let (_, with_a) = game.send(1, &start_day()).await;
-    clean(&with_a, Some("A"));
-    let (_, with_d) = game.send(2, &close("A")).await;
-    clean(&with_d, Some("D"));
+    clean(&refused, 1, &[]);
+    let (_, day_2) = game.send(1, &guided(&new)).await;
+    clean(&day_2, 2, &["E", "C"]);
 }

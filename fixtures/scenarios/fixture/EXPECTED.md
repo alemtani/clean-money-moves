@@ -205,20 +205,20 @@ So on day 3, D's page has the tour operator and the school in red, not the card 
 
 ## The state machine on the fixture
 
-The player decides on one client at a time, in "The queue"'s order. E launders from day 1, so closing or reporting it ends the game on any day.
+The player decides on a whole day at a time, in "The queue"'s order; anyone left out counts as kept. E launders from day 1, so closing or reporting it ends the game on any day.
 
 | Path | Result |
 |---|---|
-| A new game | Day 1, not started, 4 waiting, 2 reports left |
-| Start day 1, then close A | Day 1, D in front, 2 waiting behind: B and E |
-| Day 1 with everyone kept | Day 2, not started, 4 waiting: A, D, E, C. B's alert stopped |
-| E reported on any day from 1 to 4 | Caught on that day, at once. On day 4 it's the last day of play: the cash-out was due out at 00:50 on day 5 |
-| E closed on any day | Closed the launderer on that day, at once |
-| A reported on day 1, D reported on day 2 | Out of reports on day 2, at once |
+| A new game | Day 1, 4 waiting: A, D, B, E; 2 reports left |
+| Day 1 with everyone kept, or nobody decided on | Day 2, 4 waiting: A, D, E, C. B's alert stopped |
+| Day 1: close A, report D | Day 2, 2 waiting: E, C. 1 report left. B, kept, left by itself |
+| E reported on any day from 1 to 4, whatever the day's other decisions | Caught on that day. On day 4 it's the last day of play: the cash-out was due out at 00:50 on day 5 |
+| E closed on any day, with a second wrong report that day or not | Closed the launderer on that day |
+| A reported on day 1, D reported on day 2 | Out of reports on day 2 |
 | Everyone kept to the end of day 4 | Money gone, last day 4 |
-| A first wrong report on day 4, then the rest of the queue | Money gone, last day 4 |
-| Give up, on a day started or not | Gave up on that day |
-| A decision before the day starts, or on anyone but the client in front (not met yet, already seen that day, or unknown); starting a day twice; a second report in a day; anything after the end | Refused, nothing stored |
+| A first wrong report on day 4 | Money gone, last day 4 |
+| Give up | Gave up on that day, whose decisions aren't sent |
+| Decisions that skip someone, or name anyone not waiting (not met yet, twice, or unknown); two reports in a day; anything after the end | Refused, nothing stored |
 
 ## Scoring
 
@@ -235,7 +235,7 @@ The launderer can be caught on days 1 to 4, and a second report comes the day af
 | Second report, day 4 | 100–199 |
 | Not caught | 0–99 |
 
-Within a bracket, 99 × alerts closed ÷ alerts that came up, rounded down. An alert came up when it opened by the last day, except E's from the laundering and those opened since the player last decided on a client who was still waiting at the end. So everyone but E raises `al_1` to `al_3` on day 1, `al_5` on day 2 and `al_6` to `al_10` on day 3: nine in all.
+Within a bracket, 99 × alerts closed ÷ alerts that came up, rounded down. An alert came up when it opened by the last day the player finished, except E's from the laundering. So everyone but E raises `al_1` to `al_3` on day 1, `al_5` on day 2 and `al_6` to `al_10` on day 3: nine in all.
 
 The worked example:
 
@@ -252,12 +252,13 @@ The worked example:
 |---|---|---|---|
 | Day 1: close A, D, B, report E | First, day 1 | 3 ÷ 3 | **799**, the top |
 | Day 1: keep A, D, B, report E | First, day 1 | 0 ÷ 3 | **700** |
-| Day 1: close A, keep the rest. Day 2: keep D, report E, with C still waiting: `al_5` doesn't count | First, day 2 | 1 ÷ 3 | 600 + 33 = **633** |
-| Day 1: close A and B. Day 2: close D and C. Day 3: report E, first in the queue: A, B and D's new alerts don't count | First, day 3 | 4 ÷ 4 | 500 + 99 = **599** |
+| Day 1: close A, keep the rest. Day 2: keep D, report E, and don't get to C | First, day 2 | 1 ÷ 4 | 600 + ⌊24.75⌋ = **624** |
+| Day 1: close A and B. Day 2: close D and C. Day 3: report E, first in the queue, and don't get to A, B and D, back with five new alerts | First, day 3 | 4 ÷ 9 | 500 + 44 = **544** |
 | Day 1: report A, close D and B. Day 2: keep E, report C | Not caught | 2 ÷ 4 | ⌊49.5⌋ = **49** |
 | Everyone but E closed the day they come up, E kept to the end of day 4 | Not caught | 9 ÷ 9 | **99**; D has 4 points, 3 of them on day 3 |
 | Day 1: close A, D, B and E | Not caught | 3 ÷ 3 | **99** |
-| Give up before starting day 1 | Not caught | 0 ÷ 0 | **0** |
+| Give up on day 1 | Not caught | 0 ÷ 0 | **0** |
+| Day 1: close A and D. Day 2: give up, so `al_5` doesn't count | Not caught | 2 ÷ 3 | **66** |
 
 ## Guided practice
 
@@ -267,9 +268,9 @@ The worked example:
 |---|---|---|
 | 1 | 7: A 4, D 1, B 1, E 1 | close A, D and B, keep E |
 | 2 | 4: E 3, C 1 | keep E, close C |
-| 3 | 3, all E | report E: caught |
+| 3 | 6: E 3, A 1, B 1, D 1 | report E: caught; close A, B and D |
 
-E is first in the queue on day 3, so A, B and D's new alerts never come up: 4 of 4. First report, day 3: 500 + 99 = **599**.
+Every alert but E's is closed: 9 of 9. First report, day 3: 500 + 99 = **599**.
 
 ## Laundering from day 3
 
@@ -289,8 +290,8 @@ A first report can be wrong before day 3, so a second can catch on day 3.
 
 | Game | Closed ÷ came up | Score |
 |---|---|---|
-| Day 1: close A, D, B and E. Day 2: give up with C waiting | 4 ÷ 4 | **99** |
-| Day 1: close A, D and B. Day 2: close C. Day 3: report E | 4 ÷ 5 | 400 + ⌊79.2⌋ = **479** |
+| Day 1: close A, D, B and E. Day 2: give up | 4 ÷ 4 | **99** |
+| Day 1: close A, D and B. Day 2: close C. Day 3: report E, and don't get to A, B and D | 4 ÷ 10 | 400 + ⌊39.6⌋ = **439** |
 | Everyone closed the day they come up: nobody is left on day 4 | 10 ÷ 10 | money gone, last day 4: **99** |
 
 ## The debrief's trail

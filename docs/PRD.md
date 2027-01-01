@@ -51,9 +51,9 @@ The game starts on day 1 and moves **one day at a time**. A day is a queue of cl
 2. Clients whose alerts have all stopped leave the queue. Alerts nobody closed earn nothing.
 3. Clients with a new alert join the back of the queue. The clients kept from the day before stay ahead of them, in the order they came.
 4. If the queue is empty, the game skips to the next day with someone in it.
-5. The player presses start and handles each client in turn. The day ends when everyone in the queue has been seen, or when the clock runs out.
+5. The player presses start and handles each client in turn. The day ends when everyone in the queue has been seen, or when the clock runs out. Only then does the player hear how the day went.
 
-**The clock is the same length every day, however many clients are waiting.** An analyst has a fixed day, not a fixed time per client, and that's the reason to decide quickly and well. **Default:** two minutes, set in playtests. When it runs out, everyone not yet decided waits until tomorrow; nothing else is lost. Each day waits for the player to press start, so leaving the app costs at most the day it was left on. Guided practice has no clock.
+**The clock is the same length every day, however many clients are waiting.** An analyst has a fixed day, not a fixed time per client, and that's the reason to decide quickly and well. **Default:** two minutes, set in playtests. When it runs out, everyone not yet decided counts as **keep watching**; nothing else is lost. The player's device keeps the clock, so a slow connection never costs a decision made in time. Each day waits for the player to press start, so leaving the app costs at most the day it was left on. Guided practice has no clock.
 
 The screen shows the day, the time left and how many clients are still waiting, never who they are.
 
@@ -65,7 +65,7 @@ For the client in front of them, the player picks one:
 - **Close.** "I've seen these alerts, and there's an ordinary explanation." It settles every alert the client has that day. Later updates to those alerts stay quiet. A **new** alert (§3.8) brings the client back, with only what hasn't been settled.
 - **Report (SAR).** "This client is laundering money." It settles the alerts too. At most **one a day** and **two a game**.
 
-The result shows at once:
+The results come together when the day is over. Until then the player decides on the next clients without knowing how a report went, as an analyst does:
 
 | Decision | Launderer, from the day the laundering starts | Anyone else, or the launderer before that day |
 |---|---|---|
@@ -111,7 +111,7 @@ So letting the launderer run to collect more alerts never pays.
 
 **Within a bracket.** One point for each alert closed on anyone but the laundering launderer, however many alerts the client has: it's a ticket queue, and closing a ticket is what earns credit. An alert that stops by itself, is reported, or is still being watched earns nothing.
 
-Score = bracket floor + ⌊99 × alerts closed ÷ alerts that came up⌋. *Alerts that came up* are all those opened by the day the game ends, less two kinds: the ones raised by the laundering, and the ones of clients still waiting unseen when it ends. If none came up, the score is the bracket's floor.
+Score = bracket floor + ⌊99 × alerts closed ÷ alerts that came up⌋. *Alerts that came up* are all those opened by the day the game ends, less the ones raised by the laundering. A day the player gives up on doesn't count. If none came up, the score is the bracket's floor.
 
 **Example: laundering starts on day 2 and *k* = 5,** so S = 2 and D = 4:
 
@@ -212,12 +212,12 @@ A new game opens on the case's story and a Start button, with nothing to learn f
 2. The game starts on day 1. A client joins the queue with a new alert and leaves when they're closed, reported, or have no alert left.
 3. The player sees one client at a time and decides before seeing the next: keep watching, close or report. At most 1 report a day and 2 a game.
 4. Closing or reporting settles the alerts the client has that day. Updates to them stay quiet; a new alert brings the client back.
-5. Each day has the same fixed clock. When it runs out, everyone undecided waits until tomorrow.
+5. Each day has the same fixed clock. When it runs out, everyone undecided counts as keep watching.
 6. A day with an empty queue is skipped.
 7. You see only transactions where at least one side is an account at your bank.
 8. All transactions are legal and go through. You can't block or deny anything.
 9. The launderer cashes out on day *k*, which is hidden. The last day you can decide is *k* − 1.
-10. The game ends when you report the launderer while they're laundering (won), close them while they're laundering, file a second wrong report, reach the morning of day *k*, or give up. The player is told at once.
+10. The game ends when you report the launderer while they're laundering (won), close them while they're laundering, file a second wrong report, reach the morning of day *k*, or give up. The player is told at the end of the day.
 11. The score: the catch (which report, and the day) sets a bracket; the alerts closed set the score within it (§3.6).
 
 ## 4. Scenario data: from AMLworld to a playable case

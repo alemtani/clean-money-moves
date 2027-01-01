@@ -1,13 +1,13 @@
-//! Alerts in the game view (DESIGN.md §6.5): each unsettled alert of the client in
-//! front as it stood at the end of the view's day, and the alert IDs on each transaction. Expected values are from
+//! Alerts in the game view (DESIGN.md §6.5): each unsettled alert of a client in the
+//! queue as it stood at the end of the view's day, and the alert IDs on each transaction. Expected values are from
 //! `fixtures/scenarios/fixture/EXPECTED.md`, "Alerts": every client's card alerts by day 2, and
 //! D's school trip opens rapid movement's `al_9` on day 3 and updates it on day 4. Amounts are in
 //! pounds, the fixture's home currency, at $1.25; the rules' $10,000 is £8,000.
 
 mod common;
 
-use common::{close, days, edited, prepared, seeing, start, view, watch};
-use game::view::{AlertChange, AlertUpdateView, AlertView, GameView, Rationale};
+use common::{close, edited, end_day, in_queue, prepared, seeing, view, watch};
+use game::view::{AlertChange, AlertUpdateView, AlertView, QueuedClient, Rationale};
 use scenario::{
     Alert, AlertId, AlertRule, AlertUpdate, ClientId, Currency, Day, Direction, Measured, Minute,
     TxnId,
@@ -18,7 +18,7 @@ fn ids(txns: &[&str]) -> Vec<TxnId> {
 }
 
 /// The alerts on transaction `id` in `view`.
-fn alerts_on(view: &GameView, id: &str) -> Vec<String> {
+fn alerts_on(view: &QueuedClient, id: &str) -> Vec<String> {
     let txn = view.transactions.iter().find(|t| t.id.as_str() == id);
     let txn = txn.unwrap_or_else(|| panic!("{id} isn't in the view"));
     txn.alerts.iter().map(|a| a.to_string()).collect()
@@ -78,28 +78,28 @@ fn al_9(updates: Vec<AlertUpdateView>) -> AlertView {
 }
 
 /// The IDs of the alerts in `view`, in its order.
-fn order(view: &GameView) -> Vec<&str> {
+fn order(view: &QueuedClient) -> Vec<&str> {
     view.alerts.iter().map(|a| a.id.as_str()).collect()
 }
 
 /// The alert with `id` in `view`.
-fn alert<'v>(view: &'v GameView, id: &str) -> &'v AlertView {
+fn alert<'v>(view: &'v QueuedClient, id: &str) -> &'v AlertView {
     let found = view.alerts.iter().find(|a| a.id.as_str() == id);
     found.unwrap_or_else(|| panic!("{id} isn't in the view"))
 }
 
 // ── As it stood on the view's day ───────────────────────────────────────────────────────────
 
-/// D in front on `day`, everyone kept until then.
-fn d_on(day: Day) -> GameView {
+/// D on `day`, everyone kept until then.
+fn d_on(day: Day) -> QueuedClient {
     seeing(prepared(), day, "D")
 }
 
 #[test]
-fn a_view_holds_the_alerts_of_the_client_in_front_only() {
-    assert_eq!(order(&view(&[])), [""; 0]);
-    assert_eq!(order(&view(&[start()])), ["al_1"]);
-    assert_eq!(order(&view(&[start(), watch("A")])), ["al_2"]);
+fn each_client_in_the_queue_has_their_own_alerts() {
+    let queue = view(&[]).queue;
+    let ids: Vec<Vec<&str>> = queue.iter().map(order).collect();
+    assert_eq!(ids, [["al_1"], ["al_2"], ["al_3"], ["al_4"]]);
 }
 
 #[test]
@@ -126,12 +126,12 @@ fn on_day_4_the_alert_holds_both_updates_and_one_that_stopped_is_gone() {
 
 #[test]
 fn a_settled_alert_stays_hidden_when_a_new_one_brings_the_client_back() {
-    // D closed on day 2 is back on day 3, last in the queue, without al_2.
-    let v = view(&days([
-        &[start(), watch("A"), watch("D"), watch("B"), watch("E")],
-        &[start(), watch("A"), close("D"), watch("E"), watch("C")],
-        &[start(), watch("A"), watch("E"), watch("B")],
-    ]));
+    // D closed on day 2 is back on day 3, without al_2.
+    let v = view(&[
+        end_day(&[watch("A"), watch("D"), watch("B"), watch("E")]),
+        end_day(&[watch("A"), close("D"), watch("E"), watch("C")]),
+    ]);
+    let v = in_queue(&v, "D");
     assert_eq!(order(&v), ["al_9", "al_10", "al_8"]);
     // Nor does a payment say it's in one: t09 was in al_2 on day 2, and is in al_8 from day 3.
     assert_eq!(alerts_on(&v, "t09"), ["al_8"]);
@@ -301,7 +301,7 @@ fn a_funnel_rationale_counts_who_was_first_seen_that_day() {
 // ── The payments an alert singles out ───────────────────────────────────────────────────────
 
 /// What each of an alert's updates singles out in `view`.
-fn singled_out<'v>(view: &'v GameView, id: &str) -> Vec<Vec<&'v str>> {
+fn singled_out<'v>(view: &'v QueuedClient, id: &str) -> Vec<Vec<&'v str>> {
     let updates = &alert(view, id).updates;
     updates
         .iter()
@@ -387,7 +387,7 @@ fn foreign_activity_singles_out_every_payment_it_counts() {
 // ── Alert IDs on transactions ───────────────────────────────────────────────────────────────
 
 /// The alerts on transaction `id`, sorted.
-fn sorted_alerts_on(view: &GameView, id: &str) -> Vec<String> {
+fn sorted_alerts_on(view: &QueuedClient, id: &str) -> Vec<String> {
     let mut on = alerts_on(view, id);
     on.sort();
     on

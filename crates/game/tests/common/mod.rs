@@ -5,8 +5,8 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
-use game::view::GameView;
-use game::{Action, Game, GameId, Prepared, apply, build_view, replay};
+use game::view::{GameView, QueuedClient};
+use game::{Action, DayDecision, Game, GameId, Millis, Prepared, apply, build_view, replay};
 use scenario::queue::Decision;
 use scenario::{ClientId, Day, Scenario, TxnId};
 
@@ -46,36 +46,43 @@ pub fn laundering_from_day_3() -> Prepared {
 
 // ── Actions ─────────────────────────────────────────────────────────────────────────────────
 
-pub fn start() -> Action {
-    Action::StartDay {}
-}
-
-pub fn watch(client: &str) -> Action {
+pub fn watch(client: &str) -> DayDecision {
     decide(client, Decision::Watch)
 }
 
-pub fn close(client: &str) -> Action {
+pub fn close(client: &str) -> DayDecision {
     decide(client, Decision::Close)
 }
 
-pub fn report(client: &str) -> Action {
+pub fn report(client: &str) -> DayDecision {
     decide(client, Decision::Report)
+}
+
+fn decide(client: &str, decision: Decision) -> DayDecision {
+    DayDecision {
+        client: ClientId::new(client),
+        decision,
+        at: Millis(2_000),
+    }
+}
+
+/// A day over, with these decisions.
+pub fn end_day(decisions: &[DayDecision]) -> Action {
+    Action::EndDay {
+        started_at: Millis(1_000),
+        decisions: decisions.to_vec(),
+        ended_at: Millis(3_000),
+    }
 }
 
 pub fn give_up() -> Action {
     Action::GiveUp {}
 }
 
-fn decide(client: &str, decision: Decision) -> Action {
-    Action::Decide {
-        client: ClientId::new(client),
-        decision,
-    }
-}
-
-/// Every day's actions, one after the other.
-pub fn days<const N: usize>(days: [&[Action]; N]) -> Vec<Action> {
-    days.concat()
+/// The day over with everyone in `view`'s queue kept.
+pub fn keep_all(view: &GameView) -> Action {
+    let kept = view.queue.iter().map(|q| watch(q.client.id.as_str()));
+    end_day(&kept.collect::<Vec<_>>())
 }
 
 // ── Plays ───────────────────────────────────────────────────────────────────────────────────
@@ -98,19 +105,24 @@ pub fn view(actions: &[Action]) -> GameView {
     view_on(prepared(), &play(actions))
 }
 
-/// The view with `client` in front on `day`, everyone before them kept under watch.
-pub fn seeing(prepared: &Prepared, day: Day, client: &str) -> GameView {
+/// What the player sees of `client` on `day`, everyone kept until then.
+pub fn seeing(prepared: &Prepared, day: Day, client: &str) -> QueuedClient {
     let mut game = Game::start(prepared);
     loop {
         let view = view_on(prepared, &game);
         let Game::Playing { day: today, .. } = game else {
-            panic!("{client} is never in front on day {day}");
+            panic!("{client} is never in the queue on day {day}");
         };
-        let next = match &view.client {
-            Some(front) if today == day && front.id.as_str() == client => return view,
-            Some(front) => watch(front.id.as_str()),
-            None => start(),
-        };
-        game = apply(&game, next, prepared).expect("a watch is always legal");
+        if today == day {
+            return in_queue(&view, client);
+        }
+        game = apply(&game, keep_all(&view), prepared).expect("keeping everyone is always legal");
     }
+}
+
+/// `client`, who must be in `view`'s queue.
+pub fn in_queue(view: &GameView, client: &str) -> QueuedClient {
+    let mut queue = view.queue.iter();
+    let found = queue.find(|q| q.client.id.as_str() == client);
+    found.expect("they're in the queue").clone()
 }

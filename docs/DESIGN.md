@@ -17,12 +17,12 @@ Scenario 28 is guided practice, so its answer may be shown here. Redd Driving Sc
 |---|---|---|---|
 | 1 | **Pick a case** | A list of cases: story title, bank and country. Nothing that hints at the typology or the answer. A case already played shows "Resume" or "See debrief" instead of "Start". | |
 | 2 | **Start** | The story and a Start button; the rest is explained just in time (PRD §3.10). | |
-| 3 | **A day opens** | The day, how many clients are waiting, and a button to start it. Anything that happened since the last decision is told here: the clock ran out, clients whose alerts stopped, days skipped. | Day 1: 3 clients waiting. |
+| 3 | **A day opens** | How yesterday went: each close and report with its result, who is being watched, clients whose alerts stopped, days skipped. Then the day, how many clients are waiting, and a button to start it. | Day 1: 3 clients waiting. |
 | 4 | **One client** | The day, the clock and how many more are waiting stay on top. Then the KYC card, the unsettled alerts, who moved money that day and the counterparty graph, with a button per day to look back; the table of every payment is folded. The three decisions stay in reach at the bottom. | Flight Centra: more money in than its card expects. |
-| 5 | **Decide** | **Close**, **Keep watching** or **Report**. The result shows at once above the next client. | Close Flight Centra: one alert closed, one point. |
+| 5 | **Decide** | **Close**, **Keep watching** or **Report**, and the next client is there at once. Results come when the day is over. | Close Flight Centra. |
 | 6 | **They come back** | A closed client is quiet until a new alert. Then they rejoin the queue with only the new alerts, and a line saying when they were closed. | Day 2: Flight Centra is back, with a new alert on many first-time senders. |
-| 7 | **A wrong report** | Told at once: nothing illegal in what you've seen so far, and 1 report left. The button is off until tomorrow. | Day 5: 42 first-time senders pay Chelski FC, and the player reports it. |
-| 8 | **The game ends** | At once, on the decision that ends it. A verdict screen saying how it ended (§2.2), then the debrief. | Day 6: Redd is reported. **"You caught the launderer."** |
+| 7 | **A wrong report** | The button is off until tomorrow, and the player decides on the rest without knowing. When the day is over: nothing illegal in what you've seen so far, and 1 report left. | Day 5: 42 first-time senders pay Chelski FC, and the player reports it. |
+| 8 | **The game ends** | At the end of the day that ends it. A verdict screen saying how it ended (§2.2), then the debrief. | Day 5: Redd is reported. **"You caught the launderer."** |
 | 9 | **After** | The debrief stays viewable from the case list. A ranked case can't be replayed: you know the answer. | |
 
 ### 2.1 How a game can end
@@ -35,7 +35,7 @@ Scenario 28 is guided practice, so its answer may be shown here. Redd Driving Sc
 | The morning of day *k* | Not caught: the money's gone |
 | Player gives up | Not caught: gave up |
 
-The first four show at once. A close that ends the game does prove that every close before it was right, and that's fine: a client who was closed can still come back with something new, so it never proves anyone innocent.
+The first three show when the day is over, and the fourth when the day before *k* is. On a day with a wrong second report and a close on the launderer, the close is the ending. A close that ends the game does prove that every close before it was right, and that's fine: a client who was closed can still come back with something new, so it never proves anyone innocent.
 
 **Before the laundering starts, the launderer is treated like anyone else.** Closing them is right and reporting them is wrong, because the player can only judge what has happened. Lint makes sure the laundering brings them back (PRD §4.2).
 
@@ -59,8 +59,8 @@ Each ending reads the same in every case, in plain English. The backend holds th
 1. The journey in §2, with the end states in §2.1.
 2. **Case list:** a signed-in player picks a scenario; a guest goes straight into guided practice (§6.10). Each player gets one game per scenario (§6.3). The list shows the player's status for each case: not started, in progress, or finished with its score.
 3. **Briefing and help:** the case's story at the start of a game, words explained on a tap, and the briefing and Help reachable at any time (PRD §3.7).
-4. **Decisions:** one at a time, on the client in front of the player (PRD §3.3), each sent as it's made and answered with its result. Each day has the same fixed clock, kept by the server (§6.1).
-5. **Resume:** leaving and coming back returns you to the same client, with the day's clock still running. If it ran out, everyone undecided waits for the next day, which starts when the player presses start.
+4. **Decisions:** one at a time, on the client in front of the player (PRD §3.3). The day's are sent together when it's over, and answered with their results. Each day has the same fixed clock, kept by the player's device (§6.1).
+5. **Resume:** leaving and coming back on the same device returns you to the same client, with the day's clock still running. If it ran out, the day is over. On another device the day starts again.
 6. **Give up** (not in guided practice; go straight to the verdict and the debrief), with a confirm. A ranked case can't be restarted or replayed; practice can (§6.3).
 7. **Looking back:** the client's page as it was on any earlier day. It's view only; you can't act on a past day.
 8. **Debrief** as in PRD §3.9.
@@ -74,7 +74,8 @@ Each ending reads the same in every case, in plain English. The backend holds th
    |---|---|
    | First visit | content on screen within 2 s |
    | Coming back | within 0.5 s |
-   | A decision, to the next client on screen | within 0.5 s |
+   | A decision, to the next client on screen | at once, without the network |
+   | The last decision of a day, to its results | within 0.5 s |
    | Score after a game | with the verdict |
 2. **Durable:** a game survives refresh, closing the tab, a server restart and a deploy (PRD §5).
 3. **Authorized:** every API request except starting a session carries a session token, and a player can only see and act on their own games. Someone else's game ID gets `404`, exactly like an ID that doesn't exist (§6.3).
@@ -94,27 +95,29 @@ Each ending reads the same in every case, in plain English. The backend holds th
 | Keeping everyone every day | On the morning of day *k*: "the money's gone," debrief. No alert was closed, so the score is 0. |
 | Closing the launderer before the laundering starts | Right, and scored like any close. Their new alert on the day it starts brings them back. |
 | Reporting the launderer before the laundering starts | A wrong report, in the same words as any other. |
-| Closing the launderer once the laundering has started | The game ends at once as closed the launderer. |
+| Closing the launderer once the laundering has started | The game ends as closed the launderer when the day is over. |
 | A kept client has some alerts stop and others go on | They stay. Closing settles only the alerts they still have that day; the ones that stopped earn nothing. |
 | A closed client's alert is updated | Nothing shows. When a new alert brings them back, the settled one stays hidden. |
 | A client has a new alert the day after being closed | They're back in the queue the next day. There's no limit on how often. |
 | Nobody in the queue | The day is skipped, however many in a row. The queue can't stay empty: until the game ends the launderer is in it or still to come. |
-| The clock runs out | The client on screen and everyone behind them wait until tomorrow. The player is told how many. |
+| The clock runs out | The day is over and sent. The client on screen and everyone behind them count as kept watching. |
 | The clock runs out on day *k* − 1 | The money's gone the next morning. |
-| A decision reaches the server just after the clock ran out | It isn't applied: the day is over, and the answer is the next day's view. The server allows 2 seconds for the network. |
-| A decision on anyone but the client in front | Rejected (`422`). |
+| No connection when the day is over | The day stays on the device and is sent again until it gets through, however late. Nothing decided in time is lost. |
+| A day whose decisions skip someone, or name anyone not waiting | Rejected (`422`). |
 | A second report on the same day | The button is off, and the server rejects it (`422`). |
-| Leaving mid-day | The clock keeps running. Coming back in time resumes the same client; later, the day is over. |
+| Leaving mid-day | The clock keeps running. Coming back in time resumes the same client; later, the day is over and sent as it stood. |
+| Giving up mid-day | The day isn't sent, so its decisions don't count. |
 | Counting the days to guess the deadline | No total is ever shown, and scenarios have different *k*. |
-| Refresh | The same client, with the time that's left. The session token is kept on the device. |
+| Refresh | The same client, with the time that's left. The day so far and the session token are kept on the device. |
 | Server restarts mid-game | Resume. Games are in durable storage. |
+| A signed-in player switches device mid-day | The day starts again there, with a full clock: the server hears of a day only when it's over. |
 | Browser storage cleared, or a different device | The session token is gone, so the server sees a new player with no games. The old games become unreachable, and the new player could replay a case. Signing in keeps games in the account instead. |
 | Signing in with a game in progress as a guest | The game moves into the account, unless the account already has one on that case: then the account's game stays and the guest's is dropped. Guest games on other devices stay there until someone signs in there. |
 | Cancelling at Google, or a sign-in that fails | Back in practice as the same guest, where they left it. A failure says to try again, above the game. |
 | Google down or slow | Signing in says to try again later. Playing doesn't depend on it, and signed-in players stay signed in. |
 | Another player's game ID, guessed or shared | `404`, the same as a game that doesn't exist. Game IDs are random as well, but the check is ownership, not secrecy. |
 | Starting a case you've already played | `409` with your existing game's ID; the app opens it (resume, or the debrief). |
-| Same game open in two tabs | Each action carries the game version it was taken on. A stale action is rejected ("this game moved on in another tab") instead of deciding on the next client by mistake (§6.4). |
+| Same game open in two tabs | Each action carries the game version it was taken on. The first tab to finish the day sends it; the other's is rejected ("this game moved on in another tab") and it shows the game as it is now (§6.4). |
 | Double tap on a decision | Same mechanism, plus an idempotency key per tap; only the first counts. |
 | Wants to start over | Practice can be deleted and started again, after a confirm: from the case list, or for a guest from the end of its debrief. A ranked case is played once: give up instead, then pick another. |
 | A guest wants a ranked case | There's no list to pick one from: the app opens guided practice (§6.10), with "Sign in to play" in the top bar and at the end of the debrief. Starting a ranked case without an account is a `403`, "Sign in to play this case." A game a guest already has on one stays theirs, and signing in brings it along. |
@@ -171,41 +174,41 @@ A finite state machine whose states carry data. Two states:
 
 ```rust
 enum Game {
-    Playing { day: u8, started: Option<Timestamp>, turns: Vec<Turn> },   // a new game is day 1, not started
+    Playing { day: u8, turns: Vec<Turn> },   // the day to play; a new game is on day 1
     Ended   { outcome: Outcome, last_day: u8, turns: Vec<Turn> },
 }
 struct Turn     { day: u8, client: ClientId, decision: Decision }
 enum Decision   { Watch, Close, Report }
-enum Action     { StartDay { at: Timestamp }, Decide { client: ClientId, decision: Decision }, TimeUp, GiveUp }
+enum Action     { EndDay { started_at: Millis, decisions: Vec<DayDecision>, ended_at: Millis }, GiveUp }
+struct DayDecision { client: ClientId, decision: Decision, at: Millis }
 enum Outcome    { Caught, ClosedLaunderer, OutOfReports, MoneyGone, GaveUp }
 
 fn apply(game: &Game, action: Action, scenario: &Scenario) -> Result<Game, Rejected>
 ```
 
 - **The launderer, the start of the laundering and *k* live in the scenario, not the state.** The state is only what the player did, so it can be stored, logged and replayed without holding hidden information.
-- **The queue is worked out, never stored:** from the scenario's alerts, the day and the turns so far. A client is in day *d*'s queue if they have an unsettled alert that day, and either one of those is new or they were in the last day's queue and not settled. The order is those kept from before, then the new ones by the time of their first new alert. The client in front is the first without a turn that day.
+- **The queue is worked out, never stored:** from the scenario's alerts, the day and the turns so far. A client is in day *d*'s queue if they have an unsettled alert that day, and either one of those is new or they were in the last day's queue and not settled. The order is those kept from before, then the new ones by the time of their first new alert.
 - **An alert is settled** if its client was closed or reported on a day it was already open.
 - **The laundering starts** on the day of the launderer's first laundering transaction, worked out from the answer key.
 
-Transitions. The rows are tried in order:
+Transitions. A day's decisions are applied together: everyone in the queue gets a turn, and anyone the player didn't reach counts as kept watching. The rows are tried in order:
 
 | From | Action | Condition | To |
 |---|---|---|---|
-| Playing(d), not started | StartDay | — | Playing(d), started |
-| Playing(d), started | Decide(c, Report) | c is laundering | Ended(Caught) |
-| | | it's the second wrong report | Ended(OutOfReports) |
-| | Decide(c, Close) | c is laundering | Ended(ClosedLaunderer) |
-| | Decide(c, any) | someone in the queue has no turn today | Playing(d), the next client in front |
+| Playing(d) | EndDay | the client laundering is reported | Ended(Caught) |
+| | | the client laundering is closed | Ended(ClosedLaunderer) |
+| | | it holds the second wrong report | Ended(OutOfReports) |
 | | | otherwise | *next day* |
-| | TimeUp | — | *next day* |
 | Playing(d) | GiveUp | — | Ended(GaveUp) |
 | Ended | anything | — | rejected (starting over deletes the game, outside the machine) |
 
-*Next day* is the first day after *d* with a queue, not started. If that's day *k* or later, it's Ended(MoneyGone).
+*Next day* is the first day after *d* with a queue. If that's day *k* or later, it's Ended(MoneyGone).
 
-**Rejected, with nothing applied:** a decision before the day has started, on a client who isn't in front, or a second report in one day.
+**Rejected, with nothing applied:** decisions that don't follow the queue's order from its start, or two reports in one day.
 
-**The clock.** Its length is one setting for the whole game. The server stamps `StartDay` with its own time, and before it handles any later request on that game it checks whether the day's time is up. If so, it stores and applies `TimeUp` first. So the browser's countdown is only a display: it can't stretch a day, and a day also ends for a player who left. `apply` never reads a clock, so a stored game replays the same way. A guided game has no clock.
+**The day runs on the player's device.** When a day is over the answer brings the next day's whole queue, so each client shows the moment the one before is decided, with no wait for the network. The app keeps the day in the browser's storage: when the player pressed start, and each decision with its time. It sends them once, when everyone is decided or the time is up, and keeps trying until they get through. So a slow connection never costs a decision made in time.
+
+**The clock** is the device's too. Its length is one setting for the whole game, and the time left is worked out from when the day started. The server never ends a day: it takes the times it's sent, stores them with the action and trusts them. A player who changes the app to get more time only spoils their own game. `apply` never reads the times, so a stored game replays the same way. A guided game has no clock.
 
 **The score** is a pure function in `crates/game`: (scenario, ended game) → the bracket, the alerts closed and the total (PRD §3.6). It's stored with the action that ends the game.
 
@@ -273,7 +276,7 @@ All under `/api/v1/` (versioned: app-store clients lag behind the server). Every
 | `GET /api/v1/scenarios` | The case list: ID, title, bank, country, this player's status and game ID for each, `can_start_over` (they have a game on it and may start again), and, only once the game has ended, its `score`. A guest's list holds practice only | `200` |
 | `POST /api/v1/scenarios/{scenario_id}/games` | Start a game on that scenario, pinned to its current version | `201`, `Location: /api/v1/games/{game_id}`, the game ID and the view · `403` a guest on a ranked case · `409` with the existing game ID if this player already has one · `404` unknown scenario |
 | `GET /api/v1/games/{game_id}` | Read the game (resume) | `200` view with `ETag`, or `304 Not Modified` |
-| `POST /api/v1/games/{game_id}/actions` | `{ "type": "start_day" }`, `{ "type": "decide", "client": "A", "decision": "watch" }` (or `close`, `report`), `{ "type": "time_up" }` when the browser's countdown reaches zero, or `{ "type": "give_up" }` | `200` new view with `ETag` · `422` a decision the checks refuse (§6.1), or `time_up` while there's time left |
+| `POST /api/v1/games/{game_id}/actions` | `{ "type": "end_day", "started_at": …, "decisions": [{ "client": "A", "decision": "watch", "at": … }], "ended_at": … }` (or `close`, `report`; times in Unix milliseconds), or `{ "type": "give_up" }` | `200` new view with `ETag` · `422` decisions the checks refuse (§6.1) |
 | `GET /api/v1/games/{game_id}/debrief` | The debrief, once the game has ended | `200`, the score included · `409` while the game is still playing |
 | `DELETE /api/v1/games/{game_id}` | Start over: delete the game, so its case can be started again | `204` · `403` a ranked game, unless the player is a tester |
 
@@ -292,7 +295,7 @@ A game is a resource created under its scenario, so starting one is a `POST` to 
 **How an action is handled** (in one SQLite transaction, after the ownership check):
 1. The `Idempotency-Key` has already been seen for this game → return the stored response for it. Nothing is applied again.
 2. `If-Match` isn't the current version → `412 Precondition Failed`, with the current view, so the app shows "this game moved on" and redraws.
-3. Otherwise run `apply`. Illegal (a decision the checks refuse, an ended game) → `422` with a reason, nothing stored. Legal → store the action with its key, return `200` with the new view and the new `ETag`.
+3. Otherwise run `apply`. Illegal (decisions the checks refuse, an ended game) → `422` with a reason, nothing stored. Legal → store the action with its key, return `200` with the new view and the new `ETag`.
 
 **Disconnects and resume**
 
@@ -300,11 +303,9 @@ A game is a resource created under its scenario, so starting one is a `POST` to 
 |---|---|
 | The request never reached the server | The app retries with the same key and version; it's applied once. |
 | The server applied it but the response was lost | The retry hits rule 1 and gets the stored response. Never a decision made twice. |
-| The app closed before retrying | On reopen, `GET /games/{id}` returns the true state: the action either happened or it didn't. |
+| The app closed before retrying | The finished day is still on the device with its key and version. On reopen, `GET /games/{id}` returns the true state, and if the day isn't in it, it's sent. |
 | Refresh, come back days later, server restarted | `GET /games/{id}` with the stored token rebuilds the view from the stored actions. |
 | Second tab, or a double tap | Same version for both: the first wins, the second gets `412` (or the stored response, if it's a retry of the same tap). |
-
-Why a version and not the day: a day holds several decisions, and the version is a plain counter that changes on every action.
 
 **The API stays at `v1`.** A second version exists to keep old clients working beside new ones, and the only client is the web app, which ships in the same image as the server. The games on the old flow are cleared when the new one ships (DECISIONS.md, Contract).
 
@@ -312,14 +313,15 @@ Why a version and not the day: a day holds several decisions, and the version is
 
 What `GET /games/{id}` and every action return: everything the player can see now, whole, so there are no partial updates to get out of sync.
 
-- **Status:** `playing` with the day, whether it has started, the seconds left, how many clients are waiting behind the one in front, the reports left and whether one can be filed today; or `ended` with the outcome and the verdict's words (§2.2).
-- **What just happened,** in words the server chooses: the last decision's result, the clock running out, clients whose alerts stopped, days skipped. The app shows them as they come.
-- **The client in front,** once the day has started: name, KYC card (individual or business, category, number of accounts, expected activity), accounts, and what the player decided on them before, with the days. Before the day starts there's no client in the view, only the count, so the clock can't be beaten by reading ahead.
+- **Status:** `playing` with the day and the reports left; or `ended` with the outcome and the verdict's words (§2.2).
+- **What just happened,** in words the server chooses: the result of each close and report of the last day, who is being watched, clients whose alerts stopped, days skipped. The app shows them as they come.
+- **The day's queue,** in order, each client with what follows. The screen shows one at a time, and before the day starts only how many: reading ahead takes changing the app, which is trusted like the clock.
+- **The client:** name, KYC card (individual or business, category, number of accounts, expected activity), accounts, and what the player decided on them before, with the days.
 - **That client's unsettled alerts, as each stood at the end of day *d*:** rule, window, the transactions in it through day *d*, the rationale's measured numbers against the threshold, what the KYC card expects where the rule measures against it, the time of its last update, and "new" or "updated" (PRD §3.8). An update on a later day isn't in the view, not even as a marker. The scenario file holds each alert as its updates, computed at build by the rulebook version the file names. Each update in the view also lists the transactions its numbers count (`counted`) and which of them it singles out (`singled_out`, PRD §3.8). A funnel's rationale says how many of its first-timers were first seen on the update's day (`new_today`). All three are worked out from the rule and the client's transactions, not stored in the file.
 - **That client's transactions, days 1..*d* only:** every dataset column except the label, plus the payment reference, counterparty name and bank, a home-currency equivalent, and the IDs of the unsettled alerts each one belongs to.
 - **Facts computed by Rust:** first-appearance day per counterparty, daily money in and money out, in the home currency.
-- **Guided practice only:** the steps of the guide for the client in front (§6.10), and none while there isn't one. A ranked game has no guide at all, which is how the app knows a game is practice.
-- **Never included before the game ends:** the launderer, the labels, *k*, when the laundering starts, days after *d* and alert updates after *d*, the number of clients in the case, who is waiting or still to come, the walkthrough, a later guide step, the guide's takeaways, the right reasons and the score, and the number of days left or in total. The leak test plays every outcome and scans every response for each of these.
+- **Guided practice only:** the day's steps of the guide, each naming its client (§6.10). A ranked game has no guide at all, which is how the app knows a game is practice.
+- **Never included before the game ends:** the launderer, the labels, *k*, when the laundering starts, days after *d* and alert updates after *d*, the number of clients in the case, who is still to come, how a report went before its day is over, the walkthrough, a later guide step, the guide's takeaways, the right reasons and the score, and the number of days left or in total. The leak test plays every outcome and scans every response for each of these.
 
 ### 6.6 Storage (SQLite)
 
@@ -373,14 +375,14 @@ Scenario files are the answer key, so they live in a separate private repository
 
 ### 6.10 Guided practice
 
-One fixed run through a case, the same for everyone, that teaches a new player to read an alert. The case file holds every step, the server sends them one client at a time, and the browser draws them.
+One fixed run through a case, the same for everyone, that teaches a new player to read an alert. The case file holds every step, the server sends them a day at a time, and the browser draws them.
 
 - **A case is practice when its file holds a guide** (`answer.guide`, optional). There's no separate switch, so a practice case can't be missing its steps. A game can be pinned to a version from before its case was guided, so whether a case is practice is asked of its newest version, and whether a game is guided of its own.
 - **The guide:** for each day up to the report, its steps in order, client by client as the queue brings them; then the takeaways, shown at the end of the debrief.
 - **A step:** `client`, the one in front; `light`, the parts of the page to light and open (the client's card, its alerts under a rule, a counterparty, in the lit alert's own list if there is one, the day's totals, the graph); `title` and `text`, what the coach says; `question`, one to pause on, if any; `decision`, the close, report or keep watching this step asks for; `button`, what the button that moves on reads.
-- **The server accepts only the guide's decisions.** A decision is the same request as in any game, and any other one, or giving up, is a `422`. So nobody can close the launderer or run out of reports in practice.
+- **The server accepts only the guide's decisions.** A day is the same request as in any game, and any other decision in it, or giving up, is a `422`. So nobody can close the launderer or run out of reports in practice.
 - **Every run scores the same,** since everyone makes the same decisions. There's no clock.
-- **In the browser:** a coach at the bottom says the step's words. Its button, or pressing a lit part, moves on; the rest of the page is dimmed and can't be pressed, apart from the top bar, the way back to the cases, the briefing and Help. A decision step lights its button, and the player presses it. Nothing is typed. The coach also says what the last decision did. The step reached isn't kept: a refresh starts the steps for the client in front again.
+- **In the browser:** a coach at the bottom says the step's words. Its button, or pressing a lit part, moves on; the rest of the page is dimmed and can't be pressed, apart from the top bar, the way back to the cases, the briefing and Help. A decision step lights its button, and the player presses it. Nothing is typed. The step reached isn't kept: a refresh starts the steps for the client in front again.
 - **A guest has no case list.** Opening the app starts practice, with its briefing over the first day. Coming back resumes it, or opens its debrief once it's over, which ends with signing in for a real case and practising again. If practice is started in two tabs at once, both open the one game.
 - **Lint** (`guide`) refuses a guide whose decisions don't follow the queue from day 1 or go past the last day to act, with a day without steps or no takeaways, whose last day doesn't report the launderer, or whose steps light something that isn't on the page that day, decide wrongly, or say "launderer".
 

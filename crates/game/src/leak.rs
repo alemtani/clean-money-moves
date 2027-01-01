@@ -13,10 +13,10 @@ use crate::{Game, Outcome, Prepared};
 /// When a response was made: what it may show.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Moment {
-    /// `front` is the client in front of the player; `None` before the day starts.
+    /// `queue` is the clients waiting that day.
     Playing {
         day: Day,
-        front: Option<ClientId>,
+        queue: Vec<ClientId>,
     },
     Ended {
         outcome: Outcome,
@@ -27,17 +27,15 @@ pub enum Moment {
 impl Moment {
     pub fn of(prepared: &Prepared, game: &Game) -> Self {
         match game {
-            Game::Playing {
-                day,
-                started,
-                turns,
-            } => {
-                let in_front = || prepared.queue().front(*day, turns).cloned();
-                Moment::Playing {
-                    day: *day,
-                    front: started.then(in_front).flatten(),
-                }
-            }
+            Game::Playing { day, turns } => Moment::Playing {
+                day: *day,
+                queue: prepared
+                    .queue()
+                    .queue(*day, turns)
+                    .into_iter()
+                    .cloned()
+                    .collect(),
+            },
             Game::Ended {
                 outcome, last_day, ..
             } => Moment::Ended {
@@ -54,11 +52,11 @@ impl Moment {
         }
     }
 
-    /// The one client the response may show.
-    fn front(&self) -> Option<&ClientId> {
+    /// Whether the response may show `client`.
+    fn shows(&self, client: &ClientId) -> bool {
         match self {
-            Moment::Playing { front, .. } => front.as_ref(),
-            Moment::Ended { .. } => None,
+            Moment::Playing { queue, .. } => queue.contains(client),
+            Moment::Ended { .. } => false,
         }
     }
 }
@@ -77,11 +75,11 @@ pub enum Leak {
     FutureTxn(TxnId),
     /// An external account first seen on a later day, or a hidden account.
     FutureAccount(AccountId),
-    /// A client who isn't in front of the player, by their ID.
+    /// A client who isn't in the day's queue, by their ID.
     OtherClient(ClientId),
-    /// An alert that opens on a later day, or that isn't the client's in front.
+    /// An alert that opens on a later day, or is about a client who isn't in the queue.
     HiddenAlert(AlertId),
-    /// A step of guided practice for a later day or another client, or a takeaway, by its title.
+    /// A step of guided practice for a later day, or a takeaway, by its title.
     HiddenStep(String),
     /// A bracket or a score, which only the debrief shows.
     Score,
@@ -109,7 +107,7 @@ struct Watched {
     quoted: String,
     /// The first day; `None` for never during a game.
     visible_from: Option<Day>,
-    /// The client who has to be in front; `None` for any response.
+    /// The client who has to be in the queue; `None` for any response.
     about: Option<ClientId>,
     leak: Leak,
 }
@@ -117,7 +115,10 @@ struct Watched {
 impl Watched {
     fn hidden_at(&self, moment: &Moment) -> bool {
         self.visible_from.is_none_or(|from| from > moment.day())
-            || (self.about.is_some() && self.about.as_ref() != moment.front())
+            || self
+                .about
+                .as_ref()
+                .is_some_and(|client| !moment.shows(client))
     }
 }
 

@@ -2,7 +2,7 @@
 //! out by hand: it's the contract with the web app, and stored actions are replayed from it.
 
 use game::view::*;
-use game::{Action, GameId, Outcome};
+use game::{Action, DayDecision, GameId, Millis, Outcome};
 use scenario::queue::Decision;
 use scenario::{
     AccountId, AlertId, AlertRule, ClientId, ClientKind, Currency, ExpectedActivity, GuideStep,
@@ -18,23 +18,32 @@ fn to_value<T: serde::Serialize>(t: &T) -> Value {
 
 #[test]
 fn actions_read_and_are_stored_in_the_api_shapes() {
-    let decide = |decision| Action::Decide {
-        client: ClientId::new("A"),
+    let decided = |client: &str, decision, at| DayDecision {
+        client: ClientId::new(client),
         decision,
+        at: Millis(at),
     };
     for (action, shape) in [
-        (Action::StartDay {}, json!({ "type": "start_day" })),
         (
-            decide(Decision::Watch),
-            json!({ "type": "decide", "client": "A", "decision": "watch" }),
-        ),
-        (
-            decide(Decision::Close),
-            json!({ "type": "decide", "client": "A", "decision": "close" }),
-        ),
-        (
-            decide(Decision::Report),
-            json!({ "type": "decide", "client": "A", "decision": "report" }),
+            Action::EndDay {
+                started_at: Millis(1_798_761_600_000),
+                decisions: vec![
+                    decided("A", Decision::Watch, 1_798_761_610_000),
+                    decided("D", Decision::Close, 1_798_761_620_000),
+                    decided("B", Decision::Report, 1_798_761_630_000),
+                ],
+                ended_at: Millis(1_798_761_720_000),
+            },
+            json!({
+                "type": "end_day",
+                "started_at": 1_798_761_600_000_u64,
+                "decisions": [
+                    { "client": "A", "decision": "watch", "at": 1_798_761_610_000_u64 },
+                    { "client": "D", "decision": "close", "at": 1_798_761_620_000_u64 },
+                    { "client": "B", "decision": "report", "at": 1_798_761_630_000_u64 },
+                ],
+                "ended_at": 1_798_761_720_000_u64
+            }),
         ),
         (Action::GiveUp {}, json!({ "type": "give_up" })),
     ] {
@@ -49,12 +58,14 @@ fn anything_else_is_refused() {
         // The old flow's: its games are cleared, not read.
         r#"{ "type": "end_day", "decisions": [] }"#,
         r#"{ "type": "next_day" }"#,
-        r#"{ "type": "start_day", "day": 9 }"#,
         r#"{ "type": "give_up", "day": 9 }"#,
-        r#"{ "type": "decide", "client": "A" }"#,
-        r#"{ "type": "decide", "decision": "close" }"#,
-        r#"{ "type": "decide", "client": "A", "decision": "sar" }"#,
-        r#"{ "type": "decide", "client": "A", "decision": "close", "reason": "x" }"#,
+        r#"{ "type": "end_day", "started_at": 1, "decisions": [] }"#,
+        r#"{ "type": "end_day", "started_at": 1, "decisions": [], "ended_at": 2, "day": 9 }"#,
+        r#"{ "type": "end_day", "started_at": -1, "decisions": [], "ended_at": 2 }"#,
+        r#"{ "type": "end_day", "started_at": 1, "ended_at": 2,
+             "decisions": [{ "client": "A", "decision": "sar", "at": 1 }] }"#,
+        r#"{ "type": "end_day", "started_at": 1, "ended_at": 2,
+             "decisions": [{ "client": "A", "decision": "close", "at": 1, "reason": "x" }] }"#,
     ] {
         assert!(serde_json::from_str::<Action>(json).is_err(), "{json}");
     }
@@ -198,7 +209,15 @@ fn sample_view(status: Status) -> GameView {
         },
         status,
         news: vec!["You closed Test Travel: 1 alert, 1 point.".into()],
-        client: Some(sample_client()),
+        queue: vec![sample_queued()],
+        guide: Some(vec![sample_step()]),
+    }
+}
+
+/// Client B, waiting to be seen.
+fn sample_queued() -> QueuedClient {
+    QueuedClient {
+        client: sample_client(),
         past: vec!["You closed them on day 1.".into()],
         alerts: vec![sample_alert()],
         counterparties: vec![CounterpartyView {
@@ -242,7 +261,6 @@ fn sample_view(status: Status) -> GameView {
                 day: 1,
             }],
         },
-        guide: Some(vec![sample_step()]),
     }
 }
 
@@ -294,10 +312,7 @@ fn a_playing_view_has_this_shape() {
     let view = sample_view(Status::Playing {
         day: 2,
         weekday: Weekday::Friday,
-        started: true,
-        waiting: 2,
         reports_left: 1,
-        can_report: false,
     });
     assert_eq!(
         to_value(&view),
@@ -316,42 +331,41 @@ fn a_playing_view_has_this_shape() {
                 "state": "playing",
                 "day": 2,
                 "weekday": "friday",
-                "started": true,
-                "waiting": 2,
-                "reports_left": 1,
-                "can_report": false
+                "reports_left": 1
             },
             "news": ["You closed Test Travel: 1 alert, 1 point."],
-            "client": sample_client_json(),
-            "past": ["You closed them on day 1."],
-            "alerts": [sample_alert_json()],
-            "counterparties": [{
-                "account": "acc_x_employer",
-                "name": "Testco Payroll",
-                "number": "20-11-02 52000002",
-                "bank_name": "Northgate Test Bank"
-            }],
-            "transactions": [{
-                "id": "t04",
-                "day": 1,
-                "minute": 540,
-                "from": "acc_x_employer",
-                "to": "acc_b1",
-                "amount_paid": 2000.0, "currency_paid": "GBP",
-                "amount_received": 2000.0, "currency_received": "GBP",
-                "home_paid": 2500.0, "home_received": 2500.0,
-                "format": "ach",
-                "reference": "SALARY",
-                "alerts": ["al_1"]
-            }],
-            "facts": {
-                "days": [{ "day": 1, "weekday": "thursday" }],
-                "daily": [{
-                    "client": "B",
-                    "days": [{ "day": 1, "money_in_home": 2500.0, "money_out_home": 0.0 }]
+            "queue": [{
+                "client": sample_client_json(),
+                "past": ["You closed them on day 1."],
+                "alerts": [sample_alert_json()],
+                "counterparties": [{
+                    "account": "acc_x_employer",
+                    "name": "Testco Payroll",
+                    "number": "20-11-02 52000002",
+                    "bank_name": "Northgate Test Bank"
                 }],
-                "first_seen": [{ "client": "B", "counterparty": "acc_x_employer", "day": 1 }]
-            },
+                "transactions": [{
+                    "id": "t04",
+                    "day": 1,
+                    "minute": 540,
+                    "from": "acc_x_employer",
+                    "to": "acc_b1",
+                    "amount_paid": 2000.0, "currency_paid": "GBP",
+                    "amount_received": 2000.0, "currency_received": "GBP",
+                    "home_paid": 2500.0, "home_received": 2500.0,
+                    "format": "ach",
+                    "reference": "SALARY",
+                    "alerts": ["al_1"]
+                }],
+                "facts": {
+                    "days": [{ "day": 1, "weekday": "thursday" }],
+                    "daily": [{
+                        "client": "B",
+                        "days": [{ "day": 1, "money_in_home": 2500.0, "money_out_home": 0.0 }]
+                    }],
+                    "first_seen": [{ "client": "B", "counterparty": "acc_x_employer", "day": 1 }]
+                }
+            }],
             "guide": [sample_step_json()]
         })
     );

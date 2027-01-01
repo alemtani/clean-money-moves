@@ -40,6 +40,21 @@ impl GameId {
     }
 }
 
+/// A Unix time in milliseconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Millis(#[ts(type = "number")] pub u64);
+
+/// What the player decided about one client, and when.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct DayDecision {
+    pub client: ClientId,
+    pub decision: Decision,
+    pub at: Millis,
+}
+
 /// What a player can do. The JSON is the API's and also how actions are stored, so changes
 /// must keep reading stored games (DECISIONS.md "Contract (M0)").
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -48,12 +63,14 @@ impl GameId {
 pub enum Action {
     // `{}` rather than unit variants: serde ignores `deny_unknown_fields` on unit variants of an
     // internally tagged enum, so `{ "type": "give_up", "day": 9 }` would be accepted.
-    /// Call in the day's first client.
-    StartDay {},
-    /// What the player does about the client in front of them.
-    Decide {
-        client: ClientId,
-        decision: Decision,
+    /// The whole day, once it's over. Anyone in the queue without a decision, because the time ran
+    /// out first, counts as kept under watch.
+    EndDay {
+        /// When the player started the day, by their own clock, as are the other times. They're
+        /// stored with the action, and no rule reads them (DESIGN.md §6.1).
+        started_at: Millis,
+        decisions: Vec<DayDecision>,
+        ended_at: Millis,
     },
     GiveUp {},
 }

@@ -1,7 +1,7 @@
 //! Lint of a guided practice case: the fixture with `guide.json` as its guide. Each test breaks one
 //! thing in the guide and expects exactly that problem. In the guide, day 1 closes A at step 4, D at
 //! 5 and B at 6, and keeps E at 7; day 2 keeps E at step 3 and closes C at 4; day 3 reports E, the
-//! launderer, at step 3.
+//! launderer, at step 3, and closes A, B and D.
 
 mod common;
 
@@ -37,7 +37,7 @@ fn only_a_case_with_a_guide_is_practice() {
     assert!(practice.is_practice());
     assert_eq!(practice.guide_steps(1).unwrap().len(), 7);
     assert_eq!(practice.guide_steps(2).unwrap().len(), 4);
-    assert_eq!(practice.guide_steps(3).unwrap().len(), 3);
+    assert_eq!(practice.guide_steps(3).unwrap().len(), 6);
     assert_eq!(practice.guide_steps(4).unwrap().len(), 0);
 }
 
@@ -63,8 +63,11 @@ fn decide(client: &str, day: u8, decision: &str) -> Value {
 
 #[test]
 fn the_days_are_the_ones_with_a_queue() {
-    // Day 3 called day 4: E is still in front on day 4, but day 3 had a queue first.
-    let found = problems(|g| g["days"][2]["day"] = json!(4));
+    // Day 3 called day 4: E, A and D are waiting on day 4 too, but day 3 had a queue first.
+    let found = problems(|g| {
+        steps(g, 3).remove(4); // B's
+        g["days"][2]["day"] = json!(4);
+    });
     assert_eq!(found, vec![Problem::GuideDayOutOfPlace(4)]);
 }
 
@@ -100,15 +103,10 @@ fn a_day_ends_once_everyone_waiting_is_decided() {
 
 #[test]
 fn the_guide_ends_before_the_cash_out() {
-    // Day 3 keeps E instead, then closes A, B and D; day 4 keeps E; day 5 is the cash-out day.
+    // E is kept on day 3 and on day 4, and reported on day 5, the cash-out day.
     let found = problems(|g| {
-        let report = steps(g, 3).pop().unwrap();
-        steps(g, 3).extend([
-            decide("E", 3, "watch"),
-            decide("A", 3, "close"),
-            decide("B", 3, "close"),
-            decide("D", 3, "close"),
-        ]);
+        let report = steps(g, 3)[2].clone();
+        steps(g, 3)[2]["decision"] = json!("watch");
         let days = g["days"].as_array_mut().unwrap();
         days.push(json!({"day": 4, "steps": [decide("E", 4, "watch")]}));
         days.push(json!({"day": 5, "steps": [report]}));
@@ -117,14 +115,17 @@ fn the_guide_ends_before_the_cash_out() {
 }
 
 #[test]
-fn the_last_day_reports_the_launderer() {
+fn the_day_of_the_report_is_played_to_its_end() {
     let found = problems(|g| {
         steps(g, 3).pop();
     });
-    assert_eq!(
-        found,
-        vec![Problem::GuideDayUnfinished(3), Problem::GuideDoesNotCatch]
-    );
+    assert_eq!(found, vec![Problem::GuideDayUnfinished(3)]);
+}
+
+#[test]
+fn the_last_day_reports_the_launderer() {
+    let found = problems(|g| steps(g, 3)[2]["decision"] = json!("watch"));
+    assert_eq!(found, vec![Problem::GuideDoesNotCatch]);
 }
 
 #[test]
@@ -204,25 +205,9 @@ fn a_lit_alert_is_the_clients_by_the_day_shown() {
     step_refused(3, 2, |s| s["light"] = round, missing);
 }
 
-/// The guide with E kept on day 3, then A, B and D decided, and E reported on day 4.
-fn with_day_3_in_full(g: &mut Value) {
-    let report = steps(g, 3).pop().unwrap();
-    steps(g, 3).extend([
-        decide("E", 3, "watch"),
-        decide("A", 3, "close"),
-        decide("B", 3, "close"),
-        decide("D", 3, "close"),
-    ]);
-    let days = g["days"].as_array_mut().unwrap();
-    days.push(json!({"day": 4, "steps": [report]}));
-}
-
-/// D's step on day 3 of [`with_day_3_in_full`], lighting `light`.
+/// D's step on day 3, the day's last, lighting `light`.
 fn lit_on_d(light: Value) -> Vec<Problem> {
-    problems(|g| {
-        with_day_3_in_full(g);
-        steps(g, 3)[5]["light"] = light;
-    })
+    problems(|g| steps(g, 3)[5]["light"] = light)
 }
 
 fn on_d(problem: GuideProblem) -> Vec<Problem> {
@@ -300,7 +285,6 @@ fn a_counterparty_lit_with_an_alert_is_one_it_counts_on_the_day_shown() {
 fn another_client_can_be_the_lit_counterparty() {
     // B paid A, the bakery, on day 3.
     let found = problems(|g| {
-        with_day_3_in_full(g);
         steps(g, 3)[4]["light"] = json!([{"part": "counterparty", "name": "Test Street Bakery"}]);
     });
     assert_eq!(found, vec![]);

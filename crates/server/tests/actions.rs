@@ -6,8 +6,7 @@
 mod common;
 
 use common::actions::{
-    act, actions_path, close, day_kept, days_kept, give_up, key, play, report, start_day, then,
-    watch,
+    act, actions_path, close, day_kept, days_kept, end_day, give_up, key, play, report, then, watch,
 };
 use common::{START_MS, TestServer, error_body, header, seq_uuid};
 use reqwest::Response;
@@ -61,20 +60,18 @@ fn precondition_required() -> Value {
     )
 }
 
-fn txn_ids(view: &Value) -> Vec<String> {
-    view["transactions"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|t| t["id"].as_str().unwrap().to_owned())
-        .collect()
+/// The IDs of the clients in the view's queue.
+fn queue(view: &Value) -> Vec<&str> {
+    let queue = view["queue"].as_array().unwrap().iter();
+    queue.map(|q| q["client"]["id"].as_str().unwrap()).collect()
 }
 
 #[tokio::test]
-async fn starting_the_day_returns_the_first_client_with_the_new_etag() {
+async fn ending_a_day_returns_the_next_days_queue_with_the_new_etag() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let response = act(&s, &token, &id, "\"v0\"", K1, &start_day()).await;
+    let day_1 = end_day(&[close("A"), report("D")]);
+    let response = act(&s, &token, &id, "\"v0\"", K1, &day_1).await;
     assert_eq!(response.status(), 200);
     assert_eq!(header(&response, "etag").as_deref(), Some("\"v1\""));
     assert_eq!(
@@ -84,14 +81,22 @@ async fn starting_the_day_returns_the_first_client_with_the_new_etag() {
     let view: Value = response.json().await.unwrap();
     assert_eq!(view["game_id"], json!(id));
     assert_eq!(view["version"], json!(1));
-    // EXPECTED.md, "The queue": A is first, with D, B and E behind.
+    // EXPECTED.md, "The queue": E is still here, and C is new. B, whom the player didn't get to, was
+    // kept, and their alert stopped.
     assert_eq!(
         view["status"],
-        json!({ "state": "playing", "day": 1, "weekday": "thursday", "started": true,
-                "waiting": 3, "reports_left": 2, "can_report": true })
+        json!({ "state": "playing", "day": 2, "weekday": "friday", "reports_left": 1 })
     );
-    assert_eq!(view["client"]["id"], json!("A"));
-    assert_eq!(txn_ids(&view), ["t01", "t07"]);
+    assert_eq!(queue(&view), ["E", "C"]);
+    assert_eq!(
+        view["news"],
+        json!([
+            "You reported Test Travel: nothing illegal in what you've seen so far. You have 1 report left.",
+            "You closed Test Street Bakery: 1 alert, 1 point.",
+            "You're keeping watch on Robin Testwell and Fixture School of Motoring.",
+            "Robin Testwell's alerts have stopped, so they're off your desk.",
+        ])
+    );
     // Reading the game afterwards gives the same view.
     assert_eq!(get_game(&s, &token, &id).await, view);
 }
@@ -101,7 +106,7 @@ async fn the_action_is_stored_with_its_key_response_and_time() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
     s.clock().advance(5_000);
-    let (_, _, body) = parts(act(&s, &token, &id, "\"v0\"", K1, &start_day()).await).await;
+    let (_, _, body) = parts(act(&s, &token, &id, "\"v0\"", K1, &day_kept()).await).await;
     let row: (String, u32, String, String, String, i64) = s
         .db()
         .query_row(
@@ -125,7 +130,7 @@ async fn the_action_is_stored_with_its_key_response_and_time() {
             id.clone(),
             1,
             K1.into(),
-            r#"{"type":"start_day"}"#.into(),
+            r#"{"type":"end_day","started_at":1000,"decisions":[],"ended_at":3000}"#.into(),
             body,
             START_MS + 5_000
         )
@@ -144,12 +149,12 @@ async fn an_action_on_an_ended_game_is_422_and_stores_nothing() {
     let ended = act(&s, &token, &id, "\"v0\"", K1, &give_up()).await;
     assert_eq!(ended.status(), 200);
     // The current version and a new key pass both preconditions; the rules refuse it.
-    let refused = parts(act(&s, &token, &id, "\"v1\"", K2, &start_day()).await).await;
+    let refused = parts(act(&s, &token, &id, "\"v1\"", K2, &day_kept()).await).await;
     let body = error_body("illegal_action", "the game has ended");
     assert_eq!(parsed(refused.clone()), (422, None, body));
     assert_eq!(action_count(&s), 1);
     // Nothing was stored for the key, so a retry is refused the same way.
-    let again = parts(act(&s, &token, &id, "\"v1\"", K2, &start_day()).await).await;
+    let again = parts(act(&s, &token, &id, "\"v1\"", K2, &day_kept()).await).await;
     assert_eq!(again, refused);
 }
 
@@ -167,7 +172,7 @@ async fn a_missing_precondition_is_428_and_stores_nothing() {
         .header("if-match", "\"v0\"");
     let neither = s.post(&actions_path(&id)).bearer_auth(&token);
     for request in [only_key, only_if_match, neither] {
-        let response = request.json(&start_day()).send().await.unwrap();
+        let response = request.json(&day_kept()).send().await.unwrap();
         assert_eq!(response.status(), 428);
         assert_eq!(
             response.json::<Value>().await.unwrap(),
@@ -182,7 +187,7 @@ async fn an_idempotency_key_that_isnt_a_uuid_is_400() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
     for key in ["", "retry-1", "11111111-1111-4111-8111-11111111111"] {
-        let response = act(&s, &token, &id, "\"v0\"", key, &start_day()).await;
+        let response = act(&s, &token, &id, "\"v0\"", key, &day_kept()).await;
         assert_eq!(response.status(), 400);
         assert_eq!(
             response.json::<Value>().await.unwrap(),
@@ -203,11 +208,11 @@ async fn a_body_that_isnt_an_action_is_400() {
             .header("idempotency-key", K1)
     };
     let unknown_type = request().json(&json!({ "type": "dance" }));
-    let extra_field = request().json(&json!({ "type": "start_day", "day": 9 }));
+    let extra_field = request().json(&json!({ "type": "give_up", "day": 9 }));
     let not_json = request()
         .header("content-type", "application/json")
-        .body("start day");
-    let no_content_type = request().body(r#"{"type":"start_day"}"#);
+        .body("give up");
+    let no_content_type = request().body(r#"{"type":"give_up"}"#);
     for request in [unknown_type, extra_field, not_json, no_content_type] {
         let response = request.send().await.unwrap();
         assert_eq!(response.status(), 400);
@@ -225,7 +230,7 @@ async fn an_action_needs_a_player_token() {
         .post(&actions_path(&id))
         .header("if-match", "\"v0\"")
         .header("idempotency-key", K1)
-        .json(&start_day())
+        .json(&day_kept())
         .send()
         .await
         .unwrap();
@@ -238,8 +243,8 @@ async fn acting_on_someone_elses_game_looks_the_same_as_a_missing_one() {
     let s = TestServer::start().await;
     let (_, id) = player_with_game(&s).await;
     let other = s.new_player().await;
-    let missing = parts(act(&s, &other, "no-such-game", "\"v0\"", K1, &start_day()).await).await;
-    let not_mine = parts(act(&s, &other, &id, "\"v0\"", K1, &start_day()).await).await;
+    let missing = parts(act(&s, &other, "no-such-game", "\"v0\"", K1, &day_kept()).await).await;
+    let not_mine = parts(act(&s, &other, &id, "\"v0\"", K1, &day_kept()).await).await;
     let body = error_body("not_found", "not found");
     assert_eq!(parsed(missing.clone()), (404, None, body));
     assert_eq!(not_mine, missing);
@@ -250,13 +255,13 @@ async fn acting_on_someone_elses_game_looks_the_same_as_a_missing_one() {
 async fn a_retried_key_gets_the_stored_response_and_nothing_is_applied_again() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let first = parts(act(&s, &token, &id, "\"v0\"", K1, &start_day()).await).await;
+    let first = parts(act(&s, &token, &id, "\"v0\"", K1, &day_kept()).await).await;
     assert_eq!((first.0, first.1.as_deref()), (200, Some("\"v1\"")));
     // The same key again: the same status, ETag and bytes, whatever If-Match and body say.
     let give_up = json!({ "type": "give_up" });
     for (tag, body) in [
-        ("\"v0\"", start_day()),
-        ("\"v7\"", start_day()),
+        ("\"v0\"", day_kept()),
+        ("\"v7\"", day_kept()),
         ("\"v0\"", give_up),
     ] {
         let retry = parts(act(&s, &token, &id, tag, K1, &body).await).await;
@@ -270,10 +275,10 @@ async fn a_retried_key_gets_the_stored_response_and_nothing_is_applied_again() {
 async fn a_retry_after_the_game_moved_on_still_gets_its_own_response() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let first = parts(act(&s, &token, &id, "\"v0\"", K1, &start_day()).await).await;
-    let second = parts(act(&s, &token, &id, "\"v1\"", K2, &watch("A")).await).await;
+    let first = parts(act(&s, &token, &id, "\"v0\"", K1, &day_kept()).await).await;
+    let second = parts(act(&s, &token, &id, "\"v1\"", K2, &day_kept()).await).await;
     assert_eq!(second.1.as_deref(), Some("\"v2\""));
-    let retry = parts(act(&s, &token, &id, "\"v0\"", K1, &start_day()).await).await;
+    let retry = parts(act(&s, &token, &id, "\"v0\"", K1, &day_kept()).await).await;
     assert_eq!(retry, first);
     assert_eq!(action_count(&s), 2);
 }
@@ -283,9 +288,9 @@ async fn a_key_is_the_same_key_in_any_case() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
     let upper = "ABCDEFAB-1111-4111-8111-111111111111";
-    let first = parts(act(&s, &token, &id, "\"v0\"", upper, &start_day()).await).await;
+    let first = parts(act(&s, &token, &id, "\"v0\"", upper, &day_kept()).await).await;
     let lower = upper.to_lowercase();
-    let retry = parts(act(&s, &token, &id, "\"v0\"", &lower, &start_day()).await).await;
+    let retry = parts(act(&s, &token, &id, "\"v0\"", &lower, &day_kept()).await).await;
     assert_eq!(retry, first);
     let stored: String = s
         .db()
@@ -299,7 +304,7 @@ async fn keys_are_per_game() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
     assert_eq!(
-        act(&s, &token, &id, "\"v0\"", K1, &start_day())
+        act(&s, &token, &id, "\"v0\"", K1, &day_kept())
             .await
             .status(),
         200
@@ -309,7 +314,7 @@ async fn keys_are_per_game() {
     let started = s.post(START).bearer_auth(&other).send().await.unwrap();
     assert_eq!(started.status(), 201);
     let theirs = seq_uuid(4);
-    let response = act(&s, &other, &theirs, "\"v0\"", K1, &start_day()).await;
+    let response = act(&s, &other, &theirs, "\"v0\"", K1, &day_kept()).await;
     assert_eq!(response.status(), 200);
     let view: Value = response.json().await.unwrap();
     assert_eq!(view["game_id"], json!(theirs));
@@ -321,29 +326,29 @@ async fn a_stale_if_match_is_412_with_the_current_view() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
     assert_eq!(
-        act(&s, &token, &id, "\"v0\"", K1, &start_day())
+        act(&s, &token, &id, "\"v0\"", K1, &day_kept())
             .await
             .status(),
         200
     );
     let current = get_game(&s, &token, &id).await;
     for tag in ["\"v0\"", "\"v2\"", "W/\"v1\"", "*"] {
-        let response = act(&s, &token, &id, tag, K2, &watch("A")).await;
+        let response = act(&s, &token, &id, tag, K2, &day_kept()).await;
         assert_eq!(response.status(), 412, "If-Match: {tag}");
         let body: Value = response.json().await.unwrap();
         assert_eq!(body["code"], json!("version_mismatch"));
         assert_eq!(body["message"], json!("this game has moved on"));
         assert_eq!(body["game_id"], json!(null));
         let view = &body["current_view"];
-        // The game with its day started: version 1, A in front.
+        // The game on day 2: version 1.
         assert_eq!(view["version"], json!(1));
-        assert_eq!(view["client"]["id"], json!("A"));
+        assert_eq!(view["status"]["day"], json!(2));
         assert_eq!(*view, current);
     }
     assert_eq!(action_count(&s), 1);
     // Nothing was stored for K2, so it can act once it names the current version.
     assert_eq!(
-        act(&s, &token, &id, "\"v1\"", K2, &watch("A"))
+        act(&s, &token, &id, "\"v1\"", K2, &day_kept())
             .await
             .status(),
         200
@@ -354,7 +359,7 @@ async fn a_stale_if_match_is_412_with_the_current_view() {
 async fn a_list_in_if_match_holding_the_current_version_matches() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let response = act(&s, &token, &id, "\"v5\", \"v0\"", K1, &start_day()).await;
+    let response = act(&s, &token, &id, "\"v5\", \"v0\"", K1, &day_kept()).await;
     assert_eq!(response.status(), 200);
     assert_eq!(header(&response, "etag").as_deref(), Some("\"v1\""));
 }
@@ -363,7 +368,7 @@ async fn a_list_in_if_match_holding_the_current_version_matches() {
 async fn a_double_tap_applies_once_and_the_second_tap_gets_412() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let body = start_day();
+    let body = day_kept();
     let (a, b) = tokio::join!(
         act(&s, &token, &id, "\"v0\"", K1, &body),
         act(&s, &token, &id, "\"v0\"", K2, &body),
@@ -379,7 +384,7 @@ async fn a_double_tap_applies_once_and_the_second_tap_gets_412() {
 async fn a_double_tap_retrying_one_key_gets_the_same_response_twice() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let body = start_day();
+    let body = day_kept();
     let (a, b) = tokio::join!(
         act(&s, &token, &id, "\"v0\"", K1, &body),
         act(&s, &token, &id, "\"v0\"", K1, &body),
@@ -394,9 +399,9 @@ async fn a_double_tap_retrying_one_key_gets_the_same_response_twice() {
 async fn a_stored_response_survives_a_restart() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let first = parts(act(&s, &token, &id, "\"v0\"", K1, &start_day()).await).await;
+    let first = parts(act(&s, &token, &id, "\"v0\"", K1, &day_kept()).await).await;
     let s = s.restart().await;
-    let retry = parts(act(&s, &token, &id, "\"v0\"", K1, &start_day()).await).await;
+    let retry = parts(act(&s, &token, &id, "\"v0\"", K1, &day_kept()).await).await;
     assert_eq!(retry, first);
     assert_eq!(action_count(&s), 1);
 }
@@ -425,60 +430,29 @@ async fn after(steps: &[Value]) -> Value {
     ok_view(play(&s, &token, &id, steps).await, version).await
 }
 
-// ── How a game goes on (EXPECTED.md, "The state machine on the fixture") ────────────────────
+// ── How it ends (EXPECTED.md, "The state machine on the fixture") ───────────────────────────
 
-#[tokio::test]
-async fn a_decision_brings_the_next_client_with_the_last_ones_result() {
-    let view = after(&[start_day(), close("A")]).await;
-    assert_eq!(view["client"]["id"], json!("D"));
-    assert_eq!(view["status"]["waiting"], json!(2));
-    assert_eq!(
-        view["news"],
-        json!(["You closed Test Street Bakery: 1 alert, 1 point."])
-    );
-    assert_eq!(txn_ids(&view), ["t02", "t06"]);
+/// Day 1 with everyone before E kept.
+fn day_1(on_e: Value) -> Value {
+    end_day(&[watch("A"), watch("D"), watch("B"), on_e])
 }
-
-#[tokio::test]
-async fn the_last_decision_of_a_day_brings_the_next_day() {
-    let view = after(&days_kept(1)).await;
-    assert_eq!(
-        view["status"],
-        json!({ "state": "playing", "day": 2, "weekday": "friday", "started": false,
-                "waiting": 4, "reports_left": 2, "can_report": true })
-    );
-    assert_eq!(view["client"], json!(null));
-    assert_eq!(txn_ids(&view), Vec::<String>::new());
-}
-
-#[tokio::test]
-async fn a_wrong_report_leaves_one_and_none_for_the_rest_of_the_day() {
-    let view = after(&[start_day(), report("A")]).await;
-    assert_eq!(view["status"]["reports_left"], json!(1));
-    assert_eq!(view["status"]["can_report"], json!(false));
-}
-
-// ── How it ends ─────────────────────────────────────────────────────────────────────────────
 
 #[tokio::test]
 async fn reporting_e_catches_them() {
-    let until_e = [start_day(), watch("A"), watch("D"), watch("B")];
-    let view = after(&then(until_e.into(), [report("E")])).await;
+    let view = after(&[day_1(report("E"))]).await;
     assert_eq!(view["status"], ended("caught", 1));
-    assert_eq!(view["client"], json!(null));
+    assert_eq!(queue(&view), [""; 0]);
 }
 
 #[tokio::test]
 async fn closing_e_ends_the_game() {
-    let until_e = [start_day(), watch("A"), watch("D"), watch("B")];
-    let view = after(&then(until_e.into(), [close("E")])).await;
+    let view = after(&[day_1(close("E"))]).await;
     assert_eq!(view["status"], ended("closed_launderer", 1));
 }
 
 #[tokio::test]
 async fn a_second_wrong_report_is_out_of_reports() {
-    let day_1 = [start_day(), report("A"), watch("D"), watch("B"), watch("E")];
-    let view = after(&then(day_1.into(), [start_day(), report("D")])).await;
+    let view = after(&[end_day(&[report("A")]), end_day(&[report("D")])]).await;
     assert_eq!(view["status"], ended("out_of_reports", 2));
 }
 
@@ -491,7 +465,7 @@ async fn keeping_everyone_to_the_end_of_day_4_is_money_gone() {
 #[tokio::test]
 async fn giving_up_ends_the_game_on_that_day() {
     assert_eq!(after(&[give_up()]).await["status"], ended("gave_up", 1));
-    let on_day_2 = after(&then(days_kept(1), [start_day(), give_up()])).await;
+    let on_day_2 = after(&then(days_kept(1), [give_up()])).await;
     assert_eq!(on_day_2["status"], ended("gave_up", 2));
 }
 
@@ -506,19 +480,19 @@ fn scores(s: &TestServer) -> Vec<(String, u32, u32)> {
         .unwrap()
 }
 
-/// EXPECTED.md, "Scoring": A closed of the three that came up, E caught on day 2: 633.
+/// EXPECTED.md, "Scoring": A closed of the four that came up, E caught on day 2: 624.
 #[tokio::test]
 async fn the_score_is_stored_with_the_action_that_ends_the_game_and_only_then() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let day_1 = vec![start_day(), close("A"), watch("D"), watch("B"), watch("E")];
-    let steps = then(day_1, [start_day(), watch("D")]);
-    ok_view(play(&s, &token, &id, &steps).await, 7).await;
+    let day_1 = act(&s, &token, &id, "\"v0\"", &key(1), &end_day(&[close("A")])).await;
+    ok_view(day_1, 1).await;
     assert_eq!(scores(&s), []);
-    let caught = act(&s, &token, &id, "\"v7\"", &key(8), &report("E")).await;
-    ok_view(caught, 8).await;
+    let day_2 = end_day(&[watch("D"), report("E")]);
+    let caught = act(&s, &token, &id, "\"v1\"", &key(2), &day_2).await;
+    ok_view(caught, 2).await;
     let bracket = r#"{"kind":"caught","attempt":1,"day":2}"#;
-    assert_eq!(scores(&s), [(bracket.to_owned(), 1, 633)]);
+    assert_eq!(scores(&s), [(bracket.to_owned(), 1, 624)]);
 }
 
 #[tokio::test]
@@ -533,46 +507,31 @@ async fn an_ending_whose_score_cant_be_stored_isnt_stored_either() {
 
 // ── Refused: 422, nothing stored, the key stays free ────────────────────────────────────────
 
-/// Plays `before`, then sends `action` at the next version: `422` with `message`, nothing stored,
-/// and the same key then works for giving up.
-async fn assert_refused(before: &[Value], action: Value, message: &str) {
+/// Sends a day with `decisions`: `422` with `message`, nothing stored, and the same key then works
+/// for giving up.
+async fn assert_refused(decisions: &[Value], message: &str) {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let n = u32::try_from(before.len()).unwrap();
-    if n > 0 {
-        ok_view(play(&s, &token, &id, before).await, n).await;
-    }
-    let tag = format!("\"v{n}\"");
-    let refused = act(&s, &token, &id, &tag, &key(n + 1), &action).await;
+    let refused = act(&s, &token, &id, "\"v0\"", K1, &end_day(decisions)).await;
     let body = error_body("illegal_action", message);
     assert_eq!(parsed(parts(refused).await), (422, None, body));
-    assert_eq!(action_count(&s), n);
-    let response = act(&s, &token, &id, &tag, &key(n + 1), &give_up()).await;
-    ok_view(response, n + 1).await;
+    assert_eq!(action_count(&s), 0);
+    let response = act(&s, &token, &id, "\"v0\"", K1, &give_up()).await;
+    ok_view(response, 1).await;
 }
 
 #[tokio::test]
-async fn a_decision_before_the_day_starts_is_422() {
-    assert_refused(&[], watch("A"), "the day hasn't started yet").await;
-}
-
-#[tokio::test]
-async fn starting_a_day_twice_is_422() {
-    assert_refused(&[start_day()], start_day(), "the day has already started").await;
-}
-
-#[tokio::test]
-async fn a_decision_on_anyone_but_the_client_in_front_is_422() {
+async fn a_day_that_doesnt_follow_the_queue_is_422() {
     for client in ["D", "C", "Z"] {
-        let message = format!("client {client} isn't the one in front of you");
-        assert_refused(&[start_day()], close(client), &message).await;
+        let message = "the decisions don't follow the day's queue";
+        assert_refused(&[close(client)], message).await;
     }
 }
 
 #[tokio::test]
 async fn a_second_report_in_a_day_is_422() {
     let message = "only one report can be filed a day";
-    assert_refused(&[start_day(), report("A")], report("D"), message).await;
+    assert_refused(&[report("A"), report("D")], message).await;
 }
 
 #[tokio::test]
@@ -591,8 +550,8 @@ async fn the_old_flows_actions_are_400() {
 async fn a_restart_rebuilds_the_game_from_its_stored_actions() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let steps = [start_day(), close("A"), report("D")];
-    let view = ok_view(play(&s, &token, &id, &steps).await, 3).await;
+    let steps = [end_day(&[close("A"), report("D")]), day_kept()];
+    let view = ok_view(play(&s, &token, &id, &steps).await, 2).await;
     let stored: Vec<String> = s
         .db()
         .prepare("SELECT action FROM actions ORDER BY seq")
@@ -604,9 +563,8 @@ async fn a_restart_rebuilds_the_game_from_its_stored_actions() {
     assert_eq!(
         stored,
         [
-            r#"{"type":"start_day"}"#,
-            r#"{"type":"decide","client":"A","decision":"close"}"#,
-            r#"{"type":"decide","client":"D","decision":"report"}"#,
+            r#"{"type":"end_day","started_at":1000,"decisions":[{"client":"A","decision":"close","at":2000},{"client":"D","decision":"report","at":2000}],"ended_at":3000}"#,
+            r#"{"type":"end_day","started_at":1000,"decisions":[],"ended_at":3000}"#,
         ]
     );
     let s = s.restart().await;
@@ -617,14 +575,13 @@ async fn a_restart_rebuilds_the_game_from_its_stored_actions() {
 async fn a_retried_report_that_ended_the_game_gets_its_stored_response() {
     let s = TestServer::start().await;
     let (token, id) = player_with_game(&s).await;
-    let mut steps = day_kept("ADB");
-    steps.push(report("E"));
-    let first = parts(play(&s, &token, &id, &steps).await).await;
-    assert_eq!((first.0, first.1.as_deref()), (200, Some("\"v5\"")));
+    let caught = end_day(&[watch("A"), watch("D"), report("E")]);
+    let first = parts(play(&s, &token, &id, &[day_kept(), caught.clone()]).await).await;
+    assert_eq!((first.0, first.1.as_deref()), (200, Some("\"v2\"")));
     // A double tap's second request, or a retry after a lost response: not "the game has ended".
-    for body in [report("E"), give_up()] {
-        let retry = parts(act(&s, &token, &id, "\"v4\"", &key(5), &body).await).await;
+    for body in [caught, give_up()] {
+        let retry = parts(act(&s, &token, &id, "\"v1\"", &key(2), &body).await).await;
         assert_eq!(retry, first);
     }
-    assert_eq!(action_count(&s), 5);
+    assert_eq!(action_count(&s), 2);
 }

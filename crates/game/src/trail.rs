@@ -159,7 +159,7 @@ fn move_on_launderer(prepared: &Prepared, ending: &Ending, day: Day) -> String {
             format!("You reported {name}, before there was anything to find.")
         }
         Some(Decision::Close) => format!("You closed {name}. There was nothing to find yet."),
-        // The game ended before the player got to them.
+        // The player gave up that day.
         None if waiting() => "They were still waiting to be seen.".into(),
         None if (1..day).any(|d| decided_on(d).is_some()) => "They weren't on your desk.".into(),
         None => "You hadn't met them yet.".into(),

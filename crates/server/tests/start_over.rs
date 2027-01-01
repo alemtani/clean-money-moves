@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::actions::{give_up, play, start_day};
+use common::actions::{day_kept, give_up, play};
 use common::{
     FIXTURE, Options, TestServer, error_body, header, practice_fixture, seq_uuid, status_and_json,
 };
@@ -59,7 +59,7 @@ async fn get_status(s: &TestServer, token: &str, path: &str) -> u16 {
 
 #[tokio::test]
 async fn a_playing_game_is_deleted_with_its_actions() {
-    let (s, token) = testers_game(&[start_day()]).await;
+    let (s, token) = testers_game(&[day_kept()]).await;
     assert_eq!(rows(&s), (1, 1, 0));
     let response = delete(&s, &token, "g-1").await;
     assert_eq!(response.status(), 204);
@@ -75,7 +75,7 @@ async fn a_playing_game_is_deleted_with_its_actions() {
 #[tokio::test]
 async fn an_ended_game_is_deleted_with_its_score_and_the_case_can_be_started_again() {
     let (s, token) = testers_game(&[]).await;
-    let ended = play(&s, &token, "g-1", &[start_day(), give_up()]).await;
+    let ended = play(&s, &token, "g-1", &[day_kept(), give_up()]).await;
     assert_eq!(ended.status(), 200);
     assert_eq!(rows(&s), (1, 2, 1));
     assert_eq!(delete(&s, &token, "g-1").await.status(), 204);
@@ -109,7 +109,7 @@ async fn someone_elses_game_is_404_and_stays_even_for_a_tester() {
     s.seed_game(&common::SeedGame::on_fixture(
         "g-2",
         &seq_uuid(2),
-        &[start_day()],
+        &[day_kept()],
     ));
     assert_eq!(
         status_and_json(delete(&s, &tester, "g-2").await).await,
@@ -130,7 +130,7 @@ async fn deleting_needs_a_session() {
 #[tokio::test]
 async fn a_ranked_game_stays_for_a_signed_in_player() {
     let s = TestServer::start().await;
-    let token = s.player_with_seeded_game(&[start_day()]).await;
+    let token = s.player_with_seeded_game(&[day_kept()]).await;
     assert_eq!(
         status_and_json(delete(&s, &token, "g-1").await).await,
         forbidden()
@@ -164,7 +164,7 @@ async fn a_guest_starts_practice_over_from_a_version_before_it_was_guided() {
     s.seed_game(&common::SeedGame::on_fixture(
         "g-1",
         &seq_uuid(1),
-        &[start_day()],
+        &[day_kept()],
     ));
     assert_eq!(delete(&s, &token, "g-1").await.status(), 204);
     assert_eq!(rows(&s), (0, 0, 0));

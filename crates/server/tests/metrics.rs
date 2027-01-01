@@ -5,7 +5,7 @@ mod common;
 
 use std::collections::BTreeMap;
 
-use common::actions::{act, close, days_kept, give_up, key, report, start_day, then, watch};
+use common::actions::{act, close, days_kept, end_day, give_up, key, report, then, watch};
 use common::google::{GoogleStub, REDIRECT, VERIFIER};
 use common::{FIXTURE, Options, TestServer, fixture_with, header, practice_fixture};
 use serde_json::{Value, json};
@@ -58,23 +58,20 @@ async fn play(s: &TestServer, token: &str, id: &str, from: u32, actions: &[Value
 
 /// `guide.json`'s first day (EXPECTED.md, "Guided practice").
 fn guided_day_1() -> Vec<Value> {
-    vec![start_day(), close("A"), close("D"), close("B"), watch("E")]
+    vec![end_day(&[close("A"), close("D"), close("B"), watch("E")])]
 }
 
-/// The rest of it: C closed and E reported on day 3.
+/// The rest of it: C closed, and E reported on day 3.
 fn guided_days_2_and_3() -> Vec<Value> {
     vec![
-        start_day(),
-        watch("E"),
-        close("C"),
-        start_day(),
-        report("E"),
+        end_day(&[watch("E"), close("C")]),
+        end_day(&[report("E"), close("A"), close("B"), close("D")]),
     ]
 }
 
 /// Day 1 up to E, who is caught.
 fn caught_on_day_1() -> Vec<Value> {
-    vec![start_day(), watch("A"), watch("D"), watch("B"), report("E")]
+    vec![end_day(&[watch("A"), watch("D"), watch("B"), report("E")])]
 }
 
 /// Each step's count: (all time, the last 7 days).
@@ -157,11 +154,9 @@ async fn practice_starts_with_the_first_day_ended_not_with_the_game() {
     let guest = s.new_guest().await;
     let id = start(&s, &guest, "practice").await;
     assert_eq!(players(&s).await, counts(0, 0, 0, 0, 0));
-    play(&s, &guest, &id, 0, &guided_day_1()[..4]).await;
-    assert_eq!(players(&s).await, counts(0, 0, 0, 0, 0));
-    play(&s, &guest, &id, 4, &guided_day_1()[4..]).await;
+    play(&s, &guest, &id, 0, &guided_day_1()).await;
     assert_eq!(players(&s).await, counts(1, 0, 0, 0, 0));
-    play(&s, &guest, &id, 5, &guided_days_2_and_3()).await;
+    play(&s, &guest, &id, 1, &guided_days_2_and_3()).await;
     assert_eq!(players(&s).await, counts(1, 1, 0, 0, 0));
 }
 
@@ -172,8 +167,8 @@ async fn a_ranked_case_is_counted_apart_from_practice() {
     let id = start(&s, &player, "fixture").await;
     play(&s, &player, &id, 0, &days_kept(1)).await;
     assert_eq!(players(&s).await, counts(0, 0, 1, 1, 0));
-    let until_e = [start_day(), watch("A"), watch("D"), report("E")];
-    play(&s, &player, &id, 5, &until_e).await;
+    let until_e = [end_day(&[watch("A"), watch("D"), report("E")])];
+    play(&s, &player, &id, 1, &until_e).await;
     assert_eq!(players(&s).await, counts(0, 0, 1, 1, 1));
 }
 
@@ -197,11 +192,11 @@ async fn giving_up_is_not_finishing() {
 }
 
 #[tokio::test]
-async fn giving_up_during_the_first_day_is_not_starting() {
+async fn giving_up_on_the_first_day_is_not_starting() {
     let s = server().await;
     let player = s.new_player().await;
     let id = start(&s, &player, "fixture").await;
-    play(&s, &player, &id, 0, &[start_day(), watch("A"), give_up()]).await;
+    play(&s, &player, &id, 0, &[give_up()]).await;
     assert_eq!(players(&s).await, counts(0, 0, 1, 0, 0));
 }
 
@@ -288,8 +283,8 @@ async fn the_last_7_days_count_from_when_each_step_was_reached() {
     let id = start(&s, &player, "fixture").await;
     play(&s, &player, &id, 0, &days_kept(1)).await;
     s.clock().advance(DAY_MS);
-    let until_e = [start_day(), watch("A"), watch("D"), report("E")];
-    play(&s, &player, &id, 5, &until_e).await;
+    let until_e = [end_day(&[watch("A"), watch("D"), report("E")])];
+    play(&s, &player, &id, 1, &until_e).await;
 
     s.clock().advance(6 * DAY_MS - 1);
     assert_eq!(players(&s).await, counts(0, 0, 1, 1, 1));

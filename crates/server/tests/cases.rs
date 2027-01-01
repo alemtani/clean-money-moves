@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::actions::{close, days_kept, give_up, play, report, start_day};
+use common::actions::{close, day_kept, days_kept, end_day, give_up, play, report};
 use common::{FIXTURE, Options, SeedGame, TestServer, fixture_with, seq_uuid};
 use serde_json::{Value, json};
 
@@ -63,7 +63,7 @@ async fn a_game_in_play_shows_as_playing_with_its_id() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
     let player = seq_uuid(1);
-    for actions in [vec![], vec![start_day()]] {
+    for actions in [vec![], vec![day_kept()]] {
         replace_game(&s, &player, &actions);
         assert_eq!(
             case_list(&s, &token).await,
@@ -78,7 +78,7 @@ async fn an_ended_game_shows_as_ended() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
     let player = seq_uuid(1);
-    // EXPECTED.md: giving up ends the game at once, and everyone kept to the end of day 4 lets the
+    // EXPECTED.md: giving up ends the game, and everyone kept to the end of day 4 lets the
     // money go.
     for actions in [vec![give_up()], days_kept(4)] {
         replace_game(&s, &player, &actions);
@@ -100,11 +100,9 @@ async fn listed_score(s: &TestServer, token: &str) -> Value {
 async fn an_ended_games_score_is_listed_and_no_score_before() {
     let s = TestServer::start().await;
     let token = s.player_with_seeded_game(&[]).await;
-    let steps = [start_day(), close("A"), close("D"), close("B"), report("E")];
-    let playing = play(&s, &token, "g-1", &steps[..4]).await;
-    assert_eq!(playing.status(), 200);
+    let steps = [end_day(&[close("A"), close("D"), close("B"), report("E")])];
     assert_eq!(listed_score(&s, &token).await, Value::Null);
-    let caught = common::actions::act(&s, &token, "g-1", "\"v4\"", &seq_uuid(9), &steps[4]).await;
+    let caught = play(&s, &token, "g-1", &steps).await;
     assert_eq!(caught.status(), 200);
     assert_eq!(listed_score(&s, &token).await, json!("Score: 799"));
 }
