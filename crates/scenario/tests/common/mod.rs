@@ -16,6 +16,10 @@ pub fn fixture_text() -> String {
     std::fs::read_to_string(fixture_path()).expect("fixture is readable")
 }
 
+pub fn fixture() -> scenario::Scenario {
+    scenario::from_json(&fixture_text()).expect("fixture loads")
+}
+
 pub fn fixture_value() -> Value {
     serde_json::from_str(&fixture_text()).expect("fixture is JSON")
 }

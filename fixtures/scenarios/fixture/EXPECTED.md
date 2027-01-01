@@ -185,6 +185,17 @@ Money in over days *d* − 1 and *d*, and money out after the window's first mon
 
 So the view on day 2 holds `al_1` to `al_5`, one per client; on day 3 `al_6` to `al_10` open, `al_9` with its first update only, and `t09`, out before any money came in, isn't in `al_9`; on day 4 `al_9` is updated. A wrong SAR on D at the end of day 2 clears D, and with it `al_2` and every alert D would have opened.
 
+### The queue
+
+Days 1 to 4, from the alerts above (PRD §3.2). A client joins with a new alert, ordered by when it opened, behind those already waiting, and leaves when every alert they have has stopped or been settled. Every alert here is open only on the days it's updated.
+
+| Turns | Day 1 | Day 2 | Day 3 | Day 4 |
+|---|---|---|---|---|
+| Everyone kept | A, D, B, E | A, D, E, C (`al_3` stopped; `al_5` is new) | A, D, E, B (`al_5` stopped; `al_7` is new) | A, D, E (`al_7` and `al_10` stopped) |
+| A closed or reported on day 1 | A, D, B, E | D, E, C (`al_1`'s update is quiet) | D, E, A, B (`al_6` 06:00, `al_7` 11:30) | D, E, A (`al_6` only) |
+| D closed on day 2 | A, D, B, E | A, D, E, C | A, E, B, D (`al_7` 11:30, `al_8` 15:00) | A, E, D (`al_8`, `al_9`) |
+| Everyone closed the day they come up, but E on day 1 too | A, D, B, E | C | A, B, D | nobody |
+
 ### Singled out
 
 Each update singles out the transactions its rule is about (PRD §3.8). For the two round amounts alerts that's every one an update adds: `al_6` d3 t01, t08, t19, d4 t31, d5 t37; `al_8` d3 t02, t09, t20, t38, t39, d4 t32, t40, t41. Every other alert here measures the client's whole day, so it singles out none. No funnel fires on the fixture; one on D on day 3 would single out t38, its only payment with a counterparty first seen after day 1 (`acc_x_school`, day 3).
