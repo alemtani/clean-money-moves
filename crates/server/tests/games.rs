@@ -4,10 +4,8 @@
 
 mod common;
 
-use common::actions::{act, end_day, key};
-use common::{
-    FIXTURE, Options, START_MS, SeedGame, TestServer, fixture_with, header, seq_uuid, txns_through,
-};
+use common::actions::{close, days_kept, give_up, report, start_day, then, watch};
+use common::{FIXTURE, Options, START_MS, SeedGame, TestServer, fixture_with, header, seq_uuid};
 use reqwest::Response;
 use serde_json::{Value, json};
 
@@ -39,7 +37,7 @@ fn not_found() -> Value {
 }
 
 #[tokio::test]
-async fn starting_a_game_returns_201_with_its_location_etag_and_day_2() {
+async fn starting_a_game_returns_201_with_its_location_etag_and_day_1() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
     let response = start(&s, &token).await;
@@ -61,62 +59,20 @@ async fn starting_a_game_returns_201_with_its_location_etag_and_day_2() {
             "bank_name": "Fixture Bank",
             "country": "United Kingdom",
             "home_currency": "GBP",
-            "briefing": "Word is that one of your five clients is moving money for a syndicate. Find them before the money's gone."
+            "briefing": "Word is that one of your clients is moving money for a syndicate. Find them before the money's gone."
         })
     );
-    // EXPECTED.md: the game opens at the end of day 2, a Friday, with 2 SARs and every client
-    // open.
+    // EXPECTED.md: day 1, a Thursday, waits for the player, with four clients to see. Nothing about
+    // them shows before the day starts.
     assert_eq!(
         view["status"],
-        json!({ "state": "playing", "day": 2, "weekday": "friday", "sars_left": 2 })
+        json!({ "state": "playing", "day": 1, "weekday": "thursday", "started": false,
+                "waiting": 4, "reports_left": 2, "can_report": true })
     );
-    assert_eq!(view["sars"], json!([]));
-    assert_eq!(view["resolved"], json!([]));
-    assert_eq!(view["banner"], json!(null));
-    assert_eq!(ids(&view["clients"], "id"), ["A", "B", "C", "D", "E"]);
-    // Days 1 and 2 only, and the 13 external accounts seen in them.
-    assert_eq!(ids(&view["transactions"], "id"), txns_through(18));
-    assert_eq!(view["counterparties"].as_array().unwrap().len(), 13);
-    // Each client's KYC card: D's, as in EXPECTED.md "Client cards".
-    assert_eq!(
-        view["clients"][3]["expected"],
-        json!({
-            "daily_in": 500.0, "daily_out": 350.0, "formats": ["wire", "credit_card"],
-            "counterparties": "Tour operators in Australia, a card settlement company, and schools booking group trips.",
-            "source_of_funds": "Holiday bookings paid by card, and school trips paid by bank transfer."
-        })
-    );
-}
-
-#[tokio::test]
-async fn a_case_whose_laundering_starts_on_day_3_opens_on_day_3() {
-    // E's laundering from t21 on (EXPECTED.md, "Opening later").
-    let late = fixture_with(|f| {
-        f["answer"]["laundering_txns"] = json!(["t21", "t22", "t29", "t30", "t36"]);
-    });
-    let s = TestServer::start_with(Options::with_files(&[("fixture/v1.json", &late)])).await;
-    let token = s.new_player().await;
-    let response = start(&s, &token).await;
-    assert_eq!(header(&response, "etag").as_deref(), Some("\"v0\""));
-    let body: Value = response.json().await.unwrap();
-    let view = &body["view"];
-    assert_eq!(view["status"]["day"], json!(3));
-    assert_eq!(ids(&view["transactions"], "id"), txns_through(28));
-
-    // The first End day, sent against version 0, moves it to day 4 at version 1.
-    let ended = act(&s, &token, &seq_uuid(2), "\"v0\"", &key(1), &end_day()).await;
-    assert_eq!(ended.status(), 200);
-    assert_eq!(header(&ended, "etag").as_deref(), Some("\"v1\""));
-    let view: Value = ended.json().await.unwrap();
-    assert_eq!(view["status"]["day"], json!(4));
-
-    // Read back, it's replayed from the same opening day.
-    let resumed: Value = get_game(&s, &token, &seq_uuid(2))
-        .await
-        .json()
-        .await
-        .unwrap();
-    assert_eq!(resumed, view);
+    assert_eq!(view["client"], json!(null));
+    for empty in ["news", "past", "alerts", "counterparties", "transactions"] {
+        assert_eq!(view[empty], json!([]), "{empty}");
+    }
 }
 
 #[tokio::test]
@@ -177,11 +133,7 @@ async fn starting_a_case_twice_is_409_with_the_existing_game() {
 async fn an_ended_game_still_blocks_a_restart_of_the_case() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
-    s.seed_game(&SeedGame::on_fixture(
-        "g-1",
-        &seq_uuid(1),
-        &[r#"{"type":"give_up"}"#],
-    ));
+    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &[give_up()]));
     let again = start(&s, &token).await;
     assert_eq!(again.status(), 409);
     assert_eq!(
@@ -254,65 +206,59 @@ async fn reading_a_new_game_returns_the_view_it_started_with() {
 async fn reading_a_game_replays_its_stored_actions() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
-    // EXPECTED.md: a SAR on C at the end of day 2 leaves the game on day 3 (Saturday), with the
-    // banner "C innocent", 1 SAR left, and A, B, D, E open.
-    let actions = [
-        r#"{"type":"end_day","decisions":[{"client":"C","decision":"sar","reason":"burst of senders"}]}"#,
-    ];
+    // EXPECTED.md, "The queue": with A reported and D kept on day 1, D is first on day 2.
+    let day_1 = vec![start_day(), report("A"), watch("D"), close("B"), watch("E")];
+    let actions = then(day_1, [start_day()]);
     s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &actions));
     let response = get_game(&s, &token, "g-1").await;
     assert_eq!(response.status(), 200);
-    assert_eq!(header(&response, "etag").as_deref(), Some("\"v1\""));
+    assert_eq!(header(&response, "etag").as_deref(), Some("\"v6\""));
     let view: Value = response.json().await.unwrap();
     assert_eq!(view["game_id"], json!("g-1"));
-    assert_eq!(view["version"], json!(1));
+    assert_eq!(view["version"], json!(6));
     assert_eq!(
         view["status"],
-        json!({ "state": "playing", "day": 3, "weekday": "saturday", "sars_left": 1 })
+        json!({ "state": "playing", "day": 2, "weekday": "friday", "started": true,
+                "waiting": 2, "reports_left": 1, "can_report": true })
     );
-    assert_eq!(ids(&view["clients"], "id"), ["A", "B", "D", "E"]);
+    // D's KYC card, as in EXPECTED.md "Client cards".
+    assert_eq!(view["client"]["id"], json!("D"));
     assert_eq!(
-        view["sars"],
-        json!([{ "index": 1, "day": 2, "client": "C", "result": "innocent", "reason": "burst of senders" }])
+        view["client"]["expected"],
+        json!({
+            "daily_in": 500.0, "daily_out": 350.0, "formats": ["wire", "credit_card"],
+            "counterparties": "Tour operators in Australia, a card settlement company, and schools booking group trips.",
+            "source_of_funds": "Holiday bookings paid by card, and school trips paid by bank transfer."
+        })
     );
-    assert_eq!(ids(&view["resolved"], "client"), ["C"]);
+    assert_eq!(view["past"], json!(["You kept watching them on day 1."]));
     assert_eq!(
-        view["banner"],
-        json!({ "result": "innocent",
-                "text": "Your SAR on Testmoor Athletic FC came back clean." })
+        ids(&view["transactions"], "id"),
+        ["t02", "t06", "t09", "t17"]
     );
-    // C's t10–t13 and t26 aren't in the view.
-    let mut expected = txns_through(28);
-    expected.retain(|t| !["t10", "t11", "t12", "t13", "t26"].contains(&t.as_str()));
-    assert_eq!(ids(&view["transactions"], "id"), expected);
+    assert_eq!(ids(&view["counterparties"], "name").len(), 2);
 }
 
 #[tokio::test]
 async fn reading_an_ended_game_shows_how_it_ended() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
-    // EXPECTED.md: three end days take the fixture past day 4, its last day: the money's gone.
-    s.seed_game(&SeedGame::on_fixture(
-        "g-1",
-        &seq_uuid(1),
-        &[r#"{"type":"end_day","decisions":[]}"#; 3],
-    ));
+    // EXPECTED.md: everyone kept to the end of day 4, the last day: the money's gone.
+    let actions = days_kept(4);
+    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &actions));
     let response = get_game(&s, &token, "g-1").await;
     assert_eq!(response.status(), 200);
-    assert_eq!(header(&response, "etag").as_deref(), Some("\"v3\""));
     let view: Value = response.json().await.unwrap();
     assert_eq!(view["status"]["state"], json!("ended"));
     assert_eq!(view["status"]["outcome"], json!("money_gone"));
     assert_eq!(view["status"]["last_day"], json!(4));
-    assert_eq!(ids(&view["transactions"], "id"), txns_through(35));
 }
 
 #[tokio::test]
 async fn an_unchanged_game_is_304_on_if_none_match() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
-    let one: &[&str] = &[r#"{"type":"end_day","decisions":[]}"#];
-    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), one));
+    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &[start_day()]));
     for tag in [
         "\"v1\"",
         "W/\"v1\"",
@@ -340,8 +286,7 @@ async fn an_unchanged_game_is_304_on_if_none_match() {
 async fn a_changed_game_is_200_on_if_none_match() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
-    let one: &[&str] = &[r#"{"type":"end_day","decisions":[]}"#];
-    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), one));
+    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &[start_day()]));
     for tag in ["\"v0\"", "W/\"v0\"", "\"v10\"", "\"v1", "v1", "\"V1\"", ""] {
         let response = s
             .get_as(&game_path("g-1"), &token)
@@ -416,7 +361,7 @@ async fn a_stored_game_that_no_longer_replays_is_a_server_error() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
     // The second give-up is rejected: the game has ended. Only a hand edit stores that.
-    let actions = [r#"{"type":"give_up"}"#, r#"{"type":"give_up"}"#];
+    let actions = [give_up(), give_up()];
     s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &actions));
     let response = get_game(&s, &token, "g-1").await;
     assert_eq!(response.status(), 500);
@@ -447,7 +392,7 @@ async fn a_database_failure_while_reading_a_game_is_a_server_error() {
 async fn a_matching_if_none_match_is_answered_without_replaying_the_game() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
-    let actions = [r#"{"type":"give_up"}"#, r#"{"type":"give_up"}"#];
+    let actions = [give_up(), give_up()];
     s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &actions));
     let read = |tag: &'static str| {
         s.get_as(&game_path("g-1"), &token)

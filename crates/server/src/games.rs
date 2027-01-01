@@ -52,7 +52,7 @@ impl LoadedGame {
             .map(|json| serde_json::from_str::<Action>(json))
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| corrupt(format!("unreadable action: {e}")))?;
-        let game = replay(loaded.prepared.scenario(), &actions)
+        let game = replay(&loaded.prepared, &actions)
             .map_err(|rejected| corrupt(format!("doesn't replay: {rejected:?}")))?;
         Ok(LoadedGame {
             owned: owned.clone(),
@@ -130,7 +130,7 @@ pub async fn start_game(
     if let Inserted::Exists(existing) = inserted {
         return Err(ApiErrorResponse::game_exists(existing));
     }
-    let view = build_view(&prepared, &id, 0, &Game::start(prepared.scenario()));
+    let view = build_view(&prepared, &id, 0, &Game::start(&prepared));
     let location = HeaderValue::from_str(&format!("/api/v1/games/{}", id.0))
         .expect("a UUID is a valid header");
     let headers = [(LOCATION, location), (ETAG, etag(view.version))];

@@ -1,0 +1,117 @@
+[
+  {
+    "name": "no action yet",
+    "actions": [],
+    "status": "playing",
+    "day": 1
+  },
+  {
+    "name": "a day started, one client closed",
+    "actions": [
+      {"type":"start_day"},
+      {"type":"decide","client":"A","decision":"close"}
+    ],
+    "status": "playing",
+    "day": 1
+  },
+  {
+    "name": "a wrong report and a close, on the next day",
+    "actions": [
+      {"type":"start_day"},
+      {"type":"decide","client":"A","decision":"report"},
+      {"type":"decide","client":"D","decision":"watch"},
+      {"type":"decide","client":"B","decision":"close"},
+      {"type":"decide","client":"E","decision":"watch"}
+    ],
+    "status": "playing",
+    "day": 2
+  },
+  {
+    "name": "caught after closing everyone else",
+    "actions": [
+      {"type":"start_day"},
+      {"type":"decide","client":"A","decision":"close"},
+      {"type":"decide","client":"D","decision":"close"},
+      {"type":"decide","client":"B","decision":"close"},
+      {"type":"decide","client":"E","decision":"watch"},
+      {"type":"start_day"},
+      {"type":"decide","client":"E","decision":"watch"},
+      {"type":"decide","client":"C","decision":"close"},
+      {"type":"start_day"},
+      {"type":"decide","client":"E","decision":"report"}
+    ],
+    "status": "ended",
+    "day": 3,
+    "outcome": "caught"
+  },
+  {
+    "name": "out of reports",
+    "actions": [
+      {"type":"start_day"},
+      {"type":"decide","client":"A","decision":"report"},
+      {"type":"decide","client":"D","decision":"watch"},
+      {"type":"decide","client":"B","decision":"watch"},
+      {"type":"decide","client":"E","decision":"watch"},
+      {"type":"start_day"},
+      {"type":"decide","client":"D","decision":"report"}
+    ],
+    "status": "ended",
+    "day": 2,
+    "outcome": "out_of_reports"
+  },
+  {
+    "name": "the launderer closed",
+    "actions": [
+      {"type":"start_day"},
+      {"type":"decide","client":"A","decision":"watch"},
+      {"type":"decide","client":"D","decision":"watch"},
+      {"type":"decide","client":"B","decision":"watch"},
+      {"type":"decide","client":"E","decision":"close"}
+    ],
+    "status": "ended",
+    "day": 1,
+    "outcome": "closed_launderer"
+  },
+  {
+    "name": "the money gone",
+    "actions": [
+      {"type":"start_day"},
+      {"type":"decide","client":"A","decision":"watch"},
+      {"type":"decide","client":"D","decision":"watch"},
+      {"type":"decide","client":"B","decision":"watch"},
+      {"type":"decide","client":"E","decision":"watch"},
+      {"type":"start_day"},
+      {"type":"decide","client":"A","decision":"watch"},
+      {"type":"decide","client":"D","decision":"watch"},
+      {"type":"decide","client":"E","decision":"watch"},
+      {"type":"decide","client":"C","decision":"watch"},
+      {"type":"start_day"},
+      {"type":"decide","client":"A","decision":"watch"},
+      {"type":"decide","client":"D","decision":"watch"},
+      {"type":"decide","client":"E","decision":"watch"},
+      {"type":"decide","client":"B","decision":"watch"},
+      {"type":"start_day"},
+      {"type":"decide","client":"A","decision":"watch"},
+      {"type":"decide","client":"D","decision":"watch"},
+      {"type":"decide","client":"E","decision":"watch"}
+    ],
+    "status": "ended",
+    "day": 4,
+    "outcome": "money_gone"
+  },
+  {
+    "name": "given up",
+    "actions": [
+      {"type":"start_day"},
+      {"type":"decide","client":"A","decision":"watch"},
+      {"type":"decide","client":"D","decision":"watch"},
+      {"type":"decide","client":"B","decision":"watch"},
+      {"type":"decide","client":"E","decision":"watch"},
+      {"type":"start_day"},
+      {"type":"give_up"}
+    ],
+    "status": "ended",
+    "day": 2,
+    "outcome": "gave_up"
+  }
+]

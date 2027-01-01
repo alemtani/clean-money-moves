@@ -52,10 +52,7 @@ fn the_case_list_has_this_shape() {
                 status: CaseStatus::Ended,
                 game_id: Some(GameId::new("g-2")),
                 can_start_over: false,
-                score: Some(CaseScore {
-                    text: "Grading your reasons…".into(),
-                    check_again_ms: Some(1000),
-                }),
+                score: Some("Score: 599".into()),
             },
         ],
     };
@@ -76,7 +73,7 @@ fn the_case_list_has_this_shape() {
                 "scenario_id": "30", "title": "Five by the Sea",
                 "bank_name": "Bank of Elsewhere", "country": "United Kingdom",
                 "status": "ended", "game_id": "g-2", "can_start_over": false,
-                "score": { "text": "Grading your reasons…", "check_again_ms": 1000 }
+                "score": "Score: 599"
             }
         ]})
     );
@@ -87,7 +84,7 @@ fn the_case_list_has_this_shape() {
 fn errors_carry_a_code_and_message() {
     let err = ApiError {
         code: ErrorCode::IllegalAction,
-        message: "there is no client Z".into(),
+        message: "client Z isn't the one in front of you".into(),
         game_id: None,
         current_view: None,
     };
@@ -95,7 +92,7 @@ fn errors_carry_a_code_and_message() {
         to_value(&err),
         json!({
             "code": "illegal_action",
-            "message": "there is no client Z",
+            "message": "client Z isn't the one in front of you",
             "game_id": null,
             "current_view": null
         })
@@ -113,8 +110,6 @@ fn every_error_code_is_snake_case() {
         ErrorCode::PreconditionRequired,
         ErrorCode::VersionMismatch,
         ErrorCode::IllegalAction,
-        ErrorCode::FeedbackNotFailed,
-        ErrorCode::RetryLimit,
         ErrorCode::SignInRefused,
         ErrorCode::SignInUnavailable,
         ErrorCode::AliasTaken,
@@ -131,8 +126,6 @@ fn every_error_code_is_snake_case() {
             "precondition_required",
             "version_mismatch",
             "illegal_action",
-            "feedback_not_failed",
-            "retry_limit",
             "sign_in_refused",
             "sign_in_unavailable",
             "alias_taken",

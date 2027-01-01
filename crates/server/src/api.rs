@@ -72,21 +72,11 @@ pub struct CaseListItem {
     pub game_id: Option<GameId>,
     /// This player has a game on the case and may delete it to start again.
     pub can_start_over: bool,
-    /// The ended game's score, or where it stands. Left out until the game ends, so no list sent
-    /// during play mentions one, and while an ended game's grading hasn't started: opening its
-    /// debrief starts it.
+    /// The ended game's score, in words. Left out until the game ends, so no list sent during play
+    /// mentions one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub score: Option<CaseScore>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct CaseScore {
-    /// The score, or why there isn't one yet, in words.
-    pub text: String,
-    /// How long until the app asks for the list again; `null` once the score is in.
-    pub check_again_ms: Option<u32>,
+    pub score: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -138,12 +128,8 @@ pub enum ErrorCode {
     PreconditionRequired,
     /// `412`: `If-Match` isn't the game's current version.
     VersionMismatch,
-    /// `422`: an action the rules don't allow (a batch the checks refuse, an ended game).
+    /// `422`: an action the rules don't allow (a client who isn't in front, an ended game).
     IllegalAction,
-    /// `409`: a feedback retry when feedback hasn't failed.
-    FeedbackNotFailed,
-    /// `409`: no feedback retries left.
-    RetryLimit,
     /// `400`: Google refused the sign-in's code (used, expired, or another browser's).
     SignInRefused,
     /// `503`: Google can't be reached, or sign-in isn't configured.

@@ -19,13 +19,12 @@ pub mod error;
 mod etag;
 mod games;
 mod google;
-mod grading;
 mod metrics;
 mod sessions;
 pub mod store;
 
 pub use access::Testers;
 pub use app::{AppState, Servers, StartupError, router, serve, startup};
-pub use config::{ApiKey, Config, ConfigError, GoogleConfig, JevConfig};
+pub use config::{ApiKey, Config, ConfigError, GoogleConfig};
 pub use deps::{Clock, Deps, IdSource};
 pub use store::{ContentHash, LoadedScenario, ScenarioStore, StoreError};

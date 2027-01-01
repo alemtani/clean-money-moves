@@ -10,9 +10,8 @@ use axum::extract::{Path, State};
 use axum::http::header::{CONTENT_TYPE, ETAG};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use game::{Action, Game, GameId, apply, build_view};
+use game::{Action, Game, GameId, Outcome, apply, build_view, score};
 use rusqlite::{Connection, TransactionBehavior};
-use scenario::MAX_REASON_CHARS;
 use uuid::Uuid;
 
 use crate::app::AppState;
@@ -21,7 +20,6 @@ use crate::db::{self, NewAction, StoredResponse};
 use crate::error::ApiErrorResponse;
 use crate::etag::{IfMatch, etag, if_match};
 use crate::games::{LoadedGame, owned_or_404};
-use crate::grading;
 use crate::store::ScenarioStore;
 
 /// One player intent, made by the app and reused on every retry of it.
@@ -63,23 +61,6 @@ fn preconditions(headers: &HeaderMap) -> Result<Preconditions, ApiErrorResponse>
     }
 }
 
-/// `400` for a reason over [`MAX_REASON_CHARS`] (DESIGN.md §4: huge or hostile reason text). It's refused, not cut, so what's stored is
-/// what the player wrote; checked at the request, so a lower cap later never breaks a replay.
-fn check_reasons(action: &Action) -> Result<(), ApiErrorResponse> {
-    let Action::EndDay { decisions } = action else {
-        return Ok(());
-    };
-    if decisions
-        .iter()
-        .any(|d| d.reason.chars().count() > MAX_REASON_CHARS)
-    {
-        return Err(ApiErrorResponse::bad_request(format!(
-            "a reason is at most {MAX_REASON_CHARS} characters"
-        )));
-    }
-    Ok(())
-}
-
 /// Act on a game. The headers and body are checked before the database is touched; the rest
 /// runs in one transaction, which a refusal rolls back.
 pub async fn post_action(
@@ -93,36 +74,22 @@ pub async fn post_action(
     // axum's own rejection is plain text, and `422` for JSON of the wrong shape; `422` here
     // means the rules refused the action.
     let Json(action) = body.map_err(|e| ApiErrorResponse::bad_request(e.body_text()))?;
-    check_reasons(&action)?;
     let store = Arc::clone(&state.scenarios);
     let now = state.deps.clock.now_ms();
-    let (stored, ended) = state
+    let stored = state
         .db
         .try_call(move |conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            let (stored, ended) = act(&tx, &store, &player.id, &id, &pre, action, now)?;
-            // The game just ended: its grading row goes in with the action that ended it.
-            let ended = match ended {
-                Some(ended) => {
-                    let next = grading::next(&tx, &ended, now)?;
-                    Some((ended, next))
-                }
-                None => None,
-            };
+            let stored = act(&tx, &store, &player.id, &id, &pre, action, now)?;
             tx.commit()?;
-            Ok::<_, ApiErrorResponse>((stored, ended))
+            Ok::<_, ApiErrorResponse>(stored)
         })
         .await?;
-    // Grade its reasons in the background, so the score is ready when the debrief opens.
-    if let Some((ended, next)) = ended {
-        grading::run(&state, ended, next);
-    }
     Ok(stored_response(stored))
 }
 
 /// The ownership check, then DESIGN.md §6.4's three steps: a seen key gets its stored response,
 /// a stale `If-Match` gets `412` with the current view, and anything else is applied and stored.
-/// With the response comes the game, if this action ended it.
 fn act(
     conn: &Connection,
     store: &ScenarioStore,
@@ -131,11 +98,11 @@ fn act(
     pre: &Preconditions,
     action: Action,
     now: i64,
-) -> Result<(StoredResponse, Option<LoadedGame>), ApiErrorResponse> {
+) -> Result<StoredResponse, ApiErrorResponse> {
     let owned = owned_or_404(conn, player, id)?;
     let key = pre.key.stored();
     if let Some(stored) = db::stored_response(conn, &owned, &key)? {
-        return Ok((stored, None));
+        return Ok(stored);
     }
     let loaded = LoadedGame::load(conn, store, owned)?;
     if !pre.if_match.matches(loaded.version) {
@@ -145,15 +112,15 @@ fn act(
 }
 
 /// Apply `action`, or `422` if the rules refuse it, and store it with its key and the response.
-/// The game comes back too if the action ended it.
+/// With the action that ends the game goes its score.
 fn apply_and_store(
     conn: &Connection,
     loaded: &LoadedGame,
     action: Action,
     key: &str,
     now: i64,
-) -> Result<(StoredResponse, Option<LoadedGame>), ApiErrorResponse> {
-    let game = apply(&loaded.game, action.clone(), loaded.prepared.scenario())
+) -> Result<StoredResponse, ApiErrorResponse> {
+    let game = apply(&loaded.game, action.clone(), &loaded.prepared)
         .map_err(|rejected| ApiErrorResponse::illegal_action(&rejected))?;
     let version = loaded.version + 1;
     let view = build_view(&loaded.prepared, loaded.owned.id(), version, &game);
@@ -168,13 +135,17 @@ fn apply_and_store(
         now,
     };
     db::insert_action(conn, &loaded.owned, &new)?;
-    let ended = matches!(game, Game::Ended { .. }).then(|| LoadedGame {
-        owned: loaded.owned.clone(),
-        prepared: Arc::clone(&loaded.prepared),
-        version,
-        game,
-    });
-    Ok((response, ended))
+    let day_over = match &game {
+        Game::Playing { started, .. } => !started,
+        Game::Ended { outcome, .. } => *outcome != Outcome::GaveUp,
+    };
+    if day_over {
+        db::first_day_ended(conn, &loaded.owned, now)?;
+    }
+    if let Some(score) = score(&loaded.prepared, &game) {
+        db::insert_score(conn, &loaded.owned, &score)?;
+    }
+    Ok(response)
 }
 
 /// `200` with a stored response's body and `ETag`, the same for the first answer and a retry.

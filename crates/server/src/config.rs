@@ -7,7 +7,6 @@ use std::time::Duration;
 use thiserror::Error;
 
 use crate::access::Testers;
-use crate::grading::{DEFAULT_TIMEOUT, SWEEP_EVERY};
 
 const GOOGLE_TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const GOOGLE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -26,8 +25,6 @@ pub struct Config {
     /// `WEB_DIR`: the built web app (`web/dist`), served at `/` from the API's origin. Unset or
     /// empty serves no files.
     pub web_dir: Option<PathBuf>,
-    /// Where the reasons are graded (DESIGN.md §6.7).
-    pub jev: JevConfig,
     /// Who players sign in with (DESIGN.md §6.3). `None` when neither `GOOGLE_CLIENT_ID` nor
     /// `GOOGLE_CLIENT_SECRET` is set: the server still starts, without sign-in.
     pub google: Option<GoogleConfig>,
@@ -45,21 +42,6 @@ pub struct GoogleConfig {
     pub timeout: Duration,
 }
 
-/// Jev, through OpenRouter's Decisions API.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JevConfig {
-    /// `JEV_URL`: the Decisions API. Defaults to OpenRouter's; tests point it at a stub.
-    pub url: String,
-    /// `OPENROUTER_API_KEY`. Unset or empty, every grading round fails, so the debrief shows
-    /// the score as unavailable; the server still starts (a local run needs no key).
-    pub key: Option<ApiKey>,
-    /// `JEV_TIMEOUT_SECS`: a request's safety timeout. Defaults to 60 s.
-    pub timeout: Duration,
-    /// How often the sweeper looks for failed rounds to grade again. Not read from the
-    /// environment; tests shorten it.
-    pub sweep_every: Duration,
-}
-
 /// A secret, kept out of `Debug` output.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ApiKey(pub String);
@@ -74,8 +56,6 @@ impl fmt::Debug for ApiKey {
 pub enum ConfigError {
     #[error("{0} must be set")]
     Missing(&'static str),
-    #[error("{0} must be a whole number of seconds above 0")]
-    NotSeconds(&'static str),
 }
 
 impl Config {
@@ -91,7 +71,6 @@ impl Config {
                 .filter(|v| !v.is_empty())
                 .map(ApiKey),
             web_dir: optional_path("WEB_DIR"),
-            jev: JevConfig::from_vars(&get)?,
             google: GoogleConfig::from_vars(&get)?,
         })
     }
@@ -118,25 +97,6 @@ impl GoogleConfig {
             token_url: set("GOOGLE_TOKEN_URL").unwrap_or_else(|| GOOGLE_TOKEN_URL.to_owned()),
             timeout: GOOGLE_TIMEOUT,
         }))
-    }
-}
-
-impl JevConfig {
-    fn from_vars(get: impl Fn(&str) -> Option<String>) -> Result<JevConfig, ConfigError> {
-        let set = |name| get(name).filter(|v| !v.is_empty());
-        let timeout = match set("JEV_TIMEOUT_SECS") {
-            None => DEFAULT_TIMEOUT,
-            Some(secs) => match secs.parse::<u64>() {
-                Ok(secs) if secs > 0 => Duration::from_secs(secs),
-                _ => return Err(ConfigError::NotSeconds("JEV_TIMEOUT_SECS")),
-            },
-        };
-        Ok(JevConfig {
-            url: set("JEV_URL").unwrap_or_else(|| jev::DECISIONS_URL.to_owned()),
-            key: set("OPENROUTER_API_KEY").map(ApiKey),
-            timeout,
-            sweep_every: SWEEP_EVERY,
-        })
     }
 }
 
@@ -170,12 +130,6 @@ mod tests {
                 testers: Testers::default(),
                 test_account_token: None,
                 web_dir: None,
-                jev: JevConfig {
-                    url: "https://openrouter.ai/api/alpha/decisions".into(),
-                    key: None,
-                    timeout: Duration::from_secs(60),
-                    sweep_every: Duration::from_secs(10),
-                },
                 google: None,
             })
         );
@@ -235,53 +189,6 @@ mod tests {
             Config::from_vars(vars(&[("SCENARIOS_DIR", ""), PATHS[1]])),
             Err(ConfigError::Missing("SCENARIOS_DIR"))
         );
-    }
-
-    #[test]
-    fn jev_reads_its_url_key_and_timeout() {
-        let mut pairs = PATHS.to_vec();
-        pairs.extend([
-            ("JEV_URL", "http://stub/decisions"),
-            ("OPENROUTER_API_KEY", "sk-test"),
-            ("JEV_TIMEOUT_SECS", "5"),
-        ]);
-        let config = Config::from_vars(vars(&pairs)).unwrap();
-        assert_eq!(
-            config.jev,
-            JevConfig {
-                url: "http://stub/decisions".into(),
-                key: Some(ApiKey("sk-test".into())),
-                timeout: Duration::from_secs(5),
-                sweep_every: Duration::from_secs(10),
-            }
-        );
-    }
-
-    #[test]
-    fn an_empty_jev_variable_counts_as_unset() {
-        let mut pairs = PATHS.to_vec();
-        pairs.extend([
-            ("JEV_URL", ""),
-            ("OPENROUTER_API_KEY", ""),
-            ("JEV_TIMEOUT_SECS", ""),
-        ]);
-        let jev = Config::from_vars(vars(&pairs)).unwrap().jev;
-        assert_eq!(jev.url, "https://openrouter.ai/api/alpha/decisions");
-        assert_eq!(jev.key, None);
-        assert_eq!(jev.timeout, Duration::from_secs(60));
-    }
-
-    #[test]
-    fn the_jev_timeout_must_be_whole_seconds_above_0() {
-        for value in ["0", "-1", "1.5", "soon"] {
-            let mut pairs = PATHS.to_vec();
-            pairs.push(("JEV_TIMEOUT_SECS", value));
-            assert_eq!(
-                Config::from_vars(vars(&pairs)),
-                Err(ConfigError::NotSeconds("JEV_TIMEOUT_SECS")),
-                "{value}"
-            );
-        }
     }
 
     #[test]

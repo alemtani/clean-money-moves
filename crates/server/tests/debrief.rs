@@ -6,18 +6,15 @@
 
 mod common;
 
+use common::actions::{close, days_kept, give_up, report, start_day, then, watch};
 use common::{TestServer, error_body, status_and_json};
 use reqwest::Response;
 use serde_json::{Value, json};
 
-const END_DAY: &str = r#"{"type":"end_day","decisions":[]}"#;
-const GIVE_UP: &str = r#"{"type":"give_up"}"#;
-const SAR_E: &str = r#"{"type":"end_day","decisions":[{"client":"E","decision":"sar","reason":"strangers pay in once"}]}"#;
-const SAR_C: &str = r#"{"type":"end_day","decisions":[{"client":"C","decision":"sar","reason":"burst of new senders"}]}"#;
-const SAR_A: &str =
-    r#"{"type":"end_day","decisions":[{"client":"A","decision":"sar","reason":"cash"}]}"#;
-const CLOSE_E: &str =
-    r#"{"type":"end_day","decisions":[{"client":"E","decision":"close","reason":"quiet"}]}"#;
+/// Day 1 up to E, everyone before them kept.
+fn until_e() -> Vec<Value> {
+    vec![start_day(), watch("A"), watch("D"), watch("B")]
+}
 
 async fn debrief(s: &TestServer, token: &str, id: &str) -> Response {
     s.get_as(&format!("/api/v1/games/{id}/debrief"), token)
@@ -47,7 +44,7 @@ const ENDING: [&str; 6] = [
     "reveal",
 ];
 
-async fn ended_debrief(actions: &[&str]) -> Value {
+async fn ended_debrief(actions: &[Value]) -> Value {
     let s = TestServer::start().await;
     let token = s.player_with_seeded_game(actions).await;
     let (status, body) = status_and_json(debrief(&s, &token, "g-1").await).await;
@@ -55,7 +52,7 @@ async fn ended_debrief(actions: &[&str]) -> Value {
     body
 }
 
-async fn assert_debrief(actions: &[&str], expected: Value) {
+async fn assert_debrief(actions: &[Value], expected: Value) {
     let body = ended_debrief(actions).await;
     let ending: serde_json::Map<String, Value> = ENDING
         .iter()
@@ -73,9 +70,9 @@ async fn a_game_still_playing_has_no_debrief_yet() {
             "the debrief opens once the game has ended",
         ),
     );
-    for actions in [&[][..], &[SAR_C][..]] {
+    for actions in [vec![], days_kept(1)] {
         let s = TestServer::start().await;
-        let token = s.player_with_seeded_game(actions).await;
+        let token = s.player_with_seeded_game(&actions).await;
         assert_eq!(
             status_and_json(debrief(&s, &token, "g-1").await).await,
             in_progress
@@ -84,40 +81,38 @@ async fn a_game_still_playing_has_no_debrief_yet() {
 }
 
 #[tokio::test]
-async fn caught_on_day_2() {
-    let expected = stub("caught", 2);
-    assert_debrief(&[SAR_E], expected).await;
+async fn caught_on_day_1() {
+    let actions = then(until_e(), [report("E")]);
+    assert_debrief(&actions, stub("caught", 1)).await;
 }
 
 #[tokio::test]
-async fn out_of_sars_on_day_3() {
-    let expected = stub("out_of_sars", 3);
-    assert_debrief(&[SAR_C, SAR_A], expected).await;
+async fn out_of_reports_on_day_2() {
+    let day_1 = vec![start_day(), report("A"), watch("D"), watch("B"), watch("E")];
+    let actions = then(day_1, [start_day(), report("D")]);
+    assert_debrief(&actions, stub("out_of_reports", 2)).await;
 }
 
 #[tokio::test]
-async fn closed_the_launderer_on_day_2_then_played_out() {
-    // The close says nothing; the game ends on day 4 as closed the launderer.
-    let expected = stub("closed_launderer", 4);
-    assert_debrief(&[CLOSE_E, END_DAY, END_DAY], expected).await;
+async fn closed_the_launderer_on_day_1() {
+    let actions = then(until_e(), [close("E")]);
+    assert_debrief(&actions, stub("closed_launderer", 1)).await;
 }
 
 #[tokio::test]
 async fn money_gone_after_day_4() {
-    let expected = stub("money_gone", 4);
-    assert_debrief(&[END_DAY, END_DAY, END_DAY], expected).await;
+    assert_debrief(&days_kept(4), stub("money_gone", 4)).await;
 }
 
 #[tokio::test]
-async fn gave_up_on_day_2() {
-    let expected = stub("gave_up", 2);
-    assert_debrief(&[GIVE_UP], expected).await;
+async fn gave_up_on_day_1() {
+    assert_debrief(&[give_up()], stub("gave_up", 1)).await;
 }
 
-/// Every field of `DebriefView`: only what the screen shows, and no feedback yet (DECISIONS.md).
+/// Every field of `DebriefView`: only what the screen shows.
 #[tokio::test]
 async fn the_whole_debrief_is_served() {
-    let body = ended_debrief(&[GIVE_UP]).await;
+    let body = ended_debrief(&then(days_kept(1), [start_day(), give_up()])).await;
     let mut keys: Vec<&str> = body
         .as_object()
         .unwrap()
@@ -128,15 +123,11 @@ async fn the_whole_debrief_is_served() {
     assert_eq!(
         keys,
         [
-            "bracket",
             "brackets",
             "cash_out",
-            "check_again_ms",
-            "client_max_points",
             "counterparties",
             "flow",
             "game_id",
-            "grading",
             "last_day",
             "launderer",
             "launderer_transactions",
@@ -144,6 +135,7 @@ async fn the_whole_debrief_is_served() {
             "others",
             "outcome",
             "reveal",
+            "score",
             "takeaways",
             "trail",
             "typology",
@@ -180,36 +172,54 @@ async fn the_whole_debrief_is_served() {
     assert_eq!(days, [2, 3]);
     assert_eq!(
         sections[0]["days"][1]["you"],
-        json!({ "line": "You gave up.", "reason": null })
+        json!("They were still waiting to be seen.")
     );
-    assert_eq!(body["others"].as_array().unwrap().len(), 4);
+    // A, B and D: C came up and was never decided on.
+    assert_eq!(body["others"].as_array().unwrap().len(), 3);
 }
 
-/// The bracket and its rubric on the wire: caught on day 2 on the first attempt. The score is
-/// the grading's: `tests/grading.rs`.
+/// The score and its rubric on the wire (EXPECTED.md, "Scoring"): A closed of the three alerts that
+/// came up, and E caught on day 1 on the first report, 700 + 33.
 #[tokio::test]
-async fn the_bracket_and_its_rubric_are_served() {
-    let body = ended_debrief(&[SAR_E]).await;
+async fn the_score_and_its_rubric_are_served() {
+    let day_1 = [start_day(), close("A"), watch("D"), watch("B"), report("E")];
+    let body = ended_debrief(&day_1).await;
     let caught = |attempt: u8, day: u8, floor: u32| json!({ "bracket": { "kind": "caught", "attempt": attempt, "day": day }, "floor": floor });
-    assert_eq!(body["bracket"], caught(1, 2, 500));
+    let points = |client: &str, name: &str, points: u32| json!({ "client": client, "name": name, "points": points });
+    assert_eq!(
+        body["score"],
+        json!({
+            "bracket": caught(1, 1, 700),
+            "clients": [
+                points("A", "Test Street Bakery", 1),
+                points("B", "Robin Testwell", 0),
+                points("D", "Test Travel", 0),
+                points("E", "Fixture School of Motoring", 0),
+            ],
+            "alerts_closed": 1,
+            "alerts_came_up": 3,
+            "total": 733
+        })
+    );
     assert_eq!(
         body["brackets"],
         json!([
-            caught(1, 2, 500),
-            caught(1, 3, 400),
-            caught(1, 4, 300),
+            caught(1, 1, 700),
+            caught(1, 2, 600),
+            caught(1, 3, 500),
+            caught(1, 4, 400),
+            caught(2, 2, 300),
             caught(2, 3, 200),
             caught(2, 4, 100),
             { "bracket": { "kind": "not_caught" }, "floor": 0 },
         ])
     );
-    assert_eq!(body["client_max_points"], 6.0);
 }
 
 #[tokio::test]
 async fn the_debrief_needs_a_player_token() {
     let s = TestServer::start().await;
-    s.player_with_seeded_game(&[GIVE_UP]).await;
+    s.player_with_seeded_game(&[give_up()]).await;
     let response = s.get("/api/v1/games/g-1/debrief").send().await.unwrap();
     assert_eq!(response.status(), 401);
 }
@@ -217,7 +227,7 @@ async fn the_debrief_needs_a_player_token() {
 #[tokio::test]
 async fn someone_elses_debrief_looks_the_same_as_a_missing_one() {
     let s = TestServer::start().await;
-    s.player_with_seeded_game(&[GIVE_UP]).await;
+    s.player_with_seeded_game(&[give_up()]).await;
     let other = s.new_player().await;
     let not_found = (404, error_body("not_found", "not found"));
     assert_eq!(

@@ -25,7 +25,6 @@ use crate::deps::Deps;
 use crate::error::ApiErrorResponse;
 use crate::games::{delete_game, get_game, start_game};
 use crate::google::Google;
-use crate::grading::{Grader, spawn_sweeper};
 use crate::metrics::{self, Metrics, time_request};
 use crate::sessions::{create_session, delete_session};
 use crate::store::{ScenarioStore, StoreError};
@@ -35,7 +34,6 @@ pub struct AppState {
     pub db: Db,
     pub scenarios: Arc<ScenarioStore>,
     pub deps: Deps,
-    pub grader: Arc<Grader>,
     pub metrics: Metrics,
     /// Sign-in; `None` when it isn't configured.
     pub google: Option<Arc<Google>>,
@@ -70,8 +68,7 @@ pub struct Servers {
 }
 
 /// Load the scenarios, open and migrate the database, record every scenario version, check
-/// that every game's version is deployed, clear the test accounts, start the grading sweeper, and
-/// build the routers.
+/// that every game's version is deployed, clear the test accounts, and build the routers.
 pub fn startup(config: &Config, deps: Deps) -> Result<Servers, StartupError> {
     check_web_dir(config.web_dir.as_deref())?;
     let scenarios = ScenarioStore::load_dir(&config.scenarios_dir)?;
@@ -86,7 +83,6 @@ pub fn startup(config: &Config, deps: Deps) -> Result<Servers, StartupError> {
         db,
         scenarios: Arc::new(scenarios),
         deps,
-        grader: Arc::new(Grader::new(&config.jev)),
         metrics: Metrics::new(),
         google,
         testers: Arc::new(config.testers.clone()),
@@ -96,7 +92,6 @@ pub fn startup(config: &Config, deps: Deps) -> Result<Servers, StartupError> {
             .map(|token| token_hash(&token.0)),
         web_dir: config.web_dir.clone(),
     };
-    spawn_sweeper(&state, config.jev.sweep_every);
     Ok(Servers {
         metrics: metrics::router(state.clone()),
         app: router(state),

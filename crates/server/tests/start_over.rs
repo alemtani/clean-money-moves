@@ -1,21 +1,20 @@
 //! Starting over (DESIGN.md §6.4): `DELETE /api/v1/games/{id}` deletes the player's game and its
-//! actions, so the case can be started again. Anyone may start practice over, and only a tester a
+//! actions and score, so the case can be started again. Anyone may start practice over, and only a tester a
 //! ranked case.
 
 mod common;
 
+use common::actions::{give_up, play, start_day};
 use common::{
     FIXTURE, Options, TestServer, error_body, header, practice_fixture, seq_uuid, status_and_json,
 };
 use reqwest::Response;
 use serde_json::Value;
 
-const END_DAY: &str = r#"{"type":"end_day","decisions":[]}"#;
-const GIVE_UP: &str = r#"{"type":"give_up"}"#;
 const TESTER: &str = "ada@example.com";
 
 /// A server on the ranked fixture, and a tester with game `g-1` on it, seeded with `actions`.
-async fn testers_game(actions: &[&str]) -> (TestServer, String) {
+async fn testers_game(actions: &[Value]) -> (TestServer, String) {
     let s = TestServer::start_with(Options {
         testers: Some(TESTER.into()),
         ..Options::default()
@@ -43,14 +42,14 @@ fn forbidden() -> (u16, Value) {
     (403, error_body("forbidden", message))
 }
 
-/// (games, actions) rows in the database.
-fn rows(s: &TestServer) -> (u32, u32) {
+/// (games, actions, scores) rows in the database.
+fn rows(s: &TestServer) -> (u32, u32, u32) {
     let db = s.db();
     let count = |table: &str| {
         db.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
             .unwrap()
     };
-    (count("games"), count("actions"))
+    (count("games"), count("actions"), count("scores"))
 }
 
 async fn get_status(s: &TestServer, token: &str, path: &str) -> u16 {
@@ -60,12 +59,12 @@ async fn get_status(s: &TestServer, token: &str, path: &str) -> u16 {
 
 #[tokio::test]
 async fn a_playing_game_is_deleted_with_its_actions() {
-    let (s, token) = testers_game(&[END_DAY]).await;
-    assert_eq!(rows(&s), (1, 1));
+    let (s, token) = testers_game(&[start_day()]).await;
+    assert_eq!(rows(&s), (1, 1, 0));
     let response = delete(&s, &token, "g-1").await;
     assert_eq!(response.status(), 204);
     assert_eq!(response.text().await.unwrap(), "");
-    assert_eq!(rows(&s), (0, 0));
+    assert_eq!(rows(&s), (0, 0, 0));
     assert_eq!(get_status(&s, &token, "/api/v1/games/g-1").await, 404);
     assert_eq!(
         get_status(&s, &token, "/api/v1/games/g-1/debrief").await,
@@ -74,10 +73,13 @@ async fn a_playing_game_is_deleted_with_its_actions() {
 }
 
 #[tokio::test]
-async fn an_ended_game_is_deleted_and_the_case_can_be_started_again() {
-    let (s, token) = testers_game(&[END_DAY, GIVE_UP]).await;
+async fn an_ended_game_is_deleted_with_its_score_and_the_case_can_be_started_again() {
+    let (s, token) = testers_game(&[]).await;
+    let ended = play(&s, &token, "g-1", &[start_day(), give_up()]).await;
+    assert_eq!(ended.status(), 200);
+    assert_eq!(rows(&s), (1, 2, 1));
     assert_eq!(delete(&s, &token, "g-1").await.status(), 204);
-    assert_eq!(rows(&s), (0, 0));
+    assert_eq!(rows(&s), (0, 0, 0));
     let started = s
         .post("/api/v1/scenarios/fixture/games")
         .bearer_auth(&token)
@@ -107,13 +109,13 @@ async fn someone_elses_game_is_404_and_stays_even_for_a_tester() {
     s.seed_game(&common::SeedGame::on_fixture(
         "g-2",
         &seq_uuid(2),
-        &[END_DAY],
+        &[start_day()],
     ));
     assert_eq!(
         status_and_json(delete(&s, &tester, "g-2").await).await,
         not_found()
     );
-    assert_eq!(rows(&s), (2, 1));
+    assert_eq!(rows(&s), (2, 1, 0));
     assert_eq!(get_status(&s, &owner, "/api/v1/games/g-2").await, 200);
 }
 
@@ -122,18 +124,18 @@ async fn deleting_needs_a_session() {
     let (s, _) = testers_game(&[]).await;
     let response = s.delete("/api/v1/games/g-1").send().await.unwrap();
     assert_eq!(response.status(), 401);
-    assert_eq!(rows(&s), (1, 0));
+    assert_eq!(rows(&s), (1, 0, 0));
 }
 
 #[tokio::test]
 async fn a_ranked_game_stays_for_a_signed_in_player() {
     let s = TestServer::start().await;
-    let token = s.player_with_seeded_game(&[END_DAY]).await;
+    let token = s.player_with_seeded_game(&[start_day()]).await;
     assert_eq!(
         status_and_json(delete(&s, &token, "g-1").await).await,
         forbidden()
     );
-    assert_eq!(rows(&s), (1, 1));
+    assert_eq!(rows(&s), (1, 1, 0));
     assert_eq!(get_status(&s, &token, "/api/v1/games/g-1").await, 200);
 }
 
@@ -146,7 +148,7 @@ async fn a_ranked_game_stays_for_a_guest() {
         status_and_json(delete(&s, &token, "g-1").await).await,
         forbidden()
     );
-    assert_eq!(rows(&s), (1, 0));
+    assert_eq!(rows(&s), (1, 0, 0));
 }
 
 /// The case's newest version is guided, and the guest's game is on the one before.
@@ -162,10 +164,10 @@ async fn a_guest_starts_practice_over_from_a_version_before_it_was_guided() {
     s.seed_game(&common::SeedGame::on_fixture(
         "g-1",
         &seq_uuid(1),
-        &[END_DAY],
+        &[start_day()],
     ));
     assert_eq!(delete(&s, &token, "g-1").await.status(), 204);
-    assert_eq!(rows(&s), (0, 0));
+    assert_eq!(rows(&s), (0, 0, 0));
 }
 
 #[tokio::test]
@@ -181,5 +183,5 @@ async fn a_database_failure_while_deleting_is_a_server_error() {
         status_and_json(response).await,
         (500, error_body("internal", "internal error"))
     );
-    assert_eq!(rows(&s), (1, 0));
+    assert_eq!(rows(&s), (1, 0, 0));
 }

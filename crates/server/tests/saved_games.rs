@@ -6,7 +6,7 @@ mod common;
 
 use std::path::{Path, PathBuf};
 
-use common::actions::{act, end_day};
+use common::actions::{act, give_up};
 use common::{Options, SeedGame, TestServer, seq_uuid, status_and_json};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -43,13 +43,11 @@ fn standing(view: &Value) -> Value {
 }
 
 /// Store `game` as the only game on `scenario`, deploy a newer version, open the game and, if it's
-/// still in play, end a day.
+/// still in play, give it up.
 async fn assert_still_works(scenario: &str, game: &SavedGame) {
     let s = TestServer::start_with(Options::with_files(&[("fixture/v1.json", scenario)])).await;
     let token = s.new_player().await;
-    let actions: Vec<String> = game.actions.iter().map(Value::to_string).collect();
-    let actions: Vec<&str> = actions.iter().map(String::as_str).collect();
-    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &actions));
+    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &game.actions));
     s.write_scenario(
         "fixture/v2.json",
         &common::fixture_with(|f| {
@@ -79,8 +77,8 @@ async fn assert_still_works(scenario: &str, game: &SavedGame) {
 
     if game.status == "playing" {
         let tag = format!("\"v{}\"", game.actions.len());
-        let played = act(&s, &token, "g-1", &tag, &seq_uuid(99), &end_day()).await;
-        assert_eq!(played.status(), 200, "{}'s next day", game.name);
+        let played = act(&s, &token, "g-1", &tag, &seq_uuid(99), &give_up()).await;
+        assert_eq!(played.status(), 200, "{}'s next action", game.name);
     }
 }
 
