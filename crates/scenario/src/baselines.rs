@@ -98,10 +98,14 @@ pub fn rank(s: &Scenario, baseline: Baseline, day: Day) -> Ranking {
     }
 }
 
-/// Every baseline on every SAR day (the opening day to *k* − 1), by day, then in
-/// [`Baseline::ALL`] order.
+/// Day 1 alone gives nothing to compare against, so no baseline reports on it.
+const EARLIEST_REPORT: Day = 2;
+
+/// Every baseline on every day it reports on, from the start of the laundering (or day 2, if that's
+/// later) to *k* − 1 (PRD §6), by day, then in [`Baseline::ALL`] order.
 pub fn rankings(s: &Scenario) -> Vec<Ranking> {
-    (s.opening_day()..s.answer.cash_out_day)
+    let first = s.laundering_starts().unwrap_or(EARLIEST_REPORT);
+    (first.max(EARLIEST_REPORT)..s.answer.cash_out_day)
         .flat_map(|day| Baseline::ALL.map(|b| rank(s, b, day)))
         .collect()
 }

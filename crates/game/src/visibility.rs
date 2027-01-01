@@ -284,7 +284,7 @@ const WEEK: [Weekday; 7] = [
 ];
 
 /// The weekday of `day`, counting from day 1's.
-fn weekday(day1: Weekday, day: Day) -> Weekday {
+pub(crate) fn weekday(day1: Weekday, day: Day) -> Weekday {
     let start = WEEK.iter().position(|w| *w == day1).unwrap_or(0);
     WEEK[(start + usize::from(day) - 1) % WEEK.len()]
 }

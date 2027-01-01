@@ -1,13 +1,11 @@
 // Which screen is showing, kept in the URL hash so a refresh comes back to it, and in local
 // storage so a cold reopen (no hash) does too.
 import { useEffect, useState } from "react";
-import type { ClientId } from "./api/generated/ClientId";
 import type { GameId } from "./api/generated/GameId";
 
 export type Route =
   | { screen: "cases" }
-  /** `client` is the open tab; none is the first. */
-  | { screen: "game"; gameId: GameId; client?: ClientId }
+  | { screen: "game"; gameId: GameId }
   | { screen: "debrief"; gameId: GameId };
 
 export interface GoOptions {
@@ -21,14 +19,12 @@ export type Go = (route: Route, options?: GoOptions) => void;
 
 /** An unknown hash is the case list. */
 export function parseRoute(hash: string): Route {
-  const match = /^#\/games\/([^/]+)(?:\/(briefing|debrief)|\/clients\/([^/]+))?$/.exec(hash);
+  const match = /^#\/games\/([^/]+)(?:\/(briefing|debrief))?$/.exec(hash);
   if (match === null) return { screen: "cases" };
   const gameId = match[1]!;
   // A `/briefing` link opens the game: the briefing is a pop-up over it.
   if (match[2] === "debrief") return { screen: "debrief", gameId };
-  return match[3] === undefined
-    ? { screen: "game", gameId }
-    : { screen: "game", gameId, client: match[3] };
+  return { screen: "game", gameId };
 }
 
 export function routeHash(route: Route): string {
@@ -36,9 +32,7 @@ export function routeHash(route: Route): string {
     case "cases":
       return "#/";
     case "game":
-      return route.client === undefined
-        ? `#/games/${route.gameId}`
-        : `#/games/${route.gameId}/clients/${route.client}`;
+      return `#/games/${route.gameId}`;
     case "debrief":
       return `#/games/${route.gameId}/debrief`;
   }

@@ -1,22 +1,14 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./player";
-import { decide, reasonBox } from "./decide";
+import { A, openAt } from "./turns";
 
-// Underlined words, which say what they mean in a bubble when asked, and the reason box's prompts.
+// Underlined words, which say what they mean in a bubble when asked.
 
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({ path: `test-results/screenshots/${name}-${project}.png` });
 
-const BAKERY = "Test Street Bakery";
-
 const bubble = (page: Page) => page.getByRole("tooltip");
 const word = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-
-async function openTheGame(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
-  await page.getByRole("button", { name: "Start day 2" }).click();
-}
 
 test("an underlined word says what it means when clicked, and closes again", async ({
   page,
@@ -40,8 +32,7 @@ test("an underlined word says what it means when clicked, and closes again", asy
 });
 
 test("the client's card says where its expected amounts come from, inside the screen", async ({ page }, info) => {
-  await openTheGame(page);
-  await page.getByRole("tab", { name: BAKERY }).click();
+  await openAt(page, 1, A);
   await word(page, "Expected a day").click();
   const expected = page
     .getByRole("tooltip")
@@ -59,18 +50,8 @@ test("the client's card says where its expected amounts come from, inside the sc
 });
 
 test("the reports left say what a report is", async ({ page }, info) => {
-  await openTheGame(page);
+  await openAt(page, 1, A);
   await word(page, "2 reports left").click();
   await expect(page.getByText("Each one files a suspicious activity report (SAR).")).toBeVisible();
   await shot(page, "word-report", info.project.name);
-});
-
-test("an empty reason box asks for the reason that fits the choice", async ({ page }, info) => {
-  await openTheGame(page);
-  await decide(page, BAKERY, "Close");
-  await expect(reasonBox(page, "Close")).toHaveAttribute("placeholder", "What matches their card?");
-  await decide(page, BAKERY, "Report");
-  await expect(reasonBox(page, "Report")).toHaveAttribute("placeholder", "What looks wrong?");
-  await reasonBox(page, "Report").scrollIntoViewIfNeeded();
-  await shot(page, "decision-report", info.project.name);
 });

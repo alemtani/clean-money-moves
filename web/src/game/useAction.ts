@@ -16,8 +16,9 @@ export type ActionProblem =
   /** Any other error response. Shown, not retried. */
   | { kind: "failed"; message: string };
 
-/** One intent per tap. `applied` and `stale` both hand back a view to redraw from. A game that's
- * gone (`404`) goes to `onRedirect` instead of showing a problem. */
+/** Sends one intent at a time. Every answer hands back the view to redraw from: the new one, or the
+ * same after a refusal. A game that's gone (`404`) goes to `onRedirect` instead of showing a
+ * problem. */
 export function useAction(
   view: GameView,
   onView: (view: GameView) => void,
@@ -32,14 +33,17 @@ export function useAction(
     // A second tap before the first answer is ignored, not a second intent.
     if (inFlight.current) return;
     inFlight.current = true;
+    // One sent again keeps its problem until there's an answer.
+    if (intent !== lastIntent.current) setProblem(null);
     lastIntent.current = intent;
     setPending(true);
-    setProblem(null);
     try {
       const result = await api.submit(intent);
-      if (result.kind === "refused") setProblem({ kind: "refused", reason: result.reason });
-      else {
-        if (result.kind === "stale") setProblem({ kind: "stale", action: intent.action });
+      if (result.kind === "refused") {
+        setProblem({ kind: "refused", reason: result.reason });
+        onView(view);
+      } else {
+        setProblem(result.kind === "stale" ? { kind: "stale", action: intent.action } : null);
         onView(result.view);
       }
     } catch (e) {
@@ -59,7 +63,8 @@ export function useAction(
   return {
     pending,
     problem,
-    run: (action: Action) => void submit(api.intend(view, action)),
+    send: (intent: Intent) => void submit(intent),
+    clearProblem: () => setProblem(null),
     retry: () => {
       if (lastIntent.current !== null) void submit(lastIntent.current);
     },

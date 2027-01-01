@@ -5,18 +5,14 @@ import type { GameId } from "../api/generated/GameId";
 import type { Go } from "../route";
 import { Term } from "../Term";
 import { useOverlay } from "../overlay";
-import { soonest } from "./checkAgain";
 import { StartOver } from "./StartOver";
 import { startCase } from "./startCase";
-import { useCheckAgain } from "./useCheckAgain";
 import { errorMessage, useLoaded } from "./useLoaded";
 
 /** A signed-in player's cases. `notice` says why the app came back here, if it was sent (a game
  * that's gone, say). */
 export function CaseList({ onOpen, notice }: { onOpen: Go; notice: string | null }) {
   const list = useLoaded(() => api.listCases());
-  const waits = list.value?.cases.map((c) => c.score?.check_again_ms ?? null) ?? [];
-  useCheckAgain(soonest(waits), () => api.listCases(), list.set);
   const reload = () => api.listCases().then(list.set);
   const { open } = useOverlay();
   if (list.error === null && list.value === null)
@@ -29,7 +25,7 @@ export function CaseList({ onOpen, notice }: { onOpen: Go; notice: string | null
     <main>
       <h1>Your cases</h1>
       <p>
-        One of your five clients is <Term word="laundering money" />. Find them before the money's gone.{" "}
+        One of your clients is <Term word="laundering money" />. Find them before the money's gone.{" "}
         <button className="link" onClick={() => open("help")}>
           How to play
         </button>
@@ -88,7 +84,7 @@ function CaseLine({
       <span>
         {item.title} · Your bank: {item.bank_name} ({item.country})
       </span>
-      {item.score !== undefined && <strong role="status">{item.score.text}</strong>}
+      {item.score !== undefined && <strong>{item.score}</strong>}
       {gameId === null ? (
         <button onClick={start} disabled={busy}>
           Start

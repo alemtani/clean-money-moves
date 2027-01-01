@@ -7,8 +7,8 @@ use std::path::Path;
 
 use common::{fixture_path, fixture_value};
 use scenario::{
-    ClientId, Currency, ExpectedActivity, LoadError, PaymentFormat, ReasonCriteria, SampleReasons,
-    Scenario, TxnId, Typology, from_json, load_file,
+    ClientId, Currency, ExpectedActivity, LoadError, PaymentFormat, Scenario, TxnId, Typology,
+    from_json, load_file,
 };
 use serde_json::{Value, json};
 
@@ -37,7 +37,7 @@ fn fixture_loads_with_its_hand_checked_contents() {
 
     assert_eq!(s.id.as_str(), "fixture");
     assert_eq!(s.version, 1);
-    assert_eq!(s.format_version, 7);
+    assert_eq!(s.format_version, 8);
     assert_eq!(s.clients.len(), 5);
     assert_eq!(s.accounts.len(), 24);
     assert_eq!(s.transactions.len(), 41);
@@ -52,7 +52,7 @@ fn fixture_loads_with_its_hand_checked_contents() {
     assert_eq!(s.answer.typology, Typology::GatherScatter);
     assert_eq!(s.answer.decoys.len(), 3);
     assert_eq!(s.answer.report_from_day, 3);
-    assert_eq!(s.answer.reasons.len(), 5);
+    assert_eq!(s.answer.right_reasons.len(), 5);
     assert_eq!(s.usd_rates[&Currency::GBP], 1.25);
     assert_eq!(
         s.client(&ClientId::new("C")).unwrap().name,
@@ -77,34 +77,18 @@ fn each_client_carries_its_kyc_cards_expected_activity() {
     );
 }
 
-// What a right reason for E, the launderer, meets, and the samples the grading check sends.
 #[test]
-fn each_client_carries_its_reason_criteria_model_answer_and_samples() {
+fn each_client_carries_its_right_reason() {
     let s = load_file(&fixture_path()).unwrap();
-    let e = s.reasons(&ClientId::new("E")).unwrap();
     assert_eq!(
-        *e,
-        ReasonCriteria {
-            client: ClientId::new("E"),
-            criteria: vec![
-                "Points to one-off senders: people who paid in once and never again, far beyond its usual lesson-booking income. [leak:criteria-E]".into(),
-                "Points to the money moving on: converted to other currencies and paid to new recipients abroad.".into(),
-            ],
-            misconceptions: vec![
-                "Foreign currency alone means suspicious. [leak:misconceptions-E]".into(),
-                "Gossip about cash discounts is evidence of laundering.".into(),
-            ],
-            model_answer: "Strangers who never paid before or again sent sums far above its usual £50 a day of lesson fees, and it converted the money and paid new recipients abroad: gathered, then scattered. [leak:model-answer-E]".into(),
-            samples: SampleReasons {
-                right: vec!["Three strangers each paid in once, far more than its usual £50 a day of lesson fees, and then it converted the money and paid it to new recipients abroad. [leak:samples-E]".into()],
-                short_right: vec!["one-off senders, then the money sent abroad".into()],
-                misconception: vec!["It used euros and dollars, and foreign currency is a red flag.".into()],
-                vague: vec!["something's off here".into()],
-                wrong: vec!["It pays the same supplier in cash every single day.".into()],
-            },
-        }
+        s.right_reason(&ClientId::new("E")),
+        Some(
+            "Strangers who never paid before or again sent sums far above its usual £50 a day of \
+             lesson fees, and it converted the money and paid new recipients abroad: gathered, then \
+             scattered. [leak:model-answer-E]"
+        )
     );
-    assert!(s.reasons(&ClientId::new("Z")).is_none());
+    assert_eq!(s.right_reason(&ClientId::new("Z")), None);
 }
 
 #[test]
@@ -151,11 +135,11 @@ fn transactions_are_in_day_minute_id_order_whatever_the_file_order() {
 fn an_unknown_format_version_is_refused_before_parsing_the_rest() {
     // A future format may have different fields, so the version is checked first.
     let err = load_edited(|v| {
-        v["format_version"] = json!(8);
-        v["a_field_from_format_8"] = json!(true);
+        v["format_version"] = json!(9);
+        v["a_field_from_format_9"] = json!(true);
     })
     .unwrap_err();
-    assert_eq!(err, LoadError::UnsupportedFormat(8));
+    assert_eq!(err, LoadError::UnsupportedFormat(9));
 }
 
 #[test]
@@ -182,7 +166,7 @@ fn the_formats_before_the_decision_batch_are_refused() {
     }
     assert_eq!(
         LoadError::UnsupportedFormat(2).to_string(),
-        "format version 2 isn't supported (supported: [7])"
+        "format version 2 isn't supported (supported: [8])"
     );
 }
 
@@ -213,15 +197,6 @@ fn format_4_without_reason_criteria_is_refused() {
 }
 
 #[test]
-fn a_file_without_reason_criteria_is_a_parse_error() {
-    let err = load_edited(|v| {
-        v["answer"].as_object_mut().unwrap().remove("reasons");
-    })
-    .unwrap_err();
-    assert!(matches!(err, LoadError::Parse(_)), "{err:?}");
-}
-
-#[test]
 fn format_6_without_a_report_day_is_refused() {
     // Format 7 adds the first day with enough evidence; games on format 6 are cleared, not
     // upgraded (DECISIONS.md, "Contract (M0)").
@@ -234,6 +209,20 @@ fn format_6_without_a_report_day_is_refused() {
     })
     .unwrap_err();
     assert_eq!(err, LoadError::UnsupportedFormat(6));
+}
+
+#[test]
+fn format_7_with_written_reasons_is_refused() {
+    // Format 8 is for the queue: no reason criteria, and a guide that follows the queue. Games on
+    // format 7 are cleared, not upgraded (DECISIONS.md, "Contract (M0)").
+    let err = load_edited(|v| {
+        v["format_version"] = json!(7);
+        let answer = v["answer"].as_object_mut().unwrap();
+        answer.remove("right_reasons");
+        answer.insert("reasons".into(), json!([]));
+    })
+    .unwrap_err();
+    assert_eq!(err, LoadError::UnsupportedFormat(7));
 }
 
 #[test]

@@ -1,31 +1,24 @@
-//! The debrief of an ended game (PRD §3.6, DESIGN.md §6.7): the deterministic part, built from
-//! the scenario's answer key and the game's decisions. Everything hidden during play is revealed here.
+//! The debrief of an ended game (PRD §3.6, DESIGN.md §6.7): built from the scenario's
+//! answer key and the game's decisions. Everything hidden during play is revealed here.
 
 use std::collections::HashSet;
 
 use scenario::{AccountId, Holder, Scenario, Takeaway};
 
 use crate::build::{cash_out_minute, client_name};
-use crate::score::{bracket, brackets, client_max_points};
+use crate::score::{brackets, score};
 use crate::trail::{others, trail};
 use crate::view::{
-    CashOut, CounterpartyView, DebriefView, FlowEdge, FlowGraph, FlowNode, FlowRole, Grading,
-    TxnView,
+    CashOut, CounterpartyView, DebriefView, FlowEdge, FlowGraph, FlowNode, FlowRole, TxnView,
 };
 use crate::visibility::to_home;
 use crate::{Game, GameId, Prepared, Visible, visible};
 
-/// The debrief of an ended game, with the reasons' grading as it stands; `None` while it's
-/// playing.
-pub fn build_debrief(
-    prepared: &Prepared,
-    game_id: &GameId,
-    game: &Game,
-    grading: Grading,
-) -> Option<DebriefView> {
+/// The debrief of an ended game; `None` while it's playing.
+pub fn build_debrief(prepared: &Prepared, game_id: &GameId, game: &Game) -> Option<DebriefView> {
     let Game::Ended {
         outcome,
-        decisions,
+        turns,
         last_day,
     } = game
     else {
@@ -46,7 +39,7 @@ pub fn build_debrief(
         outcome: *outcome,
         last_day: *last_day,
         verdict: (*outcome).into(),
-        launderer: answer.launderer.clone(),
+        launderer: prepared.client(&answer.launderer)?,
         reveal: format!("It was {}.", client_name(scenario, &answer.launderer)),
         cash_out: CashOut {
             day: answer.cash_out_day,
@@ -59,13 +52,10 @@ pub fn build_debrief(
         launderer_transactions,
         counterparties,
         laundering_txns: answer.laundering_txns.iter().cloned().collect(),
-        trail: trail(scenario, *outcome, decisions, *last_day),
-        others: others(scenario, decisions),
-        bracket: bracket(scenario, game)?,
+        trail: trail(prepared, *outcome, turns, *last_day),
+        others: others(scenario, turns),
+        score: score(prepared, game)?,
         brackets: brackets(scenario),
-        client_max_points: client_max_points(scenario),
-        check_again_ms: grading.check_again_ms(),
-        grading,
         takeaways: takeaways(scenario),
     })
 }

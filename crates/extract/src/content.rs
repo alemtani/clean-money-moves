@@ -8,7 +8,7 @@ use std::path::Path;
 use scenario::alerts::{self, RULEBOOK_VERSION};
 use scenario::{
     Account, AnswerKey, Bank, CaseMeta, ClientId, Day, Decoy, Guide, HiddenHop, Holder,
-    LaundererText, ReasonCriteria, Rules, Scenario, ScenarioId, Txn, WalkthroughStep,
+    LaundererText, RightReason, Rules, Scenario, ScenarioId, Txn, WalkthroughStep,
 };
 use serde::Deserialize;
 
@@ -16,7 +16,7 @@ use crate::read::read_text;
 use crate::{BankNames, DatasetAccount, Disguise, ExtractError, RawTxn, Selection, home_currency};
 
 /// The scenario format this writes.
-const FORMAT_VERSION: u32 = 7;
+const FORMAT_VERSION: u32 = 8;
 
 /// The game's rules (DECISIONS.md): SARs per game.
 const RULES: Rules = Rules { max_sars: 2 };
@@ -34,7 +34,7 @@ const RULES: Rules = Rules { max_sars: 2 };
 /// [counterparties.<bank>]     # <account> = "name"
 /// [references]                # <row> = "reference"
 /// [debrief]                   # typology_text, launderer_text, walkthrough, report_from_day, decoys,
-///                             # reasons
+///                             # right_reasons
 /// [guide]                     # guided practice only: days, takeaways
 /// ```
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -73,8 +73,8 @@ pub struct DebriefText {
     /// The first day with enough evidence to report the launderer.
     pub report_from_day: Day,
     pub decoys: Vec<Decoy>,
-    /// Each client's reason criteria, model answer and sample reasons.
-    pub reasons: Vec<ReasonCriteria>,
+    /// Each client's right reason.
+    pub right_reasons: Vec<RightReason>,
 }
 
 /// A content entry, in dataset terms, for the join's refusal.
@@ -238,7 +238,7 @@ fn answer_key(
         walkthrough: debrief.walkthrough.clone(),
         report_from_day: debrief.report_from_day,
         decoys: debrief.decoys.clone(),
-        reasons: debrief.reasons.clone(),
+        right_reasons: debrief.right_reasons.clone(),
         guide: content.guide.clone(),
     }
 }

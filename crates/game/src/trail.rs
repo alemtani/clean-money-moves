@@ -1,36 +1,33 @@
 //! The debrief's trail (PRD §3.9, DESIGN.md §6.7): the launderer's days, each opening with its new
 //! alerts, with the player's own moves on the launderer; and the other clients, each with the
-//! player's move and the right reason. Every sentence is written here or in the scenario's answer
+//! player's moves and the right reason. Every sentence is written here or in the scenario's answer
 //! key, never in the app.
 
 use std::cmp::Ordering;
 
+use scenario::queue::{Decision, Turn};
 use scenario::{AlertRule, ClientId, Day, Scenario, WalkthroughStep};
 
 use crate::build::client_name;
-use crate::view::{OtherClient, PlayerMove, ReportHere, Trail, TrailDay, TrailSection};
-use crate::{Decided, DecisionKind, Outcome};
+use crate::view::{OtherClient, ReportHere, Trail, TrailDay, TrailSection};
+use crate::words::past;
+use crate::{Outcome, Prepared};
 
-/// The trail of a game that ended with `outcome` on `last_day`. The days up to the player's last
-/// move on the launderer come first, then the days after it, under a heading that says so.
-pub(crate) fn trail(
-    scenario: &Scenario,
-    outcome: Outcome,
-    decisions: &[Decided],
-    last_day: Day,
-) -> Trail {
-    let decided = decision_on(decisions, &scenario.answer.launderer);
+/// The trail of a game that ended with `outcome` on `last_day`. The days to that one come first,
+/// then the days after it, under a heading that says so.
+pub(crate) fn trail(prepared: &Prepared, outcome: Outcome, turns: &[Turn], last_day: Day) -> Trail {
+    let scenario = prepared.scenario();
     let ending = Ending {
         outcome,
-        decided,
-        day: decided.map_or(last_day, |d| d.day),
+        turns,
+        day: last_day,
     };
     let steps = &scenario.answer.walkthrough;
     let days = |ended: bool| -> Vec<TrailDay> {
         steps
             .iter()
             .filter(|step| (step.day > ending.day) == ended)
-            .map(|step| trail_day(scenario, &ending, step))
+            .map(|step| trail_day(prepared, &ending, step))
             .collect()
     };
     let sections = [
@@ -52,28 +49,27 @@ pub(crate) fn trail(
     }
 }
 
-/// The innocent clients, in the scenario's order, each with the player's move and the answer
-/// key's reason.
-pub(crate) fn others(scenario: &Scenario, decisions: &[Decided]) -> Vec<OtherClient> {
+/// The innocent clients the player decided on, in the scenario's order, each with their moves and
+/// the answer key's reason.
+pub(crate) fn others(scenario: &Scenario, turns: &[Turn]) -> Vec<OtherClient> {
     scenario
         .clients
         .iter()
         .filter(|client| client.id != scenario.answer.launderer)
+        .filter(|client| turns.iter().any(|t| t.client == client.id))
         .map(|client| OtherClient {
             client: client.id.clone(),
             name: client.name.clone(),
-            you: move_on_innocent(decision_on(decisions, &client.id)),
-            right_reason: model_answer(scenario, &client.id),
+            you: past(&client.id, turns),
+            right_reason: right_reason(scenario, &client.id),
         })
         .collect()
 }
 
-/// How the player's part on the launderer ended.
+/// How the game ended.
 struct Ending<'a> {
     outcome: Outcome,
-    /// The close or SAR on the launderer, if there was one.
-    decided: Option<&'a Decided>,
-    /// The day of that decision, or else the last day played.
+    turns: &'a [Turn],
     day: Day,
 }
 
@@ -83,21 +79,17 @@ impl Ending<'_> {
     }
 }
 
-/// A client is decided on at most once: a close or a SAR takes it off the open ones.
-fn decision_on<'a>(decisions: &'a [Decided], client: &ClientId) -> Option<&'a Decided> {
-    decisions.iter().find(|d| &d.client == client)
-}
-
-fn trail_day(scenario: &Scenario, ending: &Ending, step: &WalkthroughStep) -> TrailDay {
+fn trail_day(prepared: &Prepared, ending: &Ending, step: &WalkthroughStep) -> TrailDay {
+    let scenario = prepared.scenario();
     TrailDay {
         day: step.day,
         new_alerts: new_alerts(scenario, step.day),
         text: step.text.clone(),
         report_here: (scenario.answer.report_from_day == step.day).then(|| ReportHere {
             line: report_line(ending, step.day).into(),
-            strong_reason: model_answer(scenario, &scenario.answer.launderer),
+            strong_reason: right_reason(scenario, &scenario.answer.launderer),
         }),
-        you: move_on_launderer(scenario, ending, step.day),
+        you: (step.day <= ending.day).then(|| move_on_launderer(prepared, ending, step.day)),
     }
 }
 
@@ -143,70 +135,50 @@ fn report_line(ending: &Ending, day: Day) -> &'static str {
     }
 }
 
-/// What the player did about the launderer on `day`; `None` after their part ended.
-fn move_on_launderer(scenario: &Scenario, ending: &Ending, day: Day) -> Option<PlayerMove> {
-    if day > ending.day {
-        return None;
+/// What the player did about the launderer on `day`, one the game was played on.
+fn move_on_launderer(prepared: &Prepared, ending: &Ending, day: Day) -> String {
+    let scenario = prepared.scenario();
+    let launderer = &scenario.answer.launderer;
+    let name = client_name(scenario, launderer);
+    let laundering = scenario.is_laundering(launderer, day);
+    let decided_on = |day| {
+        let mut theirs = ending.turns.iter().filter(|t| t.client == *launderer);
+        theirs.find(|t| t.day == day).map(|t| t.decision)
+    };
+    let waiting = || {
+        let queue = prepared.queue().queue(day, ending.turns);
+        queue.contains(&launderer)
+    };
+    match decided_on(day) {
+        Some(Decision::Watch) => "You kept watching.".into(),
+        Some(Decision::Report) if laundering => format!("You reported {name}. Caught."),
+        Some(Decision::Close) if laundering => {
+            format!("You closed {name}, and the money got away.")
+        }
+        Some(Decision::Report) => {
+            format!("You reported {name}, before there was anything to find.")
+        }
+        Some(Decision::Close) => format!("You closed {name}. There was nothing to find yet."),
+        // The player gave up that day.
+        None if waiting() => "They were still waiting to be seen.".into(),
+        None if (1..day).any(|d| decided_on(d).is_some()) => "They weren't on your desk.".into(),
+        None => "You hadn't met them yet.".into(),
     }
-    if day < scenario.opening_day() {
-        return Some(without_reason("You hadn't taken over yet."));
-    }
-    if day < ending.day {
-        return Some(without_reason("You kept watching."));
-    }
-    let name = client_name(scenario, &scenario.answer.launderer);
-    Some(match ending.decided {
-        Some(d) => PlayerMove {
-            line: match d.kind {
-                DecisionKind::Sar => format!("You reported {name}. Caught."),
-                DecisionKind::Close => format!("You closed {name}, and the money got away."),
-            },
-            reason: Some(d.reason.clone()),
-        },
-        None if ending.outcome == Outcome::GaveUp => without_reason("You gave up."),
-        None => without_reason("You kept watching."),
-    })
 }
 
-/// The heading over the days after the player's part ended.
+/// The heading over the days after the game ended.
 fn after_heading(scenario: &Scenario, ending: &Ending) -> String {
     let name = client_name(scenario, &scenario.answer.launderer);
-    match (ending.decided.map(|d| d.kind), ending.outcome) {
-        (Some(DecisionKind::Sar), _) => format!("If you hadn't reported {name}"),
-        (Some(DecisionKind::Close), _) => format!("After you closed {name}"),
-        (None, Outcome::GaveUp) => "After you gave up".into(),
-        (None, Outcome::OutOfSars) => "After your last report".into(),
-        (None, _) => "After your last day".into(),
-    }
-}
-
-fn move_on_innocent(decided: Option<&Decided>) -> PlayerMove {
-    let Some(d) = decided else {
-        return without_reason("You never decided.");
-    };
-    PlayerMove {
-        line: match d.kind {
-            DecisionKind::Close => format!("You closed this case on day {}.", d.day),
-            DecisionKind::Sar => format!(
-                "You reported this client on day {}, and they were innocent.",
-                d.day
-            ),
-        },
-        reason: Some(d.reason.clone()),
-    }
-}
-
-fn without_reason(line: &str) -> PlayerMove {
-    PlayerMove {
-        line: line.into(),
-        reason: None,
+    match ending.outcome {
+        Outcome::Caught => format!("If you hadn't reported {name}"),
+        Outcome::ClosedLaunderer => format!("After you closed {name}"),
+        Outcome::GaveUp => "After you gave up".into(),
+        Outcome::OutOfReports => "After your last report".into(),
+        Outcome::MoneyGone => "After your last day".into(),
     }
 }
 
 /// The answer key's reason for `client`. Lint guarantees every client has one.
-fn model_answer(scenario: &Scenario, client: &ClientId) -> String {
-    scenario
-        .reasons(client)
-        .map(|r| r.model_answer.clone())
-        .unwrap_or_default()
+fn right_reason(scenario: &Scenario, client: &ClientId) -> String {
+    scenario.right_reason(client).unwrap_or_default().into()
 }

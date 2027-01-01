@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AlertRule } from "../api/generated/AlertRule";
 import type { AlertUpdateView } from "../api/generated/AlertUpdateView";
 import type { AlertView } from "../api/generated/AlertView";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { Rationale } from "../api/generated/Rationale";
 import type { TxnView } from "../api/generated/TxnView";
 import {
@@ -490,7 +490,7 @@ describe("clientAlerts", () => {
   });
   const view = {
     alerts: [at("al_1", "D", 3, 1020), at("al_2", "D", 2, 600), at("al_3", "D", 3, 1020)],
-  } as unknown as GameView;
+  } as unknown as PageView;
 
   it("lists the client's alerts, most recently updated first, ties in the server's order", () => {
     expect(clientAlerts(view, "D").map((a) => a.id)).toEqual(["al_1", "al_3", "al_2"]);
@@ -511,7 +511,7 @@ describe("singledOut", () => {
   ]);
   const similar = alert("al_x", "D", "similar_amounts", [update(4, ["t32"])]);
   const other = alert("al_6", "A", "round_amounts", [update(3, ["t01", "t08", "t19"])]);
-  const view = { alerts: [rapid, round, similar, other] } as unknown as GameView;
+  const view = { alerts: [rapid, round, similar, other] } as unknown as PageView;
 
   it("is the payments the client's alerts single out that day, each with those alerts", () => {
     expect([...singledOut(view, "D", 4)]).toEqual([

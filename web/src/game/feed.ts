@@ -2,7 +2,7 @@
 import type { AccountId } from "../api/generated/AccountId";
 import type { ClientView } from "../api/generated/ClientView";
 import type { Currency } from "../api/generated/Currency";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { PaymentFormat } from "../api/generated/PaymentFormat";
 import type { TxnView } from "../api/generated/TxnView";
 import { accountName, formatPayment } from "../format";
@@ -57,7 +57,7 @@ export function filterFeed(client: ClientView, txns: TxnView[], filter: FeedFilt
 /** What the filter menus offer: the formats, currencies and counterparties in the client's
  * transactions, in order of first use. Moves between its own accounts name no counterparty. */
 export function filterOptions(
-  view: GameView,
+  view: PageView,
   client: ClientView,
   txns: TxnView[],
 ): {
@@ -84,7 +84,7 @@ export const LATEST_FIRST: FeedSort = { key: "day", descending: true };
 
 /** The transactions sorted by one column; ties keep the latest-first order. Amounts sort by
  * their value in the home currency, so currencies compare; names, formats and references as shown. */
-export function sortTxns(view: GameView, txns: TxnView[], sort: FeedSort): TxnView[] {
+export function sortTxns(view: PageView, txns: TxnView[], sort: FeedSort): TxnView[] {
   // The server sends (day, minute, ID) order; a stable sort on day alone keeps it within a day.
   const latestFirst = [...txns].sort((a, b) => b.day - a.day);
   if (sort.key === "day" && sort.descending) return latestFirst;
@@ -96,7 +96,7 @@ export function sortTxns(view: GameView, txns: TxnView[], sort: FeedSort): TxnVi
   });
 }
 
-function sortValue(view: GameView, key: SortKey): (t: TxnView) => number | string {
+function sortValue(view: PageView, key: SortKey): (t: TxnView) => number | string {
   switch (key) {
     case "day":
       return (t) => t.day;

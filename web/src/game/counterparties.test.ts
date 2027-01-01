@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ClientView } from "../api/generated/ClientView";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { TxnView } from "../api/generated/TxnView";
 import { edgeWidth } from "../graph/layout";
 import { clientGraph, counterpartyMarks } from "./counterparties";
@@ -51,51 +51,56 @@ const FIRST_SEEN: [string, string, number][] = [
 // fixture's other alerts are left out).
 const AL_9_DAY_3 = ["t17", "t20", "t38", "t39", "t27"];
 
-const view = {
-  case: fixture.case,
-  clients: fixture.clients.map((c) => ({
-    id: c.id,
-    name: c.name,
-    accounts: fixture.accounts
-      .filter((a) => a.holder.client === c.id)
-      .map((a) => ({ id: a.id, number: a.number, bank_name: bank(a.bank) })),
-  })),
-  counterparties: fixture.accounts
-    .filter((a) => a.holder.kind === "external")
-    .map((a) => ({
-      account: a.id,
-      name: a.holder.name,
-      number: a.number,
-      bank_name: bank(a.bank),
-    })),
-  transactions: fixture.transactions
-    .filter((t) => t.day <= 3)
-    .map((t) => ({
-      ...t,
-      home_paid: t.amount_paid * rate(t.currency_paid),
-      home_received: t.amount_received * rate(t.currency_received),
-      alerts: AL_9_DAY_3.includes(t.id) ? ["al_9"] : [],
-    })),
-  // EXPECTED.md, "Singled out": al_8's and al_9's day 3.
-  alerts: [
-    {
-      client: "D",
-      rule: "rapid_movement",
-      updates: [{ day: 3, singled_out: [] }],
+const clients = fixture.clients.map((c) => ({
+  id: c.id,
+  name: c.name,
+  accounts: fixture.accounts
+    .filter((a) => a.holder.client === c.id)
+    .map((a) => ({ id: a.id, number: a.number, bank_name: bank(a.bank) })),
+})) as unknown as ClientView[];
+const client = (id: string) => clients.find((c) => c.id === id)!;
+
+/** The view with this client in front. */
+const view = (id: string) =>
+  ({
+    case: fixture.case,
+    client: client(id),
+    // Every other account, another client's under that client's name.
+    counterparties: fixture.accounts
+      .filter((a) => a.holder.client !== id)
+      .map((a) => ({
+        account: a.id,
+        name: a.holder.name ?? client(a.holder.client!).name,
+        number: a.number,
+        bank_name: bank(a.bank),
+      })),
+    transactions: fixture.transactions
+      .filter((t) => t.day <= 3)
+      .map((t) => ({
+        ...t,
+        home_paid: t.amount_paid * rate(t.currency_paid),
+        home_received: t.amount_received * rate(t.currency_received),
+        alerts: AL_9_DAY_3.includes(t.id) ? ["al_9"] : [],
+      })),
+    // EXPECTED.md, "Singled out": al_8's and al_9's day 3.
+    alerts: [
+      {
+        client: "D",
+        rule: "rapid_movement",
+        updates: [{ day: 3, singled_out: [] }],
+      },
+      {
+        client: "D",
+        rule: "round_amounts",
+        updates: [{ day: 3, singled_out: ["t02", "t09", "t20", "t38", "t39"] }],
+      },
+    ],
+    facts: {
+      first_seen: FIRST_SEEN.map(([client, counterparty, day]) => ({ client, counterparty, day })),
     },
-    {
-      client: "D",
-      rule: "round_amounts",
-      updates: [{ day: 3, singled_out: ["t02", "t09", "t20", "t38", "t39"] }],
-    },
-  ],
-  facts: {
-    first_seen: FIRST_SEEN.map(([client, counterparty, day]) => ({ client, counterparty, day })),
-  },
-} as unknown as GameView;
-const client = (id: string) => view.clients.find((c) => c.id === id)!;
+  }) as unknown as PageView;
 const marks = (id: string, day: number) =>
-  Object.fromEntries(counterpartyMarks(view, client(id), day));
+  Object.fromEntries(counterpartyMarks(view(id), client(id), day));
 
 describe("counterpartyMarks", () => {
   it("marks a counterparty new on its first day, active on a later day with a payment, else muted", () => {
@@ -132,7 +137,7 @@ describe("counterpartyMarks", () => {
 });
 
 describe("clientGraph", () => {
-  const e3 = clientGraph(view, client("E"), 3);
+  const e3 = clientGraph(view("E"), client("E"), 3);
   const ids = (nodes: { id: string }[] | undefined) => nodes?.map((n) => n.id);
 
   it("puts senders left, the client's accounts in its box in the middle, recipients right", () => {
@@ -202,7 +207,7 @@ describe("clientGraph", () => {
     // t21 (E to E): five edges, one per counterparty.
     expect(e3.input.edges).toHaveLength(5);
     // t26 (C's club to its ground fund): both accounts drawn, only the four senders' edges.
-    const c3 = clientGraph(view, client("C"), 3);
+    const c3 = clientGraph(view("C"), client("C"), 3);
     expect(c3.input.columns.map(ids)).toEqual([
       ["acc_x_b1", "acc_x_b2", "acc_x_b3", "acc_x_b4"],
       ["acc_c1", "acc_c2"],
@@ -217,7 +222,7 @@ describe("clientGraph", () => {
   });
 
   it("draws the graph through day N only", () => {
-    const e2 = clientGraph(view, client("E"), 2);
+    const e2 = clientGraph(view("E"), client("E"), 2);
     expect(e2.input.columns.map(ids)).toEqual([
       ["acc_x_booking", "acc_x_s1", "acc_x_s2", "acc_x_s3"],
       ["acc_e1"],
@@ -232,7 +237,7 @@ describe("clientGraph", () => {
   it("tags repeats in a foreign currency and gives their value in pounds", () => {
     // t02, t09, t20: D pays Outback Tours A$1,000 by wire, days 1 to 3, £560 each; t39 the
     // school trip's A$12,000, £6,720, on day 3.
-    const d3 = clientGraph(view, client("D"), 3);
+    const d3 = clientGraph(view("D"), client("D"), 3);
     expect(d3.input.edges.find((e) => e.id === "acc_d1>acc_x_tours")?.label).toEqual([
       "4× · A$15,000.00 FX",
       "Wire · d1–3 · ≈ £8,400.00",
@@ -258,14 +263,14 @@ describe("clientGraph", () => {
     });
     expect(e3.details.get("acc_x_s2>acc_e1")?.lines.at(-1)).toBe("First seen day 2");
     // Another client as a counterparty: t24, Robin Testwell (client B) pays A £20 on day 3.
-    const a3 = clientGraph(view, client("A"), 3);
+    const a3 = clientGraph(view("A"), client("A"), 3);
     expect(a3.details.get("acc_b1>acc_a1")?.title).toBe("Robin Testwell → ···0001");
   });
 
   it("marks an edge red when today's alerts single out one of its payments, and names the rule", () => {
     // On day 3 D's round amounts alert singles out t02, t09, t20 and t39 to the tours and t38 from
     // the school. Rapid movement holds the card company's t17 and t27 too, but singles out none.
-    const d3 = clientGraph(view, client("D"), 3);
+    const d3 = clientGraph(view("D"), client("D"), 3);
     expect(d3.input.edges.map((e) => [e.id, e.tone])).toEqual([
       ["acc_d1>acc_x_tours", "alerted"],
       ["acc_x_holcards>acc_d1", "normal"],
@@ -273,13 +278,13 @@ describe("clientGraph", () => {
     ]);
     expect(d3.details.get("acc_x_school>acc_d1")?.lines.at(-1)).toBe("Alert: Round amounts");
     expect(d3.details.get("acc_x_holcards>acc_d1")?.lines.at(-1)).toBe("First seen day 1");
-    const e3edges = clientGraph(view, client("E"), 3).input.edges;
+    const e3edges = clientGraph(view("E"), client("E"), 3).input.edges;
     expect(e3edges.filter((e) => e.tone === "alerted")).toEqual([]);
   });
 
   it("leaves an edge plain on a day whose alerts single out none of its payments", () => {
     // As if day 4 brought D nothing: day 3's alert is no longer today's.
-    const quiet = clientGraph(view, client("D"), 4);
+    const quiet = clientGraph(view("D"), client("D"), 4);
     expect(quiet.input.edges.map((e) => e.tone)).toEqual(["muted", "muted", "muted"]);
   });
 
@@ -317,12 +322,12 @@ describe("clientGraph, both ways", () => {
   };
   const both = {
     case: { home_currency: "GBP" },
-    clients: [x],
+    client: x,
     counterparties: [{ account: "acc_p", name: "P. Partner", number: "9", bank_name: "Other" }],
     transactions: [txn("u1", 1, "acc_p", "acc_x", 100), txn("u2", 2, "acc_x", "acc_p", 40)],
     alerts: [],
     facts: { first_seen: [{ client: "X", counterparty: "acc_p", day: 1 }] },
-  } as unknown as GameView;
+  } as unknown as PageView;
 
   it("totals repeats in different currencies in the home currency, tagged", () => {
     // u1 $100 (£80) and u3 £100 from P: £180 in all, with a currency foreign to GBP.
@@ -334,7 +339,7 @@ describe("clientGraph, both ways", () => {
       home_received: 100,
     };
     const mixed = { ...both, transactions: [txn("u1", 1, "acc_p", "acc_x", 100), u3] };
-    expect(clientGraph(mixed as GameView, x, 2).input.edges[0]?.label).toEqual([
+    expect(clientGraph(mixed as PageView, x, 2).input.edges[0]?.label).toEqual([
       "2× · £180.00 FX",
       "Wire · d1–2",
     ]);
@@ -345,7 +350,7 @@ describe("clientGraph, both ways", () => {
     const alerts = [
       { client: "X", rule: "round_amounts", updates: [{ day: 3, singled_out: ["u1"] }] },
     ];
-    const g = clientGraph({ ...both, alerts } as unknown as GameView, x, 3);
+    const g = clientGraph({ ...both, alerts } as unknown as PageView, x, 3);
     expect(g.input.edges.map((e) => [e.id, e.tone])).toEqual([
       ["acc_p>acc_x", "alerted-muted"],
       ["acc_x>acc_p", "muted"],

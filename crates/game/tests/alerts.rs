@@ -1,45 +1,24 @@
-//! Alerts in the game view (DESIGN.md §6.5): each alert of an open client as it stood at the
-//! end of the view's day, and the alert IDs on each transaction. Expected values are from
+//! Alerts in the game view (DESIGN.md §6.5): each unsettled alert of a client in the
+//! queue as it stood at the end of the view's day, and the alert IDs on each transaction. Expected values are from
 //! `fixtures/scenarios/fixture/EXPECTED.md`, "Alerts": every client's card alerts by day 2, and
 //! D's school trip opens rapid movement's `al_9` on day 3 and updates it on day 4. Amounts are in
 //! pounds, the fixture's home currency, at $1.25; the rules' $10,000 is £8,000.
 
 mod common;
 
-use common::{fixture, view_of};
-use game::view::{AlertChange, AlertUpdateView, AlertView, GameView, Rationale};
-use game::{Action, Decision, DecisionKind, GameId, Prepared, build_view, replay};
+use common::{close, edited, end_day, in_queue, prepared, seeing, view, watch};
+use game::view::{AlertChange, AlertUpdateView, AlertView, QueuedClient, Rationale};
 use scenario::{
     Alert, AlertId, AlertRule, AlertUpdate, ClientId, Currency, Day, Direction, Measured, Minute,
-    Scenario, TxnId,
+    TxnId,
 };
-
-fn end_day() -> Action {
-    Action::EndDay { decisions: vec![] }
-}
-
-/// End the day with a SAR on `client`.
-fn sar(client: &str) -> Action {
-    Action::EndDay {
-        decisions: vec![Decision {
-            client: ClientId::new(client),
-            decision: DecisionKind::Sar,
-            reason: format!("reason {client}"),
-        }],
-    }
-}
-
-/// The view after `actions`, every one of which must be accepted.
-fn view(actions: &[Action]) -> GameView {
-    view_of(&replay(fixture(), actions).expect("every action is legal"))
-}
 
 fn ids(txns: &[&str]) -> Vec<TxnId> {
     txns.iter().map(|t| TxnId::new(*t)).collect()
 }
 
 /// The alerts on transaction `id` in `view`.
-fn alerts_on(view: &GameView, id: &str) -> Vec<String> {
+fn alerts_on(view: &QueuedClient, id: &str) -> Vec<String> {
     let txn = view.transactions.iter().find(|t| t.id.as_str() == id);
     let txn = txn.unwrap_or_else(|| panic!("{id} isn't in the view"));
     txn.alerts.iter().map(|a| a.to_string()).collect()
@@ -99,60 +78,63 @@ fn al_9(updates: Vec<AlertUpdateView>) -> AlertView {
 }
 
 /// The IDs of the alerts in `view`, in its order.
-fn order(view: &GameView) -> Vec<&str> {
+fn order(view: &QueuedClient) -> Vec<&str> {
     view.alerts.iter().map(|a| a.id.as_str()).collect()
 }
 
 /// The alert with `id` in `view`.
-fn alert<'v>(view: &'v GameView, id: &str) -> &'v AlertView {
+fn alert<'v>(view: &'v QueuedClient, id: &str) -> &'v AlertView {
     let found = view.alerts.iter().find(|a| a.id.as_str() == id);
     found.unwrap_or_else(|| panic!("{id} isn't in the view"))
 }
 
 // ── As it stood on the view's day ───────────────────────────────────────────────────────────
 
+/// D on `day`, everyone kept until then.
+fn d_on(day: Day) -> QueuedClient {
+    seeing(prepared(), day, "D")
+}
+
 #[test]
-fn on_day_2_every_client_has_an_alert_most_recently_updated_first() {
-    // Latest updates: al_4 (E) 16:10 on day 2, al_5 (C) 11:00, al_2 (D) 08:00, al_1 (A) 06:00,
-    // al_3 (B) 09:00 on day 1.
-    let v = view(&[]);
-    assert_eq!(order(&v), ["al_4", "al_5", "al_2", "al_1", "al_3"]);
+fn each_client_in_the_queue_has_their_own_alerts() {
+    let queue = view(&[]).queue;
+    let ids: Vec<Vec<&str>> = queue.iter().map(order).collect();
+    assert_eq!(ids, [["al_1"], ["al_2"], ["al_3"], ["al_4"]]);
 }
 
 #[test]
 fn on_day_3_the_alert_is_new_with_its_first_update_only() {
-    let v = view(&[end_day()]);
-    assert_eq!(alert(&v, "al_9"), &al_9(vec![opened_on_day_3()]));
+    assert_eq!(alert(&d_on(3), "al_9"), &al_9(vec![opened_on_day_3()]));
 }
 
 #[test]
-fn on_day_3_ties_keep_rulebook_order_then_opening_order() {
-    // At 17:00: rapid movement al_9, D's profile al_2, change al_10. Then al_8 (15:00), al_7
-    // (11:30), al_4 (09:05); at 06:00 A's profile al_1 before its round amounts al_6; al_5 and
-    // al_3 not updated since.
-    let v = view(&[end_day()]);
-    assert_eq!(
-        order(&v),
-        [
-            "al_9", "al_2", "al_10", "al_8", "al_7", "al_4", "al_1", "al_6", "al_5", "al_3"
-        ]
-    );
+fn ties_keep_rulebook_order_then_opening_order() {
+    // At 17:00: rapid movement al_9, D's profile al_2, change al_10. Then al_8 at 15:00.
+    assert_eq!(order(&d_on(3)), ["al_9", "al_2", "al_10", "al_8"]);
 }
 
 #[test]
-fn on_day_4_the_alert_holds_both_updates() {
-    let v = view(&[end_day(), end_day()]);
+fn on_day_4_the_alert_holds_both_updates_and_one_that_stopped_is_gone() {
+    let v = d_on(4);
     assert_eq!(
         alert(&v, "al_9"),
         &al_9(vec![opened_on_day_3(), updated_on_day_4()])
     );
+    // al_10 stopped.
+    assert_eq!(order(&v), ["al_9", "al_2", "al_8"]);
 }
 
 #[test]
-fn an_ended_game_shows_alerts_through_its_last_day() {
-    let gave_up_on_3 = view(&[end_day(), Action::GiveUp {}]);
-    assert_eq!(alert(&gave_up_on_3, "al_9"), &al_9(vec![opened_on_day_3()]));
-    assert_eq!(gave_up_on_3.alerts.len(), 10);
+fn a_settled_alert_stays_hidden_when_a_new_one_brings_the_client_back() {
+    // D closed on day 2 is back on day 3, without al_2.
+    let v = view(&[
+        end_day(&[watch("A"), watch("D"), watch("B"), watch("E")]),
+        end_day(&[watch("A"), close("D"), watch("E"), watch("C")]),
+    ]);
+    let v = in_queue(&v, "D");
+    assert_eq!(order(&v), ["al_9", "al_10", "al_8"]);
+    // Nor does a payment say it's in one: t09 was in al_2 on day 2, and is in al_8 from day 3.
+    assert_eq!(alerts_on(&v, "t09"), ["al_8"]);
 }
 
 // ── Each rule's rationale ───────────────────────────────────────────────────────────────────
@@ -161,7 +143,7 @@ fn an_ended_game_shows_alerts_through_its_last_day() {
 fn a_profile_rationale_says_which_way_went_over() {
     // al_2, D on day 3: £8,500 in against £500 a day, £7,280 out against £350; both over
     // 150%. On day 1 only the £560 out was over.
-    let v = view(&[end_day()]);
+    let v = d_on(3);
     let updates = &alert(&v, "al_2").updates;
     assert_eq!(
         updates[2].rationale,
@@ -190,7 +172,7 @@ fn a_profile_rationale_says_which_way_went_over() {
 fn change_and_round_rationales_carry_their_thresholds() {
     // al_10, D on day 3: £15,780 against £1,060 a day before. al_8, D: five round amounts in
     // days 1–3.
-    let v = view(&[end_day()]);
+    let v = d_on(3);
     assert_eq!(
         alert(&v, "al_10").updates[0].rationale,
         Rationale::ChangeFromPrevious {
@@ -217,17 +199,17 @@ fn change_and_round_rationales_carry_their_thresholds() {
 /// The update the player sees when `client`'s only alert is made up to have measured `measured`
 /// on day 3 over `txns` (a view doesn't lint).
 fn made_up_update(client: &str, measured: Measured, txns: &[&str]) -> AlertUpdateView {
-    let mut scenario: Scenario = fixture().clone();
-    scenario.alerts.truncate(1);
-    scenario.alerts[0].client = ClientId::new(client);
-    scenario.alerts[0].updates = vec![AlertUpdate {
-        day: 3,
-        minute: 1020,
-        txns: ids(txns),
-        measured,
-    }];
-    let game = replay(fixture(), &[end_day()]).expect("legal");
-    let view = build_view(&Prepared::new(scenario), &GameId::new("g1"), 0, &game);
+    let made_up = edited(|s| {
+        s.alerts.truncate(1);
+        s.alerts[0].client = ClientId::new(client);
+        s.alerts[0].updates = vec![AlertUpdate {
+            day: 3,
+            minute: 1020,
+            txns: ids(txns),
+            measured,
+        }];
+    });
+    let view = seeing(&made_up, 3, client);
     view.alerts[0].updates[0].clone()
 }
 
@@ -319,7 +301,7 @@ fn a_funnel_rationale_counts_who_was_first_seen_that_day() {
 // ── The payments an alert singles out ───────────────────────────────────────────────────────
 
 /// What each of an alert's updates singles out in `view`.
-fn singled_out<'v>(view: &'v GameView, id: &str) -> Vec<Vec<&'v str>> {
+fn singled_out<'v>(view: &'v QueuedClient, id: &str) -> Vec<Vec<&'v str>> {
     let updates = &alert(view, id).updates;
     updates
         .iter()
@@ -330,7 +312,7 @@ fn singled_out<'v>(view: &'v GameView, id: &str) -> Vec<Vec<&'v str>> {
 #[test]
 fn round_amounts_single_out_the_payments_each_update_adds() {
     // al_8, D: five by day 3, then three more on day 4.
-    let v = view(&[end_day(), end_day()]);
+    let v = d_on(4);
     assert_eq!(
         singled_out(&v, "al_8"),
         [
@@ -343,7 +325,7 @@ fn round_amounts_single_out_the_payments_each_update_adds() {
 #[test]
 fn alerts_on_the_clients_whole_day_single_out_nothing() {
     // D's profile al_2, on days 1 to 3, and its change al_10, on day 3.
-    let v = view(&[end_day()]);
+    let v = d_on(3);
     assert_eq!(singled_out(&v, "al_2"), [vec![""; 0], vec![], vec![]]);
     assert_eq!(singled_out(&v, "al_10"), [vec![""; 0]]);
 }
@@ -405,7 +387,7 @@ fn foreign_activity_singles_out_every_payment_it_counts() {
 // ── Alert IDs on transactions ───────────────────────────────────────────────────────────────
 
 /// The alerts on transaction `id`, sorted.
-fn sorted_alerts_on(view: &GameView, id: &str) -> Vec<String> {
+fn sorted_alerts_on(view: &QueuedClient, id: &str) -> Vec<String> {
     let mut on = alerts_on(view, id);
     on.sort();
     on
@@ -415,50 +397,26 @@ fn sorted_alerts_on(view: &GameView, id: &str) -> Vec<String> {
 fn a_transaction_carries_an_alert_from_the_day_its_update_reaches_the_player() {
     // t17, D's £500 in on day 2, is in no day-2 alert (only D's money out was over its card);
     // the day-3 rapid movement update adds it.
-    assert_eq!(alerts_on(&view(&[]), "t17"), Vec::<String>::new());
-    assert_eq!(alerts_on(&view(&[end_day()]), "t17"), ["al_9"]);
+    assert_eq!(alerts_on(&d_on(2), "t17"), Vec::<String>::new());
+    assert_eq!(alerts_on(&d_on(3), "t17"), ["al_9"]);
     // t09, D's A$1,000 out on day 2: over its card on day 2, a round amount from day 3.
-    assert_eq!(alerts_on(&view(&[]), "t09"), ["al_2"]);
+    assert_eq!(alerts_on(&d_on(2), "t09"), ["al_2"]);
+    assert_eq!(sorted_alerts_on(&d_on(3), "t09"), ["al_2", "al_8"]);
     assert_eq!(
-        sorted_alerts_on(&view(&[end_day()]), "t09"),
-        ["al_2", "al_8"]
-    );
-    assert_eq!(
-        sorted_alerts_on(&view(&[end_day()]), "t39"),
+        sorted_alerts_on(&d_on(3), "t39"),
         ["al_10", "al_2", "al_8", "al_9"]
     );
-    assert_eq!(
-        sorted_alerts_on(&view(&[end_day(), end_day()]), "t41"),
-        ["al_2", "al_8", "al_9"]
-    );
+    assert_eq!(sorted_alerts_on(&d_on(4), "t41"), ["al_2", "al_8", "al_9"]);
 }
 
 #[test]
 fn transactions_in_no_alert_carry_none() {
-    let v = view(&[end_day(), end_day()]);
     // t07 is A's £100 in, within its card; t21 is between E's own accounts; t25 is E's £50 in.
-    assert_eq!(alerts_on(&v, "t07"), Vec::<String>::new());
-    assert_eq!(alerts_on(&v, "t21"), Vec::<String>::new());
-    assert_eq!(alerts_on(&v, "t25"), Vec::<String>::new());
-}
-
-// ── Open clients only ───────────────────────────────────────────────────────────────────────
-
-#[test]
-fn a_cleared_client_has_no_alerts_and_no_transaction_carries_one() {
-    // A wrong SAR on D at the end of day 2 clears it: on day 4 none of its alerts shows, and
-    // every alert on a transaction is one in the view. A's al_1 and al_6 were updated at 06:00
-    // on day 4, E's al_4 at 00:40, B's al_7 on day 3.
-    let v = view(&[sar("D"), end_day()]);
-    assert!(v.alerts.iter().all(|a| a.client.as_str() != "D"));
-    assert_eq!(order(&v), ["al_1", "al_6", "al_4", "al_7", "al_5", "al_3"]);
-    let shown: Vec<&AlertId> = v.alerts.iter().map(|a| &a.id).collect();
-    assert!(
-        v.transactions
-            .iter()
-            .flat_map(|t| &t.alerts)
-            .all(|a| shown.contains(&a))
-    );
+    let a = seeing(prepared(), 3, "A");
+    assert_eq!(alerts_on(&a, "t07"), Vec::<String>::new());
+    let e = seeing(prepared(), 3, "E");
+    assert_eq!(alerts_on(&e, "t21"), Vec::<String>::new());
+    assert_eq!(alerts_on(&e, "t25"), Vec::<String>::new());
 }
 
 // ── Order ───────────────────────────────────────────────────────────────────────────────────
@@ -486,46 +444,46 @@ fn made_up(id: &str, client: &str, at: &[(Day, Minute)]) -> Alert {
 
 #[test]
 fn the_most_recently_updated_alert_comes_first_and_ties_keep_rulebook_then_opening_order() {
-    // Made-up alerts on the fixture's rapid movement alert alone, renamed al_1 (a view doesn't
-    // lint): on day 3, al_2 opened on day 1 but updated at 09:00 on day 3; al_3 opened at 08:00
-    // on day 2; al_4 opened at 17:00 on day 3, the same time as al_1. al_5 opens on day 4, after
-    // the view's day.
-    let mut scenario: Scenario = fixture().clone();
-    let mut rapid = scenario.alerts[8].clone();
-    rapid.id = AlertId::new("al_1");
-    scenario.alerts = vec![rapid];
-    scenario.alerts.extend([
-        made_up("al_2", "B", &[(1, 600), (3, 540)]),
-        made_up("al_3", "A", &[(2, 480)]),
-        made_up("al_4", "E", &[(3, 1020)]),
-        made_up("al_5", "C", &[(4, 60)]),
-    ]);
-    let prepared = Prepared::new(scenario);
-    let game = replay(fixture(), &[end_day()]).unwrap();
-    let v = build_view(&prepared, &GameId::new("g1"), 0, &game);
-    let order: Vec<&str> = v.alerts.iter().map(|a| a.id.as_str()).collect();
-    assert_eq!(order, ["al_1", "al_4", "al_2", "al_3"]);
+    // On day 3, D's rapid movement alert, renamed al_1, opened at 17:00. Its profile alert al_2
+    // opened on day 1, and here its day 3 update is at 09:00. The rest are made up (a view doesn't
+    // lint): al_3 opened at 08:00 on day 3, and al_4 at 17:00, the same time as al_1. al_5 opens
+    // on day 4, after the view's day.
+    let made_up = edited(|s| {
+        let mut rapid = s.alerts[8].clone();
+        rapid.id = AlertId::new("al_1");
+        let mut profile = s.alerts[1].clone();
+        profile.updates[2].minute = 540;
+        s.alerts = vec![
+            rapid,
+            profile,
+            made_up("al_3", "D", &[(3, 480)]),
+            made_up("al_4", "D", &[(3, 1020)]),
+            made_up("al_5", "D", &[(4, 60)]),
+        ];
+    });
+    let v = seeing(&made_up, 3, "D");
+    assert_eq!(order(&v), ["al_1", "al_4", "al_2", "al_3"]);
 }
 
 // ── New or updated ──────────────────────────────────────────────────────────────────────────
 
 #[test]
 fn an_alert_is_new_through_its_first_day_and_updated_on_a_later_one() {
-    // Made up: al_x opens at 09:00 on day 2, adds to itself at 15:00 the same day and again at
-    // 10:00 on day 3. Both day 2 updates are its opening; only day 3's is an update.
-    let mut scenario: Scenario = fixture().clone();
-    scenario
-        .alerts
-        .push(made_up("al_x", "B", &[(2, 540), (2, 900), (3, 600)]));
-    let prepared = Prepared::new(scenario);
-    let changes = |actions: &[Action]| -> Vec<AlertChange> {
-        let game = replay(fixture(), actions).unwrap();
-        let v = build_view(&prepared, &GameId::new("g1"), 0, &game);
-        alert(&v, "al_x").updates.iter().map(|u| u.change).collect()
+    // al_9 opens on day 3 and is updated on day 4. Here its opening comes in two parts, at 15:00
+    // and 17:00 on day 3: both are its opening, and only day 4's is an update.
+    let case = edited(|s| {
+        let updates = &mut s.alerts[8].updates;
+        let mut sooner = updates[0].clone();
+        sooner.minute = 900;
+        updates.insert(0, sooner);
+    });
+    let changes = |day| -> Vec<AlertChange> {
+        let v = seeing(&case, day, "D");
+        alert(&v, "al_9").updates.iter().map(|u| u.change).collect()
     };
-    assert_eq!(changes(&[]), [AlertChange::Opened, AlertChange::Opened]);
+    assert_eq!(changes(3), [AlertChange::Opened, AlertChange::Opened]);
     assert_eq!(
-        changes(&[end_day()]),
+        changes(4),
         [
             AlertChange::Opened,
             AlertChange::Opened,

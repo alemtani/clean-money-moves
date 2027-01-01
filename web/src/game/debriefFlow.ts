@@ -6,7 +6,7 @@ import type { DebriefView } from "../api/generated/DebriefView";
 import type { FlowEdge } from "../api/generated/FlowEdge";
 import type { FlowGraph } from "../api/generated/FlowGraph";
 import type { FlowNode } from "../api/generated/FlowNode";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { TxnView } from "../api/generated/TxnView";
 import { formatAmount, formatPayment, formatTime, fxTag, homeEquivalent, withTag } from "../format";
 import type { Detail } from "../graph/GraphCard";
@@ -70,7 +70,7 @@ function distances(start: AccountId[], links: [AccountId, AccountId][]): Map<Acc
 /** The debrief's flow graph: every hop numbered in time order, laundering hops solid, hidden
  * ones dashed, the cash-out marked; every hop with details for the card. Repeated hops between
  * the same two accounts share a curve, so they draw only their step numbers. */
-export function debriefFlow(view: GameView, debrief: DebriefView): FlowModel {
+export function debriefFlow(view: PageView, debrief: DebriefView): FlowModel {
   const flow = debrief.flow;
   const hops = [...flow.edges].sort((a, b) => a.day - b.day || a.minute - b.minute);
   const txns = hops.map((h) => txnOf(h, debrief.launderer_transactions));
@@ -152,7 +152,7 @@ function hopLabel(h: FlowEdge, txn: TxnView | undefined, home: Currency): string
   ];
 }
 
-function flowNode(view: GameView, n: FlowNode, cashTo: AccountId | undefined): GraphNode {
+function flowNode(view: PageView, n: FlowNode, cashTo: AccountId | undefined): GraphNode {
   const base = { id: n.account, name: n.label };
   const node: GraphNode =
     n.role === "launderer"

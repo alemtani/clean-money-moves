@@ -51,9 +51,9 @@ The game starts on day 1 and moves **one day at a time**. A day is a queue of cl
 2. Clients whose alerts have all stopped leave the queue. Alerts nobody closed earn nothing.
 3. Clients with a new alert join the back of the queue. The clients kept from the day before stay ahead of them, in the order they came.
 4. If the queue is empty, the game skips to the next day with someone in it.
-5. The player presses start and handles each client in turn. The day ends when everyone in the queue has been seen, or when the clock runs out.
+5. The player presses start and handles each client in turn. The day ends when everyone in the queue has been seen, or when the clock runs out. Only then does the player hear how a report went.
 
-**The clock is the same length every day, however many clients are waiting.** An analyst has a fixed day, not a fixed time per client, and that's the reason to decide quickly and well. **Default:** two minutes, set in playtests. When it runs out, everyone not yet decided waits until tomorrow; nothing else is lost. Each day waits for the player to press start, so leaving the app costs at most the day it was left on. Guided practice has no clock.
+**The clock is the same length every day, however many clients are waiting.** An analyst has a fixed day, not a fixed time per client, and that's the reason to decide quickly and well. **Default:** two minutes, set in playtests. When it runs out, everyone not yet decided counts as **keep watching**; nothing else is lost. The player's device keeps the clock, so a slow connection never costs a decision made in time. Each day waits for the player to press start, so leaving the app costs at most the day it was left on. Guided practice has no clock.
 
 The screen shows the day, the time left and how many clients are still waiting, never who they are.
 
@@ -65,7 +65,7 @@ For the client in front of them, the player picks one:
 - **Close.** "I've seen these alerts, and there's an ordinary explanation." It settles every alert the client has that day. Later updates to those alerts stay quiet. A **new** alert (§3.8) brings the client back, with only what hasn't been settled.
 - **Report (SAR).** "This client is laundering money." It settles the alerts too. At most **one a day** and **two a game**.
 
-The result shows at once:
+The results come when the day is over, and only a report's is told: the player knows what else they decided, and points wait for the debrief. Until then the player decides on the next clients without knowing how a report went, as an analyst does:
 
 | Decision | Launderer, from the day the laundering starts | Anyone else, or the launderer before that day |
 |---|---|---|
@@ -111,7 +111,7 @@ So letting the launderer run to collect more alerts never pays.
 
 **Within a bracket.** One point for each alert closed on anyone but the laundering launderer, however many alerts the client has: it's a ticket queue, and closing a ticket is what earns credit. An alert that stops by itself, is reported, or is still being watched earns nothing.
 
-Score = bracket floor + ⌊99 × alerts closed ÷ alerts that came up⌋. *Alerts that came up* are all those opened by the day the game ends, less two kinds: the ones raised by the laundering, and the ones of clients still waiting unseen when it ends. If none came up, the score is the bracket's floor.
+Score = bracket floor + ⌊99 × alerts closed ÷ alerts that came up⌋. *Alerts that came up* are all those opened by the day the game ends, less the ones raised by the laundering. A day the player gives up on doesn't count. If none came up, the score is the bracket's floor.
 
 **Example: laundering starts on day 2 and *k* = 5,** so S = 2 and D = 4:
 
@@ -184,11 +184,11 @@ There's **no structuring or large-cash alert.** AMLworld doesn't model reporting
 
 This is where most of the learning happens.
 
-**The debrief is being redesigned separately for the flow above.** Until that's agreed, it keeps the parts below, without anything that rests on a written reason: the player's own reasons, the credit for them, and the tailored feedback. 
+**The debrief is being redesigned separately for the flow above.** Until that's agreed, it is the one below.
 
 One page, in this order:
 
-- **The result:** how the game ended, who the launderer was, and the score, which opens into the bracket and why, and each client's points.
+- **The result:** how the game ended, who the launderer was, and the score, which opens into the bracket and why, and the alerts closed.
 - **The trail:** the launderer's story day by day, up to the cash-out, with the player's own moves on it. It's only about the launderer. Each day gives, in this order:
   1. the alert that opened on the launderer that day, in plain words
   2. what set it off, and what it meant
@@ -196,19 +196,11 @@ One page, in this order:
   4. what the player did about the launderer that day
 
   The days after the player's part ended (they reported or closed the launderer, gave up, or ran out of reports or days) come under their own heading, with no move. The trail ends with where the money was going.
-- **The other clients:** for each one the player met, what the player did, the day and their reason, next to the right reason.
+- **The other clients:** for each one the player decided on, what the player did and on which day, next to the right reason.
 - **The money flow:** a small graph of the laundering, **including the hops that were hidden from you at other banks**, with the typology (e.g. *fan-in*, *fan-out*, *cycle*, *scatter-gather*, *gather-scatter*, *bipartite*, *stack*) and a short plain-English explanation of it.
 - **Every payment,** folded shut, for the curious: the launderer's history with the laundering marked, from the dataset's ground truth.
-- **Tailored feedback on your reasons.** Example: "You flagged Client C for its burst of new senders on day 5. That was a one-day event with no money moving on; the real signal was ___."
 
-**How the debrief is produced:**
-- Everything listed above except the tailored feedback is **deterministic**, built straight from the scenario file and the game.
-- The tailored feedback comes from **one batched LLM call (Claude API) at game end**. That call is the only LLM use in the product; there's none during gameplay, and it never affects the score (Jev's grading sets the reason credits). Its context is:
-  - the scenario's ground truth: the launderer, the laundering transactions, the typology, the cash-out day, the right decision and the reason criteria for each client, and each decoy's misconception and explanation
-  - the player's decisions: each client, day, decision, reason and its credit
-- Feedback must be grounded in the scenario's ground truth. It shouldn't invent facts or mention transactions that don't exist.
-- If the player made no decision with a reason (every client left open), the LLM call is skipped.
-- If the call fails, the deterministic debrief is still shown.
+All of it is **deterministic**, built straight from the scenario file and the game. No model writes any of it.
 
 ### 3.10 Onboarding
 
@@ -220,12 +212,12 @@ A new game opens on the case's story and a Start button, with nothing to learn f
 2. The game starts on day 1. A client joins the queue with a new alert and leaves when they're closed, reported, or have no alert left.
 3. The player sees one client at a time and decides before seeing the next: keep watching, close or report. At most 1 report a day and 2 a game.
 4. Closing or reporting settles the alerts the client has that day. Updates to them stay quiet; a new alert brings the client back.
-5. Each day has the same fixed clock. When it runs out, everyone undecided waits until tomorrow.
+5. Each day has the same fixed clock. When it runs out, everyone undecided counts as keep watching.
 6. A day with an empty queue is skipped.
 7. You see only transactions where at least one side is an account at your bank.
 8. All transactions are legal and go through. You can't block or deny anything.
 9. The launderer cashes out on day *k*, which is hidden. The last day you can decide is *k* − 1.
-10. The game ends when you report the launderer while they're laundering (won), close them while they're laundering, file a second wrong report, reach the morning of day *k*, or give up. The player is told at once.
+10. The game ends when you report the launderer while they're laundering (won), close them while they're laundering, file a second wrong report, reach the morning of day *k*, or give up. The player is told at the end of the day.
 11. The score: the catch (which report, and the day) sets a bracket; the alerts closed set the score within it (§3.6).
 
 ## 4. Scenario data: from AMLworld to a playable case
@@ -294,11 +286,11 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 
 ## 6. Testing and evals
 
-- **Unit tests** for the game rules: visibility, grouping (no transaction dropped), money-in, money-out and net-flow totals, the queue (who joins, stays, leaves and comes back, and skipped days), the decision rules (one report a day, two a game, only on the client in front), the clock running out, every ending, cash-out timing, scoring (every bracket boundary), and each alert rule at and just past its threshold.
+- **Unit tests** for the game rules: visibility, grouping (no transaction dropped), money-in, money-out and net-flow totals, the queue (who joins, stays, leaves and comes back, and skipped days), the decision rules (one report a day, two a game, only on clients in the queue), the clients a day ends without reaching, every ending, cash-out timing, scoring (every bracket boundary), and each alert rule at and just past its threshold.
 - **Scenario lint:** for every scenario file, check that there's exactly 1 launderer, a first day with enough evidence that the player can act on, a trail, alerts that match the rulebook's output, the three alert rules in §4.2, only transactions the bank can see, at least 1 laundering transaction visible before day *k*, and every decoy has its misconception and explanation.
 - **Heuristic baselines:** run simple strategies against each scenario: "SAR the highest-volume client," "most cash," "most unique counterparties," "most foreign currency," "most alerts." **If any of them wins on the first SAR, the scenario is too easy** and should be redone. Check day by day: a baseline files on each day *d* from the day the laundering starts, or day 2 if that's later, to *k* − 1, using only days 1..*d*.
 - **A Jev check, in the admin repository** (it reads private scenario content). It runs once per scenario version, as a gate before freeze. Its result is stored next to the scenario file with a hash of exactly what was sent and the dated Jev snapshot, so admin CI checks the hash and calls no model.
-  - **Equal suspicion: does the authored content give the launderer away?** One Jev `choice` call over the clients ("which one is laundering money?"), fed only authored content: the briefing, the client names, the KYC cards (expected activity included), and each client's counterparty names and payment references, listed once each. No amounts, currencies, days, countries or alerts, which come from the data, where days 1–2 may legitimately carry signal. The check fails at a confidence of 0.25 or more (Jev's measure of how far the top client stands above an even split: 0 is even, 1 is certain), or when the two most suspected clients hold 0.6 or more together. It is shown to fail once on a planted leak, a card written to give its client away, before it gates anything.
+  - **Equal suspicion: does the authored content give the launderer away?** One Jev `choice` call over the clients ("which one is laundering money?"), fed only authored content: the briefing, the client names, the KYC cards (expected activity included), and each client's counterparty names and payment references, listed once each. No amounts, currencies, days, countries or alerts, which come from the data, where days 1–2 may legitimately carry signal. The check fails at a confidence of 0.25 or more (Jev's measure of how far the top client stands above an even split: 0 is even, 1 is certain), or when the launderer is one of the two most suspected clients and those two hold 0.6 or more together. It is shown to fail once on a planted leak, a card written to give its client away, before it gates anything. **Guided practice is exempt:** its coach tells every player who the launderer is.
 
 ## 7. Success metrics
 
@@ -326,7 +318,7 @@ The bar is first-SAR accuracy, measured in playtests. The second SAR is a safety
 1. **Tech spike** (§4.1): data findings plus visualizations. *Checkpoint: review.*
 2. **Scenario drafting** (§4.2–4.3): 3 scenarios, reviewed, frozen, passing scenario lint and heuristic baselines.
 3. **Design:** architecture, data flow, and an end-to-end walkthrough of one scenario with edge cases (refresh mid-game, a SAR on the last day, ending every day without filing). *Checkpoint: design review.*
-4. **Implementation:** one scenario playable end to end (intro → days → SAR → debrief), then the other two.
+4. **Implementation:** one scenario playable end to end (intro → days → report → debrief), then the other two.
 5. **Testing:** unit tests, scenario lint, heuristic baselines, the Jev checks, and manual playtests on a phone.
 
 **Single-player milestones.** Single player grows in three milestones. Each starts with a PRD revision and a design checkpoint before any code:

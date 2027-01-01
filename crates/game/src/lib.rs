@@ -7,6 +7,7 @@
 //! randomness.
 
 use scenario::ClientId;
+use scenario::queue::Decision;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -19,11 +20,12 @@ mod state;
 mod trail;
 pub mod view;
 mod visibility;
+mod words;
 
 pub use build::{Prepared, build_view};
 pub use debrief::build_debrief;
-pub use score::{bracket, brackets, credit_of, graded, score};
-pub use state::{Decided, Game, Rejected, apply, replay};
+pub use score::{brackets, score};
+pub use state::{Game, Rejected, apply, replay};
 pub use visibility::{Visible, released, visible, visible_to};
 
 /// A game, a random UUID.
@@ -38,38 +40,39 @@ impl GameId {
     }
 }
 
+/// A Unix time in milliseconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Millis(#[ts(type = "number")] pub u64);
+
+/// What the player decided about one client, and when.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct DayDecision {
+    pub client: ClientId,
+    pub decision: Decision,
+    pub at: Millis,
+}
+
 /// What a player can do. The JSON is the API's and also how actions are stored, so changes
 /// must keep reading stored games (DECISIONS.md "Contract (M0)").
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 #[ts(export)]
 pub enum Action {
-    /// The day's decisions as one batch; a client left out stays on EDD (DESIGN.md §6.1). An
-    /// empty batch leaves every client on EDD.
-    EndDay {
-        decisions: Vec<Decision>,
-    },
-    // `{}` rather than a unit variant: serde ignores `deny_unknown_fields` on unit variants of an
+    // `{}` rather than unit variants: serde ignores `deny_unknown_fields` on unit variants of an
     // internally tagged enum, so `{ "type": "give_up", "day": 9 }` would be accepted.
+    /// The whole day, once it's over. Anyone in the queue without a decision, because the time ran
+    /// out first, counts as kept under watch.
+    EndDay {
+        /// When the player started the day, by their own clock, as are the other times. They're
+        /// stored with the action, and no rule reads them (DESIGN.md §6.1).
+        started_at: Millis,
+        decisions: Vec<DayDecision>,
+        ended_at: Millis,
+    },
     GiveUp {},
-}
-
-/// One client's decision for the day: a close or a SAR, with the player's reason.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct Decision {
-    pub client: ClientId,
-    pub decision: DecisionKind,
-    pub reason: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum DecisionKind {
-    Close,
-    Sar,
 }
 
 /// How a game ended (DESIGN.md §2.1).
@@ -79,16 +82,7 @@ pub enum DecisionKind {
 pub enum Outcome {
     Caught,
     ClosedLaunderer,
-    OutOfSars,
+    OutOfReports,
     MoneyGone,
     GaveUp,
-}
-
-/// The result of a SAR, told to the player the next morning.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum SarResult {
-    Innocent,
-    Launderer,
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ClientView } from "../api/generated/ClientView";
 import type { Currency } from "../api/generated/Currency";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { TxnId } from "../api/generated/TxnId";
 import type { TxnView } from "../api/generated/TxnView";
 import { formatAmount, formatPayment, formatShort, formatTime } from "../format";
@@ -26,7 +26,7 @@ export function CounterpartyList({
   day,
   today,
 }: {
-  view: GameView;
+  view: PageView;
   client: ClientView;
   day: number;
   today: number;

@@ -1,21 +1,7 @@
-import type { Page } from "@playwright/test";
 import { expect, test } from "./player";
-import { decide, endTheDay } from "./decide";
 
-// M2 theme (DECISIONS.md, "Theme"): the app's name, decorative markers kept out of what a screen
-// reader hears, and motion off under reduced motion. Then the whole flow on the fixture, one
-// screenshot per screen, as the PR's evidence. Names are from fixtures/scenarios/fixture/v1.json:
-// C (Fixture School of Motoring) is the launderer, D (Testmoor Athletic FC) a decoy.
-
-const shot = (page: Page, name: string, project: string) =>
-  page.screenshot({
-    path: `test-results/screenshots/theme-${name}-${project}.png`,
-    fullPage: true,
-    // Fade-ins finish before the capture.
-    animations: "disabled",
-  });
-
-const day = (page: Page) => page.getByRole("heading", { level: 2 });
+// The theme (DECISIONS.md, "Theme"): the app's name, decorative markers kept out of what a screen
+// reader hears, and motion off under reduced motion.
 
 test("the app is called Clean Money Moves", async ({ page }) => {
   await page.goto("/");
@@ -33,7 +19,8 @@ test("decorative markers stay out of accessible names", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: "Five on Fixture Street", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Start day 2" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByRole("button", { name: "Start day 1" }).click();
   await expect(page.getByRole("link", { name: "Your cases", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Every payment" }).click();
   await expect(page.getByRole("table", { name: "Transactions", exact: true })).toBeVisible();
@@ -51,41 +38,4 @@ test("screens don't animate under reduced motion", async ({ browser }) => {
   ]);
   expect(animations).toEqual(["none", "none"]);
   await context.close();
-});
-
-test("the whole flow, themed", async ({ page }, info) => {
-  const project = info.project.name;
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start", exact: true }).waitFor();
-  await shot(page, "01-cases", project);
-  await page.getByRole("button", { name: "Start", exact: true }).click();
-  await page.getByRole("button", { name: "Start day 2" }).waitFor();
-  await shot(page, "02-briefing", project);
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  await expect(day(page)).toHaveText("Day 2 · Friday");
-  await shot(page, "03-day-2", project);
-
-  await decide(page, "Test Street Bakery", "Close", "Same supplier, same cash, both days.");
-  await decide(page, "Testmoor Athletic FC", "Report", "Burst of new senders after the match.");
-  await shot(page, "04-decisions", project);
-  await endTheDay(page);
-  await expect(day(page)).toHaveText("Day 3 · Saturday");
-  await expect(page.getByRole("status")).toHaveText(
-    "Your SAR on Testmoor Athletic FC came back clean.",
-  );
-  await shot(page, "05-day-3-cleared", project);
-
-  await page.getByRole("tab", { name: "Fixture School of Motoring" }).click();
-  await page.getByRole("button", { name: "Give up" }).click();
-  await shot(page, "06-give-up-confirm", project);
-  await page.getByRole("button", { name: "Cancel" }).click();
-  await decide(page, "Fixture School of Motoring", "Report", "Strangers paying in once.");
-  await endTheDay(page);
-  await expect(page.getByRole("status")).toHaveText(
-    "Your SAR on Fixture School of Motoring came back: they're the launderer.",
-  );
-  await shot(page, "07-verdict", project);
-  await page.getByRole("link", { name: "See the debrief" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Debrief", exact: true })).toBeVisible();
-  await shot(page, "08-debrief", project);
 });

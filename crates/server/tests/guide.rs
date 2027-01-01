@@ -1,38 +1,21 @@
 //! Guided practice over HTTP (DESIGN.md §6.10): the fixture with `guide.json` as its guide. The
-//! player takes the guide's decisions and no others, and the score is there at once, without Jev.
+//! player takes the guide's decisions and no others. Expected values are from EXPECTED.md, "Guided
+//! practice".
 
 mod common;
 
-use common::actions::{act, key};
-use common::jev::JevStub;
+use common::actions::{act, close, end_day, give_up, key, watch};
 use common::{Options, TestServer, practice_fixture, status_and_json};
 use game::leak::{LeakScanner, Moment};
+use scenario::ClientId;
 use serde_json::{Value, json};
 
-async fn practice_server(jev: &JevStub) -> TestServer {
-    TestServer::start_with(Options {
-        scenarios: vec![("fixture/v1.json".into(), practice_fixture())],
-        ..Options::with_jev(jev.url())
-    })
+async fn practice_server() -> TestServer {
+    TestServer::start_with(Options::with_files(&[(
+        "fixture/v1.json",
+        &practice_fixture(),
+    )]))
     .await
-}
-
-/// The day's batch, as the app makes it from the view's steps.
-fn guided_batch(view: &Value) -> Value {
-    let steps = view["guide"].as_array().expect("a practice view has steps");
-    let decided = steps
-        .iter()
-        .filter(|s| s["decision"].is_object() && s["decision"]["kind"] != "edd");
-    let decisions: Vec<Value> = decided
-        .map(|s| {
-            json!({
-                "client": s["client"],
-                "decision": s["decision"]["kind"],
-                "reason": s["decision"]["reason"],
-            })
-        })
-        .collect();
-    json!({ "type": "end_day", "decisions": decisions })
 }
 
 struct Played {
@@ -42,9 +25,9 @@ struct Played {
 }
 
 impl Played {
-    /// A new player's game, and its first view.
-    async fn start(jev: &JevStub) -> (Played, Value) {
-        let s = practice_server(jev).await;
+    /// A guest's new game, and its first view.
+    async fn start() -> (Played, Value) {
+        let s = practice_server().await;
         let token = s.new_guest().await;
         let start = s.post("/api/v1/scenarios/fixture/games");
         let response = start.bearer_auth(&token).send().await.unwrap();
@@ -60,50 +43,43 @@ impl Played {
         let response = act(&self.s, &self.token, &self.id, &tag, &key(n), action).await;
         status_and_json(response).await
     }
-
-    async fn debrief(&self) -> Value {
-        let path = format!("/api/v1/games/{}/debrief", self.id);
-        let response = self.s.get_as(&path, &self.token).send().await.unwrap();
-        let (status, body) = status_and_json(response).await;
-        assert_eq!(status, 200, "{body}");
-        body
-    }
 }
 
-fn first_title(view: &Value) -> &Value {
-    &view["guide"][0]["title"]
+/// The day the app sends: each decision the view's steps ask for.
+fn guided(view: &Value) -> Value {
+    let steps = view["guide"].as_array().unwrap().iter();
+    let decisions = steps.filter(|step| !step["decision"].is_null());
+    let decisions = decisions
+        .map(|step| json!({ "client": step["client"], "decision": step["decision"], "at": 2_000 }));
+    end_day(&decisions.collect::<Vec<_>>())
 }
 
-/// EXPECTED.md, "Guided practice": 23 of 30, caught on day 3 for a floor of 400, 475 in all.
+/// Three days: A, D and B closed and E kept; E kept and C closed; E reported, and A, B and D closed.
 #[tokio::test]
-async fn following_the_guide_scores_475_at_once_without_jev() {
-    let jev = JevStub::start().await;
-    let (game, day_2) = Played::start(&jev).await;
-    assert_eq!(first_title(&day_2), "One step at a time");
-    let (status, day_3) = game.send(1, &guided_batch(&day_2)).await;
-    assert_eq!(status, 200);
-    assert_eq!(first_title(&day_3), "Yesterday's burst is over");
-    let (status, ended) = game.send(2, &guided_batch(&day_3)).await;
-    assert_eq!(status, 200);
-    assert_eq!(ended["status"]["outcome"], "caught");
-    assert_eq!(ended["guide"], Value::Null);
+async fn following_the_guide_catches_the_launderer_and_scores_599() {
+    let (game, mut view) = Played::start().await;
+    for n in 1..=3 {
+        assert_eq!(view["status"]["state"], "playing");
+        let action = guided(&view);
+        let (status, next) = game.send(n, &action).await;
+        assert_eq!(status, 200, "{action}: {next}");
+        view = next;
+    }
+    assert_eq!(view["status"]["outcome"], "caught");
+    assert_eq!(view["status"]["last_day"], 3);
 
-    let debrief = game.debrief().await;
-    assert_eq!(debrief["grading"]["status"], "not_needed");
-    assert_eq!(debrief["grading"]["score"]["earned"], 23.0);
-    assert_eq!(debrief["grading"]["score"]["total"], 475);
+    let path = format!("/api/v1/games/{}/debrief", game.id);
+    let response = game.s.get_as(&path, &game.token).send().await.unwrap();
+    let (status, debrief) = status_and_json(response).await;
+    assert_eq!(status, 200, "{debrief}");
+    assert_eq!(debrief["score"]["total"], 599);
     assert_eq!(debrief["takeaways"][0]["title"], "What set off the alert?");
-    assert_eq!(jev.requests(), Vec::<Value>::new());
 }
 
 #[tokio::test]
 async fn leaving_the_guide_is_refused_and_changes_nothing() {
-    let jev = JevStub::start().await;
-    let (game, day_2) = Played::start(&jev).await;
-    for off in [
-        json!({ "type": "give_up" }),
-        json!({ "type": "end_day", "decisions": [] }),
-    ] {
+    let (game, view) = Played::start().await;
+    for off in [give_up(), end_day(&[watch("A"), close("D"), close("B")])] {
         let (status, body) = game.send(1, &off).await;
         assert_eq!(status, 422, "{body}");
         assert_eq!(
@@ -111,24 +87,24 @@ async fn leaving_the_guide_is_refused_and_changes_nothing() {
             "guided practice takes the guide's decisions only"
         );
     }
-    let (status, _) = game.send(1, &guided_batch(&day_2)).await;
-    assert_eq!(status, 200, "still at the first version");
+    let (status, _) = game.send(1, &guided(&view)).await;
+    assert_eq!(status, 200, "still at the same version");
 }
 
 #[tokio::test]
 async fn no_practice_response_leaks_a_later_step() {
-    let jev = JevStub::start().await;
-    let (game, day_2) = Played::start(&jev).await;
+    let (game, new) = Played::start().await;
     let scanner = LeakScanner::new(&serde_json::from_str(&practice_fixture()).unwrap());
-    let clean = |body: &Value, day| {
-        assert_eq!(
-            scanner.scan(&body.to_string(), Moment::Playing { day }),
-            vec![]
-        );
+    let clean = |body: &Value, day: u8, queue: &[&str]| {
+        let moment = Moment::Playing {
+            day,
+            queue: queue.iter().map(|c| ClientId::new(*c)).collect(),
+        };
+        assert_eq!(scanner.scan(&body.to_string(), &moment), vec![]);
     };
-    clean(&day_2, 2);
-    let (_, refused) = game.send(1, &json!({ "type": "give_up" })).await;
-    clean(&refused, 2);
-    let (_, day_3) = game.send(1, &guided_batch(&day_2)).await;
-    clean(&day_3, 3);
+    clean(&new, 1, &["A", "D", "B", "E"]);
+    let (_, refused) = game.send(1, &give_up()).await;
+    clean(&refused, 1, &[]);
+    let (_, day_2) = game.send(1, &guided(&new)).await;
+    clean(&day_2, 2, &["E", "C"]);
 }

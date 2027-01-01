@@ -1,10 +1,11 @@
 {
   "days": [
     {
-      "day": 2,
+      "day": 1,
       "steps": [
         {
-          "through_day": 2,
+          "client": "A",
+          "through_day": 1,
           "title": "One step at a time",
           "text": [
             "Press what's lit, or the button here, to go on."
@@ -13,7 +14,7 @@
         },
         {
           "client": "A",
-          "through_day": 2,
+          "through_day": 1,
           "light": [
             {
               "part": "card"
@@ -27,7 +28,7 @@
         },
         {
           "client": "A",
-          "through_day": 2,
+          "through_day": 1,
           "light": [
             {
               "part": "alert",
@@ -42,60 +43,60 @@
           "text": [
             "£1,000 went out today. The card expects about £600."
           ],
-          "button": "See who got it"
-        },
-        {
-          "client": "A",
-          "through_day": 2,
-          "light": [
-            {
-              "part": "counterparty",
-              "name": "Morning Flour Co"
-            },
-            {
-              "part": "day",
-              "day": 1
-            }
-          ],
-          "title": "One big payment",
-          "text": [
-            "It all went to the flour mill. Was it the same yesterday?"
-          ],
-          "button": "Look back at day 1"
+          "button": "See who got it",
+          "question": "Does a bakery buy flour?"
         },
         {
           "client": "A",
           "through_day": 1,
+          "title": "Close the bakery",
+          "text": [
+            "It all went to the flour mill, as the card says."
+          ],
+          "button": "Close",
+          "decision": "close"
+        },
+        {
+          "client": "D",
+          "through_day": 1,
+          "title": "The travel agent",
+          "text": [
+            "Australian tours, paid in Australian dollars."
+          ],
+          "button": "Close",
+          "decision": "close"
+        },
+        {
+          "client": "B",
+          "through_day": 1,
+          "title": "One big payment in",
+          "text": [
+            "Their employer paid them £2,000."
+          ],
+          "button": "Close",
+          "decision": "close"
+        },
+        {
+          "client": "E",
+          "through_day": 1,
           "light": [
             {
               "part": "counterparty",
-              "name": "Morning Flour Co"
-            },
-            {
-              "part": "day",
-              "day": 2
+              "name": "A. Pennyworth"
             }
           ],
-          "title": "The same on day 1",
+          "title": "A new name",
           "text": [
-            "The same mill was paid the same £1,000."
+            "A stranger paid the driving school £900. Wait and see if more do."
           ],
-          "button": "Back to day 2",
-          "question": "Is that enough to close them?"
-        },
-        {
-          "client": "A",
-          "through_day": 2,
-          "title": "Close the bakery",
-          "text": [
-            "You've seen it twice, and it's the same payment."
-          ],
-          "button": "Close",
-          "decision": {
-            "kind": "close",
-            "reason": "same flour mill, same cash amount daily, matches its card"
-          }
-        },
+          "button": "Keep watching",
+          "decision": "watch"
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "steps": [
         {
           "client": "E",
           "through_day": 2,
@@ -107,40 +108,68 @@
             {
               "part": "counterparty",
               "name": "C. Marchetti"
+            },
+            {
+              "part": "day",
+              "day": 1
             }
           ],
-          "title": "Two new names",
+          "title": "Two more new names",
           "text": [
-            "Two strangers paid the driving school today."
+            "Two more strangers paid the driving school today. What about yesterday?"
           ],
-          "button": "Keep watching and end day 2",
-          "decision": {
-            "kind": "edd"
-          }
+          "button": "Look back at day 1"
+        },
+        {
+          "client": "E",
+          "through_day": 1,
+          "light": [
+            {
+              "part": "counterparty",
+              "name": "A. Pennyworth"
+            },
+            {
+              "part": "day",
+              "day": 2
+            }
+          ],
+          "title": "One on day 1",
+          "text": [
+            "Another stranger, paying once."
+          ],
+          "button": "Back to day 2",
+          "question": "Is that enough to report them?"
+        },
+        {
+          "client": "E",
+          "through_day": 2,
+          "title": "Not yet",
+          "text": [
+            "The money hasn't gone anywhere."
+          ],
+          "button": "Keep watching",
+          "decision": "watch"
+        },
+        {
+          "client": "C",
+          "through_day": 2,
+          "light": [
+            {
+              "part": "totals"
+            }
+          ],
+          "title": "Four sponsors",
+          "text": [
+            "Four sponsors paid the club, and the money stayed in it."
+          ],
+          "button": "Close",
+          "decision": "close"
         }
       ]
     },
     {
       "day": 3,
       "steps": [
-        {
-          "client": "C",
-          "through_day": 3,
-          "light": [
-            {
-              "part": "totals"
-            }
-          ],
-          "title": "Yesterday's burst is over",
-          "text": [
-            "Four sponsors paid the club on day 2. None of the money left."
-          ],
-          "button": "Close",
-          "decision": {
-            "kind": "close",
-            "reason": "sponsors and box renewals, money stayed in the club"
-          }
-        },
         {
           "client": "E",
           "through_day": 3,
@@ -168,7 +197,7 @@
           "text": [
             "Three strangers on one side, a new firm abroad on the other."
           ],
-          "button": "See a strong reason",
+          "button": "Go on",
           "question": "What would you tell the police?"
         },
         {
@@ -176,13 +205,40 @@
           "through_day": 3,
           "title": "Report the driving school",
           "text": [
-            "Say what changed."
+            "Strangers paid in once each, and the money went abroad."
           ],
-          "button": "Report and end day 3",
-          "decision": {
-            "kind": "sar",
-            "reason": "one-off senders, then the money sent abroad"
-          }
+          "button": "Report",
+          "decision": "report"
+        },
+        {
+          "client": "A",
+          "through_day": 3,
+          "title": "The bakery again",
+          "text": [
+            "The flour mill, £1,000 a day, as on day 1."
+          ],
+          "button": "Close",
+          "decision": "close"
+        },
+        {
+          "client": "B",
+          "through_day": 3,
+          "title": "The rent is due",
+          "text": [
+            "Rent, and a loaf from the bakery."
+          ],
+          "button": "Close",
+          "decision": "close"
+        },
+        {
+          "client": "D",
+          "through_day": 3,
+          "title": "A school trip",
+          "text": [
+            "The school paid, and it went straight on to the tour operator."
+          ],
+          "button": "Close",
+          "decision": "close"
         }
       ]
     }

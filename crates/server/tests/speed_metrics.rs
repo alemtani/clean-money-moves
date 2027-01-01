@@ -1,13 +1,8 @@
-//! `GET /metrics`: how many requests each endpoint gets, how they end and how long they take, and
-//! how long a score takes after its game.
+//! `GET /metrics`: how many requests each endpoint gets, how they end and how long they take.
 
 mod common;
 
-use std::time::Duration;
-
-use common::actions::{act, file_sar, key};
 use common::google::{Answer, GoogleStub, REDIRECT, VERIFIER};
-use common::jev::JevStub;
 use common::{Options, TestServer};
 use serde_json::json;
 
@@ -23,44 +18,6 @@ async fn value(s: &TestServer, series: &str) -> Option<f64> {
 async fn requests(s: &TestServer, method: &str, route: &str, status: u16) -> Option<f64> {
     let labels = format!("{{method=\"{method}\",route=\"{route}\",status=\"{status}\"}}");
     value(s, &format!("api_request_seconds_count{labels}")).await
-}
-
-/// (Rounds that got every credit, rounds that failed).
-async fn rounds(s: &TestServer) -> (f64, f64) {
-    let count = async |result| {
-        let series = format!("grading_rounds_total{{result=\"{result}\"}}");
-        value(s, &series).await.unwrap()
-    };
-    (count("ready").await, count("failed").await)
-}
-
-/// (How many scores came in, the seconds they took in all).
-async fn scores(s: &TestServer) -> (f64, f64) {
-    (
-        value(s, "score_wait_seconds_count").await.unwrap(),
-        value(s, "score_wait_seconds_sum").await.unwrap(),
-    )
-}
-
-/// A game that has just ended with E reported, which Jev has to grade.
-async fn just_ended(jev: &JevStub) -> TestServer {
-    let s = TestServer::start_with(Options::with_jev(jev.url())).await;
-    let token = s.player_with_seeded_game(&[]).await;
-    let sar = file_sar("E", "strangers pay in once");
-    let response = act(&s, &token, "g-1", "\"v0\"", &key(1), &sar).await;
-    assert_eq!(response.status(), 200);
-    s
-}
-
-/// Wait until `n` scores are in.
-async fn wait_for_scores(s: &TestServer, n: f64) {
-    for _ in 0..200 {
-        if scores(s).await.0 >= n {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    panic!("the score never came in");
 }
 
 #[tokio::test]
@@ -122,69 +79,4 @@ async fn a_slow_request_is_measured_in_seconds() {
     let labels = r#"{method="POST",route="/api/v1/sessions",status="503"}"#;
     let seconds = value(&s, &format!("api_request_seconds_sum{labels}")).await;
     assert!((0.5..5.0).contains(&seconds.unwrap()), "{seconds:?}");
-}
-
-#[tokio::test]
-async fn before_any_game_ends_the_scoring_counts_are_there_and_0() {
-    let s = TestServer::start().await;
-    assert_eq!(rounds(&s).await, (0.0, 0.0));
-    assert_eq!(scores(&s).await, (0.0, 0.0));
-}
-
-#[tokio::test]
-async fn a_score_is_timed_from_the_end_of_its_game() {
-    let jev = JevStub::start().await;
-    jev.hold();
-    let s = just_ended(&jev).await;
-    jev.wait_for(1).await;
-    assert_eq!(scores(&s).await, (0.0, 0.0));
-    s.clock().advance(1_500);
-    jev.release();
-    wait_for_scores(&s, 1.0).await;
-    assert_eq!(scores(&s).await, (1.0, 1.5));
-    assert_eq!(rounds(&s).await, (1.0, 0.0));
-    // The target (DESIGN.md §3) is 2 s, so that's one of the buckets.
-    let within = async |le| value(&s, &format!("score_wait_seconds_bucket{{le=\"{le}\"}}")).await;
-    assert_eq!(
-        (within("1").await, within("2").await),
-        (Some(0.0), Some(1.0))
-    );
-}
-
-/// The first round fails, and the sweeper grades it again 10 s later.
-#[tokio::test]
-async fn a_score_that_needed_a_second_round_took_the_whole_wait() {
-    let jev = JevStub::start().await;
-    jev.fail(true);
-    let s = just_ended(&jev).await;
-    jev.wait_for(1).await;
-    assert_eq!(rounds(&s).await, (0.0, 1.0));
-    assert_eq!(scores(&s).await, (0.0, 0.0));
-    jev.fail(false);
-    s.clock().advance(10_000);
-    wait_for_scores(&s, 1.0).await;
-    assert_eq!(scores(&s).await, (1.0, 10.0));
-    assert_eq!(rounds(&s).await, (1.0, 1.0));
-}
-
-/// The first round is still waiting when its lease runs out (twice the 5 s timeout), so the sweeper
-/// starts another. Both get their credits, and only the second one's score is stored.
-#[tokio::test]
-async fn a_round_that_was_taken_over_times_no_score() {
-    let jev = JevStub::start().await;
-    jev.hold();
-    let s = just_ended(&jev).await;
-    jev.wait_for(1).await;
-    s.clock().advance(10_000);
-    jev.wait_for(2).await;
-    jev.release();
-    for _ in 0..200 {
-        if rounds(&s).await.0 >= 2.0 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    assert_eq!(rounds(&s).await, (2.0, 0.0));
-    wait_for_scores(&s, 1.0).await;
-    assert_eq!(scores(&s).await, (1.0, 10.0));
 }

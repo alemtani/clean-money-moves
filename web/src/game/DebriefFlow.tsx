@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { DebriefView } from "../api/generated/DebriefView";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import { GraphCard, PHONE, useMedia } from "../graph/GraphCard";
 import { FULL, TOUCH } from "../graph/layout";
 import { type GraphSelection, LayeredGraph } from "../graph/LayeredGraph";
@@ -8,7 +8,7 @@ import { debriefFlow, flowAt } from "./debriefFlow";
 
 /** How the laundered money moved, hidden hops included (PRD §3.6), with a step-through of the
  * hops in time order and a card with the details of the hop selected. */
-export function DebriefFlow({ view, debrief }: { view: GameView; debrief: DebriefView }) {
+export function DebriefFlow({ view, debrief }: { view: PageView; debrief: DebriefView }) {
   const phone = useMedia(PHONE);
   const [at, setAt] = useState(0);
   const [selected, setSelected] = useState<GraphSelection>(null);

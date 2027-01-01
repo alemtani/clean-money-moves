@@ -1,88 +1,48 @@
 import { type ReactNode, useState } from "react";
-import { CaseLine } from "./CaseLine";
-import type { ClientId } from "../api/generated/ClientId";
-import type { ClientView } from "../api/generated/ClientView";
 import type { GameView } from "../api/generated/GameView";
-import { capitalise } from "../format";
-import { Term } from "../Term";
+import type { QueuedClient } from "../api/generated/QueuedClient";
+import { CaseLine } from "./CaseLine";
 import { ClientPage } from "./ClientPage";
-import { ClientTabs } from "./ClientTabs";
-import { ResolvedList } from "./ResolvedList";
-import { SarBanner } from "./SarBanner";
 import { DayWindowControl } from "./DayWindowControl";
-import { type DayWindow, through } from "./window";
 
-/** The case header, the day, the actions, the morning banner, the resolved clients, the open
- * clients' tabs. `decision` gives an open client's decision for the day, under its card; `marks`
- * label the tabs with one. `open` is the open tab; none, or one the view doesn't have, is the
- * first. `day` holds the day window on one day, for guided practice; the player moves it otherwise. */
+/** The client in front of the player: the day on top, what was decided on them before, and their
+ * page, on any day so far. `day` holds it on one day, for guided practice; the player moves it
+ * otherwise. `line` is the day on top, and `footer` goes under the client. */
 export function DayView({
   view,
-  actions,
-  decision,
-  marks,
-  open,
-  onOpen,
+  today,
+  front,
+  line,
+  footer,
   day,
 }: {
   view: GameView;
-  actions: ReactNode;
-  decision: (client: ClientView) => ReactNode;
-  marks: Partial<Record<ClientId, string>>;
-  open: ClientId | undefined;
-  onOpen: (client: ClientId) => void;
+  today: number;
+  front: QueuedClient;
+  line: ReactNode;
+  footer?: ReactNode;
   day?: number;
 }) {
-  const { status } = view;
-  const client = view.clients.find((c) => c.id === open) ?? view.clients[0];
-  // The day window is view state: it moves what the panel shows, not the game.
-  const [win, setWin] = useState<DayWindow | null>(null);
-  const today = view.facts.days.length;
-  const n = day ?? through(win, today);
-  const moveTo = (day: number) => setWin({ through: day, setOn: today });
+  // The day window is view state: it moves what the page shows, not the game.
+  const [chosen, setChosen] = useState(today);
+  const through = day ?? chosen;
   return (
-    <main>
-      <CaseLine
-        header={view.case}
-        startDay={status.state === "playing" && view.version === 0 ? status.day : null}
-        backToPractice={view.guide === null}
+    <main className="with-dock">
+      <CaseLine header={view.case} backToPractice={view.guide === null} />
+      {line}
+      {front.past.map((line) => (
+        <p key={line} className="past">
+          {line}
+        </p>
+      ))}
+      <DayWindowControl
+        days={front.facts.days}
+        through={through}
+        today={today}
+        onChange={setChosen}
       />
-      {status.state === "playing" && (
-        <div className="inline-row">
-          <h2>
-            Day {status.day} · {capitalise(status.weekday)}
-          </h2>
-          <Term
-            word="SAR"
-            text={status.sars_left === 1 ? "1 report left" : `${status.sars_left} reports left`}
-          />
-        </div>
-      )}
-      {actions}
-      <SarBanner view={view} />
-      <ResolvedList view={view} />
-      {client && (
-        <>
-          <DayWindowControl days={view.facts.days} through={n} today={today} onChange={moveTo} />
-          <ClientTabs clients={view.clients} marks={marks} open={client.id} onOpen={onOpen} />
-          <div role="tabpanel" id="client-panel" aria-labelledby={`tab-${client.id}`}>
-            <ClientPage
-              view={view}
-              client={client}
-              through={n}
-              actions={decision(client)}
-            />
-          </div>
-        </>
-      )}
+      <ClientPage view={{ ...front, case: view.case }} client={front.client} through={through} />
+      {footer}
     </main>
-  );
-}
-
-export function EndDayButton({ onEndDay, disabled }: { onEndDay: () => void; disabled: boolean }) {
-  return (
-    <button onClick={onEndDay} disabled={disabled}>
-      End day
-    </button>
   );
 }

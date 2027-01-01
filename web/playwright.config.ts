@@ -4,12 +4,9 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { testerEmails } from "./e2e/accounts";
 
-// The real Rust server on the fixture with a fresh SQLite file, behind the Vite dev server's
-// proxy (DECISIONS.md, track C). The reasons
-// are graded by a stub of the Decisions API (e2e/jev-stub.mjs), never the real Jev, and players sign in
-// with a stub of Google (e2e/google-stub.mjs).
+// The real Rust server on the fixture with a fresh SQLite file, behind the proxy of Vite's
+// preview of the built app (DECISIONS.md, track C). Players sign in with a stub of Google (e2e/google-stub.mjs).
 const apiPort = "8787";
-const jevPort = "8788";
 const googlePort = "8789";
 const webPort = "5173";
 const temp = mkdtempSync(join(tmpdir(), "ftml-e2e-"));
@@ -46,8 +43,6 @@ const server = (port: string, scenarios: string, database: string) => ({
     DATABASE_PATH: join(temp, database),
     PORT: port,
     TESTER_EMAILS: testerEmails,
-    JEV_URL: `http://127.0.0.1:${jevPort}/decisions`,
-    OPENROUTER_API_KEY: "e2e-stub",
     GOOGLE_CLIENT_ID: "e2e-app",
     GOOGLE_CLIENT_SECRET: "e2e-secret",
     GOOGLE_TOKEN_URL: `http://127.0.0.1:${googlePort}/token`,
@@ -58,9 +53,13 @@ const server = (port: string, scenarios: string, database: string) => ({
   reuseExistingServer: false,
 });
 
-/** The app on the server at `apiPort`. */
+/** The built app, as it ships, on the server at `apiPort`. The dev server's StrictMode runs effects
+ * twice, which can hide one that runs in the wrong order. */
 const app = (port: string, apiPort: string) => ({
-  command: `npx vite --port ${port} --strictPort`,
+  command: [
+    `npx vite build --outDir ${join(temp, port)} --emptyOutDir`,
+    `npx vite preview --outDir ${join(temp, port)} --port ${port} --strictPort`,
+  ].join(" && "),
   env: {
     API_PORT: apiPort,
     VITE_GOOGLE_CLIENT_ID: "e2e-app",
@@ -84,12 +83,6 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"], deviceScaleFactor: 2 } },
   ],
   webServer: [
-    {
-      command: "node e2e/jev-stub.mjs",
-      env: { JEV_STUB_PORT: jevPort },
-      url: `http://127.0.0.1:${jevPort}`,
-      reuseExistingServer: false,
-    },
     {
       command: "node e2e/google-stub.mjs",
       env: { GOOGLE_STUB_PORT: googlePort },

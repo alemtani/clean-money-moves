@@ -1,5 +1,4 @@
 import type { OtherClient } from "../api/generated/OtherClient";
-import type { PlayerMove } from "../api/generated/PlayerMove";
 import type { Trail as TrailView } from "../api/generated/Trail";
 import type { TrailDay } from "../api/generated/TrailDay";
 
@@ -45,21 +44,26 @@ function Day({ day }: { day: TrailDay }) {
           <p className="reason">A strong reason: {day.report_here.strong_reason}</p>
         </>
       )}
-      {day.you !== null && <You move={day.you} />}
+      {day.you !== null && <p className="you">{day.you}</p>}
     </li>
   );
 }
 
-/** The innocent clients: what the player did about each, then the right reason. */
+/** The innocent clients the player decided on: what they did about each, then the right reason. */
 export function OtherClients({ clients }: { clients: OtherClient[] }) {
+  if (clients.length === 0) return null;
   return (
     <section aria-labelledby="others" className="others">
-      <h3 id="others">The other four</h3>
+      <h3 id="others">The other clients</h3>
       <ul className="plain" aria-labelledby="others">
         {clients.map((c) => (
           <li key={c.client}>
             <h4>{c.name}</h4>
-            <You move={c.you} />
+            {c.you.map((line) => (
+              <p key={line} className="you">
+                {line}
+              </p>
+            ))}
             <p>
               <strong>The right reason:</strong> {c.right_reason}
             </p>
@@ -67,14 +71,5 @@ export function OtherClients({ clients }: { clients: OtherClient[] }) {
         ))}
       </ul>
     </section>
-  );
-}
-
-function You({ move }: { move: PlayerMove }) {
-  return (
-    <>
-      <p className="you">{move.line}</p>
-      {move.reason !== null && <p className="reason">“{move.reason}”</p>}
-    </>
   );
 }

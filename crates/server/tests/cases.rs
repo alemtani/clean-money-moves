@@ -3,9 +3,7 @@
 
 mod common;
 
-use std::time::Duration;
-
-use common::jev::JevStub;
+use common::actions::{close, day_kept, days_kept, end_day, give_up, play, report};
 use common::{FIXTURE, Options, SeedGame, TestServer, fixture_with, seq_uuid};
 use serde_json::{Value, json};
 
@@ -28,7 +26,7 @@ async fn case_list(s: &TestServer, token: &str) -> Value {
 }
 
 /// Make `actions` the player's only game, `g-1` on the fixture.
-fn replace_game(s: &TestServer, player: &str, actions: &[&str]) {
+fn replace_game(s: &TestServer, player: &str, actions: &[Value]) {
     s.db().execute("DELETE FROM actions", []).unwrap();
     s.db().execute("DELETE FROM games", []).unwrap();
     s.seed_game(&SeedGame::on_fixture("g-1", player, actions));
@@ -65,8 +63,8 @@ async fn a_game_in_play_shows_as_playing_with_its_id() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
     let player = seq_uuid(1);
-    for actions in [&[][..], &[r#"{"type":"end_day","decisions":[]}"#][..]] {
-        replace_game(&s, &player, actions);
+    for actions in [vec![], vec![day_kept()]] {
+        replace_game(&s, &player, &actions);
         assert_eq!(
             case_list(&s, &token).await,
             json!({ "cases": [fixture_case("playing", Some("g-1"))] }),
@@ -80,12 +78,10 @@ async fn an_ended_game_shows_as_ended() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
     let player = seq_uuid(1);
-    // EXPECTED.md, state machine: give up ends the game at once; three end days take the
-    // fixture (k = 4) past its last day, day 3, so the money is gone.
-    let give_up: &[&str] = &[r#"{"type":"give_up"}"#];
-    let end_days: &[&str] = &[r#"{"type":"end_day","decisions":[]}"#; 3];
-    for actions in [give_up, end_days] {
-        replace_game(&s, &player, actions);
+    // EXPECTED.md: giving up ends the game, and everyone kept to the end of day 4 lets the
+    // money go.
+    for actions in [vec![give_up()], days_kept(4)] {
+        replace_game(&s, &player, &actions);
         assert_eq!(
             case_list(&s, &token).await,
             json!({ "cases": [fixture_case("ended", Some("g-1"))] }),
@@ -94,73 +90,21 @@ async fn an_ended_game_shows_as_ended() {
     }
 }
 
-/// Reports E, the launderer, on day 2.
-const SAR_E: &str = r#"{"type":"end_day","decisions":[{"client":"E","decision":"sar","reason":"strangers pay in once"}]}"#;
-
-/// A server grading through `jev`, and the token of a player whose game `g-1` ended with `action`
-/// and has its grading started, by opening its debrief.
-async fn grading_game(jev: &JevStub, action: &str) -> (TestServer, String) {
-    let s = TestServer::start_with(Options::with_jev(jev.url())).await;
-    let token = s.player_with_seeded_game(&[action]).await;
-    let debrief = s.get_as("/api/v1/games/g-1/debrief", &token);
-    assert_eq!(debrief.send().await.unwrap().status(), 200);
-    (s, token)
-}
-
-/// The only case's score on the list.
+/// The only case's score on the list, `null` if it has none.
 async fn listed_score(s: &TestServer, token: &str) -> Value {
     case_list(s, token).await["cases"][0]["score"].clone()
 }
 
-/// The only case's score, once the list no longer says it's being graded.
-async fn settled_score(s: &TestServer, token: &str) -> Value {
-    for _ in 0..200 {
-        let score = listed_score(s, token).await;
-        if score["text"] != "Grading your reasons…" {
-            return score;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    panic!("the list still says the reasons are being graded");
-}
-
+/// EXPECTED.md, "Scoring": A, D and B closed and E reported on day 1 is 799.
 #[tokio::test]
-async fn a_score_that_needed_no_grading_is_listed_and_final() {
-    let jev = JevStub::start().await;
-    let (s, token) = grading_game(&jev, r#"{"type":"give_up"}"#).await;
-    // Gave up on day 2: A–D open, 12. ⌊99 × 12 ÷ 30⌋ = 39.
-    assert_eq!(
-        listed_score(&s, &token).await,
-        json!({ "text": "Score: 39", "check_again_ms": null })
-    );
-}
-
-#[tokio::test]
-async fn a_score_being_graded_is_checked_every_second_until_its_in() {
-    let jev = JevStub::start().await;
-    jev.hold();
-    let (s, token) = grading_game(&jev, SAR_E).await;
-    assert_eq!(
-        listed_score(&s, &token).await,
-        json!({ "text": "Grading your reasons…", "check_again_ms": 1000 })
-    );
-    jev.release();
-    // Caught on day 2: 500 + ⌊99 × 18 ÷ 30⌋ = 559.
-    assert_eq!(
-        settled_score(&s, &token).await,
-        json!({ "text": "Score: 559", "check_again_ms": null })
-    );
-}
-
-#[tokio::test]
-async fn a_score_whose_grading_failed_is_checked_every_30_seconds() {
-    let jev = JevStub::start().await;
-    jev.fail(true);
-    let (s, token) = grading_game(&jev, SAR_E).await;
-    assert_eq!(
-        settled_score(&s, &token).await,
-        json!({ "text": "Your score isn't ready yet", "check_again_ms": 30000 })
-    );
+async fn an_ended_games_score_is_listed_and_no_score_before() {
+    let s = TestServer::start().await;
+    let token = s.player_with_seeded_game(&[]).await;
+    let steps = [end_day(&[close("A"), close("D"), close("B"), report("E")])];
+    assert_eq!(listed_score(&s, &token).await, Value::Null);
+    let caught = play(&s, &token, "g-1", &steps).await;
+    assert_eq!(caught.status(), 200);
+    assert_eq!(listed_score(&s, &token).await, json!("Score: 799"));
 }
 
 #[tokio::test]
@@ -201,11 +145,7 @@ async fn a_game_on_an_older_version_still_shows_its_status() {
     ]))
     .await;
     let token = s.new_player().await;
-    s.seed_game(&SeedGame::on_fixture(
-        "g-1",
-        &seq_uuid(1),
-        &[r#"{"type":"give_up"}"#],
-    ));
+    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &[give_up()]));
     assert_eq!(
         case_list(&s, &token).await,
         json!({ "cases": [fixture_case("ended", Some("g-1"))] })
@@ -239,7 +179,7 @@ async fn a_stored_game_that_no_longer_replays_is_a_server_error() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
     // Two give-ups: the second is rejected (the game has ended), so the stored game is corrupt.
-    let actions = [r#"{"type":"give_up"}"#, r#"{"type":"give_up"}"#];
+    let actions = [give_up(), give_up()];
     s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &actions));
     let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();
     assert_eq!(response.status(), 500);
@@ -256,7 +196,7 @@ async fn a_stored_action_that_does_not_parse_is_a_server_error() {
     s.seed_game(&SeedGame::on_fixture(
         "g-1",
         &seq_uuid(1),
-        &[r#"{"type":"dance"}"#],
+        &[json!({ "type": "dance" })],
     ));
     let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();
     assert_eq!(response.status(), 500);

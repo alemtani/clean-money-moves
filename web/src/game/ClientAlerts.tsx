@@ -2,7 +2,7 @@ import { type ReactNode, useState } from "react";
 import type { AlertView } from "../api/generated/AlertView";
 import type { ClientView } from "../api/generated/ClientView";
 import type { Currency } from "../api/generated/Currency";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import {
   alertMeta,
   clientAlerts,
@@ -29,7 +29,7 @@ export function ClientAlerts({
   day,
   today,
 }: {
-  view: GameView;
+  view: PageView;
   client: ClientView;
   day: number;
   today: number;
@@ -68,7 +68,7 @@ function AlertItem({
   day,
   today,
 }: {
-  view: GameView;
+  view: PageView;
   client: ClientView;
   alert: AlertView;
   day: number;
@@ -110,7 +110,7 @@ function AlertParties({
   day,
   today,
 }: {
-  view: GameView;
+  view: PageView;
   client: ClientView;
   alert: AlertView;
   day: number;

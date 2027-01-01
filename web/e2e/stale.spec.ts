@@ -1,89 +1,80 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./player";
-import { decide, endTheDay } from "./decide";
+import {
+  A,
+  client,
+  D,
+  decide,
+  E,
+  heading,
+  keepTheRest,
+  openTheGame,
+  playTo,
+  startDay,
+} from "./turns";
 
-// P0.5: the same game in two tabs. Two pages in one context share the player's token, as two
-// tabs do. An action taken on a view the other tab has moved past is refused as stale (`412`):
-// the tab redraws as now and says its action wasn't applied. Expected values from
-// fixtures/scenarios/fixture/EXPECTED.md: C (Testmoor Athletic FC) is innocent, and the game opens
-// at the end of day 2, a Friday.
+// The same game in two tabs. Two pages in one context share the player's token and the day on the
+// device, as two tabs do. The tab that finishes the day first sends it; the other's is refused as
+// stale (`412`): it redraws as now and says its day wasn't applied. The queue is EXPECTED.md's.
 
 const shot = (page: Page, name: string, project: string) =>
-  page.screenshot({ path: `test-results/screenshots/${name}-${project}.png`, fullPage: true });
+  page.screenshot({
+    path: `test-results/screenshots/${name}-${project}.png`,
+    animations: "disabled",
+  });
 
-const heading = (page: Page) => page.getByRole("heading", { level: 2 });
-
-async function twoTabsOnDay2(context: BrowserContext): Promise<[Page, Page]> {
-  const a = await context.newPage();
-  await a.goto("/");
-  await a.getByRole("button", { name: "Start" }).click();
-  await a.getByRole("button", { name: "Start day 2" }).click();
-  await expect(heading(a)).toHaveText("Day 2 · Friday");
+async function secondTab(context: BrowserContext, a: Page): Promise<Page> {
   const b = await context.newPage();
   await b.goto(a.url());
-  await expect(heading(b)).toHaveText("Day 2 · Friday");
-  return [a, b];
+  return b;
 }
 
-async function fileSarOn(page: Page, client: string) {
-  await decide(page, client, "Report", "A hunch.");
-  await endTheDay(page);
-}
+const NOTICE = "This game moved on in another tab. What you decided here wasn't applied.";
 
-test("a SAR in one tab, then a SAR in the other: the second says it wasn't applied", async ({
-  context,
-}, info) => {
-  const [a, b] = await twoTabsOnDay2(context);
-  await fileSarOn(a, "Testmoor Athletic FC");
-  await expect(heading(a)).toHaveText("Day 3 · Saturday");
+test("a day the other tab already sent isn't applied twice", async ({ page, context }, info) => {
+  await openTheGame(page);
+  await playTo(page, 1, E);
+  const b = await secondTab(context, page);
+  await expect(client(b).getByRole("heading")).toHaveText(E);
+  await keepTheRest(page, [E]);
+  await expect(heading(page)).toHaveText("Day 2 · Friday");
 
-  await fileSarOn(b, "Test Street Bakery");
-  await expect(b.getByRole("alert")).toHaveText(
-    "This game moved on in another tab. Your End day wasn't applied.",
-  );
-  // A warning, styled apart from the morning banner it sits above.
+  await decide(b, E, "Report");
+  await expect(b.getByRole("alert")).toHaveText(NOTICE);
   await expect(b.getByRole("alert")).toHaveClass("banner warning");
-  // Redrawn as now: A's SAR, not B's, used one of the two.
-  await expect(heading(b)).toHaveText("Day 3 · Saturday");
-  await expect(b.getByText("1 report left")).toBeVisible();
-  await expect(b.getByRole("status")).toHaveText(
-    "Your SAR on Testmoor Athletic FC came back clean.",
-  );
-  await shot(b, "stale-sar", info.project.name);
+  // Redrawn as now, with both reports left.
+  await expect(heading(b)).toHaveText("Day 2 · Friday");
+  await expect(b.getByText("2 reports left")).toBeVisible();
+  await shot(b, "stale-day", info.project.name);
 
-  // The next action from B is on the current view: it applies, and the notice goes.
-  await fileSarOn(b, "Fixture School of Motoring");
-  await expect(heading(b)).toHaveText("You caught the launderer");
+  // The notice goes once the player goes on.
+  await startDay(b, 2);
+  await expect(client(b).getByRole("heading")).toHaveText(A);
   await expect(b.getByRole("alert")).toHaveCount(0);
 });
 
-test("End day in one tab, then End day in the other: the second says it wasn't applied", async ({
-  context,
-}) => {
-  const [a, b] = await twoTabsOnDay2(context);
-  await a.getByRole("button", { name: "End day" }).click();
-  await expect(heading(a)).toHaveText("Day 3 · Saturday");
-
-  await b.getByRole("button", { name: "End day" }).click();
-  await expect(b.getByRole("alert")).toHaveText(
-    "This game moved on in another tab. Your End day wasn't applied.",
-  );
-  // One day passed, not two.
-  await expect(heading(b)).toHaveText("Day 3 · Saturday");
+test("a day the other tab started goes on from where it got to", async ({ page, context }) => {
+  await openTheGame(page);
+  const b = await secondTab(context, page);
+  await expect(heading(b)).toHaveText("Day 1 · Thursday");
+  await startDay(page, 1);
+  await decide(page, A, "Close");
+  await startDay(b, 1);
+  await expect(client(b).getByRole("heading")).toHaveText(D);
 });
 
-test("a SAR that ends the game in one tab, then End day in the other: the verdict says so", async ({
+test("a report that ends the game in one tab: the other's verdict says so", async ({
+  page,
   context,
 }, info) => {
-  const [a, b] = await twoTabsOnDay2(context);
-  await fileSarOn(a, "Fixture School of Motoring");
-  await expect(heading(a)).toHaveText("You caught the launderer");
+  await openTheGame(page);
+  await playTo(page, 1, E);
+  const b = await secondTab(context, page);
+  await decide(page, E, "Report");
+  await expect(heading(page)).toHaveText("You caught the launderer");
 
-  await b.getByRole("button", { name: "End day" }).click();
+  await decide(b, E, "Close");
   await expect(heading(b)).toHaveText("You caught the launderer");
-  await expect(b.getByRole("alert")).toHaveText(
-    "This game moved on in another tab. Your End day wasn't applied.",
-  );
-  await expect(b.getByRole("alert")).toHaveClass("banner warning");
+  await expect(b.getByRole("alert")).toHaveText(NOTICE);
   await shot(b, "stale-verdict", info.project.name);
 });

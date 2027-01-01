@@ -9,12 +9,12 @@
         "D": "Test Travel",
         "E": "Fixture School of Motoring"
       },
-      "instructions": "One of these five clients is laundering money. Which one?",
+      "instructions": "One of these clients is laundering money. Which one?",
       "type": "choice"
     }
   },
   "state": {
-    "briefing": "Word is that one of your five clients is moving money for a syndicate. Find them before the money's gone.",
+    "briefing": "Word is that one of your clients is moving money for a syndicate. Find them before the money's gone.",
     "clients": [
       {
         "category": "bakery",

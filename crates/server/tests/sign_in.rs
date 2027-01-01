@@ -456,3 +456,21 @@ async fn a_storage_failure_reading_the_session_stops_the_sign_in() {
     assert_eq!(response.status(), 500);
     assert_eq!(count(&s, "accounts"), 0);
 }
+
+/// `RAISE(IGNORE)` skips the insert, as a taken alias does.
+#[tokio::test]
+async fn a_sign_in_that_finds_no_free_alias_stores_nothing() {
+    let (s, google) = server().await;
+    google.on("ada", Answer::Claims(claims(ADA, "ada@example.com")));
+    s.db()
+        .execute_batch(
+            "CREATE TRIGGER all_taken BEFORE INSERT ON accounts
+             BEGIN SELECT RAISE(IGNORE); END;",
+        )
+        .unwrap();
+    let response = send_code(&s, None, "ada").await;
+    assert_eq!(response.status(), 500);
+    for table in ["players", "accounts", "sessions"] {
+        assert_eq!(count(&s, table), 0, "{table}");
+    }
+}

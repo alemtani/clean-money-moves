@@ -17,13 +17,12 @@ export function useLit(): (part: string) => Lit {
 export const isLit = (lit: Lit) => lit["data-lit"] !== undefined;
 
 /** The parts a step lights, in its order. A counterparty lit with an alert is the row in the alert's
- * own list. A step that decides lights the decision last. */
+ * own list. */
 export function litParts(step: GuideStep): string[] {
   const alerted = step.light.some((light) => light.part === "alert");
-  const parts = step.light.map((light) =>
+  return step.light.map((light) =>
     alerted && light.part === "counterparty" ? `counted:${light.name}` : partName(light),
   );
-  return step.decision === null ? parts : [...parts, "decision"];
 }
 
 function partName(light: Light): string {

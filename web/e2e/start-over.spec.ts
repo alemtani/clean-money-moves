@@ -1,9 +1,10 @@
 import type { Page } from "@playwright/test";
 import { signInAs, tester } from "./accounts";
 import { expect, test } from "./player";
+import { A, client, D, openAt, startDay } from "./turns";
 
 // Starting a ranked case over, which only a tester may (DESIGN.md §6.3). The fixture's one case is
-// "Five on Fixture Street"; it opens on day 2, a Friday. Practice's is in practice.spec.ts.
+// "Five on Fixture Street";  Practice's is in practice.spec.ts.
 
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({
@@ -18,10 +19,7 @@ async function startAndLeave(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
   await expect(startOver(page)).toHaveCount(0);
-  await page.getByRole("button", { name: "Start", exact: true }).click();
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  await page.getByRole("button", { name: "End day" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
+  await openAt(page, 1, D);
   await page.getByRole("link", { name: "Your cases" }).click();
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
 }
@@ -32,7 +30,7 @@ test("a signed-in player can't start a ranked case over", async ({ page }, info)
   await shot(page, "ranked-signed-in", info.project.name);
 });
 
-test("a tester's start over asks first, then opens a new game on day 2", async ({ page }, info) => {
+test("a tester's start over asks first, then opens a new game", async ({ page }, info) => {
   await signInAs(page.context(), tester("over", info));
   await startAndLeave(page);
   await shot(page, "ranked-tester", info.project.name);
@@ -41,8 +39,9 @@ test("a tester's start over asks first, then opens a new game on day 2", async (
   await shot(page, "start-over-confirm", info.project.name);
   await page.getByRole("button", { name: "Delete and start over" }).click();
 
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
+  await page.getByRole("dialog", { name: "Briefing" }).getByRole("button", { name: "Start" }).click();
+  await startDay(page, 1);
+  await expect(client(page).getByRole("heading")).toHaveText(A);
 });
 
 test("cancel keeps the game", async ({ page }, info) => {
@@ -52,7 +51,7 @@ test("cancel keeps the game", async ({ page }, info) => {
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText("Start over? This game will be deleted.")).toHaveCount(0);
   await page.getByRole("button", { name: "Resume" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
+  await expect(client(page).getByRole("heading")).toHaveText(D);
 });
 
 test("a start over that can't reach the server keeps the game and says so", async ({
@@ -66,5 +65,5 @@ test("a start over that can't reach the server keeps the game and says so", asyn
   await expect(page.getByRole("alert")).toContainText("Couldn't start over");
   await page.unroute("**/api/v1/games/*");
   await page.getByRole("button", { name: "Resume" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
+  await expect(client(page).getByRole("heading")).toHaveText(D);
 });

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./player";
+import { C, D, E, openAt } from "./turns";
 
 // Who a client dealt with, a row per counterparty, and every payment with its filters. Every
 // expected value is worked out by hand from fixtures/scenarios/fixture/v1.json and EXPECTED.md
@@ -13,24 +14,14 @@ const shot = (page: Page, name: string, project: string) =>
   });
 
 const table = (page: Page) => page.getByRole("table", { name: "Transactions" });
-const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 const open = (page: Page, section: string) => page.getByRole("button", { name: section }).click();
 const filter = (page: Page, name: string) => page.getByRole("combobox", { name });
 const parties = (page: Page) => page.getByRole("region", { name: /^Who moved money/ });
 // The rows on show: the ones folded under "quiet" are hidden until it's opened.
 const party = (page: Page) => parties(page).locator(".party:visible");
 
-async function playToDay3(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  await page.getByRole("button", { name: "End day" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
-}
-
 test("a client's day is a row per counterparty, the latest first", async ({ page }, info) => {
-  await playToDay3(page);
-  await tab(page, "Fixture School of Motoring").click();
+  await openAt(page, 3, E);
   // EXPECTED.md, daily totals for E: day 3 in £50 (t25), out £1,760 (t22); t21 is internal.
   await expect(parties(page)).toContainText("Who moved money today");
   await expect(parties(page)).toContainText("£50 in, £1.76k out.");
@@ -65,8 +56,7 @@ test("a client's day is a row per counterparty, the latest first", async ({ page
 });
 
 test("looking back a day shows who was new then", async ({ page }, info) => {
-  await playToDay3(page);
-  await tab(page, "Fixture School of Motoring").click();
+  await openAt(page, 3, E);
   await page.getByRole("button", { name: "Day 2", exact: true }).click();
   // Day 2: LessonBook again, and s2 and s3 for the first time (EXPECTED.md, first appearances).
   await expect(parties(page)).toContainText("Who moved money on day 2");
@@ -77,8 +67,11 @@ test("looking back a day shows who was new then", async ({ page }, info) => {
   );
   await shot(page, "parties-day-2", info.project.name);
 
-  // C had no payments on day 1.
-  await tab(page, "Testmoor Athletic FC").click();
+});
+
+test("a day with no payments says so", async ({ page }) => {
+  // C had none on day 1.
+  await openAt(page, 2, C);
   await page.getByRole("button", { name: "Day 1", exact: true }).click();
   await expect(parties(page)).toContainText("Nobody. No payments.");
 });
@@ -89,14 +82,14 @@ test("a busy day folds past eight rows", async ({ page }) => {
   await page.route(/\/api\/v1\/games\/[^/]+(\/actions)?$/, async (route) => {
     const response = await route.fetch();
     const view = await response.json();
-    const t27 = view.transactions?.find((t: { id: string }) => t.id === "t27");
+    const d = view.queue?.find((q: { client: { id: string } }) => q.client.id === "D");
+    const t27 = d?.transactions.find((t: { id: string }) => t.id === "t27");
     for (let i = 0; t27 && i < 10; i++) {
-      view.transactions.push({ ...t27, id: `more${i}`, from: `acc_more${i}`, minute: 1100 + i });
+      d.transactions.push({ ...t27, id: `more${i}`, from: `acc_more${i}`, minute: 1100 + i });
     }
     await route.fulfill({ response, json: view });
   });
-  await playToDay3(page);
-  await tab(page, "Test Travel").click();
+  await openAt(page, 3, D);
   // D's own day 3: the tour operator, the school and the card company, with the ten.
   await expect(party(page)).toHaveCount(8);
   await parties(page).getByRole("button", { name: "5 more today" }).click();
@@ -104,8 +97,7 @@ test("a busy day folds past eight rows", async ({ page }) => {
 });
 
 test("filters narrow every payment, which keeps every column", async ({ page }, info) => {
-  await playToDay3(page);
-  await tab(page, "Fixture School of Motoring").click();
+  await openAt(page, 3, E);
   await open(page, "Every payment");
   const raw = table(page).locator("tbody tr");
   await expect(raw).toHaveCount(8);
@@ -128,11 +120,6 @@ test("filters narrow every payment, which keeps every column", async ({ page }, 
       "Credit cardLESSONBOOK",
   );
   await shot(page, "raw", info.project.name);
-
-  // The section stays open across tabs; the filters start afresh.
-  await tab(page, "Test Street Bakery").click();
-  await expect(filter(page, "Counterparty")).toHaveValue("");
-  await expect(raw).toHaveCount(7);
 });
 
 // The raw feed sorts by any column (PRD §3.3); a second tap reverses it. E through day 3: t21
@@ -140,8 +127,7 @@ test("filters narrow every payment, which keeps every column", async ({ page }, 
 // (LESSONS X10), t05 £900 (BLOCK BOOKING), t16 £700 (INTENSIVE COURSE), and t25,
 // t14, t04 £50 each (LESSONBOOK), ties in latest-first order.
 test("the raw feed sorts by a column, and back the other way", async ({ page }, info) => {
-  await playToDay3(page);
-  await tab(page, "Fixture School of Motoring").click();
+  await openAt(page, 3, E);
   await open(page, "Every payment");
   const references = table(page).locator("tbody td:nth-child(8)");
   const header = (name: string) => table(page).getByRole("columnheader", { name });
@@ -183,8 +169,7 @@ test("the raw feed sorts by a column, and back the other way", async ({ page }, 
 // The raw feed fits its panel without scrolling sideways: every amount, paid and received, and
 // every sort heading lies inside the scroller's visible box, on a phone and on a desktop.
 test("the raw feed fits its panel, sort headings included", async ({ page }, info) => {
-  await playToDay3(page);
-  await tab(page, "Fixture School of Motoring").click();
+  await openAt(page, 3, E);
   await open(page, "Every payment");
   const scroller = page.locator(".feed .table-scroll");
   const box = (await scroller.boundingBox())!;

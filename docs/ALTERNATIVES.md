@@ -12,9 +12,11 @@ Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not
 
 ## Senior analyst game (design)
 
-- **A queue seen one client at a time → five clients in tabs, decided together at the end of the day.** Pros: clients can be compared side by side, and a decision can change until the day ends. Cons: the player keeps every client and all their alerts in mind at once, which playtests found tiring rather than fun, and a fixed five allows elimination.
+- **A queue seen one client at a time → five clients in tabs, with every decision open until the day ends.** Pros: clients can be compared side by side, and a decision can change until the day ends. Cons: the player keeps every client and all their alerts in mind at once, which playtests found tiring rather than fun, and a fixed five allows elimination.
 - **A close brings the client back on a new alert → a close is final.** Pros: simpler, and a closed client asks for nothing more. Cons: the last client left is the launderer, and closing the launderer before they do anything would lose the game with nothing to have seen.
 - **A clock per day → a clock per client, or none.** Pros: per client, everyone gets the same look; none, no pressure on a new player. Cons: per client, a long queue costs nothing, so there's no reason to clear false alarms quickly; none, every client can be read in full and the queue never matters.
+- **A day's decisions sent together → one request per decision.** Pros: each result shows at once, a right report ends the game on the spot, and a game picks up mid-day on another device. Cons: the player waits for the server between clients, a report can hide whoever was behind it in the queue, and a dropped connection stops the day.
+- **The day timed on the player's device → timed by the server.** Pros: the time can't be faked, and a day started on one device carries on on another. Cons: a slow connection eats into the player's time, and the server would end a day on decisions it never received. Faking the time only cheats the player's own score.
 - **No written reasons → a short reason per decision, graded by Jev at the end.** Pros: explaining is part of the real job, and a lucky guess scores less. Cons: typing breaks the pace, the score waits on a model and moves little, and players dispute an AI's grade.
 - **Points as a count of alerts closed → an equal share per client.** Pros: a client with many alerts doesn't outweigh the rest. Cons: harder to explain than one point per alert, for a difference that only ranks games within a bracket.
 - **Few case rules → limits on returns, a minimum length for alerts, an innocent client who also comes back.** Pros: every case plays evenly. Cons: each one constrains real data before playing has shown a problem, and a rule is easier to add than to remove.
@@ -26,7 +28,6 @@ Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not
 
 - **A seen `Idempotency-Key` → `422` when reused with a different body.** Pros: catches a client that reuses keys by mistake. Cons: one more comparison on every retry, for a case the app never produces (one key per intent).
 - **Stored retry responses → rebuilding them by replaying actions up to their sequence number.** Pros: no stored bodies (at most about 8 × 100 KB per game). Cons: a code change could change a retry's bytes.
-- **Reason cap at the request → `Rejected::ReasonTooLong` in `game::apply` (`422`).** Pros: every rule in one place. Cons: the length isn't a game rule, and a lower cap would refuse stored actions on replay.
 - **Whole view → deltas by sequence number.** Pros: smaller responses as days accumulate. Cons: the app merges and syncs state, with missed-delta and reordering bugs, to save a few KB. Worth it only for far larger scenarios or live multiplayer; `?since_version=n` could be added then without changing the default.
 - **`rusqlite` → `sqlx`.** Pros: natively async, compile-time checked queries. Cons: those checks need a database or offline query data at build time.
 
@@ -67,10 +68,6 @@ Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not
 - **Whether a game counts is stored when it starts → worked out from the tester list when ranking.** Pros: no column. Cons: a tester's old games would enter the ranking once they leave the list.
 - **Testers are listed by email in a server secret → a flag on the account in the database.** Pros: takes effect without a deploy, survives a changed email. Cons: needs a way to edit the live database, which nothing else does.
 - **A method a path doesn't have is `404` → axum's default `405` with `Allow`.** Pros: accurate HTTP, no router setting. Cons: the only error without an `ApiError` body.
-- **Grading at game end → each decision graded as its day ends.** Pros: the score is ready the moment the game ends; calls are spread over the game. Cons: a model call during play (PRD §5), calls paid for games abandoned halfway, and only a few seconds saved.
-- **Grading at game end → on demand when the debrief opens.** Pros: no work for a debrief never opened. Cons: the player waits for grading on the screen, and a failure needs the player to come back.
-- **Grading in the server → a separate grading service.** Pros: grading load scales apart from the API. Cons: one Fly machine and one SQLite writer, so a second service adds deploys and moving parts for about five requests a game.
-- **A reason's credit in three bands (0, 0.5, 1) → Jev's probability as it comes.** Pros: finer grading of a partly right reason. Cons: run-to-run model noise of a few hundredths could rank one player above another, and a score is harder to explain.
 
 - **Session token in browser storage → an `HttpOnly` cookie.** Pros: a script injected into the page couldn't read it. Cons: needs protection against cross-site requests, and a later native app would still need the header.
 - **Our own code flow with Google → Google's sign-in button script.** Pros: less code. Cons: runs a third party's script on every page, and Google's look instead of ours.

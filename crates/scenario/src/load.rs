@@ -13,7 +13,7 @@ use crate::model::Scenario;
 /// it's loaded, so the rest of the code knows one shape. A format is dropped only when a change of
 /// game flow clears its games. Formats 1 to 6 have no live file or game left (DECISIONS.md,
 /// "Contract (M0)").
-pub const SUPPORTED_FORMAT_VERSIONS: &[u32] = &[7];
+pub const SUPPORTED_FORMAT_VERSIONS: &[u32] = &[8];
 
 #[derive(Debug, Error, PartialEq)]
 pub enum LoadError {

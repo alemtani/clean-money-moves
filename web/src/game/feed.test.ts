@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ClientView } from "../api/generated/ClientView";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { TxnView } from "../api/generated/TxnView";
 import { clientTransactions } from "./clients";
 import {
@@ -75,58 +75,63 @@ const DAILY: Record<string, [number, number][]> = {
 // fixture's other alerts are left out).
 const AL_9_DAY_3 = ["t17", "t20", "t38", "t39", "t27"];
 
-const view = {
-  clients: fixture.clients.map((c) => ({
-    id: c.id,
-    name: c.name,
-    accounts: fixture.accounts
-      .filter((a) => a.holder.client === c.id)
-      .map((a) => ({ id: a.id, number: a.number, bank_name: bank(a.bank) })),
-  })),
-  counterparties: fixture.accounts
-    .filter((a) => a.holder.kind === "external")
-    .map((a) => ({
-      account: a.id,
-      name: a.holder.name,
-      number: a.number,
-      bank_name: bank(a.bank),
-    })),
-  transactions: fixture.transactions
-    .filter((t) => t.day <= 3)
-    .map((t) => ({
-      ...t,
-      home_paid: t.amount_paid * rate(t.currency_paid),
-      home_received: t.amount_received * rate(t.currency_received),
-      alerts: AL_9_DAY_3.includes(t.id) ? ["al_9"] : [],
-    })),
-  facts: {
-    days: [
-      { day: 1, weekday: "thursday" },
-      { day: 2, weekday: "friday" },
-      { day: 3, weekday: "saturday" },
-    ],
-    daily: Object.entries(DAILY).map(([client, days]) => ({
-      client,
-      days: days.map(([money_in_home, money_out_home], i) => ({
-        day: i + 1,
-        money_in_home,
-        money_out_home,
+const clients = fixture.clients.map((c) => ({
+  id: c.id,
+  name: c.name,
+  accounts: fixture.accounts
+    .filter((a) => a.holder.client === c.id)
+    .map((a) => ({ id: a.id, number: a.number, bank_name: bank(a.bank) })),
+})) as unknown as ClientView[];
+const client = (id: string) => clients.find((c) => c.id === id)!;
+
+/** The view with this client in front. */
+const view = (id: string) =>
+  ({
+    client: client(id),
+    // Every other account, another client's under that client's name.
+    counterparties: fixture.accounts
+      .filter((a) => a.holder.client !== id)
+      .map((a) => ({
+        account: a.id,
+        name: a.holder.name ?? client(a.holder.client!).name,
+        number: a.number,
+        bank_name: bank(a.bank),
       })),
-    })),
-    first_seen: FIRST_SEEN.map(([client, counterparty, day]) => ({
-      client,
-      counterparty,
-      day,
-    })),
-  },
-} as unknown as GameView;
-const client = (id: string) => view.clients.find((c) => c.id === id)!;
+    transactions: fixture.transactions
+      .filter((t) => t.day <= 3)
+      .map((t) => ({
+        ...t,
+        home_paid: t.amount_paid * rate(t.currency_paid),
+        home_received: t.amount_received * rate(t.currency_received),
+        alerts: AL_9_DAY_3.includes(t.id) ? ["al_9"] : [],
+      })),
+    facts: {
+      days: [
+        { day: 1, weekday: "thursday" },
+        { day: 2, weekday: "friday" },
+        { day: 3, weekday: "saturday" },
+      ],
+      daily: Object.entries(DAILY).map(([client, days]) => ({
+        client,
+        days: days.map(([money_in_home, money_out_home], i) => ({
+          day: i + 1,
+          money_in_home,
+          money_out_home,
+        })),
+      })),
+      first_seen: FIRST_SEEN.map(([client, counterparty, day]) => ({
+        client,
+        counterparty,
+        day,
+      })),
+    },
+  }) as unknown as PageView;
 const ids = (txns: TxnView[]) => txns.map((t) => t.id);
 
 describe("filterFeed", () => {
   const filtered = (id: string, filter: Partial<FeedFilter>) =>
     ids(
-      filterFeed(client(id), clientTransactions(view, client(id)), {
+      filterFeed(client(id), clientTransactions(view(id), client(id)), {
         ...NO_FILTER,
         ...filter,
       }),
@@ -161,7 +166,7 @@ describe("filterFeed", () => {
 
 describe("filterOptions", () => {
   it("offers the client's formats, currencies and counterparties, in order of first use", () => {
-    expect(filterOptions(view, client("E"), clientTransactions(view, client("E")))).toEqual({
+    expect(filterOptions(view("E"), client("E"), clientTransactions(view("E"), client("E")))).toEqual({
       formats: ["credit_card", "ach"],
       currencies: ["GBP", "EUR"],
       counterparties: [
@@ -175,7 +180,7 @@ describe("filterOptions", () => {
   });
 
   it("names another client as a counterparty", () => {
-    const b = filterOptions(view, client("B"), clientTransactions(view, client("B")));
+    const b = filterOptions(view("B"), client("B"), clientTransactions(view("B"), client("B")));
     expect(b.counterparties.map((c) => c.name)).toEqual([
       "Testco Payroll",
       "Lettings Test Ltd",
@@ -189,12 +194,12 @@ describe("sortTxns", () => {
   // t05 Pennyworth £900 ACH d1 14:00; t15 Okonkwo-Hale £1,200 d2 15:30; t16
   // Marchetti £700 d2 16:10; t21 E to itself £1,800 d3 09:00 (received €2,000, £1,760);
   // t22 E to Rhein Fahrzeuge €2,000 d3 09:05 (£1,760).
-  const e = clientTransactions(view, client("E"));
+  const e = clientTransactions(view("E"), client("E"));
   const ids = (key: SortKey, descending: boolean) =>
-    sortTxns(view, e, { key, descending }).map((t) => t.id);
+    sortTxns(view("E"), e, { key, descending }).map((t) => t.id);
 
   it("starts latest day first, in time order within a day", () => {
-    const latest = sortTxns(view, e, LATEST_FIRST).map((t) => t.id);
+    const latest = sortTxns(view("E"), e, LATEST_FIRST).map((t) => t.id);
     expect(latest).toEqual(["t21", "t22", "t25", "t14", "t15", "t16", "t04", "t05"]);
     expect(ids("day", false)).toEqual(["t04", "t05", "t14", "t15", "t16", "t21", "t22", "t25"]);
   });
@@ -220,10 +225,10 @@ describe("sortTxns", () => {
   it("drops no transaction, whatever the column and direction", () => {
     const keys: SortKey[] = ["day", "time", "from", "to", "paid", "received"];
     keys.push("format", "reference");
-    const all = view.transactions as TxnView[];
+    const all = view("E").transactions as TxnView[];
     for (const key of keys) {
       for (const descending of [true, false]) {
-        const sorted = sortTxns(view, all, { key, descending }).map((t) => t.id);
+        const sorted = sortTxns(view("E"), all, { key, descending }).map((t) => t.id);
         expect([...sorted].sort()).toEqual(all.map((t) => t.id).sort());
       }
     }

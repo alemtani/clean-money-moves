@@ -10,6 +10,7 @@ mod lint;
 mod load;
 mod model;
 pub mod money;
+pub mod queue;
 
 pub use lint::{GuideProblem, Id, Problem, lint};
 pub use load::{LoadError, SUPPORTED_FORMAT_VERSIONS, from_json, load_file};

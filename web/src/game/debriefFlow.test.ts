@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DebriefView } from "../api/generated/DebriefView";
 import type { FlowEdge } from "../api/generated/FlowEdge";
 import type { FlowGraph } from "../api/generated/FlowGraph";
-import type { GameView } from "../api/generated/GameView";
+import type { PageView } from "./pageView";
 import type { TxnView } from "../api/generated/TxnView";
 import { edgeWidth } from "../graph/layout";
 import { debriefFlow, flowAt, hopColumns } from "./debriefFlow";
@@ -24,7 +24,6 @@ type Fixture = {
     holder: { kind: string; client?: string; name?: string };
   }[];
   case: { home_currency: string };
-  clients: { id: string; name: string }[];
   transactions: Omit<TxnView, "home_paid" | "home_received">[];
   usd_rates: Record<string, number>;
 };
@@ -86,13 +85,13 @@ const debrief = {
 
 const view = {
   case: fixture.case,
-  clients: fixture.clients.map((c) => ({
-    id: c.id,
-    name: c.name,
+  client: {
+    id: "E",
+    name: "Fixture School of Motoring",
     accounts: fixture.accounts
-      .filter((a) => a.holder.client === c.id)
+      .filter((a) => a.holder.client === "E")
       .map((a) => ({ id: a.id, number: a.number, bank_name: bank(a.bank) })),
-  })),
+  },
   counterparties: fixture.accounts
     .filter((a) => a.holder.kind === "external" && a.id !== "acc_h_u1")
     .map((a) => ({
@@ -101,7 +100,7 @@ const view = {
       number: a.number,
       bank_name: bank(a.bank),
     })),
-} as unknown as GameView;
+} as unknown as PageView;
 
 const model = debriefFlow(view, debrief);
 const edge = (step: number) => model.input.edges.find((e) => e.step === step);

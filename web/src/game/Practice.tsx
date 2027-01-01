@@ -2,101 +2,80 @@ import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "re
 import type { Decision } from "../api/generated/Decision";
 import type { GameView } from "../api/generated/GameView";
 import type { GuideStep } from "../api/generated/GuideStep";
+import type { QueuedClient } from "../api/generated/QueuedClient";
 import { DayView } from "./DayView";
-import { DecisionForm } from "./DecisionForm";
-import { batch, EDD } from "./decisions";
-import { choicesBy, openClient } from "./guide";
+import { DecisionBar } from "./DecisionBar";
 import { LitContext, litParts } from "./lit";
 
 /** What stays in reach while the page is dimmed: the lit parts, the coach, pop-ups, and the way out
  * and to help. */
-const REACHABLE = "[data-lit], .coach, dialog, .app-bar, .case-line";
+const REACHABLE = "[data-lit], .dock, dialog, .app-bar, .case-line";
 
-/** One day of guided practice (DESIGN.md §6.10), a step at a time: the day view with the step's
- * parts lit and the rest dimmed, and the coach at the bottom. The coach's button or a lit part
- * moves on; the last step ends the day with the decisions its steps made. */
+/** One client in guided practice (DESIGN.md §6.10), a step at a time: their page with the step's
+ * parts lit and the rest dimmed, and the coach at the bottom. The coach's button or a lit part moves on; the last step lights the decision it asks for. */
 export function Practice({
   view,
+  today,
+  front,
+  line,
   steps,
-  onEndDay,
-  pending,
-  problems,
+  onDecide,
 }: {
   view: GameView;
+  today: number;
+  front: QueuedClient;
+  line: ReactNode;
   steps: GuideStep[];
-  onEndDay: (decisions: Decision[]) => void;
-  pending: boolean;
-  problems: ReactNode;
+  onDecide: (decision: Decision) => void;
 }) {
   const [at, setAt] = useState(0);
-  const next = useRef<HTMLButtonElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
   const step = steps[at]!;
-  const parts = litParts(step);
-  const choices = choicesBy(steps, at);
-  const goOn = () => {
-    if (at + 1 < steps.length) setAt(at + 1);
-    else onEndDay(batch(view, choices));
-  };
+  const goOn = () => setAt(at + 1);
   useEffect(() => showParts(litParts(step)), [step]);
-  // Tab can't reach what's dimmed either: focus that lands there goes to the coach.
+  // Tab can't reach what's dimmed either: focus that lands there goes to the button to press.
   useEffect(() => {
     const guard = (e: FocusEvent) => {
-      if (e.target instanceof Element && !e.target.closest(REACHABLE)) next.current?.focus();
+      if (e.target instanceof Element && !e.target.closest(REACHABLE))
+        dock.current?.querySelector<HTMLButtonElement>("button:enabled")?.focus();
     };
     document.addEventListener("focusin", guard);
     return () => document.removeEventListener("focusin", guard);
   }, []);
-  // A lit part moves on wherever it's pressed, instead of doing what it does in a ranked case.
+  // A lit part moves on wherever it's pressed, instead of doing what it does in a ranked case. A
+  // decision is made on its own button only.
   const press = (e: MouseEvent) => {
     if (!(e.target instanceof Element) || !e.target.closest("[data-lit]")) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!pending) goOn();
+    if (step.decision === null) goOn();
   };
-  const marks = Object.fromEntries(
-    batch(view, choices).map((d) => [d.client, d.decision === "sar" ? "Report" : "Close"]),
-  );
   return (
-    <LitContext.Provider value={parts}>
+    <LitContext.Provider value={litParts(step)}>
       <div className="practice" onClickCapture={press}>
-        <DayView
-          view={view}
-          actions={null}
-          decision={(client) => (
-            <div data-lit={parts.includes("decision") ? "decision" : undefined}>
-              <DecisionForm
-                key={client.id}
-                client={client}
-                choice={choices[client.id] ?? EDD}
-                onChoice={() => undefined}
-                sarElsewhere={null}
-                filled
-              />
-            </div>
-          )}
-          marks={marks}
-          open={openClient(steps, at)}
-          onOpen={() => undefined}
-          day={step.through_day}
-        />
+        <DayView view={view} today={today} front={front} line={line} day={step.through_day} />
       </div>
       <div className="dim" />
-      <section className="coach" aria-label="Guided practice">
-        <div aria-live="polite">
-          <p className="progress">
-            Step {at + 1} of {steps.length}
-          </p>
-          <h3>{step.title}</h3>
-          {step.text.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-          {step.question !== null && <p className="question">{step.question}</p>}
-        </div>
-        {problems}
-        <button ref={next} onClick={goOn} disabled={pending}>
-          {step.button}
-        </button>
-      </section>
+      <div className="dock" ref={dock}>
+        <section className="coach" aria-label="Guided practice">
+          <div aria-live="polite">
+            {steps.length > 1 && (
+              <p className="progress">
+                Step {at + 1} of {steps.length}
+              </p>
+            )}
+            <h3>{step.title}</h3>
+            {step.text.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+            {step.question !== null && <p className="question">{step.question}</p>}
+          </div>
+          {step.decision === null && <button onClick={goOn}>{step.button}</button>}
+        </section>
+        {step.decision !== null && (
+          <DecisionBar canReport onDecide={onDecide} asks={step.decision} />
+        )}
+      </div>
     </LitContext.Provider>
   );
 }

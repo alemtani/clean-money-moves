@@ -40,27 +40,9 @@ describe("a briefing link", () => {
   });
 });
 
-describe("the open client tab", () => {
-  it("is part of the game route", () => {
-    expect(parseRoute("#/games/g_123/clients/C")).toEqual({
-      screen: "game",
-      gameId: "g_123",
-      client: "C",
-    });
-    expect(routeHash({ screen: "game", gameId: "g_123", client: "C" })).toBe(
-      "#/games/g_123/clients/C",
-    );
-  });
-
-  it("is refused anywhere but the game", () => {
-    expect(parseRoute("#/games/g_123/briefing/clients/C")).toEqual({ screen: "cases" });
-    expect(parseRoute("#/games/g_123/clients/")).toEqual({ screen: "cases" });
-  });
-});
-
 describe("startHash", () => {
   it("restores the last route when the app opens with no hash", () => {
-    expect(startHash("", "#/games/g_9/clients/B")).toBe("#/games/g_9/clients/B");
+    expect(startHash("", "#/games/g_9/debrief")).toBe("#/games/g_9/debrief");
   });
 
   it("keeps a hash the app opened with, even the case list", () => {

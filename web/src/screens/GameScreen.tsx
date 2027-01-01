@@ -1,176 +1,99 @@
+import { Fragment, useLayoutEffect } from "react";
 import { api } from "../api";
-import type { ClientId } from "../api/generated/ClientId";
-import type { ClientView } from "../api/generated/ClientView";
 import type { GameId } from "../api/generated/GameId";
 import type { GameView } from "../api/generated/GameView";
-import { DayView, EndDayButton } from "../game/DayView";
+import { reportedToday } from "../game/day";
+import { DayLine } from "../game/DayLine";
+import { DaySending } from "../game/DaySending";
+import { DayStart } from "../game/DayStart";
+import { DayView } from "../game/DayView";
+import { DecisionBar } from "../game/DecisionBar";
 import { GiveUp } from "../game/GiveUp";
-import { useEffect, useState } from "react";
-import { DecisionForm } from "../game/DecisionForm";
 import { Practice } from "../game/Practice";
+import { Problems } from "../game/Problems";
 import { Verdict } from "../game/Verdict";
-import { clientName, staleNotice } from "../game/clients";
-import {
-  batch,
-  closesEveryone,
-  type Choice,
-  type Choices,
-  EDD,
-  missingReasons,
-  sarToday,
-} from "../game/decisions";
-import { forgetOtherDays, keepChoices, keptChoices } from "../game/kept";
-import { useAction } from "../game/useAction";
+import { useDay } from "../game/useDay";
 import type { Go } from "../route";
 import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
 
-/** Loads the game from the server (this is also the resume), then shows its latest view, with
- * `client`'s tab open. */
-export function GameScreen({
-  gameId,
-  client,
-  onOpen,
-}: {
-  gameId: GameId;
-  client: ClientId | undefined;
-  onOpen: Go;
-}) {
+/** Loads the game from the server (this is also the resume), then shows its latest view. */
+export function GameScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }) {
   const game = useLoaded(() => api.getGame(gameId));
   if (game.error !== null) return <LoadError cause={game.cause} gameId={gameId} onOpen={onOpen} />;
   if (game.value === null) return <main>Loading…</main>;
-  return <Playing view={game.value} onView={game.set} client={client} onOpen={onOpen} />;
+  return <Playing view={game.value} onView={game.set} onOpen={onOpen} />;
 }
 
+/** A day to start, the client in front, the day being sent, or the verdict. Each starts at its top,
+ * afresh. */
 function Playing({
   view,
   onView,
-  client: openId,
   onOpen,
 }: {
   view: GameView;
   onView: (view: GameView) => void;
-  client: ClientId | undefined;
   onOpen: Go;
 }) {
-  const action = useAction(view, onView, (r) =>
+  const { day, action, start, decide, giveUp, resend } = useDay(view, onView, (r) =>
     onOpen(r.route, { replace: true, notice: r.notice }),
   );
-  // The day's choices, kept on the device so a refresh brings them back. Once the game moves on (a
-  // new day, or another tab's action), the old day's are cleared.
-  const [choices, setChoices] = useState<{ version: number; choices: Choices } | null>(null);
-  const today =
-    choices?.version === view.version
-      ? choices.choices
-      : keptChoices(localStorage, view.game_id, view.version);
-  const choose = (client: ClientId, choice: Choice) => {
-    const next = { ...today, [client]: choice };
-    keepChoices(localStorage, view.game_id, view.version, next);
-    setChoices({ version: view.version, choices: next });
-  };
-  useEffect(() => forgetOtherDays(localStorage, view.game_id, view.version), [view.game_id, view.version]);
-  const { status } = view;
-  // The view is already the other tab's; the notice says this tab's action didn't count.
-  const stale = action.problem?.kind === "stale" && (
-    <p role="alert" className="banner warning">
-      {staleNotice(action.problem.action)}
-    </p>
-  );
-  if (status.state === "ended")
-    return <Verdict view={view} status={status} notice={stale} />;
-  const problems = (
-    <>
-      {stale}
-      {action.problem?.kind === "refused" && <p role="alert">{action.problem.reason}</p>}
-      {action.problem?.kind === "failed" && (
-        <p role="alert">Something went wrong: {action.problem.message}</p>
-      )}
-      {action.problem?.kind === "network" && (
-        <p role="alert">
-          No connection.{" "}
-          <button onClick={action.retry} disabled={action.pending}>
-            Try again
-          </button>
-        </p>
-      )}
-    </>
-  );
-  if (view.guide)
+  const seen = day?.decisions.length ?? 0;
+  const shown = `${view.version}-${day === null ? "start" : seen}`;
+  // Before practice's own effect, which brings a client's first lit part into view.
+  useLayoutEffect(() => {
+    scrollTo(0, 0);
+  }, [shown]);
+  const { status, guide } = view;
+  const problems = <Problems action={action} />;
+  if (status.state === "ended") return <Verdict view={view} status={status} notice={problems} />;
+  const leave = guide === null && <GiveUp onGiveUp={giveUp} pending={action.pending} />;
+  if (day === null)
     return (
-      <Practice
-        key={view.version}
+      <DayStart
+        key={shown}
         view={view}
-        steps={view.guide}
-        onEndDay={(decisions) => action.run({ type: "end_day", decisions })}
-        pending={action.pending}
+        status={status}
+        onStart={start}
         problems={problems}
+        giveUp={leave}
       />
     );
-  const missing = missingReasons(view, today);
-  const sar = sarToday(view, today);
-  const everyone = closesEveryone(view, today);
-  const actions = (
-    <>
-      <div className="inline-row">
-        <EndDayButton
-          onEndDay={() => action.run({ type: "end_day", decisions: batch(view, today) })}
-          disabled={action.pending || missing.length > 0 || everyone}
-        />
-        <GiveUp onGiveUp={() => action.run({ type: "give_up" })} pending={action.pending} />
+  const front = view.queue[seen];
+  if (front === undefined)
+    return (
+      <DaySending
+        view={view}
+        status={status}
+        stuck={action.problem !== null}
+        pending={action.pending}
+        onResend={resend}
+      />
+    );
+  const reported = reportedToday(day);
+  const page = {
+    view,
+    today: status.day,
+    front,
+    line: <DayLine status={status} waiting={view.queue.length - seen - 1} reported={reported} />,
+  };
+  if (guide !== null)
+    return (
+      <Practice
+        key={shown}
+        {...page}
+        steps={guide.filter((step) => step.client === front.client.id)}
+        onDecide={decide}
+      />
+    );
+  return (
+    <Fragment key={shown}>
+      <DayView {...page} footer={leave} />
+      <div className="dock">
+        {problems}
+        <DecisionBar canReport={!reported} onDecide={decide} />
       </div>
-      <DaySummary view={view} choices={today} />
-      {missing.length > 0 && (
-        <p className="hint">
-          Add a reason for {missing.map((id) => clientName(view, id)).join(" and ")} to end the
-          day.
-        </p>
-      )}
-      {everyone && (
-        <p className="hint">
-          You can't close every client: that ends the game with no catch. Keep one open, or
-          report one.
-        </p>
-      )}
-      {problems}
-    </>
-  );
-  const decision = (client: ClientView) => (
-    <DecisionForm
-      key={client.id}
-      client={client}
-      choice={today[client.id] ?? EDD}
-      onChoice={(choice) => choose(client.id, choice)}
-      sarElsewhere={sar !== null && sar !== client.id ? clientName(view, sar) : null}
-    />
-  );
-  const marks = Object.fromEntries(
-    batch(view, today).map((d) => [d.client, d.decision === "sar" ? "Report" : "Close"]),
-  );
-  // The open tab is in the URL, replaced rather than added, so Back doesn't step through tabs.
-  const openClient = (client: ClientId) =>
-    onOpen({ screen: "game", gameId: view.game_id, client }, { replace: true });
-  return (
-    <DayView
-      view={view}
-      actions={actions}
-      decision={decision}
-      marks={marks}
-      open={openId}
-      onOpen={openClient}
-    />
-  );
-}
-
-/** What End day will send: each close and SAR chosen so far, or that every client stays watched. */
-function DaySummary({ view, choices }: { view: GameView; choices: Choices }) {
-  const decided = batch(view, choices);
-  return (
-    <p className="day-summary">
-      {decided.length === 0
-        ? "You'll keep watching everyone tonight."
-        : `Tonight: ${decided
-            .map((d) => `${d.decision === "sar" ? "report" : "close"} ${clientName(view, d.client)}`)
-            .join(", ")}.`}
-    </p>
+    </Fragment>
   );
 }

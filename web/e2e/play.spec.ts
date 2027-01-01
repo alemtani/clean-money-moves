@@ -1,138 +1,106 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./player";
+import {
+  A,
+  B,
+  client,
+  D,
+  decide,
+  E,
+  heading,
+  keepTheRest,
+  openTheGame,
+  playTo,
+  startDay,
+} from "./turns";
 
-// C2: playing the fixture with End day alone, and resuming after a reload. Expected values are
-// from fixtures/scenarios/fixture/EXPECTED.md ("Released transactions") and v1.json. The day view
-// opens at the end of day 2 on the first client's tab, Test Street Bakery (A): t01 and t07 on
-// day 1, t08 and t18 on day 2, then t19, t24 and t28 on day 3, and t31 and t35 on day 4.
+// Leaving and coming back, and a connection that drops, on the fixture.
 
 const shot = (page: Page, name: string, project: string) =>
-  page.screenshot({ path: `test-results/screenshots/${name}-${project}.png`, fullPage: true });
+  page.screenshot({
+    path: `test-results/screenshots/${name}-${project}.png`,
+    fullPage: true,
+    animations: "disabled",
+  });
 
-// t01: 06:00 on day 1, Test Street Bakery pays Morning Flour Co £1,000 in cash.
-const t01 = [
-  "1",
-  "06:00",
-  "Test Street Bakery",
-  "Morning Flour Co",
-  "£1,000.00",
-  "£1,000.00",
-  "Cash",
-  "BREAD ORDER",
-].join("");
-
-const rows = (page: Page) => page.getByRole("table", { name: "Transactions" }).locator("tbody tr");
-
-async function startTheCase(page: Page) {
-  await page.goto("/");
-  await expect(page.getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByRole("listitem")).toContainText(
-    "Five on Fixture Street · Your bank: Fixture Bank (United Kingdom)",
-  );
-  await page.getByRole("button", { name: "Start" }).click();
-  await expect(page.getByRole("heading", { name: "Five on Fixture Street" })).toBeVisible();
-  await expect(page.getByText("Word is that one of your five clients")).toBeVisible();
-}
-
-async function endDay(page: Page, nextDay: string) {
-  await page.getByRole("button", { name: "End day" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(nextDay);
-}
-
-test("plays the fixture to money_gone with End day alone", async ({ page }, testInfo) => {
-  const project = testInfo.project.name;
-  await startTheCase(page);
-  await shot(page, "briefing", project);
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  // Every payment: one row per transaction.
-  await page.getByRole("button", { name: "Every payment" }).click();
-
-  // The game opens on day 2, with days 1 and 2 in the feed.
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
-  await expect(page.getByText("2 reports left")).toBeVisible();
-  await expect(rows(page)).toHaveCount(4);
-  // Latest day first, in time order within a day: day 2's t08 and t18, then day 1's t01 and t07.
-  await expect(rows(page).first()).toContainText("206:00Test Street Bakery"); // t08
-  await expect(rows(page).nth(1)).toContainText("218:00Card Takings LtdTest Street Bakery"); // t18
-  await expect(rows(page).nth(2)).toHaveText(t01);
-  // The table scrolls sideways in its own box; the page never does, phone included.
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBe(0);
-  await shot(page, "day-2", project);
-
-  await endDay(page, "Day 3 · Saturday");
-  await expect(rows(page)).toHaveCount(7);
-  await endDay(page, "Day 4 · Sunday");
-  await expect(rows(page)).toHaveCount(9);
-
-  await page.getByRole("button", { name: "End day" }).click();
-  await expect(page.getByRole("heading", { name: "The money's gone" }))
-    .toBeVisible();
-  await expect(page.getByRole("button", { name: "End day" })).toHaveCount(0);
-  // The verdict screen replaces the day view (C3).
-  await expect(rows(page)).toHaveCount(0);
-  await shot(page, "money-gone", project);
-
-  await page.getByRole("link", { name: "See the debrief" }).click();
-  await expect(page.getByText("It was Fixture School of Motoring.")).toBeVisible();
-  await expect(page.getByRole("list", { name: "After your last day" })).toContainText("Day 5");
-
-  // An ended case offers its debrief on the case list, not Resume.
-  await page.getByRole("link", { name: "Your cases" }).click();
-  await expect(page.getByRole("button", { name: "See debrief" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
-  await shot(page, "case-list-ended", project);
-  await page.getByRole("button", { name: "See debrief" }).click();
-  await expect(page.getByText("It was Fixture School of Motoring.")).toBeVisible();
-});
-
-test("resumes the game after a reload", async ({ page }, testInfo) => {
-  await startTheCase(page);
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  // Every payment: one row per transaction.
-  await page.getByRole("button", { name: "Every payment" }).click();
-  await endDay(page, "Day 3 · Saturday");
-
+test("a reload, and the case list, come back to the same client", async ({ page }, info) => {
+  await openTheGame(page);
+  await playTo(page, 2, D);
   await page.reload();
-  await page.getByRole("button", { name: "Every payment" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
-  await expect(rows(page)).toHaveCount(7);
+  await expect(heading(page)).toHaveText("Day 2 · Friday");
+  await expect(client(page).getByRole("heading")).toHaveText(D);
 
   await page.getByRole("link", { name: "Your cases" }).click();
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
-  await shot(page, "case-list-resume", testInfo.project.name);
+  await expect(page.getByText("Score")).toHaveCount(0);
+  await shot(page, "case-list-resume", info.project.name);
   await page.getByRole("button", { name: "Resume" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
+  await expect(client(page).getByRole("heading")).toHaveText(D);
 });
 
-test("Try again resubmits the same End day after the connection drops", async ({ page }) => {
-  await startTheCase(page);
-  await page.getByRole("button", { name: "Start day 2" }).click();
-  // Every payment: one row per transaction.
-  await page.getByRole("button", { name: "Every payment" }).click();
-  await expect(rows(page)).toHaveCount(4);
+test("a day that hasn't started is still to start after a reload", async ({ page }) => {
+  await openTheGame(page);
+  await page.reload();
+  await expect(heading(page)).toHaveText("Day 1 · Thursday");
+  await expect(page.getByRole("button", { name: "Start day 1" })).toBeVisible();
+});
 
-  // Every attempt fails in the network (the client's own retries included) until we let one
-  // through. Each carries the same Idempotency-Key: it's one intent.
+test("an ended case shows its score on the list, and opens its debrief", async ({ page }, info) => {
+  await openTheGame(page);
+  await playTo(page, 1, E);
+  await decide(page, E, "Report");
+  await expect(heading(page)).toHaveText("You caught the launderer");
+  await page.getByRole("link", { name: "Your cases" }).click();
+  // EXPECTED.md, "Scoring": a first report on day 1 with everyone else kept.
+  await expect(page.getByRole("listitem")).toContainText("Score: 700");
+  await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
+  await shot(page, "case-list-ended", info.project.name);
+  await page.getByRole("button", { name: "See debrief" }).click();
+  await expect(page.getByText(`It was ${E}.`)).toBeVisible();
+});
+
+test("a day that's over is kept and sent again until it gets through", async ({ page }, info) => {
+  await openTheGame(page);
+  // Deciding doesn't need the network: nothing is sent until the day is over.
   const keys: string[] = [];
   let online = false;
   await page.route("**/api/v1/games/*/actions", (route) => {
     keys.push(route.request().headers()["idempotency-key"] ?? "");
     return online ? route.continue() : route.abort("internetdisconnected");
   });
+  await startDay(page, 1);
+  await decide(page, A, "Close");
+  await keepTheRest(page, [D, B]);
+  expect(keys).toEqual([]);
 
-  await page.getByRole("button", { name: "End day" }).click();
-  const tryAgain = page.getByRole("button", { name: "Try again" });
-  await expect(tryAgain).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
+  await keepTheRest(page, [E]);
+  const tryNow = page.getByRole("button", { name: "Try now" });
+  await expect(page.getByRole("alert")).toContainText("They're saved on this device");
+  await expect(tryNow).toBeEnabled();
+  await shot(page, "offline", info.project.name);
 
+  // It's still there after a reload, and goes by itself once there's a connection.
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("They're saved on this device");
   online = true;
-  await tryAgain.click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 3 · Saturday");
-  await expect(rows(page)).toHaveCount(7);
-  await expect(tryAgain).toHaveCount(0);
-  expect(keys).toHaveLength(4); // three attempts, then the Try again
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await expect(heading(page)).toHaveText("Day 2 · Friday");
+  // A was closed.
+  await expect(page.getByText("3 clients are waiting to see you.")).toBeVisible();
+  // One day, one key, however often it was sent.
+  expect(keys.length).toBeGreaterThan(3);
   expect(new Set(keys).size).toBe(1);
+  // Nothing of it is left on the device.
+  await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).not.toContain("ftml.day");
+});
+
+test("giving up without a connection can be tried again", async ({ page }) => {
+  await openTheGame(page);
+  await page.route("**/actions", (route) => route.abort());
+  await page.getByRole("button", { name: "Give up" }).click();
+  await page.getByRole("button", { name: "Confirm give up" }).click();
+  await expect(page.getByRole("alert")).toContainText("No connection.");
+  await page.unroute("**/actions");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(heading(page)).toHaveText("You gave up");
 });

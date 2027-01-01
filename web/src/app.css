@@ -133,8 +133,7 @@ button:disabled {
   box-shadow: none;
 }
 button:focus-visible,
-a:focus-visible,
-textarea:focus-visible {
+a:focus-visible {
   outline: 2px solid var(--ref);
   outline-offset: 2px;
 }
@@ -294,42 +293,6 @@ li p {
   margin: 4px 0;
 }
 
-/* The tab strip scrolls sideways on its own, so the page never does. */
-.tabs {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  margin-top: 8px;
-  padding: 4px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-}
-.tabs button {
-  flex: none;
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--muted);
-  background: transparent;
-  box-shadow: none;
-}
-.tabs button:hover {
-  color: var(--bright);
-  background: var(--raised);
-  filter: none;
-}
-.tabs button[aria-selected="true"] {
-  color: var(--bright);
-  font-weight: 700;
-  background: var(--raised);
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-.tabs .decision-mark {
-  color: var(--accent);
-}
-
 .client-card {
   position: relative;
   margin-top: 14px;
@@ -385,7 +348,7 @@ li p {
   margin: 0;
 }
 
-/* The table scrolls sideways on its own, like the tab strip. */
+/* The table scrolls sideways on its own, so the page never does. */
 .table-scroll {
   overflow-x: auto;
   margin-top: 14px;
@@ -480,7 +443,6 @@ td .sub {
   border-radius: 6px;
 }
 
-/* A wrong SAR's result, the next morning. */
 .banner {
   padding: 10px 14px;
   border-radius: 4px;
@@ -493,16 +455,6 @@ td .sub {
 .banner::before {
   content: "!! " / "";
   font-weight: 700;
-}
-/* A right SAR's result, on the verdict screen of a caught game. */
-.banner.right {
-  color: #b5ffd6;
-  background: rgba(46, 230, 138, 0.08);
-  border-color: rgba(46, 230, 138, 0.35);
-  border-left-color: var(--green);
-}
-.banner.right::before {
-  content: ">> MATCH: " / "";
 }
 /* An action this tab took wasn't applied: the game moved on in another tab. */
 .banner.warning {
@@ -519,82 +471,88 @@ td .sub {
   margin: 16px auto 0;
 }
 
-/* An open client's decision for the day, under its card. */
-.decision {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: 560px;
-  margin: 12px 0 0;
-  padding: 16px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 4px;
+/* The day, who's waiting and the reports left stay on top of the client's page, and the decisions
+ * under it. */
+.day-line {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 8px -16px 0;
+  padding: 8px 16px;
+  font-size: 13px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
 }
-.decision legend,
-.decision > label {
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
+.day-line h2 {
+  margin: 0;
+  outline: none;
 }
-.decision legend {
-  float: left;
-  width: 100%;
-  margin-bottom: 4px;
-  padding: 0;
+/* One line on a phone, where there's room. */
+@media (max-width: 640px) {
+  .day-line {
+    gap: 4px 10px;
+    font-size: 12px;
+  }
+  .day-line h2 {
+    font-size: 14px;
+    letter-spacing: 0.04em;
+  }
 }
-.decision > label::before {
-  content: "> " / "";
-  color: var(--accent);
+.dock {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 12;
 }
-.decision .choices {
+main.with-dock {
+  padding-bottom: 140px;
+}
+.decision-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 10px;
-  white-space: nowrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: #090c10;
+  border-top: 1px solid var(--line);
 }
-.decision .choices label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
-  color: var(--bright);
+.decision-bar button {
+  flex: 1 1 0;
+  max-width: 260px;
+  padding: 10px 6px;
 }
-.decision .choices input {
-  margin-left: 0;
-  accent-color: var(--accent);
+.decision-bar .report:enabled {
+  color: var(--red);
 }
-.decision .choices label:has(input:disabled) {
-  color: var(--muted);
+.decision-bar .hint {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
 }
-.decision textarea {
-  font: inherit;
-  padding: 10px;
-  color: var(--bright);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  caret-color: var(--accent);
+.dock > [role="alert"] {
+  margin: 0;
+  padding: 10px 16px;
+  text-align: center;
+  background: #1d1410;
+  border-radius: 0;
 }
-.decision textarea:focus {
-  border-color: var(--accent);
+/* How the last report went. */
+.news {
+  margin: 12px 0;
+  padding: 10px 14px;
+  background: rgba(46, 230, 197, 0.08);
+  border: 1px solid rgba(46, 230, 197, 0.25);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
 }
-.decision .counter {
-  align-self: flex-end;
-  font-size: 12px;
-  color: var(--muted);
+.past {
+  margin: 12px 0 0;
+  color: var(--amber);
 }
-.hint,
-.day-summary {
+
+.hint {
   margin: 8px 0;
   font-size: 13px;
   color: var(--muted);
-}
-
-/* Closed and cleared clients: no tab, just a line each. */
-.resolved {
-  margin-top: 14px;
 }
 
 /* Each screen fades in; a new day's rows slide in; the title's cursor blinks. */
@@ -619,8 +577,7 @@ td .sub {
   main,
   h1::after,
   tbody tr,
-  .banner,
-  .spinner {
+  .banner {
     animation: none;
   }
 }
@@ -646,8 +603,8 @@ ol.plain {
 ol.plain li {
   margin-bottom: 12px;
 }
-/* The debrief's score: the brackets in a panel with the player's lit, then each reason
- * with its points to the right. */
+/* The debrief's score: the brackets in a panel with the player's lit, then each client
+ * with the alerts closed to the right. */
 .score table.brackets {
   width: auto;
   margin: 12px 0;
@@ -671,26 +628,6 @@ ul.plain {
   padding-left: 0;
   list-style: none;
 }
-/* Grading the reasons: a small spinner beside the status line, still for reduced motion. */
-.score .grading {
-  color: var(--muted);
-}
-.spinner {
-  display: inline-block;
-  width: 0.8em;
-  height: 0.8em;
-  margin-right: 6px;
-  vertical-align: -0.05em;
-  border: 2px solid var(--line);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 .score .points li {
   display: flex;
   justify-content: space-between;
@@ -700,15 +637,8 @@ ul.plain {
   padding: 10px 0;
   border-top: 1px solid var(--line);
 }
-.score .points p {
-  margin: 4px 0 0;
-  overflow-wrap: anywhere;
-}
 .score .earned {
   flex: none;
-}
-.score .rule {
-  color: var(--muted);
 }
 /* The debrief's pattern, shown on request. */
 details.typology {
@@ -1548,8 +1478,7 @@ button.unfold {
   margin-top: 10px;
   color: var(--accent);
 }
-.trail .reason,
-.others .reason {
+.trail .reason {
   color: var(--muted);
 }
 .trail h4.after {
@@ -1603,7 +1532,8 @@ button.unfold {
   z-index: 11;
 }
 .practice [data-lit] {
-  scroll-margin-top: 24px;
+  /* Clear of the day line. */
+  scroll-margin-top: 72px;
   background-color: var(--panel);
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -1612,6 +1542,7 @@ button.unfold {
 }
 /* Centred in what the coach leaves of the screen, where its client is. */
 .practice .graph-panel[data-lit] {
+  scroll-margin-top: 96px;
   scroll-margin-bottom: 320px;
 }
 /* A row has no padding of its own, so its light reaches past it. */
@@ -1624,20 +1555,12 @@ button.unfold {
 .practice .days [data-lit] {
   outline-offset: -2px;
 }
-.practice [data-lit="decision"] {
-  max-width: 560px;
-}
-/* The whole form moves on, its controls included: they're filled in already. */
-.practice [data-lit="decision"] * {
-  pointer-events: none;
-}
-.practice .decision .choices label:has(input:checked) {
-  color: var(--bright);
+/* The one decision to press, in the bar under the coach. */
+.decision-bar [data-lit] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .coach {
-  position: fixed;
-  z-index: 12;
-  inset: auto 0 0;
   max-width: 640px;
   max-height: 60vh;
   overflow-y: auto;

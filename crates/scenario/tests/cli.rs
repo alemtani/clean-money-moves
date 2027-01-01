@@ -47,11 +47,11 @@ fn a_file_with_a_lint_problem_fails_and_names_it() {
 
 #[test]
 fn a_file_that_does_not_parse_fails() {
-    let bad = broken_copy(|t| t.replace(r#""format_version": 7"#, r#""format_version": 8"#));
+    let bad = broken_copy(|t| t.replace(r#""format_version": 8"#, r#""format_version": 7"#));
     let out = run(&[&bad.path]);
     assert_eq!(out.status.code(), Some(1));
     assert!(
-        stdout(&out).contains("format version 8"),
+        stdout(&out).contains("format version 7"),
         "{}",
         stdout(&out)
     );
@@ -94,11 +94,11 @@ fn load_only_passes_an_old_file_that_todays_lint_would_refuse() {
 
 #[test]
 fn load_only_fails_a_file_the_server_could_not_load() {
-    let bad = broken_copy(|t| t.replace(r#""format_version": 7"#, r#""format_version": 8"#));
+    let bad = broken_copy(|t| t.replace(r#""format_version": 8"#, r#""format_version": 7"#));
     let out = run(&[Path::new("--load-only"), &bad.path]);
     assert_eq!(out.status.code(), Some(1));
     assert!(
-        stdout(&out).contains("format version 8"),
+        stdout(&out).contains("format version 7"),
         "{}",
         stdout(&out)
     );

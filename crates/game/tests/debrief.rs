@@ -1,46 +1,19 @@
-//! The deterministic debrief on the fixture (PRD §3.6, DESIGN.md §6.7). It carries only what the
-//! debrief screen shows, with every choice made here: the launderer's transactions and their
-//! counterparties. The trail and the other clients are in `trail.rs`. Expected values are from
-//! `fixtures/scenarios/fixture/EXPECTED.md` ("Setup", "Released transactions", "First appearance
-//! of each counterparty", "The state machine on the fixture") and the answer key,
-//! accounts and rates in `v1.json`, read by hand.
+//! The debrief on the fixture (PRD §3.9, DESIGN.md §6.7). It carries only what the debrief screen
+//! shows, with every choice made here: the launderer's transactions and their counterparties. The
+//! trail and the other clients are in `trail.rs`. Expected values are from
+//! `fixtures/scenarios/fixture/EXPECTED.md` ("Setup", "Released transactions", "First appearance of
+//! each counterparty", "The state machine on the fixture") and the answer key, accounts and rates in
+//! `v1.json`, read by hand.
 
 mod common;
 
-use common::{fixture, prepared};
-use game::view::{
-    Bracket, BracketRow, CashOut, ClientPoints, DebriefView, FlowEdge, FlowGraph, FlowNode,
-    FlowRole, Grading, PointsRule, Score, TxnView,
-};
-use game::{Action, Decision, DecisionKind, GameId, Outcome, build_debrief, replay};
+use common::{close, end_day, give_up, play, prepared, report, watch};
+use game::view::{CashOut, DebriefView, FlowEdge, FlowGraph, FlowNode, FlowRole, TxnView};
+use game::{Action, GameId, Outcome, brackets, build_debrief, score};
 use scenario::{AccountId, ClientId, Currency, Day, PaymentFormat, TxnId, Typology};
 
-fn end_day() -> Action {
-    Action::EndDay { decisions: vec![] }
-}
-
-fn decide(client: &str, decision: DecisionKind, reason: &str) -> Action {
-    Action::EndDay {
-        decisions: vec![Decision {
-            client: ClientId::new(client),
-            decision,
-            reason: reason.into(),
-        }],
-    }
-}
-
-fn sar(client: &str, reason: &str) -> Action {
-    decide(client, DecisionKind::Sar, reason)
-}
-
 fn debrief(actions: &[Action]) -> Option<DebriefView> {
-    debrief_graded(actions, Grading::Pending)
-}
-
-/// The debrief, with the reasons' grading as the server has it.
-fn debrief_graded(actions: &[Action], grading: Grading) -> Option<DebriefView> {
-    let game = replay(fixture(), actions).expect("every action is legal");
-    build_debrief(prepared(), &GameId::new("g1"), &game, grading)
+    build_debrief(prepared(), &GameId::new("g1"), &play(actions))
 }
 
 fn ended(actions: &[Action]) -> DebriefView {
@@ -61,30 +34,16 @@ fn txn_ids(ids: &[&str]) -> Vec<TxnId> {
 #[test]
 fn there_is_no_debrief_while_the_game_is_playing() {
     assert_eq!(debrief(&[]), None);
-    assert_eq!(debrief(&[sar("C", "burst")]), None);
+    assert_eq!(debrief(&[end_day(&[report("A")])]), None);
 }
 
 #[test]
 fn each_ending_gives_its_outcome_and_last_day() {
+    let e_last = |last| end_day(&[watch("A"), watch("D"), watch("B"), last]);
     let cases = [
-        (vec![sar("E", "strangers")], (Outcome::Caught, 2)),
-        (
-            vec![sar("C", "burst"), sar("A", "cash")],
-            (Outcome::OutOfSars, 3),
-        ),
-        (
-            vec![
-                decide("E", DecisionKind::Close, "quiet lessons"),
-                end_day(),
-                end_day(),
-            ],
-            (Outcome::ClosedLaunderer, 4),
-        ),
-        (
-            vec![end_day(), end_day(), end_day()],
-            (Outcome::MoneyGone, 4),
-        ),
-        (vec![Action::GiveUp {}], (Outcome::GaveUp, 2)),
+        (vec![e_last(report("E"))], (Outcome::Caught, 1)),
+        (vec![e_last(close("E"))], (Outcome::ClosedLaunderer, 1)),
+        (vec![e_last(watch("E")), give_up()], (Outcome::GaveUp, 2)),
     ];
     for (actions, expected) in cases {
         assert_eq!(ending(&ended(&actions)), expected);
@@ -95,9 +54,17 @@ fn each_ending_gives_its_outcome_and_last_day() {
 
 #[test]
 fn the_reveal_names_the_launderer_the_cash_out_and_the_typology() {
-    let d = ended(&[Action::GiveUp {}]);
+    let d = ended(&[give_up()]);
     assert_eq!(d.game_id, GameId::new("g1"));
-    assert_eq!(d.launderer, ClientId::new("E"));
+    assert_eq!(d.launderer.id, ClientId::new("E"));
+    // With its account, which its payments and the flow graph name.
+    let accounts: Vec<&str> = d
+        .launderer
+        .accounts
+        .iter()
+        .map(|a| a.id.0.as_str())
+        .collect();
+    assert_eq!(accounts, ["acc_e1"]);
     assert_eq!(d.reveal, "It was Fixture School of Motoring.");
     // t36, at 00:50 on day 5.
     assert_eq!(
@@ -125,7 +92,7 @@ fn the_reveal_names_the_launderer_the_cash_out_and_the_typology() {
 /// E's tab through day 5 (EXPECTED.md, "Daily totals": E's rows), even after giving up on day 2.
 #[test]
 fn the_launderers_transactions_run_to_the_cash_out() {
-    let d = ended(&[Action::GiveUp {}]);
+    let d = ended(&[give_up()]);
     let got: Vec<&str> = d
         .launderer_transactions
         .iter()
@@ -141,7 +108,7 @@ fn the_launderers_transactions_run_to_the_cash_out() {
 
 #[test]
 fn the_cash_out_row_carries_its_reference_and_home_amounts() {
-    let d = ended(&[Action::GiveUp {}]);
+    let d = ended(&[give_up()]);
     let t36 = d.launderer_transactions.iter().find(|t| t.id.0 == "t36");
     assert_eq!(
         t36,
@@ -168,7 +135,7 @@ fn the_cash_out_row_carries_its_reference_and_home_amounts() {
 /// appearance of each counterparty": E's rows), day 5's included. E's own account isn't one.
 #[test]
 fn the_counterparties_are_those_of_the_launderers_transactions() {
-    let d = ended(&[Action::GiveUp {}]);
+    let d = ended(&[give_up()]);
     let got: Vec<&str> = d
         .counterparties
         .iter()
@@ -219,7 +186,7 @@ fn edge(from: &str, to: &str, day: Day, minute: u16, amount_home: f64, visible: 
 #[test]
 fn the_flow_graph_runs_from_the_senders_through_e_to_the_recipients() {
     use FlowRole::{Counterparty, Hidden, Launderer};
-    let mut flow = ended(&[Action::GiveUp {}]).flow;
+    let mut flow = ended(&[give_up()]).flow;
     for edge in &mut flow.edges {
         // To the penny: €2,000 converts to £1,760 but for the last bit.
         edge.amount_home = (edge.amount_home * 100.0).round() / 100.0;
@@ -258,75 +225,12 @@ fn the_flow_graph_runs_from_the_senders_through_e_to_the_recipients() {
 
 // ── Score ───────────────────────────────────────────────────────────────────────────────────
 
-/// Caught on day 2 on the first attempt. The bracket and its rubric are the debrief's own; the
-/// score is the grading's, which the debrief carries as it's given (crates/server grades). A–D
-/// open: 4 × N = 12, E graded 1: 2N × p = 6. 500 + ⌊99 × 18 ÷ 30⌋ = 559 (EXPECTED.md, "Scoring").
+/// Caught on day 1 on the first report, with nobody closed: 700 (EXPECTED.md, "Scoring").
 #[test]
-fn the_debrief_carries_the_bracket_its_rubric_and_the_grading_it_is_given() {
-    let actions = [sar("E", "strangers paying in once")];
+fn the_debrief_carries_the_score_and_the_rubric_that_set_it() {
+    let actions = [end_day(&[watch("A"), watch("D"), watch("B"), report("E")])];
     let d = ended(&actions);
-    let caught = |attempt, day, floor| BracketRow {
-        bracket: Bracket::Caught { attempt, day },
-        floor,
-    };
-    assert_eq!(d.bracket, caught(1, 2, 500));
-    assert_eq!(
-        d.brackets,
-        vec![
-            caught(1, 2, 500),
-            caught(1, 3, 400),
-            caught(1, 4, 300),
-            caught(2, 3, 200),
-            caught(2, 4, 100),
-            BracketRow {
-                bracket: Bracket::NotCaught,
-                floor: 0,
-            },
-        ]
-    );
-    // 2N, with N = 3: every client's share of the 30.
-    assert_eq!(d.client_max_points, 6.0);
-    let open = |client: &str| ClientPoints {
-        client: ClientId::new(client),
-        rule: PointsRule::OpenInnocent,
-        points: 3.0,
-    };
-    let score = Score {
-        decision_days: 3,
-        clients: vec![
-            open("A"),
-            open("B"),
-            open("C"),
-            open("D"),
-            ClientPoints {
-                client: ClientId::new("E"),
-                rule: PointsRule::Caught {
-                    day: 2,
-                    credit: 1.0,
-                },
-                points: 6.0,
-            },
-        ],
-        earned: 18.0,
-        max: 30.0,
-        total: 559,
-    };
-    assert_eq!(d.grading, Grading::Pending);
-    assert_eq!(d.check_again_ms, Some(1_000));
-    let failed = debrief_graded(&actions, Grading::Failed).unwrap();
-    assert_eq!(failed.check_again_ms, Some(30_000));
-    let not_needed = Grading::NotNeeded {
-        score: score.clone(),
-    };
-    let not_needed = debrief_graded(&actions, not_needed).unwrap();
-    assert_eq!(not_needed.check_again_ms, None);
-    let ready = debrief_graded(
-        &actions,
-        Grading::Ready {
-            score: score.clone(),
-        },
-    )
-    .unwrap();
-    assert_eq!(ready.check_again_ms, None);
-    assert_eq!(ready.grading, Grading::Ready { score });
+    assert_eq!(Some(&d.score), score(prepared(), &play(&actions)).as_ref());
+    assert_eq!(d.score.total, 700);
+    assert_eq!(d.brackets, brackets(prepared().scenario()));
 }

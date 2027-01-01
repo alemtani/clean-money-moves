@@ -9,9 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
 use serde_json::{Value, json};
-use server::{
-    ApiKey, Clock, Config, Deps, GoogleConfig, IdSource, JevConfig, StartupError, Testers,
-};
+use server::{ApiKey, Clock, Config, Deps, GoogleConfig, IdSource, StartupError, Testers};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
@@ -19,7 +17,6 @@ use uuid::Uuid;
 
 pub mod actions;
 pub mod google;
-pub mod jev;
 
 /// The fixture scenario file, as shipped.
 pub const FIXTURE: &str = include_str!("../../../../fixtures/scenarios/fixture/v1.json");
@@ -32,10 +29,10 @@ pub fn verdict(outcome: &str) -> Value {
             "Your report went in before the money got away.",
         ),
         "closed_launderer" => (
-            "You cleared the launderer",
-            "You closed their case without a report, and the money got away.",
+            "You closed the launderer",
+            "The money was already moving, and nobody is watching it now.",
         ),
-        "out_of_sars" => (
+        "out_of_reports" => (
             "You're out of reports",
             "Both went to innocent clients, and the launderer got away.",
         ),
@@ -141,9 +138,6 @@ pub struct Options {
     pub scenarios: Vec<(String, String)>,
     /// Files in `WEB_DIR`, as (path relative to it, contents); `None` leaves `WEB_DIR` unset.
     pub web: Option<Vec<(String, String)>>,
-    /// The Decisions API's URL, with an API key; `None` leaves the key unset, so every grading
-    /// round fails without a request.
-    pub jev: Option<String>,
     /// Google's token URL; `None` leaves sign-in unconfigured.
     pub google: Option<String>,
 }
@@ -156,7 +150,6 @@ impl Default for Options {
             test_token: None,
             scenarios: vec![("fixture/v1.json".into(), FIXTURE.into())],
             web: None,
-            jev: None,
             google: None,
         }
     }
@@ -173,16 +166,7 @@ impl Options {
                 .map(|(path, contents)| ((*path).to_owned(), (*contents).to_owned()))
                 .collect(),
             web: None,
-            jev: None,
             google: None,
-        }
-    }
-
-    /// The fixture, and grading through the Decisions API at `url`.
-    pub fn with_jev(url: &str) -> Options {
-        Options {
-            jev: Some(url.to_owned()),
-            ..Options::default()
         }
     }
 
@@ -217,7 +201,6 @@ pub struct TestServer {
     testers: Option<String>,
     test_token: Option<String>,
     web: bool,
-    jev: Option<String>,
     google: Option<String>,
     clock: Arc<FixedClock>,
     ids: Arc<SeqIds>,
@@ -252,7 +235,6 @@ impl TestServer {
             testers: opts.testers,
             test_token: opts.test_token,
             web,
-            jev: opts.jev,
             google: opts.google,
         };
         launch(dir, flags, clock, Arc::default()).await
@@ -271,7 +253,6 @@ impl TestServer {
             testers: self.testers,
             test_token: self.test_token,
             web: self.web,
-            jev: self.jev,
             google: self.google,
         };
         launch(self.dir, flags, self.clock, self.ids).await
@@ -371,7 +352,7 @@ impl TestServer {
 
     /// A new signed-in player (UUID 1 in a fresh server) with game `g-1` on the fixture, seeded with
     /// `actions`; the player's token.
-    pub async fn player_with_seeded_game(&self, actions: &[&str]) -> String {
+    pub async fn player_with_seeded_game(&self, actions: &[Value]) -> String {
         let token = self.new_player().await;
         self.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), actions));
         token
@@ -395,7 +376,7 @@ impl TestServer {
                     game.id,
                     i64::try_from(i + 1).unwrap(),
                     format!("key-{}", i + 1),
-                    action,
+                    action.to_string(),
                     START_MS
                 ],
             )
@@ -409,12 +390,12 @@ pub struct SeedGame<'a> {
     pub player_id: &'a str,
     pub scenario_id: &'a str,
     pub version: u32,
-    pub actions: &'a [&'a str],
+    pub actions: &'a [Value],
 }
 
 impl<'a> SeedGame<'a> {
     /// A game on the fixture's version 1.
-    pub fn on_fixture(id: &'a str, player_id: &'a str, actions: &'a [&'a str]) -> Self {
+    pub fn on_fixture(id: &'a str, player_id: &'a str, actions: &'a [Value]) -> Self {
         SeedGame {
             id,
             player_id,
@@ -430,7 +411,6 @@ struct Flags {
     testers: Option<String>,
     test_token: Option<String>,
     web: bool,
-    jev: Option<String>,
     google: Option<String>,
 }
 
@@ -444,7 +424,6 @@ async fn launch(
         testers,
         test_token,
         web,
-        jev,
         google,
     } = flags;
     let config = Config {
@@ -453,14 +432,6 @@ async fn launch(
         testers: Testers::parse(testers.as_deref().unwrap_or_default()),
         test_account_token: test_token.clone().map(ApiKey),
         web_dir: web.then(|| dir.path().join("web")),
-        jev: JevConfig {
-            url: jev
-                .clone()
-                .unwrap_or_else(|| "http://127.0.0.1:9/unused".into()),
-            key: jev.is_some().then(|| ApiKey("test-key".into())),
-            timeout: std::time::Duration::from_secs(5),
-            sweep_every: std::time::Duration::from_millis(10),
-        },
         google: google.clone().map(|token_url| GoogleConfig {
             client_id: google::CLIENT_ID.into(),
             client_secret: ApiKey(google::CLIENT_SECRET.into()),
@@ -493,7 +464,6 @@ async fn launch(
         testers,
         test_token,
         web,
-        jev,
         google,
         clock,
         ids,

@@ -311,17 +311,10 @@ fn the_home_currency_needs_a_usd_rate_even_if_no_transaction_uses_it() {
 // ── Rules and the cash-out ──────────────────────────────────────────────────────────────────
 
 #[test]
-fn rules_must_leave_at_least_one_winning_sar_day() {
-    // SAR days run from the opening day, 2, to k − 1. With the cash-out moved to day 3 the
-    // player still decides on day 2; on day 2 there's no day left to decide on.
+fn the_laundering_must_start_before_the_cash_out_day() {
+    // t05 is on day 1, and E's alert that day is the one new alert it needs.
     clean(|v| cash_out_on(v, 3));
-    refused(
-        |v| cash_out_on(v, 2),
-        Problem::NoWinningSarDay {
-            opening_day: 2,
-            cash_out_day: 2,
-        },
-    );
+    clean(|v| cash_out_on(v, 2));
 }
 
 /// Leaves only these transactions labelled laundering. E's others become ordinary ones.
@@ -343,9 +336,8 @@ fn amount(v: &mut Value, id: &str, amount: f64) {
 }
 
 #[test]
-fn a_case_whose_laundering_starts_on_the_cash_out_day_leaves_no_day_to_decide_on() {
-    // t29 and t30 are on day 4, so the game opens on day 4, k − 1: one day to decide on. With
-    // t36 alone, on day 5 = k, it would open on the day the money goes.
+fn a_case_whose_laundering_starts_on_the_cash_out_day_leaves_no_day_to_catch_it() {
+    // t29 and t30 are on day 4, k − 1: one day to report E. With t36 alone, on day 5 = k, none.
     clean(|v| {
         laundering(v, &["t29", "t30", "t36"]);
         too_small_for_e_to_alert(v, "t22");
@@ -353,10 +345,7 @@ fn a_case_whose_laundering_starts_on_the_cash_out_day_leaves_no_day_to_decide_on
     });
     refused(
         |v| laundering(v, &["t36"]),
-        Problem::NoWinningSarDay {
-            opening_day: 5,
-            cash_out_day: 5,
-        },
+        Problem::NoLaunderingBeforeCashOut { cash_out_day: 5 },
     );
 }
 
@@ -371,8 +360,7 @@ fn cash_out_on(v: &mut Value, day: u8) {
     v["transactions"].as_array_mut().unwrap().retain(kept);
     // The only laundering left before `day` is t05, on day 1.
     v["answer"]["laundering_txns"] = json!(["t05", "t36"]);
-    // The only day a game that opens on day 2 and ends on day 3 can report on.
-    v["answer"]["report_from_day"] = json!(2);
+    v["answer"]["report_from_day"] = json!(1);
     v["answer"]["walkthrough"]
         .as_array_mut()
         .unwrap()
@@ -584,13 +572,13 @@ fn extra_client(id: &str) -> Value {
 
 #[test]
 fn a_scenario_has_as_many_clients_as_it_needs() {
-    // Four: drop B (not a decoy) and its reason criteria, and give its account to A.
+    // Four: drop B (not a decoy) and its right reason, and give its account to A.
     clean(|v| {
         v["clients"].as_array_mut().unwrap().remove(1);
         reasons(v).remove(1);
         v["accounts"][1]["holder"]["client"] = json!("A");
     });
-    // Six: add F with a new account and reason criteria of its own. F has no transactions, so
+    // Six: add F with a new account and a right reason of its own. F has no transactions, so
     // it never alerts, and that's allowed too.
     clean(|v| {
         v["clients"].as_array_mut().unwrap().push(extra_client("F"));
@@ -627,12 +615,6 @@ fn every_client_needs_a_description() {
         |v| v["clients"][3]["description"] = json!("  \t"),
         Problem::EmptyText("client D's description".into()),
     );
-}
-
-/// The older case files that games are pinned to still have a rumour on each client.
-#[test]
-fn a_client_with_a_word_on_the_street_still_loads() {
-    clean(|v| v["clients"][1]["word_on_street"] = json!("Seen at a card game."));
 }
 
 // ── Content: the KYC card ───────────────────────────────────────────────────────────────────
@@ -869,14 +851,6 @@ fn content_problem_messages_say_what_and_where() {
     assert_eq!(
         Problem::BadExpectedAmount(ClientId::new("A"), "daily money in").to_string(),
         "client A's expected daily money in isn't a number of at least 0"
-    );
-    assert_eq!(
-        Problem::NoWinningSarDay {
-            opening_day: 2,
-            cash_out_day: 2
-        }
-        .to_string(),
-        "no day to decide on: the game opens on day 2, not before the cash-out day 2"
     );
 }
 
@@ -1120,35 +1094,35 @@ fn an_alert_stops_counting_once_its_condition_no_longer_holds() {
     );
 }
 
-// ── Content: reason criteria ────────────────────────────────────────────────────────────────
+// ── Content: right reasons ──────────────────────────────────────────────────────────────────
 
-/// The fixture's reason entries, A to E in that order.
+/// The fixture's right reasons, A to E in that order.
 fn reasons(v: &mut Value) -> &mut Vec<Value> {
-    v["answer"]["reasons"].as_array_mut().unwrap()
+    v["answer"]["right_reasons"].as_array_mut().unwrap()
 }
 
 #[test]
-fn every_client_needs_reason_criteria() {
+fn every_client_needs_a_right_reason() {
     refused(
         |v| {
             reasons(v).remove(1);
         },
-        Problem::NoReasonCriteria(ClientId::new("B")),
+        Problem::NoRightReason(ClientId::new("B")),
     );
     assert_eq!(
         problems(|v| reasons(v).clear()),
-        ["A", "B", "C", "D", "E"].map(|c| Problem::NoReasonCriteria(ClientId::new(c)))
+        ["A", "B", "C", "D", "E"].map(|c| Problem::NoRightReason(ClientId::new(c)))
     );
 }
 
 #[test]
-fn a_client_has_one_reason_entry_and_it_names_a_known_client() {
+fn a_client_has_one_right_reason_and_it_names_a_known_client() {
     refused(
         |v| {
             let again = reasons(v)[2].clone();
             reasons(v).push(again);
         },
-        Problem::DuplicateReasonCriteria(ClientId::new("C")),
+        Problem::DuplicateRightReason(ClientId::new("C")),
     );
     refused(
         |v| {
@@ -1157,111 +1131,80 @@ fn a_client_has_one_reason_entry_and_it_names_a_known_client() {
             reasons(v).push(extra);
         },
         Problem::Unknown {
-            referenced_by: "reason criteria".into(),
+            referenced_by: "right reason".into(),
             id: Id::Client(ClientId::new("Z")),
         },
     );
 }
 
 #[test]
-fn reason_criteria_need_a_criterion_and_a_misconception() {
+fn a_right_reason_is_never_blank() {
     refused(
-        |v| reasons(v)[0]["criteria"] = json!([]),
-        Problem::NoCriteria(ClientId::new("A")),
-    );
-    refused(
-        |v| reasons(v)[4]["misconceptions"] = json!([]),
-        Problem::NoMisconceptions(ClientId::new("E")),
-    );
-}
-
-#[test]
-fn reason_criteria_text_is_never_blank() {
-    refused(
-        |v| reasons(v)[0]["criteria"][1] = json!(" "),
-        Problem::EmptyText("client A's criterion 2".into()),
-    );
-    refused(
-        |v| reasons(v)[3]["misconceptions"][0] = json!(""),
-        Problem::EmptyText("client D's misconception 1".into()),
-    );
-    refused(
-        |v| reasons(v)[1]["model_answer"] = json!("\t"),
-        Problem::EmptyText("client B's model answer".into()),
-    );
-    refused(
-        |v| reasons(v)[2]["samples"]["vague"][0] = json!(""),
-        Problem::EmptyText("client C's vague sample 1".into()),
-    );
-}
-
-#[test]
-fn every_client_has_a_sample_reason_of_every_kind() {
-    for (kind, name) in [
-        ("right", "right"),
-        ("short_right", "short right"),
-        ("misconception", "misconception"),
-        ("vague", "vague"),
-        ("wrong", "wrong"),
-    ] {
-        refused(
-            |v| reasons(v)[3]["samples"][kind] = json!([]),
-            Problem::NoSamples(ClientId::new("D"), name),
-        );
-    }
-    clean(|v| {
-        let more = json!(["seems fine", "nothing to see"]);
-        reasons(v)[3]["samples"]["vague"] = more;
-    });
-}
-
-// The game's reasons are capped at 500 characters, so a longer sample tests nothing it can see.
-#[test]
-fn a_sample_reason_is_at_most_500_characters() {
-    clean(|v| reasons(v)[0]["samples"]["wrong"][0] = json!("é".repeat(500)));
-    refused(
-        |v| reasons(v)[0]["samples"]["wrong"][0] = json!("é".repeat(501)),
-        Problem::SampleTooLong(ClientId::new("A"), "wrong"),
+        |v| reasons(v)[1]["text"] = json!("\t"),
+        Problem::EmptyText("client B's right reason".into()),
     );
 }
 
 // ── The debrief's trail ─────────────────────────────────────────────────────────────────────
 
-/// The fixture is played from day 2 to day 4: k = 5.
+/// E launders from day 1, and k = 5.
 #[test]
-fn the_report_day_must_be_one_the_player_can_report_on() {
-    clean(|v| v["answer"]["report_from_day"] = json!(2));
+fn the_report_day_must_be_one_the_launderer_can_be_reported_on() {
+    clean(|v| v["answer"]["report_from_day"] = json!(1));
     clean(|v| v["answer"]["report_from_day"] = json!(4));
-    for day in [1, 5] {
+    for day in [0, 5] {
         refused(
             |v| v["answer"]["report_from_day"] = json!(day),
             Problem::ReportDayOutsidePlay {
                 day,
-                opening_day: 2,
+                first_day: 1,
                 last_day: 4,
             },
         );
     }
 }
 
+/// Leaves E laundering from day 2 only (`t15`), with a new alert that day: day 1's money in is cut
+/// to £10.
+fn laundering_from_day_2(v: &mut Value) {
+    laundering(v, &["t15", "t16", "t21", "t22", "t29", "t30", "t36"]);
+    amount(v, "t05", 10.0);
+}
+
 #[test]
-fn the_walkthrough_tells_every_day_from_the_opening_to_the_cash_out() {
-    // Day 1 is history: a step for it is the author's choice.
+fn the_report_day_cant_come_before_the_laundering() {
     clean(|v| {
-        v["answer"]["walkthrough"].as_array_mut().unwrap().remove(0);
+        laundering_from_day_2(v);
+        v["answer"]["report_from_day"] = json!(2);
     });
-    // Its steps are days 1 to 5, so index 1 is day 2 and index 4 is day 5.
-    for (index, day) in [(1, 2), (4, 5)] {
-        refused(
-            |v| {
-                v["answer"]["walkthrough"]
-                    .as_array_mut()
-                    .unwrap()
-                    .remove(index);
-            },
-            Problem::NoWalkthroughStep(day),
-        );
+    refused(
+        |v| {
+            laundering_from_day_2(v);
+            v["answer"]["report_from_day"] = json!(1);
+        },
+        Problem::ReportDayOutsidePlay {
+            day: 1,
+            first_day: 2,
+            last_day: 4,
+        },
+    );
+}
+
+#[test]
+fn the_walkthrough_tells_every_day_from_the_start_of_the_laundering_to_the_cash_out() {
+    fn without_step(v: &mut Value, index: usize) {
+        let steps = v["answer"]["walkthrough"].as_array_mut().unwrap();
+        steps.remove(index);
     }
+    // Its steps are days 1 to 5, so index 0 is day 1 and index 4 is day 5.
+    for (index, day) in [(0, 1), (1, 2), (4, 5)] {
+        refused(|v| without_step(v, index), Problem::NoWalkthroughStep(day));
+    }
+    // A step for a day before the laundering starts is the author's choice.
+    clean(|v| {
+        laundering_from_day_2(v);
+        without_step(v, 0);
+    });
 }
 
 #[test]

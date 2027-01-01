@@ -1,51 +1,38 @@
 //! The game state machine (DESIGN.md §6.1).
 //!
-//! The state is only what the player did. The launderer and *k* stay in the scenario, so a
-//! state can be stored, logged and replayed without holding hidden information.
+//! The state is only what the player did. The launderer, the start of the laundering and *k* stay in
+//! the scenario, so a state can be stored, logged and replayed without holding hidden information.
 
-use scenario::{ClientId, Day, GuideDecision, GuideStep, Scenario};
+use std::iter;
+
+use scenario::queue::{Decision, Turn};
+use scenario::{Day, Scenario};
 use thiserror::Error;
 
-use crate::{Action, Decision, DecisionKind, Outcome, SarResult};
+use crate::{Action, DayDecision, Outcome, Prepared};
 
 /// A game: playing on a day, or ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Game {
     Playing {
+        /// The day to play.
         day: Day,
-        decisions: Vec<Decided>,
+        turns: Vec<Turn>,
     },
     Ended {
         outcome: Outcome,
-        decisions: Vec<Decided>,
+        turns: Vec<Turn>,
         last_day: Day,
     },
-}
-
-/// A close or a SAR, taken at the end of `day`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Decided {
-    pub day: Day,
-    pub client: ClientId,
-    pub kind: DecisionKind,
-    pub reason: String,
 }
 
 /// Why an action was refused. Nothing is applied or stored (`422`).
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum Rejected {
-    #[error("there is no client {0}")]
-    UnknownClient(ClientId),
-    #[error("client {0} was closed or cleared on an earlier day")]
-    Resolved(ClientId),
-    #[error("client {0} has more than one decision")]
-    Twice(ClientId),
-    #[error("only one SAR can be filed a day")]
-    TwoSars,
-    #[error("a day can't close every open client: keep one open or file a SAR")]
-    ClosesEveryone,
-    #[error("the decision on client {0} needs a reason")]
-    BlankReason(ClientId),
+    #[error("the decisions don't follow the day's queue")]
+    OutOfOrder,
+    #[error("only one report can be filed a day")]
+    AlreadyReported,
     #[error("the game has ended")]
     GameEnded,
     #[error("guided practice takes the guide's decisions only")]
@@ -53,221 +40,138 @@ pub enum Rejected {
 }
 
 impl Game {
-    /// A new game: open at the end of the scenario's opening day, no decisions.
-    pub fn start(scenario: &Scenario) -> Self {
+    /// A new game: the first day with someone in the queue.
+    pub fn start(prepared: &Prepared) -> Self {
+        // Lint puts the launderer in the queue before the cash-out, so there is such a day.
+        let days = 1..prepared.scenario().answer.cash_out_day;
         Game::Playing {
-            day: scenario.opening_day(),
-            decisions: Vec::new(),
+            day: prepared.queue().next_day(days, &[]).unwrap_or(1),
+            turns: Vec::new(),
         }
-    }
-
-    /// SARs the player can still file: the scenario's `max_sars` minus the SARs filed.
-    pub fn sars_left(&self, scenario: &Scenario) -> u8 {
-        sars_left(self.shown().1, scenario)
-    }
-
-    /// The day a view of this game shows up to (today, or the last day played) and the
-    /// decisions taken.
-    pub(crate) fn shown(&self) -> (Day, &[Decided]) {
-        match self {
-            Game::Playing { day, decisions } => (*day, decisions),
-            Game::Ended {
-                last_day,
-                decisions,
-                ..
-            } => (*last_day, decisions),
-        }
-    }
-}
-
-impl Decided {
-    /// A SAR's result: whether its client is the launderer. `None` for a close.
-    pub fn sar_result(&self, scenario: &Scenario) -> Option<SarResult> {
-        (self.kind == DecisionKind::Sar).then(|| {
-            if self.client == scenario.answer.launderer {
-                SarResult::Launderer
-            } else {
-                SarResult::Innocent
-            }
-        })
     }
 }
 
 /// Apply one action to a game. A rejected action changes nothing.
-pub fn apply(game: &Game, action: Action, scenario: &Scenario) -> Result<Game, Rejected> {
-    let Game::Playing { day, decisions } = game else {
+pub fn apply(game: &Game, action: Action, prepared: &Prepared) -> Result<Game, Rejected> {
+    let Game::Playing { day, turns } = game else {
         return Err(Rejected::GameEnded);
     };
-    if let Some(steps) = scenario.guide_steps(*day)
-        && !follows(&action, steps)
-    {
-        return Err(Rejected::OffGuide);
-    }
     match action {
-        Action::EndDay { decisions: batch } => end_day(*day, decisions, batch, scenario),
-        Action::GiveUp {} => Ok(ended(Outcome::GaveUp, decisions.clone(), *day)),
+        Action::EndDay { decisions, .. } => end_day(*day, turns, &decisions, prepared),
+        // Everyone in practice takes the same path, to the same end (DESIGN.md §6.10).
+        Action::GiveUp {} if prepared.scenario().is_practice() => Err(Rejected::OffGuide),
+        Action::GiveUp {} => Ok(Game::Ended {
+            outcome: Outcome::GaveUp,
+            turns: turns.clone(),
+            last_day: *day,
+        }),
     }
-}
-
-/// Whether `action` ends the day with the decisions of the guide's `steps`, in any order. Nothing
-/// else moves guided practice on, so everyone takes the same path (DESIGN.md §6.10).
-fn follows(action: &Action, steps: &[GuideStep]) -> bool {
-    let Action::EndDay { decisions } = action else {
-        return false;
-    };
-    let guided: Vec<Decision> = steps.iter().filter_map(guided_decision).collect();
-    decisions.len() == guided.len() && guided.iter().all(|d| decisions.contains(d))
-}
-
-/// The close or SAR a step makes. Keeping watch isn't sent.
-fn guided_decision(step: &GuideStep) -> Option<Decision> {
-    let (decision, reason) = match step.decision.as_ref()? {
-        GuideDecision::Edd {} => return None,
-        GuideDecision::Close { reason } => (DecisionKind::Close, reason),
-        GuideDecision::Sar { reason } => (DecisionKind::Sar, reason),
-    };
-    Some(Decision {
-        client: step.client.clone()?,
-        decision,
-        reason: reason.clone(),
-    })
 }
 
 /// Rebuild a game from its stored actions, stopping at the first one that is rejected.
-pub fn replay(scenario: &Scenario, actions: &[Action]) -> Result<Game, Rejected> {
+pub fn replay(prepared: &Prepared, actions: &[Action]) -> Result<Game, Rejected> {
     actions
         .iter()
-        .try_fold(Game::start(scenario), |game, action| {
-            apply(&game, action.clone(), scenario)
+        .try_fold(Game::start(prepared), |game, action| {
+            apply(&game, action.clone(), prepared)
         })
 }
 
-/// The last day of play: the day before the cash-out (*k* − 1).
+/// The last day the player can act: the day before the cash-out (*k* − 1).
 pub(crate) fn last_day(scenario: &Scenario) -> Day {
     scenario.answer.cash_out_day - 1
 }
 
-/// The day ends with its batch: checked whole, recorded whole, then DESIGN.md §6.1's rows tried
-/// in order.
+/// The number of reports filed.
+pub(crate) fn reports_filed(turns: &[Turn]) -> u8 {
+    let filed = turns.iter().filter(|t| t.decision == Decision::Report);
+    u8::try_from(filed.count()).unwrap_or(u8::MAX)
+}
+
+/// The day's turns join the `earlier` ones, and the game ends on them or goes on to the next day.
 fn end_day(
     day: Day,
-    earlier: &[Decided],
-    batch: Vec<Decision>,
-    scenario: &Scenario,
+    earlier: &[Turn],
+    decisions: &[DayDecision],
+    prepared: &Prepared,
 ) -> Result<Game, Rejected> {
-    check_batch(earlier, &batch, scenario)?;
-    let mut decisions = earlier.to_vec();
-    decisions.extend(batch.into_iter().map(|d| Decided {
-        day,
-        client: d.client,
-        kind: d.decision,
-        reason: d.reason,
-    }));
-    let outcome = outcome(day, &decisions[earlier.len()..], &decisions, scenario);
-    Ok(match outcome {
-        Some(outcome) => ended(outcome, decisions, day),
-        None => Game::Playing {
-            day: day + 1,
-            decisions,
+    let today = todays_turns(day, earlier, decisions, prepared)?;
+    let turns = [earlier, &today].concat();
+    Ok(match ending(prepared.scenario(), &today, &turns) {
+        Some(outcome) => Game::Ended {
+            outcome,
+            turns,
+            last_day: day,
         },
+        None => next_day(day, turns, prepared),
     })
 }
 
-/// How the day's batch ends the game, if it does: DESIGN.md §6.1's rows in order. `today` is the
-/// batch as recorded, the tail of `decisions`. A close says nothing until the game ends, and then
-/// the verdict says what it did.
-fn outcome(
+/// A turn for everyone in the queue: what the player decided, and keeping watch on anyone they
+/// didn't get to.
+fn todays_turns(
     day: Day,
-    today: &[Decided],
-    decisions: &[Decided],
-    scenario: &Scenario,
-) -> Option<Outcome> {
-    let launderer = &scenario.answer.launderer;
-    let on_launderer = |kind| {
-        decisions
-            .iter()
-            .any(|d| d.kind == kind && &d.client == launderer)
-    };
-    if on_launderer(DecisionKind::Sar) {
-        return Some(Outcome::Caught);
+    earlier: &[Turn],
+    decisions: &[DayDecision],
+    prepared: &Prepared,
+) -> Result<Vec<Turn>, Rejected> {
+    let queue = prepared.queue().queue(day, earlier);
+    let decided = decisions.iter().map(|d| &d.client);
+    if !decided.eq(queue.iter().copied().take(decisions.len())) {
+        return Err(Rejected::OutOfOrder);
     }
-    let out_of_sars =
-        today.iter().any(|d| d.kind == DecisionKind::Sar) && sars_left(decisions, scenario) == 0;
-    // Nobody is left open only after a wrong SAR on the last open client, since a day can't
-    // close them all: the launderer was closed on an earlier day.
-    let nobody_open = decisions.len() == scenario.clients.len();
-    if on_launderer(DecisionKind::Close)
-        && (out_of_sars || nobody_open || day >= last_day(scenario))
-    {
-        Some(Outcome::ClosedLaunderer)
-    } else if out_of_sars {
-        Some(Outcome::OutOfSars)
-    } else if day >= last_day(scenario) {
-        Some(Outcome::MoneyGone)
-    } else {
-        None
+    let made = decisions.iter().map(|d| d.decision);
+    let turns: Vec<Turn> = queue
+        .into_iter()
+        .zip(made.chain(iter::repeat(Decision::Watch)))
+        .map(|(client, decision)| Turn {
+            day,
+            client: client.clone(),
+            decision,
+        })
+        .collect();
+    if reports_filed(&turns) > 1 {
+        return Err(Rejected::AlreadyReported);
     }
+    if !turns.iter().all(|turn| guided(prepared.scenario(), turn)) {
+        return Err(Rejected::OffGuide);
+    }
+    Ok(turns)
 }
 
-fn ended(outcome: Outcome, decisions: Vec<Decided>, last_day: Day) -> Game {
-    Game::Ended {
-        outcome,
-        decisions,
-        last_day,
-    }
+/// Whether the guide asks for `turn`, or there's no guide to follow.
+fn guided(scenario: &Scenario, turn: &Turn) -> bool {
+    scenario.guide_steps(turn.day).is_none_or(|steps| {
+        let mut theirs = steps.iter().filter(|step| step.client == turn.client);
+        theirs.any(|step| step.decision == Some(turn.decision))
+    })
 }
 
-/// DESIGN.md §6.1's checks on a day's batch, row by row in order, then the batch's SARs, then
-/// that it leaves a client open or files a SAR.
-/// The 500-character cap is the request's, not the state machine's.
-fn check_batch(
-    earlier: &[Decided],
-    batch: &[Decision],
-    scenario: &Scenario,
-) -> Result<(), Rejected> {
-    for (i, decision) in batch.iter().enumerate() {
-        let client = &decision.client;
-        if scenario.client(client).is_none() {
-            return Err(Rejected::UnknownClient(client.clone()));
-        }
-        // A game still playing holds only decisions that resolved their client.
-        if earlier.iter().any(|d| &d.client == client) {
-            return Err(Rejected::Resolved(client.clone()));
-        }
-        if batch[..i].iter().any(|d| &d.client == client) {
-            return Err(Rejected::Twice(client.clone()));
-        }
-        if decision.reason.trim().is_empty() {
-            return Err(Rejected::BlankReason(client.clone()));
-        }
-    }
-    let sars = batch
+/// How `today`'s turns end the game, if they do; `turns` is every turn of the game (DESIGN.md §6.1).
+/// What became of the launderer comes before running out of reports.
+fn ending(scenario: &Scenario, today: &[Turn], turns: &[Turn]) -> Option<Outcome> {
+    let laundering = today
         .iter()
-        .filter(|d| d.decision == DecisionKind::Sar)
-        .count();
-    if sars > 1 {
-        return Err(Rejected::TwoSars);
+        .find(|t| scenario.is_laundering(&t.client, t.day));
+    match laundering.map(|t| t.decision) {
+        Some(Decision::Report) => Some(Outcome::Caught),
+        Some(Decision::Close) => Some(Outcome::ClosedLaunderer),
+        // Without a catch, every report was wrong.
+        Some(Decision::Watch) | None => {
+            (reports_filed(turns) >= scenario.rules.max_sars).then_some(Outcome::OutOfReports)
+        }
     }
-    // Closing every open client would end the game with no catch possible.
-    if sars == 0 && earlier.len() + batch.len() == scenario.clients.len() {
-        return Err(Rejected::ClosesEveryone);
-    }
-    Ok(())
 }
 
-/// `max_sars` minus the SARs filed.
-fn sars_left(decisions: &[Decided], scenario: &Scenario) -> u8 {
-    scenario
-        .rules
-        .max_sars
-        .saturating_sub(sars_filed(decisions))
-}
-
-/// The number of SARs filed.
-pub(crate) fn sars_filed(decisions: &[Decided]) -> u8 {
-    let filed = decisions
-        .iter()
-        .filter(|d| d.kind == DecisionKind::Sar)
-        .count();
-    u8::try_from(filed).unwrap_or(u8::MAX)
+/// The next day with someone in the queue. With none before the cash-out, the money is gone.
+fn next_day(day: Day, turns: Vec<Turn>, prepared: &Prepared) -> Game {
+    let cash_out_day = prepared.scenario().answer.cash_out_day;
+    match prepared.queue().next_day(day + 1..cash_out_day, &turns) {
+        Some(day) => Game::Playing { day, turns },
+        None => Game::Ended {
+            outcome: Outcome::MoneyGone,
+            turns,
+            last_day: last_day(prepared.scenario()),
+        },
+    }
 }

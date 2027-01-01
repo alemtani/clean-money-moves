@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { begin, coach } from "./guide";
 
 // As a guest, on the server where the fixture is practice.
 test.use({ baseURL: "http://localhost:5174" });
@@ -30,15 +31,16 @@ test("an expired session starts practice again and says why", async ({
   page,
 }, info) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Start day 2" }).click();
+  await begin(page);
+  await expect(coach(page)).toBeVisible();
   // The server forgets a session after 90 days; a token it doesn't know looks the same.
   await page.evaluate(() => localStorage.setItem("ftml.playerToken", "expired"));
   await page.reload();
-  await page.getByRole("button", { name: "Start day 2" }).click();
+  await begin(page);
   await expect(page.getByRole("alert")).toHaveText(
     "Your session has expired, so this game is no longer available.",
   );
-  await expect(page.getByRole("region", { name: "Guided practice" })).toBeVisible();
+  await expect(coach(page)).toBeVisible();
   await page.screenshot({
     path: `test-results/screenshots/session-expired-${info.project.name}.png`,
     animations: "disabled",
