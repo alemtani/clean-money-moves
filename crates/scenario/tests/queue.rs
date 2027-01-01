@@ -67,6 +67,8 @@ fn a_settled_alert_stays_quiet_until_a_new_one_opens() {
 fn a_client_back_the_day_after_being_closed_joins_the_back_of_the_queue() {
     // D's new alerts on day 3 open at 15:00 and 17:00, after B's at 11:30.
     let closed = [turn(2, "D", Decision::Close)];
+    // Closing doesn't take them out of the queue they were seen in.
+    assert_eq!(queue(2, &closed), ["A", "D", "E", "C"]);
     assert_eq!(queue(3, &closed), ["A", "E", "B", "D"]);
     assert_eq!(unsettled("D", 3, &closed), ["al_8", "al_9", "al_10"]);
 }
