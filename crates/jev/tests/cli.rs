@@ -213,3 +213,16 @@ async fn a_result_that_cant_be_stored_or_read_back_is_an_error() {
     assert_eq!(ran.status.code(), Some(2));
     assert!(stderr(&ran).contains("can't write"), "{}", stderr(&ran));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn verify_asks_nothing_of_guided_practice() {
+    let (_dir, file) = scenarios();
+    let mut practice: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
+    practice["answer"]["guide"] = serde_json::from_str(include_str!(
+        "../../../fixtures/scenarios/fixture/guide.json"
+    ))
+    .unwrap();
+    std::fs::write(&file, practice.to_string()).unwrap();
+    let o = jev_check(&["verify", file.to_str().unwrap()], &[]).await;
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+}

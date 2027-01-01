@@ -5,8 +5,9 @@
 //!   It needs `OPENROUTER_API_KEY`; `JEV_DECISIONS_URL` overrides the endpoint. It's run by hand,
 //!   once per scenario version, before freeze.
 //! - `jev-check verify FILE...` calls no model: each file's stored result must be for exactly
-//!   the request the check would send now, and have passed. Admin CI runs this. Problems are printed
-//!   as GitHub Actions annotations.
+//!   the request the check would send now, and have passed. Guided practice needs none: it tells
+//!   every player who the launderer is. Admin CI runs this. Problems are printed as GitHub Actions
+//!   annotations.
 //!
 //! Exit codes: 0 passed, 1 a check failed, 2 usage or an error before a result.
 
@@ -89,6 +90,9 @@ fn verify(files: impl Iterator<Item = PathBuf>) -> ExitCode {
 
 fn verify_one(file: &Path) -> Result<(), String> {
     let scenario = scenario::load_file(file).map_err(|e| e.to_string())?;
+    if scenario.is_practice() {
+        return Ok(());
+    }
     let path = results_path(file);
     let text = std::fs::read_to_string(&path)
         .map_err(|e| format!("no stored Jev result at {}: {e}", path.display()))?;
