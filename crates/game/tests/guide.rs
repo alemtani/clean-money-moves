@@ -64,8 +64,8 @@ fn practice_cant_be_given_up() {
 
 #[test]
 fn a_view_holds_the_steps_for_the_client_in_front_only() {
-    // Before the day starts there's nobody to talk about.
-    assert_eq!(view_after(0).guide, None);
+    // Before the day starts there's nobody to talk about, but it's still practice.
+    assert_eq!(view_after(0).guide, Some(vec![]));
     assert_eq!(
         titles(&view_after(1)),
         [
@@ -82,13 +82,15 @@ fn a_view_holds_the_steps_for_the_client_in_front_only() {
         titles(&view_after(6)),
         ["Two more new names", "One on day 1", "Not yet"]
     );
-    assert_eq!(view_after(path().len()).guide, None);
+    assert_eq!(view_after(path().len()).guide, Some(vec![]));
 }
 
 #[test]
 fn a_ranked_view_has_no_guide() {
-    let view = view_on(prepared(), &play_on(prepared(), &[start()]));
-    assert_eq!(view.guide, None);
+    for actions in [&[][..], &[start()]] {
+        let view = view_on(prepared(), &play_on(prepared(), actions));
+        assert_eq!(view.guide, None);
+    }
 }
 
 #[test]

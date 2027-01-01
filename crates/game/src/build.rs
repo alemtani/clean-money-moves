@@ -48,6 +48,11 @@ impl Prepared {
         &self.queue
     }
 
+    /// A client's card, name and accounts.
+    pub(crate) fn client(&self, id: &ClientId) -> Option<ClientView> {
+        self.clients.iter().find(|c| c.id == *id).cloned()
+    }
+
     /// The case header every view of this scenario carries; also what the case list shows.
     pub fn header(&self) -> &CaseHeader {
         &self.header
@@ -85,20 +90,25 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, version: u32, game: &Ga
         case: prepared.header.clone(),
         status: status(prepared, game, &facts),
         news: news(prepared, game),
-        client: front.and_then(|id| prepared.clients.iter().find(|c| c.id == *id).cloned()),
+        client: front.and_then(|id| prepared.client(id)),
         past: front.map_or_else(Vec::new, |id| past(id, turns, day)),
         alerts,
         counterparties,
         transactions,
         facts,
-        guide: front.and_then(|id| guide(scenario, day, id)),
+        guide: guide(scenario, day, front),
     }
 }
 
-/// The guide's steps for `client` on `day`, in guided practice.
-fn guide(scenario: &Scenario, day: Day, client: &ClientId) -> Option<Vec<GuideStep>> {
+/// The guide's steps for the client in `front` on `day`, in guided practice.
+fn guide(scenario: &Scenario, day: Day, front: Option<&ClientId>) -> Option<Vec<GuideStep>> {
     let steps = scenario.guide_steps(day)?.iter();
-    Some(steps.filter(|s| s.client == *client).cloned().collect())
+    Some(
+        steps
+            .filter(|s| Some(&s.client) == front)
+            .cloned()
+            .collect(),
+    )
 }
 
 /// Playing with how many are waiting and the reports left, or ended with the verdict. `facts` are

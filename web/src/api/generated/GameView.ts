@@ -45,6 +45,7 @@ counterparties: Array<CounterpartyView>,
  */
 transactions: Array<TxnView>, facts: Facts, 
 /**
- * Today's steps on that client in guided practice, in order. `None` in a ranked case.
+ * Today's steps on that client in guided practice, in order; empty with nobody in front.
+ * `None` in a ranked case.
  */
 guide: Array<GuideStep> | null, };

@@ -59,7 +59,15 @@ fn each_ending_gives_its_outcome_and_last_day() {
 fn the_reveal_names_the_launderer_the_cash_out_and_the_typology() {
     let d = ended(&[give_up()]);
     assert_eq!(d.game_id, GameId::new("g1"));
-    assert_eq!(d.launderer, ClientId::new("E"));
+    assert_eq!(d.launderer.id, ClientId::new("E"));
+    // With its account, which its payments and the flow graph name.
+    let accounts: Vec<&str> = d
+        .launderer
+        .accounts
+        .iter()
+        .map(|a| a.id.0.as_str())
+        .collect();
+    assert_eq!(accounts, ["acc_e1"]);
     assert_eq!(d.reveal, "It was Fixture School of Motoring.");
     // t36, at 00:50 on day 5.
     assert_eq!(

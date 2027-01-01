@@ -39,7 +39,8 @@ pub struct GameView {
     /// Days 1 to the current day only, in time order, each with a side in that client's accounts.
     pub transactions: Vec<TxnView>,
     pub facts: Facts,
-    /// Today's steps on that client in guided practice, in order. `None` in a ranked case.
+    /// Today's steps on that client in guided practice, in order; empty with nobody in front.
+    /// `None` in a ranked case.
     pub guide: Option<Vec<GuideStep>>,
 }
 
@@ -358,7 +359,8 @@ pub struct DebriefView {
     pub outcome: Outcome,
     pub last_day: Day,
     pub verdict: Verdict,
-    pub launderer: ClientId,
+    /// With their accounts, which the payments and the flow name by ID.
+    pub launderer: ClientView,
     /// Who it was, in words.
     pub reveal: String,
     pub cash_out: CashOut,

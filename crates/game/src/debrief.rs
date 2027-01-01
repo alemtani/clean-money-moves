@@ -39,7 +39,7 @@ pub fn build_debrief(prepared: &Prepared, game_id: &GameId, game: &Game) -> Opti
         outcome: *outcome,
         last_day: *last_day,
         verdict: (*outcome).into(),
-        launderer: answer.launderer.clone(),
+        launderer: prepared.client(&answer.launderer)?,
         reveal: format!("It was {}.", client_name(scenario, &answer.launderer)),
         cash_out: CashOut {
             day: answer.cash_out_day,

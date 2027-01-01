@@ -30,19 +30,11 @@ fn stub(outcome: &str, last_day: u8) -> Value {
         "outcome": outcome,
         "last_day": last_day,
         "verdict": common::verdict(outcome),
-        "launderer": "E",
         "reveal": "It was Fixture School of Motoring.",
     })
 }
 
-const ENDING: [&str; 6] = [
-    "game_id",
-    "outcome",
-    "last_day",
-    "verdict",
-    "launderer",
-    "reveal",
-];
+const ENDING: [&str; 5] = ["game_id", "outcome", "last_day", "verdict", "reveal"];
 
 async fn ended_debrief(actions: &[Value]) -> Value {
     let s = TestServer::start().await;
@@ -54,6 +46,7 @@ async fn ended_debrief(actions: &[Value]) -> Value {
 
 async fn assert_debrief(actions: &[Value], expected: Value) {
     let body = ended_debrief(actions).await;
+    assert_eq!(body["launderer"]["id"], "E");
     let ending: serde_json::Map<String, Value> = ENDING
         .iter()
         .map(|k| (k.to_string(), body[k].clone()))
