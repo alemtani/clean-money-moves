@@ -27,6 +27,8 @@ use crate::store::ScenarioStore;
 pub(crate) struct LoadedGame {
     pub owned: OwnedGame,
     pub prepared: Arc<Prepared>,
+    /// The number of actions applied so far (the `ETag`).
+    pub version: u32,
     pub game: Game,
 }
 
@@ -40,10 +42,10 @@ impl LoadedGame {
             eprintln!("game {}: {what}", owned.id().0);
             ApiErrorResponse::internal()
         };
-        let version = owned.scenario_version();
+        let pinned = owned.scenario_version();
         let loaded = store
-            .get(owned.scenario_id(), version)
-            .ok_or_else(|| corrupt(format!("version {version} isn't loaded")))?;
+            .get(owned.scenario_id(), pinned)
+            .ok_or_else(|| corrupt(format!("version {pinned} isn't loaded")))?;
         let actions = stored
             .actions
             .iter()
@@ -55,6 +57,7 @@ impl LoadedGame {
         Ok(LoadedGame {
             owned: owned.clone(),
             prepared: Arc::clone(&loaded.prepared),
+            version: stored.version(),
             game,
         })
     }
@@ -69,7 +72,7 @@ impl LoadedGame {
     }
 
     pub fn view(&self) -> GameView {
-        build_view(&self.prepared, self.owned.id(), &self.game)
+        build_view(&self.prepared, self.owned.id(), self.version, &self.game)
     }
 }
 
@@ -127,7 +130,7 @@ pub async fn start_game(
     if let Inserted::Exists(existing) = inserted {
         return Err(ApiErrorResponse::game_exists(existing));
     }
-    let view = build_view(&prepared, &id, &Game::start(prepared.scenario()));
+    let view = build_view(&prepared, &id, 0, &Game::start(prepared.scenario()));
     let location = HeaderValue::from_str(&format!("/api/v1/games/{}", id.0))
         .expect("a UUID is a valid header");
     let headers = [(LOCATION, location), (ETAG, etag(view.version))];

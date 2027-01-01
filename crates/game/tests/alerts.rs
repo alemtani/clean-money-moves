@@ -227,7 +227,7 @@ fn made_up_update(client: &str, measured: Measured, txns: &[&str]) -> AlertUpdat
         measured,
     }];
     let game = replay(fixture(), &[end_day()]).expect("legal");
-    let view = build_view(&Prepared::new(scenario), &GameId::new("g1"), &game);
+    let view = build_view(&Prepared::new(scenario), &GameId::new("g1"), 0, &game);
     view.alerts[0].updates[0].clone()
 }
 
@@ -502,7 +502,7 @@ fn the_most_recently_updated_alert_comes_first_and_ties_keep_rulebook_then_openi
     ]);
     let prepared = Prepared::new(scenario);
     let game = replay(fixture(), &[end_day()]).unwrap();
-    let v = build_view(&prepared, &GameId::new("g1"), &game);
+    let v = build_view(&prepared, &GameId::new("g1"), 0, &game);
     let order: Vec<&str> = v.alerts.iter().map(|a| a.id.as_str()).collect();
     assert_eq!(order, ["al_1", "al_4", "al_2", "al_3"]);
 }
@@ -520,7 +520,7 @@ fn an_alert_is_new_through_its_first_day_and_updated_on_a_later_one() {
     let prepared = Prepared::new(scenario);
     let changes = |actions: &[Action]| -> Vec<AlertChange> {
         let game = replay(fixture(), actions).unwrap();
-        let v = build_view(&prepared, &GameId::new("g1"), &game);
+        let v = build_view(&prepared, &GameId::new("g1"), 0, &game);
         alert(&v, "al_x").updates.iter().map(|u| u.change).collect()
     };
     assert_eq!(changes(&[]), [AlertChange::Opened, AlertChange::Opened]);

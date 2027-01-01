@@ -321,6 +321,13 @@ pub struct StoredGame {
     pub actions: Vec<String>,
 }
 
+impl StoredGame {
+    /// The game's version, as [`version`] reads it: its actions are numbered from 1.
+    pub fn version(&self) -> u32 {
+        u32::try_from(self.actions.len()).unwrap_or(u32::MAX)
+    }
+}
+
 /// Read `game`'s actions.
 pub fn with_actions(conn: &Connection, game: OwnedGame) -> rusqlite::Result<StoredGame> {
     let actions = conn

@@ -73,10 +73,9 @@ const CLIENTS: [&str; 5] = ["A", "B", "C", "D", "E"];
 // ── Opening on day 2 ────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn a_new_game_opens_on_day_2_with_no_decisions_at_version_0() {
+fn a_new_game_opens_on_day_2_with_no_decisions() {
     let game = Game::start(fixture());
     assert_eq!(game, playing(2, vec![]));
-    assert_eq!(game.version(fixture()), 0);
     assert_eq!(game.sars_left(fixture()), 2);
     assert_eq!(play(&[]), game);
 }
@@ -474,49 +473,24 @@ fn replay_stops_at_the_first_rejected_action() {
     );
 }
 
-// ── Versions ────────────────────────────────────────────────────────────────────────────────
-
-#[test]
-fn each_applied_action_adds_1_to_the_version() {
-    // EXPECTED.md: a new game is version 0 on day 2; each applied action adds 1.
-    let cases: [(Vec<Action>, u32); 8] = [
-        (vec![edd()], 1),
-        (vec![give_up()], 1),
-        (vec![end_day(&[sar("E")])], 1),
-        (vec![end_day(&[close("E")])], 1),
-        (vec![edd(), give_up()], 2),
-        (vec![end_day(&[sar("C")]), end_day(&[sar("A")])], 2),
-        (vec![end_day(&[close("A"), sar("C")]), give_up()], 2),
-        (vec![edd(), edd(), edd()], 3),
-    ];
-    for (actions, version) in cases {
-        assert_eq!(play(&actions).version(fixture()), version, "{actions:?}");
-    }
-}
-
 // ── Opening later ───────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn a_case_whose_laundering_starts_on_day_3_opens_on_day_3_at_version_0() {
+fn a_case_whose_laundering_starts_on_day_3_opens_on_day_3() {
     let late = opening_on_day_3();
     let game = Game::start(&late);
     assert_eq!(game, playing(3, vec![]));
-    assert_eq!(game.version(&late), 0);
     assert_eq!(replay(&late, &[]).unwrap(), game);
 }
 
 #[test]
-fn after_a_late_opening_each_action_still_adds_1_to_the_version() {
+fn after_a_late_opening_each_end_of_day_moves_on_one_day() {
     let late = opening_on_day_3();
     let day_4 = replay(&late, &[edd()]).unwrap();
-    assert_eq!(
-        (day_4.clone(), day_4.version(&late)),
-        (playing(4, vec![]), 1)
-    );
+    assert_eq!(day_4, playing(4, vec![]));
     // Day 4 is the last day of play, k − 1.
     let over = replay(&late, &[edd(), edd()]).unwrap();
     assert_eq!(over, ended(Outcome::MoneyGone, vec![], 4));
-    assert_eq!(over.version(&late), 2);
 }
 
 // ── Properties ──────────────────────────────────────────────────────────────────────────────
@@ -579,14 +553,6 @@ proptest! {
         if matches!(game, Game::Ended { .. }) {
             prop_assert_eq!(apply(&game, more, fixture()), Err(Rejected::GameEnded));
         }
-    }
-
-    #[test]
-    fn the_version_is_the_number_of_actions_applied(
-        actions in prop::collection::vec(any_action(), 0..8)
-    ) {
-        let (game, accepted) = apply_all(&actions);
-        prop_assert_eq!(game.version(fixture()) as usize, accepted.len());
     }
 
     /// Any run of legal batches ends by day k − 1 = 4, uses at most 2 SARs, and decides each

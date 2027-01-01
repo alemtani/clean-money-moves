@@ -5,12 +5,12 @@
 
 mod common;
 
-use common::{fixture, view_of};
+use common::{fixture, prepared, view_of};
 use game::view::{
     AccountView, CaseHeader, ClientView, CounterpartyView, GameView, ResolvedView, SarBanner,
     SarView, Status, Verdict,
 };
-use game::{Action, Decision, DecisionKind, GameId, Outcome, SarResult, replay};
+use game::{Action, Decision, DecisionKind, Game, GameId, Outcome, SarResult, build_view, replay};
 use scenario::{
     AccountId, ClientId, ClientKind, Currency, Day, ExpectedActivity, PaymentFormat, ScenarioId,
     TxnId, Weekday,
@@ -194,7 +194,6 @@ const C_TXNS: [u8; 5] = [10, 11, 12, 13, 26];
 fn a_new_game_opens_on_day_2_offering_every_client_with_2_sars_left() {
     let v = view(&[]);
     assert_eq!(v.status, playing(2, Weekday::Friday, 2));
-    assert_eq!(v.version, 0);
     assert_eq!(open(&v), ids(&ALL));
     assert_eq!(v.sars, vec![]);
     assert_eq!(v.resolved, vec![]);
@@ -293,6 +292,12 @@ fn a_client_card_has_its_profile_its_kyc_card_and_every_account() {
     );
 }
 
+#[test]
+fn a_view_carries_the_version_it_is_given() {
+    let v = build_view(prepared(), &GameId::new("g1"), 7, &Game::start(fixture()));
+    assert_eq!(v.version, 7);
+}
+
 // ── Ending days with no SAR ─────────────────────────────────────────────────────────────────
 
 #[test]
@@ -300,7 +305,6 @@ fn day_3_offers_every_client_with_2_sars_left() {
     let v = view(&[end_day()]);
     assert_eq!(v.status, playing(3, Weekday::Saturday, 2));
     assert_eq!(open(&v), ids(&ALL));
-    assert_eq!(v.version, 1);
     assert_eq!(v.banner, None);
     assert_released_through(&v, 28);
     assert_eq!(v.counterparties.len(), 16);
@@ -311,7 +315,6 @@ fn day_4_offers_every_client_with_2_sars_left() {
     let v = view(&[end_day(), end_day()]);
     assert_eq!(v.status, playing(4, Weekday::Sunday, 2));
     assert_eq!(open(&v), ids(&ALL));
-    assert_eq!(v.version, 2);
     assert_eq!(v.banner, None);
     assert_released_through(&v, 35);
     assert_eq!(v.counterparties.len(), 17);
@@ -321,7 +324,6 @@ fn day_4_offers_every_client_with_2_sars_left() {
 fn ending_days_2_3_and_4_lets_the_money_go() {
     let v = view(&[end_day(), end_day(), end_day()]);
     assert_eq!(v.status, ended(Outcome::MoneyGone, 4));
-    assert_eq!(v.version, 3);
     assert_eq!(v.sars, vec![]);
     assert_eq!(v.resolved, vec![]);
     assert_eq!(v.banner, None);
@@ -336,7 +338,6 @@ fn ending_days_2_3_and_4_lets_the_money_go() {
 fn a_sar_on_e_at_the_end_of_day_2_catches_them() {
     let v = view(&[sar("E")]);
     assert_eq!(v.status, ended(Outcome::Caught, 2));
-    assert_eq!(v.version, 1);
     assert_eq!(v.sars, vec![sar_view(1, 2, "E", SarResult::Launderer)]);
     // A SAR on the launderer resolves nobody: E stays among the clients.
     assert_eq!(v.resolved, vec![]);
@@ -380,7 +381,6 @@ fn then(actions: &[Action]) -> Vec<Action> {
 fn a_wrong_sar_on_c_shows_the_banner_on_day_3_with_1_sar_left() {
     let v = view(&after_wrong_sar_on_c());
     assert_eq!(v.status, playing(3, Weekday::Saturday, 1));
-    assert_eq!(v.version, 1);
     assert_eq!(v.banner, came_back_clean(TESTMOOR));
     assert_eq!(open(&v), ids(&["A", "B", "D", "E"]));
     assert_eq!(v.resolved, vec![resolved("C", TESTMOOR, 2)]);
@@ -411,7 +411,6 @@ fn a_cleared_client_has_no_transactions_facts_or_counterparties_in_the_view() {
 fn then_a_sar_on_a_runs_out_of_sars() {
     let v = view(&then(&[sar("A")]));
     assert_eq!(v.status, ended(Outcome::OutOfSars, 3));
-    assert_eq!(v.version, 2);
     assert_eq!(
         v.sars,
         vec![
@@ -567,7 +566,6 @@ fn closing_e_plays_on_like_any_close() {
     // A close reveals nothing: E leaves the tabs as an innocent client would.
     let v = view(&[end_day(), close("E")]);
     assert_eq!(v.status, playing(4, Weekday::Sunday, 2));
-    assert_eq!(v.version, 2);
     assert_eq!(open(&v), ids(&["A", "B", "C", "D"]));
     assert_eq!(v.resolved, vec![resolved("E", FIXTURE_SCHOOL, 3)]);
     assert_eq!(v.banner, None);
@@ -577,7 +575,6 @@ fn closing_e_plays_on_like_any_close() {
 fn after_closing_e_the_last_day_ends_as_closed_the_launderer() {
     let v = view(&[close("E"), end_day(), end_day()]);
     assert_eq!(v.status, ended(Outcome::ClosedLaunderer, 4));
-    assert_eq!(v.version, 3);
     assert_eq!(v.resolved, vec![resolved("E", FIXTURE_SCHOOL, 2)]);
     assert_eq!(v.sars, vec![]);
 }

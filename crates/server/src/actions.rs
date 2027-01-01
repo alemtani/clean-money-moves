@@ -138,10 +138,7 @@ fn act(
         return Ok((stored, None));
     }
     let loaded = LoadedGame::load(conn, store, owned)?;
-    if !pre
-        .if_match
-        .matches(loaded.game.version(loaded.prepared.scenario()))
-    {
+    if !pre.if_match.matches(loaded.version) {
         return Err(ApiErrorResponse::version_mismatch(loaded.view()));
     }
     apply_and_store(conn, &loaded, action, &key, now)
@@ -158,9 +155,10 @@ fn apply_and_store(
 ) -> Result<(StoredResponse, Option<LoadedGame>), ApiErrorResponse> {
     let game = apply(&loaded.game, action.clone(), loaded.prepared.scenario())
         .map_err(|rejected| ApiErrorResponse::illegal_action(&rejected))?;
-    let view = build_view(&loaded.prepared, loaded.owned.id(), &game);
+    let version = loaded.version + 1;
+    let view = build_view(&loaded.prepared, loaded.owned.id(), version, &game);
     let response = StoredResponse {
-        seq: view.version,
+        seq: version,
         body: serde_json::to_string(&view).expect("a view serializes"),
     };
     let new = NewAction {
@@ -173,6 +171,7 @@ fn apply_and_store(
     let ended = matches!(game, Game::Ended { .. }).then(|| LoadedGame {
         owned: loaded.owned.clone(),
         prepared: Arc::clone(&loaded.prepared),
+        version,
         game,
     });
     Ok((response, ended))

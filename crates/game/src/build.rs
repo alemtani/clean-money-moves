@@ -48,10 +48,10 @@ impl Prepared {
     }
 }
 
-/// Everything the player can see of `game`. Before the game ends this holds nothing hidden:
-/// no launderer, labels, cash-out day or future days. Once it has ended it shows days 1 to the
-/// last day played and the verdict; the rest is the debrief's.
-pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameView {
+/// Everything the player can see of `game`, which has had `version` actions applied. Before the
+/// game ends this holds nothing hidden: no launderer, labels, cash-out day or future days. Once it
+/// has ended it shows days 1 to the last day played and the verdict; the rest is the debrief's.
+pub fn build_view(prepared: &Prepared, game_id: &GameId, version: u32, game: &Game) -> GameView {
     let scenario = &prepared.scenario;
     let (day, decisions) = game.shown();
     let resolved = resolved(scenario, decisions);
@@ -71,7 +71,7 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
     tag_transactions(&mut transactions, &alerts);
     GameView {
         game_id: game_id.clone(),
-        version: game.version(scenario),
+        version,
         case: prepared.header.clone(),
         status: status(game, scenario, &facts),
         sars: sar_views(scenario, decisions),
