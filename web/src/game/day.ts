@@ -16,6 +16,20 @@ export interface DayPlay {
   sending: Intent | null;
 }
 
+/** How long a day is, outside practice (PRD §3.2). */
+const DAY_MS = 2 * 60 * 1000;
+
+/** When the day's time is up. */
+export function endsAt(day: DayPlay): number {
+  return day.startedAt + DAY_MS;
+}
+
+/** The time left as `m:ss`, rounded up, so it shows 0:00 only once it's gone. */
+export function clock(leftMs: number): string {
+  const seconds = Math.max(0, Math.ceil(leftMs / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 export function decide(day: DayPlay, client: ClientId, decision: Decision, at: number): DayPlay {
   return { ...day, decisions: [...day.decisions, { client, decision, at }] };
 }

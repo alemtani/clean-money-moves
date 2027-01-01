@@ -36,7 +36,7 @@ function Playing({
   onView: (view: GameView) => void;
   onOpen: Go;
 }) {
-  const { day, action, start, decide, giveUp, resend } = useDay(view, onView, (r) =>
+  const { day, deadline, timeUpOn, action, start, decide, giveUp, resend } = useDay(view, onView, (r) =>
     onOpen(r.route, { replace: true, notice: r.notice }),
   );
   const seen = day?.decisions.length ?? 0;
@@ -55,6 +55,7 @@ function Playing({
         key={shown}
         view={view}
         status={status}
+        timeUpOn={timeUpOn}
         onStart={start}
         problems={problems}
         giveUp={leave}
@@ -76,7 +77,14 @@ function Playing({
     view,
     today: status.day,
     front,
-    line: <DayLine status={status} waiting={view.queue.length - seen - 1} reported={reported} />,
+    line: (
+      <DayLine
+        status={status}
+        deadline={deadline}
+        waiting={view.queue.length - seen - 1}
+        reported={reported}
+      />
+    ),
   };
   if (guide !== null)
     return (
