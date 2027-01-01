@@ -95,7 +95,6 @@ jobs:
       - name: Smoke test the image
         run: |
           docker run -d --name smoke -p 8080:8080 -p 9091:9091 -e METRICS_PORT=9091 \
-            -e OPENROUTER_API_KEY=smoke-test \
             -e GOOGLE_CLIENT_ID=smoke-test -e GOOGLE_CLIENT_SECRET=smoke-test \
             -e TESTER_EMAILS=smoke@example.com -e TEST_ACCOUNT_TOKEN=smoke-test "$IMAGE"
           for _ in $(seq 30); do
@@ -144,23 +143,8 @@ jobs:
           echo "::error::The volume's earlier snapshot didn't finish in 10 minutes."
           exit 1
 
-      # Staged, so they take effect with this deploy and never appear in a command line.
-      - name: Stage the model API keys
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: |
-          for name in ANTHROPIC_API_KEY OPENROUTER_API_KEY; do
-            if [ -z "${!name}" ]; then
-              echo "::error::Set the $name secret on the production environment."
-              exit 1
-            fi
-          done
-          printf 'ANTHROPIC_API_KEY=%s\nOPENROUTER_API_KEY=%s\n' \
-            "$ANTHROPIC_API_KEY" "$OPENROUTER_API_KEY" \
-            | flyctl secrets import --stage --app "$FLY_APP"
-
-      # Both halves or neither: the server won't start with only one.
+      # Staged, so they take effect with this deploy and never appear in a command line. Both halves
+      # or neither: the server won't start with only one.
       - name: Stage the Google sign-in keys
         env:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}

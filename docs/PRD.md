@@ -184,11 +184,11 @@ There's **no structuring or large-cash alert.** AMLworld doesn't model reporting
 
 This is where most of the learning happens.
 
-**The debrief is being redesigned separately for the flow above.** Until that's agreed, it keeps the parts below, without anything that rests on a written reason: the player's own reasons, the credit for them, and the tailored feedback. 
+**The debrief is being redesigned separately for the flow above.** Until that's agreed, it is the one below.
 
 One page, in this order:
 
-- **The result:** how the game ended, who the launderer was, and the score, which opens into the bracket and why, and each client's points.
+- **The result:** how the game ended, who the launderer was, and the score, which opens into the bracket and why, and the alerts closed.
 - **The trail:** the launderer's story day by day, up to the cash-out, with the player's own moves on it. It's only about the launderer. Each day gives, in this order:
   1. the alert that opened on the launderer that day, in plain words
   2. what set it off, and what it meant
@@ -196,19 +196,11 @@ One page, in this order:
   4. what the player did about the launderer that day
 
   The days after the player's part ended (they reported or closed the launderer, gave up, or ran out of reports or days) come under their own heading, with no move. The trail ends with where the money was going.
-- **The other clients:** for each one the player met, what the player did, the day and their reason, next to the right reason.
+- **The other clients:** for each one the player decided on, what the player did and on which day, next to the right reason.
 - **The money flow:** a small graph of the laundering, **including the hops that were hidden from you at other banks**, with the typology (e.g. *fan-in*, *fan-out*, *cycle*, *scatter-gather*, *gather-scatter*, *bipartite*, *stack*) and a short plain-English explanation of it.
 - **Every payment,** folded shut, for the curious: the launderer's history with the laundering marked, from the dataset's ground truth.
-- **Tailored feedback on your reasons.** Example: "You flagged Client C for its burst of new senders on day 5. That was a one-day event with no money moving on; the real signal was ___."
 
-**How the debrief is produced:**
-- Everything listed above except the tailored feedback is **deterministic**, built straight from the scenario file and the game.
-- The tailored feedback comes from **one batched LLM call (Claude API) at game end**. That call is the only LLM use in the product; there's none during gameplay, and it never affects the score (Jev's grading sets the reason credits). Its context is:
-  - the scenario's ground truth: the launderer, the laundering transactions, the typology, the cash-out day, the right decision and the reason criteria for each client, and each decoy's misconception and explanation
-  - the player's decisions: each client, day, decision, reason and its credit
-- Feedback must be grounded in the scenario's ground truth. It shouldn't invent facts or mention transactions that don't exist.
-- If the player made no decision with a reason (every client left open), the LLM call is skipped.
-- If the call fails, the deterministic debrief is still shown.
+All of it is **deterministic**, built straight from the scenario file and the game. No model writes any of it.
 
 ### 3.10 Onboarding
 
@@ -326,7 +318,7 @@ The bar is first-SAR accuracy, measured in playtests. The second SAR is a safety
 1. **Tech spike** (§4.1): data findings plus visualizations. *Checkpoint: review.*
 2. **Scenario drafting** (§4.2–4.3): 3 scenarios, reviewed, frozen, passing scenario lint and heuristic baselines.
 3. **Design:** architecture, data flow, and an end-to-end walkthrough of one scenario with edge cases (refresh mid-game, a SAR on the last day, ending every day without filing). *Checkpoint: design review.*
-4. **Implementation:** one scenario playable end to end (intro → days → SAR → debrief), then the other two.
+4. **Implementation:** one scenario playable end to end (intro → days → report → debrief), then the other two.
 5. **Testing:** unit tests, scenario lint, heuristic baselines, the Jev checks, and manual playtests on a phone.
 
 **Single-player milestones.** Single player grows in three milestones. Each starts with a PRD revision and a design checkpoint before any code:

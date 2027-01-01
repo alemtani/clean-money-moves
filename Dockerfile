@@ -34,7 +34,7 @@ ENV VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
 RUN npm run build
 
 FROM debian:trixie-slim
-# The slim image has no CA certificates, and the server's HTTPS client (Jev's) won't start
+# The slim image has no CA certificates, and the server's HTTPS client (Google sign-in's) won't start
 # without them. The Rust image has them.
 COPY --from=server /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=server /server /usr/local/bin/server
