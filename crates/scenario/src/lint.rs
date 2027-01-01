@@ -2,8 +2,8 @@
 //!
 //! The admin repository's CI runs these on every scenario file (DESIGN.md §6.9), so the server
 //! only ever loads files that passed. Structural checks come first, then the content checks
-//! (five clients with complete KYC cards, enough decoys, no empty text, laundering visible in
-//! time, no dataset IDs).
+//! (complete KYC cards, enough decoys, no empty text, laundering visible in time, alerts that keep
+//! the launderer in play, no dataset IDs).
 //! The heuristic baselines are a separate command.
 //!
 //! Each rule is a small function over a shared [`Ctx`], which builds the indexes once. A new
@@ -11,8 +11,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::{self, Write as _};
+use std::ops::RangeInclusive;
 
-use crate::alerts::{compute_rules, rulebook};
+use crate::alerts::{compute_rules, open_days, rulebook};
 use crate::guide::lint_guide;
 use crate::model::{
     Account, AccountId, Alert, AlertId, AlertRule, AlertUpdate, BankId, ClientId, Currency, Day,
@@ -92,8 +93,6 @@ pub enum Problem {
     DuplicateRow { txn: TxnId, same_as: TxnId },
     #[error("transaction {0} touches no client's account")]
     TouchesNoClient(TxnId),
-    #[error("{0} clients; a scenario has exactly {CLIENTS}")]
-    ClientCount(usize),
     #[error("{0} decoys; a scenario needs at least {MIN_DECOYS}")]
     TooFewDecoys(usize),
     #[error("{0} is empty")]
@@ -111,10 +110,20 @@ pub enum Problem {
     #[error("alert {0} isn't what the file's rulebook computes from the transactions")]
     AlertsDiffer(AlertId),
     #[error(
-        "client {client} has no alert by day {opening_day}: change the scenario's data, never the \
-         rules"
+        "the launderer launders on day {0} but has no alert: change the scenario's data, never \
+         the rules"
     )]
-    NoAlertByOpeningDay { client: ClientId, opening_day: Day },
+    NoAlertOnLaunderingDay(Day),
+    #[error(
+        "the laundering starts on day {0} but opens no new alert on the launderer: change the \
+         scenario's data, never the rules"
+    )]
+    NoNewAlertAtStart(Day),
+    #[error(
+        "the launderer has no alert on day {0} that opened since the laundering started: change \
+         the scenario's data, never the rules"
+    )]
+    LaundererLeavesQueue(Day),
     #[error(
         "report_from_day is day {day}, outside the days the player can report on, {opening_day} to \
          {last_day}"
@@ -184,9 +193,6 @@ pub enum GuideProblem {
     NamesLaunderer,
 }
 
-/// Clients per scenario (PRD §3.1).
-const CLIENTS: usize = 5;
-
 /// Hard decoys per scenario, at least (DECISIONS.md, "Profiles and decoys").
 const MIN_DECOYS: usize = 2;
 
@@ -209,14 +215,15 @@ const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
     decoys,
     cash_out,
     transactions_touch_a_client,
-    five_clients,
     enough_decoys,
     text_present,
     expected_activity,
     laundering_before_cash_out,
     no_dataset_ids,
     alerts_as_computed,
-    every_client_alerted_by_opening_day,
+    alert_on_every_laundering_day,
+    new_alert_as_laundering_starts,
+    launderer_stays_in_queue,
     reason_criteria,
     trail,
     guide,
@@ -233,15 +240,29 @@ struct Ctx<'a> {
     known: HashSet<Id>,
     txns: BTreeMap<&'a TxnId, &'a Txn>,
     movements: Vec<Movement<'a>>,
+    /// The days before the cash-out with a laundering transaction. The first is the day the
+    /// laundering starts.
+    laundering_days: BTreeSet<Day>,
+    /// The days each of the launderer's alerts is open.
+    launderer_alerts: Vec<RangeInclusive<Day>>,
 }
 
 impl<'a> Ctx<'a> {
     fn new(s: &'a Scenario) -> Self {
         let all_accounts: Vec<&Account> =
             s.accounts.iter().chain(&s.answer.hidden_accounts).collect();
+        let k = s.answer.cash_out_day;
+        let laundering = |t: &&Txn| s.answer.laundering_txns.contains(&t.id);
+        let days = s.transactions.iter().filter(laundering).map(|t| t.day);
+        let open_days = open_days(s);
+        let launderers = s.alerts.iter().filter(|a| a.client == s.answer.launderer);
         Ctx {
             s,
-            k: s.answer.cash_out_day,
+            k,
+            laundering_days: days.filter(|&day| day < k).collect(),
+            launderer_alerts: launderers
+                .filter_map(|a| open_days.get(&a.id).cloned())
+                .collect(),
             public_accounts: s.accounts.iter().map(|a| &a.id).collect(),
             known: all_ids(s, &all_accounts).into_iter().collect(),
             txns: s.transactions.iter().map(|t| (&t.id, t)).collect(),
@@ -571,11 +592,6 @@ fn unless(ok: bool, problem: impl FnOnce() -> Problem) -> Vec<Problem> {
     if ok { Vec::new() } else { vec![problem()] }
 }
 
-fn five_clients(ctx: &Ctx) -> Vec<Problem> {
-    let n = ctx.s.clients.len();
-    unless(n == CLIENTS, || Problem::ClientCount(n))
-}
-
 /// A decoy listed twice is [`decoys`]'s problem, not this rule's.
 fn enough_decoys(ctx: &Ctx) -> Vec<Problem> {
     let n = ctx.s.answer.decoys.len();
@@ -736,15 +752,10 @@ fn expected_activity(ctx: &Ctx) -> Vec<Problem> {
 
 /// The player can only win on days 1 to k − 1, so some laundering has to show by then.
 fn laundering_before_cash_out(ctx: &Ctx) -> Vec<Problem> {
-    let visible_in_time = ctx
-        .s
-        .answer
-        .laundering_txns
-        .iter()
-        .filter_map(|id| ctx.txns.get(id))
-        .any(|t| t.day < ctx.k);
-    unless(visible_in_time, || Problem::NoLaunderingBeforeCashOut {
-        cash_out_day: ctx.k,
+    unless(!ctx.laundering_days.is_empty(), || {
+        Problem::NoLaunderingBeforeCashOut {
+            cash_out_day: ctx.k,
+        }
     })
 }
 
@@ -878,25 +889,42 @@ fn same_json(a: &serde_json::Value, b: &serde_json::Value) -> bool {
     }
 }
 
-/// Every client has an alert by the opening day, so none starts the game alert-free, which
-/// would set it apart (DECISIONS.md, "Senior analyst game"). Rulebook 1's single rule can't
-/// promise this, so it applies from rulebook 2.
-fn every_client_alerted_by_opening_day(ctx: &Ctx) -> Vec<Problem> {
-    let s = ctx.s;
-    if s.rulebook_version < 2 {
-        return Vec::new();
-    }
-    let opening_day = s.opening_day();
-    s.clients
+// The three rules that keep the launderer in play (PRD §4.2), and the only ones on when clients
+// alert. A case that passes the third passes the other two. Each is still its own rule, so that
+// each says what's wrong, and one can change without the others.
+
+/// On every day with laundering before the cash-out, the launderer has an alert.
+fn alert_on_every_laundering_day(ctx: &Ctx) -> Vec<Problem> {
+    let alerted = |day: &Day| ctx.launderer_alerts.iter().any(|open| open.contains(day));
+    ctx.laundering_days
         .iter()
-        .filter(|c| {
-            !s.alerts.iter().any(|a| {
-                a.client == c.id && a.updates.first().is_some_and(|u| u.day <= opening_day)
-            })
-        })
-        .map(|c| Problem::NoAlertByOpeningDay {
-            client: c.id.clone(),
-            opening_day,
-        })
+        .filter(|day| !alerted(day))
+        .map(|&day| Problem::NoAlertOnLaunderingDay(day))
+        .collect()
+}
+
+/// The day the laundering starts opens a new alert on the launderer, so a player who closed them
+/// earlier sees them again.
+fn new_alert_as_laundering_starts(ctx: &Ctx) -> Vec<Problem> {
+    let Some(&start) = ctx.laundering_days.first() else {
+        return Vec::new();
+    };
+    let opens = ctx.launderer_alerts.iter().any(|a| *a.start() == start);
+    unless(opens, || Problem::NoNewAlertAtStart(start))
+}
+
+/// From the day the laundering starts to the day before the cash-out, the launderer has an alert
+/// opened since it started. An older one may have been closed, and then it brings nobody back.
+fn launderer_stays_in_queue(ctx: &Ctx) -> Vec<Problem> {
+    let Some(&start) = ctx.laundering_days.first() else {
+        return Vec::new();
+    };
+    let queued = |day: &Day| {
+        let mut since = ctx.launderer_alerts.iter().filter(|a| *a.start() >= start);
+        since.any(|open| open.contains(day))
+    };
+    (start..ctx.k)
+        .filter(|day| !queued(day))
+        .map(Problem::LaundererLeavesQueue)
         .collect()
 }

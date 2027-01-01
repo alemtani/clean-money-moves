@@ -41,9 +41,8 @@ impl Baseline {
         }
     }
 
-    /// Whether picking the launderer fails the scenario. Most alerts is only reported: every
-    /// client has an alert by the opening day, and alerts are meant to point at the launderer
-    /// (DECISIONS.md, A5).
+    /// Whether picking the launderer fails the scenario. Most alerts is only reported:
+    /// alerts are meant to point at the launderer (DECISIONS.md, A5).
     pub fn gates(self) -> bool {
         self != Baseline::MostAlerts
     }

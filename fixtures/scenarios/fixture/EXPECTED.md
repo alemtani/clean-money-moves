@@ -33,7 +33,7 @@ The fixture passes every content check:
 - No blank text: every client's description and card text, all 41 references, and the names of all 18 public external accounts and the hidden one (`acc_h_u1`).
 - Laundering visible before day *k* = 5: `t05` on day 1, `t15`, `t16` (day 2), `t21`, `t22` (day 3), `t29`, `t30` (day 4). Only `t36` is on day 5.
 - The trail has one text for each of days 1 to 5; the opening day (2) to the cash-out day (5) are needed. `report_from_day` is 3, one of the days the player can act on (2 to 4).
-- Every client has an alert by day 2 ("Alerts"): A, B, D and E on day 1, C on day 2.
+- E's alerts keep it in play (PRD §4.2). The laundering starts on day 1 (`t05`), and `al_4` ("Alerts") opens that day and is updated on days 2, 3 and 4. So E has an alert on every laundering day before *k*, a new one on the first, and one opened since the start on every day from 1 to 4.
 - No dataset IDs: no "#" followed by digits in any string, and no nine-hex-digit word starting `80`. The closest is `acc_x_r2`'s routing number `021000000`, which starts `02`.
 
 ## Released transactions

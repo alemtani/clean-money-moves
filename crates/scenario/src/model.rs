@@ -209,7 +209,7 @@ pub struct Account {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Holder {
-    /// One of the five clients.
+    /// One of the clients.
     Client { client: ClientId },
     /// Anyone else, shown by a generated name (PRD §3.3).
     External { name: String },

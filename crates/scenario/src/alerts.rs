@@ -11,6 +11,7 @@
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::ops::RangeInclusive;
 
 use crate::model::{
     AccountId, Alert, AlertId, AlertRule, AlertUpdate, Client, ClientId, Currency, Day, Direction,
@@ -155,27 +156,60 @@ pub fn compute_rules(scenario: &Scenario, rules: &[AlertRule]) -> Vec<Alert> {
 pub fn counted(scenario: &Scenario) -> HashMap<AlertId, BTreeMap<Day, Vec<TxnId>>> {
     let movements = movements(scenario);
     let by_alert = scenario.alerts.iter().map(|alert| {
-        let mine: Vec<&Movement> = movements
-            .iter()
-            .filter(|m| m.client == &alert.client)
-            .collect();
-        let client = scenario.client(&alert.client);
-        let breaches: Vec<Breach> = client
-            .into_iter()
-            .flat_map(|client| streams(scenario, client, alert.rule, &mine))
-            .flatten()
-            .collect();
+        let breaches = breaches_behind(scenario, &movements, alert);
         let by_day = alert.updates.iter().filter_map(|update| {
-            // Money in and money out breach apart on the same day, and share no transaction.
-            let breach = breaches.iter().find(|b| {
-                b.day == update.day && b.txns.iter().any(|t| update.txns.contains(&t.id))
-            })?;
+            let breach = breaches.iter().find(|b| b.day == update.day)?;
             let txns = breach.txns.iter().map(|t| t.id.clone()).collect();
             Some((update.day, txns))
         });
         (alert.id.clone(), by_day.collect())
     });
     by_alert.collect()
+}
+
+/// The days each of the scenario's alerts is open: from its first update for as long as its rule
+/// breaches day after day. That can outlast its last update, because a breach with no transaction
+/// of its own day adds nothing to the alert but keeps it open (PRD §3.8).
+pub fn open_days(scenario: &Scenario) -> HashMap<AlertId, RangeInclusive<Day>> {
+    let movements = movements(scenario);
+    let by_alert = scenario.alerts.iter().filter_map(|alert| {
+        let first = alert.updates.first()?.day;
+        let last = breaches_behind(scenario, &movements, alert)
+            .iter()
+            .map(|breach| breach.day)
+            .filter(|&day| day > first)
+            .zip(first + 1..)
+            .take_while(|(day, next)| day == next)
+            .last()
+            .map_or(first, |(day, _)| day);
+        Some((alert.id.clone(), first..=last))
+    });
+    by_alert.collect()
+}
+
+/// The stream of breaches that `alert`'s updates come from, in day order. Money in and money out
+/// breach apart, even on the same day, and share no transaction, so one of the first update's
+/// tells which stream it is. Empty for an alert the rule doesn't raise.
+fn breaches_behind<'a>(
+    scenario: &Scenario,
+    movements: &[Movement<'a>],
+    alert: &Alert,
+) -> Vec<Breach<'a>> {
+    let (Some(client), Some(first)) = (scenario.client(&alert.client), alert.updates.first())
+    else {
+        return Vec::new();
+    };
+    let mine: Vec<&Movement> = movements
+        .iter()
+        .filter(|m| m.client == &alert.client)
+        .collect();
+    streams(scenario, client, alert.rule, &mine)
+        .into_iter()
+        .find(|breaches| {
+            let mut txns = breaches.iter().flat_map(|b| &b.txns);
+            txns.any(|t| first.txns.contains(&t.id))
+        })
+        .unwrap_or_default()
 }
 
 /// One rule's alerts on one client, given its money in and out in time order.

@@ -329,12 +329,26 @@ fn laundering(v: &mut Value, txns: &[&str]) {
     v["answer"]["laundering_txns"] = json!(txns);
 }
 
+/// Cuts E's only money out on its day (`t22` on day 3, `t30` on day 4) to 10 in its currency, at
+/// most $11. That's under $37.50, 150% of what E's card expects out, and the day's £50 in is under
+/// what it expects in, so E's activity above expected profile stops that day.
+fn too_small_for_e_to_alert(v: &mut Value, id: &str) {
+    amount(v, id, 10.0);
+}
+
+/// Sets both amounts of a transaction.
+fn amount(v: &mut Value, id: &str, amount: f64) {
+    txn(v, id)["amount_paid"] = json!(amount);
+    txn(v, id)["amount_received"] = json!(amount);
+}
+
 #[test]
 fn a_case_whose_laundering_starts_on_the_cash_out_day_leaves_no_day_to_decide_on() {
     // t29 and t30 are on day 4, so the game opens on day 4, k − 1: one day to decide on. With
     // t36 alone, on day 5 = k, it would open on the day the money goes.
     clean(|v| {
         laundering(v, &["t29", "t30", "t36"]);
+        too_small_for_e_to_alert(v, "t22");
         v["answer"]["report_from_day"] = json!(4);
     });
     refused(
@@ -569,17 +583,16 @@ fn extra_client(id: &str) -> Value {
 }
 
 #[test]
-fn a_scenario_has_exactly_five_clients() {
-    // Drop B (not a decoy) and its reason criteria, and give its account to A, so nothing else
-    // breaks.
-    let four = problems(|v| {
+fn a_scenario_has_as_many_clients_as_it_needs() {
+    // Four: drop B (not a decoy) and its reason criteria, and give its account to A.
+    clean(|v| {
         v["clients"].as_array_mut().unwrap().remove(1);
         reasons(v).remove(1);
         v["accounts"][1]["holder"]["client"] = json!("A");
     });
-    assert_eq!(four, vec![Problem::ClientCount(4)]);
-    // Add F with a new account and reason criteria of its own.
-    let six = problems(|v| {
+    // Six: add F with a new account and reason criteria of its own. F has no transactions, so
+    // it never alerts, and that's allowed too.
+    clean(|v| {
         v["clients"].as_array_mut().unwrap().push(extra_client("F"));
         let mut f = reasons(v)[1].clone();
         f["client"] = json!("F");
@@ -589,17 +602,6 @@ fn a_scenario_has_exactly_five_clients() {
             "holder": { "kind": "client", "client": "F" }
         }));
     });
-    // F has no transactions, so no alert either.
-    assert_eq!(
-        six,
-        vec![
-            Problem::ClientCount(6),
-            Problem::NoAlertByOpeningDay {
-                client: ClientId::new("F"),
-                opening_day: 2
-            }
-        ]
-    );
 }
 
 #[test]
@@ -743,7 +745,8 @@ fn some_laundering_must_be_visible_before_the_cash_out_day() {
     );
     // t30 is on day 4, k − 1: the evening before the cash-out is still in time.
     clean(|v| {
-        v["answer"]["laundering_txns"] = json!(["t30", "t36"]);
+        laundering(v, &["t30", "t36"]);
+        too_small_for_e_to_alert(v, "t22");
         v["answer"]["report_from_day"] = json!(4);
     });
 }
@@ -860,10 +863,6 @@ fn content_problem_messages_say_what_and_where() {
         "/banks/0/name contains \"#29\", which looks like a dataset ID"
     );
     assert_eq!(
-        Problem::ClientCount(6).to_string(),
-        "6 clients; a scenario has exactly 5"
-    );
-    assert_eq!(
         Problem::NoExpectedFormats(ClientId::new("C")).to_string(),
         "client C's expected activity names no payment format"
     );
@@ -951,6 +950,19 @@ fn an_alert_on_another_client_is_refused() {
 }
 
 #[test]
+fn an_alert_on_an_unknown_client_or_with_no_updates_is_refused() {
+    // Neither has any payments behind it to work out the days it's open from.
+    refused(
+        |v| al_1(v)["client"] = json!("Z"),
+        Problem::AlertsDiffer(AlertId::new("al_1")),
+    );
+    refused(
+        |v| al_1(v)["updates"] = json!([]),
+        Problem::AlertsDiffer(AlertId::new("al_1")),
+    );
+}
+
+#[test]
 fn an_unknown_rulebook_version_is_refused() {
     refused(
         |v| v["rulebook_version"] = json!(3),
@@ -969,51 +981,26 @@ fn alert_problem_messages_say_what_and_where() {
         "rulebook version 3 is unknown to this lint"
     );
     assert_eq!(
-        Problem::NoAlertByOpeningDay {
-            client: ClientId::new("C"),
-            opening_day: 2
-        }
-        .to_string(),
-        "client C has no alert by day 2: change the scenario's data, never the rules"
+        Problem::NoAlertOnLaunderingDay(3).to_string(),
+        "the launderer launders on day 3 but has no alert: change the scenario's data, never the \
+         rules"
     );
-}
-
-#[test]
-fn a_client_with_no_alert_by_the_opening_day_is_refused() {
-    // B's £2,000 on day 1 made £100 = $125, under 150% of its card's $87.50 ($131.25): B's first
-    // alert is then on day 3 (EXPECTED.md, "Alerts"). Money in is what B receives, so the amount
-    // paid alone changes nothing.
     assert_eq!(
-        problems(|v| txn(v, "t03")["amount_paid"] = json!(100.0)),
-        vec![]
+        Problem::NoNewAlertAtStart(3).to_string(),
+        "the laundering starts on day 3 but opens no new alert on the launderer: change the \
+         scenario's data, never the rules"
     );
-    let late = problems(|v| {
-        txn(v, "t03")["amount_paid"] = json!(100.0);
-        txn(v, "t03")["amount_received"] = json!(100.0);
-    });
     assert_eq!(
-        late,
-        vec![Problem::NoAlertByOpeningDay {
-            client: ClientId::new("B"),
-            opening_day: 2
-        }]
+        Problem::LaundererLeavesQueue(3).to_string(),
+        "the launderer has no alert on day 3 that opened since the laundering started: change \
+         the scenario's data, never the rules"
     );
 }
 
 #[test]
-fn a_late_opening_gives_every_client_until_that_day_to_have_an_alert() {
-    // The same edit to B, whose first alert is then on day 3. With E's laundering starting on
-    // day 3 (t21) the game opens that day, so B's alert is in time.
-    clean(|v| {
-        txn(v, "t03")["amount_paid"] = json!(100.0);
-        txn(v, "t03")["amount_received"] = json!(100.0);
-        laundering(v, &["t21", "t22", "t29", "t30", "t36"]);
-    });
-}
-
-#[test]
-fn a_rulebook_1_file_is_still_linted_and_needs_no_alert_by_the_opening_day() {
-    // Rulebook 1 is rapid movement alone: the fixture raises only D's trip, from day 3.
+fn a_rulebook_1_file_is_checked_against_rulebook_1() {
+    // Rulebook 1 is rapid movement alone: the fixture raises only D's trip, from day 3. So E has
+    // no alert on any of its laundering days, 1 to 4.
     let s = edited(|v| v["rulebook_version"] = json!(1));
     let rules: Vec<_> = s
         .alerts
@@ -1021,7 +1008,116 @@ fn a_rulebook_1_file_is_still_linted_and_needs_no_alert_by_the_opening_day() {
         .map(|a| (a.client.as_str(), a.rule))
         .collect();
     assert_eq!(rules, [("D", scenario::AlertRule::RapidMovement)]);
-    assert_eq!(lint(&s), vec![]);
+    let mut expected: Vec<Problem> = (1..=4).map(Problem::NoAlertOnLaunderingDay).collect();
+    expected.push(Problem::NoNewAlertAtStart(1));
+    expected.extend((1..=4).map(Problem::LaundererLeavesQueue));
+    assert_eq!(lint(&s), expected);
+}
+
+// ── Alerts that keep the launderer in play (PRD §4.2) ───────────────────────────────────────
+//
+// E's only alert in the fixture is al_4, activity above expected profile, from day 1 to day 5
+// (EXPECTED.md, "Alerts"). E's laundering is t05 on day 1, t15 and t16 on day 2, t21 and t22 on
+// day 3, t29 and t30 on day 4, and the cash-out t36 on day 5.
+
+#[test]
+fn a_laundering_day_with_no_alert_on_the_launderer_is_refused() {
+    // Day 3 still has laundering, but too little to alert. An alert on every laundering day is
+    // also what keeps the launderer in the queue, so both are reported.
+    assert_eq!(
+        problems(|v| too_small_for_e_to_alert(v, "t22")),
+        vec![
+            Problem::NoAlertOnLaunderingDay(3),
+            Problem::LaundererLeavesQueue(3)
+        ]
+    );
+}
+
+#[test]
+fn a_day_without_laundering_may_not_drop_the_launderer_once_it_has_started() {
+    // The same quiet day 3, now with nothing on it labelled laundering.
+    assert_eq!(
+        problems(|v| {
+            too_small_for_e_to_alert(v, "t22");
+            laundering(v, &["t05", "t15", "t16", "t29", "t30", "t36"]);
+        }),
+        vec![Problem::LaundererLeavesQueue(3)]
+    );
+}
+
+#[test]
+fn laundering_that_starts_inside_an_alert_already_running_is_refused() {
+    // al_4 has run since day 1, so a player who closed E on day 1 or 2 would hear nothing more.
+    assert_eq!(
+        problems(|v| laundering(v, &["t21", "t22", "t29", "t30", "t36"])),
+        vec![
+            Problem::NoNewAlertAtStart(3),
+            Problem::LaundererLeavesQueue(3),
+            Problem::LaundererLeavesQueue(4)
+        ]
+    );
+}
+
+#[test]
+fn an_alert_from_before_the_laundering_does_not_keep_the_launderer_in_the_queue() {
+    // t22 as €9,500 is $10,450: a new foreign activity alert and a new change from previous on
+    // day 3, when the laundering now starts. Day 4's $1,500 is too little for either, which
+    // leaves al_4, running since day 1.
+    assert_eq!(
+        problems(|v| {
+            amount(v, "t22", 9_500.0);
+            laundering(v, &["t21", "t22", "t29", "t30", "t36"]);
+        }),
+        vec![Problem::LaundererLeavesQueue(4)]
+    );
+}
+
+#[test]
+fn before_the_laundering_starts_the_launderer_needs_no_alert() {
+    // al_4 stops on day 3, and day 4, when the laundering now starts, opens a new alert.
+    clean(|v| {
+        too_small_for_e_to_alert(v, "t22");
+        laundering(v, &["t29", "t30", "t36"]);
+        v["answer"]["report_from_day"] = json!(4);
+    });
+}
+
+/// Leaves E's activity above expected profile on days 1 and 2 only, with the laundering starting
+/// on day 2.
+fn e_quiet_after_day_2(v: &mut Value) {
+    too_small_for_e_to_alert(v, "t22");
+    too_small_for_e_to_alert(v, "t30");
+    laundering(v, &["t15", "t16", "t21", "t22", "t29", "t30", "t36"]);
+}
+
+#[test]
+fn an_alert_whose_condition_still_holds_counts_on_a_day_without_a_payment_of_its_own() {
+    // Three £1,000 payments on day 2 open a round amounts alert. They're still in its 3-day
+    // window on days 3 and 4, which have no round payment, so it stays open and unmarked.
+    clean(|v| {
+        e_quiet_after_day_2(v);
+        for id in ["t14", "t15", "t16"] {
+            amount(v, id, 1_000.0);
+        }
+    });
+}
+
+#[test]
+fn an_alert_stops_counting_once_its_condition_no_longer_holds() {
+    // Round payments on day 1 (two) and day 2 (one) open the alert on day 2. Day 3 still
+    // measures all three; day 4 measures days 2 to 4, which hold only one.
+    assert_eq!(
+        problems(|v| {
+            e_quiet_after_day_2(v);
+            for id in ["t04", "t05", "t14"] {
+                amount(v, id, 1_000.0);
+            }
+        }),
+        vec![
+            Problem::NoAlertOnLaunderingDay(4),
+            Problem::LaundererLeavesQueue(4)
+        ]
+    );
 }
 
 // ── Content: reason criteria ────────────────────────────────────────────────────────────────
