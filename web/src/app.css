@@ -487,6 +487,14 @@ td .sub {
   margin: 0;
   outline: none;
 }
+.clock {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.clock.low {
+  color: var(--amber);
+}
 /* One line on a phone, where there's room. */
 @media (max-width: 640px) {
   .day-line {

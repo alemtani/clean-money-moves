@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Intent } from "../api/client";
 import type { GameView } from "../api/generated/GameView";
 import { memoryStorage } from "../memoryStorage";
-import { dayStore, decide, endDay, reportedToday, type DayPlay } from "./day";
+import { clock, dayStore, decide, endDay, endsAt, reportedToday, type DayPlay } from "./day";
 
 const view = (version: number, game_id = "g-1") => ({ game_id, version }) as GameView;
 const day: DayPlay = { version: 2, startedAt: 1000, decisions: [], sending: null };
@@ -29,6 +29,22 @@ describe("the day so far", () => {
       decisions: [{ client: "A", decision: "close", at: 2000 }],
       ended_at: 4000,
     });
+  });
+});
+
+describe("the clock", () => {
+  it("gives a day two minutes from its start", () => {
+    expect(endsAt(day)).toBe(121_000);
+  });
+
+  it("counts down in whole seconds, and stops at nothing", () => {
+    expect(clock(120_000)).toBe("2:00");
+    expect(clock(119_001)).toBe("2:00");
+    expect(clock(119_000)).toBe("1:59");
+    expect(clock(9_000)).toBe("0:09");
+    expect(clock(1)).toBe("0:01");
+    expect(clock(0)).toBe("0:00");
+    expect(clock(-5_000)).toBe("0:00");
   });
 });
 

@@ -3,6 +3,7 @@
 
 const RULES = [
   "Clients with alerts come to you one at a time. Close, keep watching or report each one.",
+  "Each day lasts two minutes, except in practice. Anyone you don't get to, you keep watching.",
   "Check their money against their card.",
   "Alerts are leads, and many are false alarms.",
   "You get two reports, one per day.",

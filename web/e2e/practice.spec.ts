@@ -279,3 +279,12 @@ test("practice left between days comes back to the day to start", async ({ page 
   await page.getByRole("button", { name: "Start day 2" }).click();
   await expect(step(page)).toHaveText("Two more new names");
 });
+
+test("there's no clock in practice", async ({ page }) => {
+  await page.clock.install();
+  await start(page);
+  await onStep(page, "One step at a time", []);
+  await page.clock.fastForward(600_000);
+  await onStep(page, "One step at a time", []);
+  await expect(page.getByRole("timer")).toHaveCount(0);
+});

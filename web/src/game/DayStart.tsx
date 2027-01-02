@@ -10,12 +10,15 @@ import { News } from "./News";
 export function DayStart({
   view,
   status,
+  timeUpOn,
   onStart,
   problems,
   giveUp,
 }: {
   view: GameView;
   status: PlayingStatus;
+  /** The day before, if its time ran out. */
+  timeUpOn: number | null;
   onStart: () => void;
   problems: ReactNode;
   giveUp: ReactNode;
@@ -24,10 +27,16 @@ export function DayStart({
   return (
     <main>
       <CaseLine header={view.case} begun={view.version > 0} backToPractice={view.guide === null} />
+      {timeUpOn !== null && (
+        <p role="status" className="news">
+          Time ran out on day {timeUpOn}. You kept watching anyone you hadn't decided on.
+        </p>
+      )}
       <News news={view.news} />
       <DayLine status={status} />
       <p>
         {count(waiting, "client")} {waiting === 1 ? "is" : "are"} waiting to see you.
+        {view.guide === null && " You have two minutes."}
       </p>
       {problems}
       <div className="inline-row">
